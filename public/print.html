@@ -72,6 +72,9 @@
 
         .control-group { display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#666; }
         .control-group[hidden],.workspace-link[hidden] { display:none !important; }
+        /* The common operator shell owns navigation; leave print controls in place. */
+        html.operator-embedded #workspace-link,
+        html.operator-embedded #parge-dispatch-link { display:none !important; }
         .orientation-btn { padding:10px 14px;border:2px solid #ddd;border-radius:8px;background:#f5f5f5;color:#444;font-size:12px;font-weight:750;cursor:pointer; }
         .login-gate { position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#f5f6f8; }
         .login-gate[hidden] { display:none; }

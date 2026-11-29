@@ -76,3 +76,15 @@ test('print dispatch links already carry the selected channel before clicking or
   location.search+='&archive=old';vm.runInContext('syncPrintChannel(channel)',ctx);assert.equal(link.hidden,true);assert.equal(link.hasAttribute('href'),false);
  }
 });
+
+test('embedded printing hides only duplicate legacy navigation while standalone navigation and print controls remain available',()=>{
+ const {document,window}=parseHTML(source('print.html'));
+ const rule=[...document.querySelector('style').sheet.cssRules].find(rule=>rule.selectorText?.includes('html.operator-embedded #workspace-link'));
+ assert.ok(rule);assert.equal(rule.style.display,'none');assert.equal(rule.style.getPropertyPriority('display'),'important');
+ assert.equal(document.querySelectorAll(rule.selectorText).length,0,'Standalone printing must keep its navigation');
+ const parent={frameElement:{id:'operator-frame'},parent:{location:{pathname:'/main'},postMessage(){}}};
+ vm.runInNewContext(source('operator-embed.js'),{document,window:parent,location:{origin:'https://test',href:'https://test/print.html?channel=national-cre-20261130&embedded=1&adminShell=1',pathname:'/print.html',search:'?channel=national-cre-20261130&embedded=1&adminShell=1'},URL,URLSearchParams,MutationObserver:window.MutationObserver});
+ assert.deepEqual([...document.querySelectorAll(rule.selectorText)].map(el=>el.id),['workspace-link','parge-dispatch-link']);
+ for(const control of document.querySelectorAll('.tab-btn,#print-action-btn,#orientation-btn,#table-print-controls'))assert.equal(control.matches(rule.selectorText),false,control.id||control.textContent);
+ assert.equal(document.querySelectorAll('.tab-btn').length,4);assert.ok(document.getElementById('tab-labels'));
+});
