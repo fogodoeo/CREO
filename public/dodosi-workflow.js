@@ -15,8 +15,9 @@
  function helper(action,plan){return new Promise((resolve,reject)=>{const requestId=crypto.randomUUID(),timer=setTimeout(()=>done(Error('입력 도구 응답이 없습니다. 열린 예약서를 확인해 주세요.')),action==='ping'?3000:600000);function done(error,result){clearTimeout(timer);window.removeEventListener('message',receive);error?reject(error):resolve(result);}function receive(e){if(e.source!==window||e.origin!==location.origin||e.data?.requestId!==requestId)return;if(e.data.type==='creo-dodosi-progress'){$('progress').textContent=e.data.text;return;}if(e.data.type==='creo-dodosi-result')done(e.data.result?.error?Error(e.data.result.error):null,e.data.result);}window.addEventListener('message',receive);window.postMessage({type:'creo-dodosi-command',requestId,action,plan},location.origin);});}
  async function version(){const r=await helper('ping'),v=(r.version||'').split('.').map(Number);if(v[0]!==1||!(v[1]>2||v[1]===2&&v[2]>=1))throw Error('도도시 입력 도구 1.2.1로 업데이트한 뒤 새로고침해 주세요.');}
  async function post(body){const r=await CreoPlatform.api(route,{method:'POST',body:JSON.stringify({...body,expectedRevision:state.revision})});state.revision=r.revision;return r;}
- async function load(){state=await CreoPlatform.api(route);selected.clear();$('sender-name').value=state.sender.name;$('sender-phone').value=state.sender.phone;render();}
- async function task(fn){if(busy)return;busy=true;$('error').textContent='';render();try{await fn();}catch(e){$('error').textContent=e.message;if($('progress').textContent.endsWith('중…'))$('progress').textContent='작업이 중단됐어요. 아래 내용을 확인해 주세요.';}finally{busy=false;render();}}
+ const shellState=detail=>document.dispatchEvent(new window.CustomEvent('creo:native-operator-state',{detail}));
+ async function load(){state=await CreoPlatform.api(route);selected.clear();$('sender-name').value=state.sender.name;$('sender-phone').value=state.sender.phone;render();shellState({saved:true});}
+ async function task(fn){if(busy)return;busy=true;shellState({busy:true});$('error').textContent='';render();try{await fn();}catch(e){$('error').textContent=e.message;if($('progress').textContent.endsWith('중…'))$('progress').textContent='작업이 중단됐어요. 아래 내용을 확인해 주세요.';}finally{busy=false;shellState({busy:false});render();}}
  function render(){if(!state)return;
   $('origin').textContent='출발 정거샵 · '+state.originName;
   $('sender-summary').textContent=`보내는 분 · ${state.sender.name||'미설정'} · ${state.sender.phone||'연락처 미설정'} · 변경`;
@@ -69,6 +70,6 @@
  $('sender-form').onsubmit=e=>{e.preventDefault();task(async()=>{await post({action:'save-sender',name:$('sender-name').value,phone:$('sender-phone').value});await load();$('sender-status').textContent='보내는 분 저장됨';});};
  $('import').onchange=()=>task(async()=>{const f=$('import').files[0];if(!f)return;if(f.size>2000000)throw Error('일정 파일이 너무 큽니다.');await CreoPlatform.api('shipping-rates/dodosi-routes',{method:'PUT',body:await f.text()});await load();});
  window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
- async function boot(){try{if(!await CreoPlatform.verifyAdmin()){$('login').hidden=false;return;}$('login').hidden=true;$('app').hidden=false;await load();}catch(e){$('error').textContent=e.message;}}
+ async function boot(){try{if(!await CreoPlatform.verifyAdmin()){$('login').hidden=false;return;}$('login').hidden=true;$('app').hidden=false;document.dispatchEvent(new window.CustomEvent('creo:native-operator-ready'));await load();}catch(e){$('error').textContent=e.message;}}
  $('login').onsubmit=async e=>{e.preventDefault();$('login-error').textContent='';try{if(!await CreoPlatform.verifyAdmin($('password').value))throw Error('비밀번호를 확인해 주세요.');$('password').value='';await boot();}catch(e){$('login-error').textContent=e.message;}};boot();
 })();

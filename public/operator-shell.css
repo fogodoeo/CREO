@@ -96,3 +96,26 @@ html:has(#dashboard:not([hidden])),body:has(#dashboard:not([hidden])){height:100
  #work-panel{padding:0 12px 24px}.pipeline{grid-template-columns:1fr 1fr}.operation{padding:14px}.operation strong{font-size:16px}
 }
 @media(max-height:500px) and (max-width:1439px){.operator-toolbar{min-height:60px;padding-block:6px}.operator-heading #operator-breadcrumb{display:none}.operator-working #operator-task-picker{padding-block:4px}}
+
+/* Stable frequent tasks; the full inventory stays one disclosure away. */
+.operator-all-tools{border-top:1px solid var(--line);margin-block-start:12px;padding-block-start:8px}
+.operator-all-tools>summary{display:flex;align-items:center;min-height:44px;padding:10px 12px;cursor:pointer;font-size:14px;color:var(--muted);list-style:none;gap:8px}
+.operator-all-tools>summary::before{content:none}
+.operator-all-tools>summary::-webkit-details-marker{display:none}
+#admin-nav .operator-all-tools>a{font-size:13px;padding-inline-start:24px}
+#admin-nav [data-current-group=true]{font-weight:650;color:var(--text)}
+.operator-outputs{position:relative;flex-shrink:0}
+.operator-outputs>summary{display:flex;align-items:center;cursor:pointer;list-style:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);white-space:nowrap}
+.operator-outputs>summary::-webkit-details-marker{display:none}
+.operator-outputs nav{position:absolute;z-index:30;inset:calc(100% + 8px) 0 auto auto;display:grid;min-width:172px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 32px #0005}
+.operator-outputs nav a{display:flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:6px;font-size:14px;text-decoration:none;color:var(--text)}
+.operator-outputs nav a:hover{background:var(--raised)}
+.operator-toolbar .operator-actions{gap:8px}
+#operator-page-title:focus-visible,#work-title:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){
+ .operator-toolbar .operator-actions{gap:4px}
+ .operator-toolbar .operator-outputs>summary{padding-inline:8px}
+ .operator-heading #operator-context-toggle{min-height:44px}
+ .operator-heading{flex:1;min-width:0}
+ .operator-toolbar .operator-actions{margin-inline-start:auto}
+}

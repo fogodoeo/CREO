@@ -20,7 +20,7 @@ test('round phase uses Korean day, finished lots and archives, without mistaking
  assert.equal(Phase.phase({archiveId:'old',liveCount:1},now),'finished');
  const channel={id:'national-cre',name:'가상 방송',status:'active',dataAdapter:'platform'},round={channelId:channel.id,phase:'finished',name:'가상 지난 회차'};
  const state=Home.selection({channels:[channel]},[round],channel.id,'?channel=national-cre');
- assert.equal(state.active,true);assert.equal(state.finished,true);assert.equal(Shell.menu(state)[0].id,'finance');assert.equal(Shell.entry(state,'items').label,'출품 내역 확인');
+ assert.equal(state.active,true);assert.equal(state.finished,true);assert.deepEqual(Shell.menu(state).map(g=>g.id),Shell.menu({...state,finished:false}).map(g=>g.id));assert.equal(Shell.entry(state,'items').label,'출품 내역 확인');
 });
 test('operator work counts are read-only, exact-round, private, reloadable and clear with completion',async t=>{
  const f=await createFixture();t.after(f.close);const id='national-cre',secret={'x-creo-admin':f.secret};

@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const program=id=>id==='national-cre'?'전국크레자랑':id==='clab'?'씨랩 · 크레용':id;
  const day=date=>date?Number(date.slice(5,7))+'/'+Number(date.slice(8)):'날짜 미지정';
  const route=(page,params)=>'/'+page+'?'+new URLSearchParams(params);
+ const phoneDigits=value=>String(value||'').replace(/\D/g,'');
  let vendors=[],rounds=[],sequence=0,loaded=false;
  function intake(v,b,root){
   const round=rounds.find(r=>r.familyId==='national-cre'&&r.date===b.date&&!r.scopeError);
@@ -20,9 +21,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  function render(){
   const search=$('search').value.trim().toLowerCase(),family=$('family').value,date=$('date').value;
-  const rows=vendors.filter(v=>(!family||v.members.some(m=>m.familyId===family))&&(!date||v.broadcasts.some(b=>b.date===date&&(!family||b.familyId===family)))&&[v.name,v.manager,v.phone,...v.members.map(m=>m.region)].join(' ').toLowerCase().includes(search));
+  const phoneSearch=/^[+\d\s().-]+$/.test(search)?phoneDigits(search):'';
+  const rows=vendors.filter(v=>(!family||v.members.some(m=>m.familyId===family))&&(!date||v.broadcasts.some(b=>b.date===date&&(!family||b.familyId===family)))&&([v.name,v.manager,v.bankHolder,v.phone,...v.members.map(m=>m.region)].join(' ').toLowerCase().includes(search)||(phoneSearch&&phoneDigits(v.phone).includes(phoneSearch))));
   $('heading').textContent=(family?program(family)+' ':'')+'전체 업체';
-  $('scope').textContent=date?day(date)+' 방송에 배정되거나 참여한 업체입니다.':'업체를 한 번 등록하고 방송일별로 관리합니다.';
+  $('scope').textContent=date?day(date)+' 방송에 배정되거나 참여한 업체입니다.':'업체명이나 전화번호로 검색하세요.';
   $('status').textContent=rows.length+'개 업체';$('reset').hidden=!search&&!date;$('access').hidden=family!=='national-cre';
   $('rows').innerHTML=rows.map(v=>{
    const members=v.members.filter(m=>!family||m.familyId===family),root=members.find(m=>m.channelId==='national-cre'),primary=root||members.find(m=>['active','draft'].includes(m.status))||members[0];
@@ -30,7 +32,10 @@ document.addEventListener('DOMContentLoaded',()=>{
    const regions=[...new Set(members.map(m=>m.region).filter(Boolean))];
    const title=family==='national-cre'?root?.region||regions[0]||'지역 미등록':[...new Set(members.map(m=>program(m.familyId)))].join(' · ');
    const info=primary&&['active','draft'].includes(primary.status)?route('channel-workspace.html',{channel:primary.channelId,tab:'vendors',vendor:primary.vendorId}):'';
-   return `<article class="vendor-row"><header><div><h2>${esc(v.name)}</h2><p>${esc(title)}${members.every(m=>!m.active)?' · 사용 중지':''}</p></div></header><ul class="vendor-broadcasts">${broadcasts.map(b=>{
+   const digits=phoneDigits(v.phone),callable=digits.length>=8&&digits.length<=15;
+   const contactName=v.manager|| (v.bankHolder?v.bankHolder+' · 예금주 기준':'담당자 미등록');
+   const contact=`<div class="vendor-contact"><span>${esc(contactName)}</span>${callable?`<a href="tel:${String(v.phone).trim().startsWith('+')?'+':''}${digits}" aria-label="${esc(v.name+' '+v.phone+' 전화 걸기')}">${esc(v.phone)}</a>`:`<span class="vendor-phone-missing">${esc(v.phone||'전화번호 미등록')}</span>`}</div>`;
+   return `<article class="vendor-row"><header><div class="vendor-identity"><h2>${esc(v.name)}</h2><p>${esc(title)}${members.every(m=>!m.active)?' · 사용 중지':''}</p></div>${contact}</header><ul class="vendor-broadcasts">${broadcasts.map(b=>{
     const status=b.itemCount?`경매 편성 ${b.itemCount}마리`:b.requested?'출품 신청 완료':b.rounds.length?'방송 배정 완료':'지역 배정';
     return `<li><div><strong>${esc(day(b.date)+' '+(b.region||program(b.familyId)))}</strong><span>${esc(status)}</span></div><nav aria-label="${esc(v.name+' '+day(b.date)+' 작업')}">${b.rounds.map(r=>`<a href="${esc(route('main',{channel:r.channelId,...(r.archiveId?{archive:r.archiveId}:{}),view:r.itemCount&&r.status!=='draft'?'organizer':'members',...(!r.itemCount||r.status==='draft'?{vendor:r.vendorId}:{})}))}">${r.itemCount&&r.status!=='draft'?'이 회차 정산':'참여 정보'}</a>`).join('')}${b.familyId==='national-cre'&&b.date?intake(v,b,root):''}</nav></li>`;
    }).join('')||'<li class="empty-broadcast">방송일이 배정되지 않았습니다.</li>'}</ul><details><summary>연락처·계좌·업체 정보</summary><div class="vendor-detail"><dl><dt>담당자 · 연락처</dt><dd>${esc(v.manager||'담당자 미등록')} · ${esc(v.phone||'번호 미등록')}</dd></dl><dl><dt>입금 계좌</dt><dd>${esc([v.bankName,v.bankAccount,v.bankHolder].filter(Boolean).join(' · ')||'미등록')}</dd></dl><nav class="vendor-actions">${info?`<a href="${esc(info)}">업체 정보 수정</a>`:''}${root?`<a href="${esc(route('organizer-bookings.html',{channel:'national-cre',vendor:root.vendorId,action:'region'}))}">방송 지역 배정</a>`:''}</nav></div></details></article>`;

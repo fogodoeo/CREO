@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const syncMenu=()=>{$('operator-menu').open=desktop.matches;};syncMenu();desktop.addEventListener('change',syncMenu);
  function syncToolbar(){
   const actions=document.querySelector('.operator-actions'),more=document.querySelector('.operator-more'),heading=document.querySelector('.operator-heading');
+  actions.insertBefore($('operator-outputs'),more);
   if(mobile.matches){heading.append($('operator-context-toggle'));more.querySelector('nav').prepend($('refresh-home'),$('operator-reload'));}
   else{actions.insertBefore($('operator-context-toggle'),more);actions.insertBefore($('refresh-home'),more);actions.insertBefore($('operator-reload'),more);}
   syncContext();
@@ -23,7 +24,11 @@ document.addEventListener('DOMContentLoaded',()=>{
  function navigate(search,push=true){if(!allowed())return false;dirty=false;document.dispatchEvent(new CustomEvent('creo:operator-navigate',{detail:{search,push}}));return true;}
  function render(detail){state=detail.state;rounds=detail.rounds||[];const previous=current,q=new URLSearchParams(location.search);current=q.get('view')||'home';if(current==='bookings'&&q.get('action')==='region')current='regions';const e=Model.entry(state,current);if(current!==previous)contextOpen=false;contextScope=e?.scope||'round';
   const groups=Model.menu(state);
-  $('admin-nav').innerHTML=`<a class="nav-home" href="${esc(Model.home(state))}"${current==='home'?' aria-current="page"':''}>운영 홈·전체 일정</a>`+groups.map(g=>`<a data-work-group="${g.id}" href="${esc(Model.home(state,g.entries[0].key))}"${g.id===e?.group?' aria-current="page"':''}>${esc(g.label)}</a>`).join('');
+  const shortcuts=Model.quickLinks(state),outputs=Model.displays(state);
+  $('admin-nav').innerHTML=`<a class="nav-home" href="${esc(Model.home(state))}"${current==='home'?' aria-current="page"':''}>방송 일정</a>`+shortcuts.map(n=>`<a data-work-key="${n.key}" href="${esc(n.href)}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join('')+`<details class="operator-all-tools"><summary>전체 도구</summary>${groups.map(g=>`<a data-work-group="${g.id}" href="${esc(Model.home(state,g.entries[0].key))}"${g.id===e?.group?' data-current-group="true"':''}>${esc(g.label)}</a>`).join('')}</details>`;
+  $('operator-outputs').hidden=!outputs.length;
+  $('operator-output-links').innerHTML=outputs.map(n=>`<a href="${esc(n.href)}" target="_blank" rel="noopener">${esc(n.label)} 미리보기 ↗</a>`).join('');
+  $('operator-outputs').open=false;
   const related=groups.find(g=>g.id===e?.group);
   $('operator-task-nav').hidden=!related;
   $('operator-task-nav').innerHTML=related?related.entries.map(n=>`<a data-work-key="${n.key}" href="${esc(Model.home(state,n.key))}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join(''):'';
@@ -53,21 +58,33 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('operator-reload').addEventListener('click',()=>{if(!allowed())return;dirty=false;if(source){$('operator-loading').hidden=false;$('operator-frame').src=source;}});
  document.addEventListener('click',event=>{const a=event.target.closest?.('a');if(!a||!state||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||a.target==='_blank'||a.hasAttribute('download'))return;
   const url=new URL(a.href,location.href);if(url.origin!==location.origin)return;
-  const resolved=Model.resolve(url.pathname+url.search,state);if(!resolved)return;event.preventDefault();let search;
-  if(['/main','/main/','/index.html'].includes(url.pathname))search=url.search||Model.home(state).split('?')[1];
-  else search=Model.home(state,resolved.key).split('?')[1];
-  if(navigate('?'+String(search).replace(/^\?/,''))){if(!desktop.matches)$('operator-menu').open=false;$(current==='home'?'work-title':'operator-page-title').focus();}
+  const resolved=Model.resolve(url.pathname+url.search,state);if(!resolved)return;event.preventDefault();
+  if(follow(resolved)){if(!desktop.matches)$('operator-menu').open=false;$(current==='home'?'work-title':'operator-page-title').focus();}
  });
  window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('operator-frame').contentWindow)return;const data=event.data;if(data?.type==='creo:operator-dirty'){dirty=data.dirty===true;if(typeof data.busy==='boolean')busy=data.busy;return;}if(data?.type!=='creo:operator-link'||!state)return;
-  const resolved=Model.resolve(data.href,state);if(!resolved)return;const q=new URLSearchParams(location.search),target=resolved.url.searchParams;
+  const resolved=Model.resolve(data.href,state);if(resolved)follow(resolved);
+ });
+ function follow(resolved){const q=new URLSearchParams(location.search),target=resolved.url.searchParams;
   q.set('view',resolved.key);for(const key of ['vendor','action','status'])q.delete(key);
-  // Booking/intake use the common reception channel unless switching from a non-national family.
-  const crossNational=['bookings','regions'].includes(resolved.key)&&!CreoOperatorHome.national(state.channel);
-  const crossIntake=resolved.key==='intake'&&target.get('channel')==='national-cre'&&!CreoOperatorHome.national(state.channel);
-  if((['/main','/main/','/index.html'].includes(resolved.url.pathname)||crossNational||crossIntake||!['intake','bookings','regions','vendors','access','rates'].includes(resolved.key))&&(target.has('channel')||target.has('returnChannel'))){
-   const nextChannel=target.get('returnChannel')||target.get('channel');
-   if(crossNational||crossIntake){const chosen=rounds.find(r=>r.channelId===nextChannel&&!r.archiveId)||rounds.find(r=>r.familyId==='national-cre'&&!r.archiveId)||rounds.find(r=>r.familyId==='national-cre');if(chosen){q.set('channel',chosen.channelId);if(chosen.archiveId)q.set('archive',chosen.archiveId);else q.delete('archive');}else{q.set('channel',nextChannel);q.delete('archive');}}
-   else{q.set('channel',target.get('channel')||nextChannel);if(target.has('archive'))q.set('archive',target.get('archive'));else q.delete('archive');}
+  // Only the common national reception URL inherits a selected round. Concrete
+  // event links (including CLAB intake) and explicit returnChannel always win.
+  const shellLink=['/main','/main/','/index.html'].includes(resolved.url.pathname);
+  const reception=['bookings','regions','intake'].includes(resolved.key);
+  const commonNational=reception&&!shellLink&&target.get('channel')==='national-cre'&&!target.get('returnChannel');
+  const selectRound=round=>{q.set('channel',round.channelId);if(round.archiveId)q.set('archive',round.archiveId);else q.delete('archive');};
+  if(commonNational){
+   const date=target.get('broadcastDate');
+   if(date){
+    const matches=rounds.filter(r=>r.familyId==='national-cre'&&r.date===date&&!r.scopeError),currentMatch=matches.find(r=>r.channelId===state.channel.id&&(r.archiveId||'')===state.archiveId),unarchived=matches.filter(r=>!r.archiveId);
+    const chosen=currentMatch||(unarchived.length===1?unarchived[0]:matches.length===1?matches[0]:null);
+    if(!chosen){$('work-summary-status').textContent='요청한 방송일을 찾을 수 없습니다. 방송 일정을 새로고침해 주세요.';$('work-summary-status').hidden=false;return false;}
+    selectRound(chosen);
+   }else if(!CreoOperatorHome.national(state.channel)){
+    const chosen=rounds.find(r=>r.channelId==='national-cre'&&!r.archiveId&&!r.scopeError)||rounds.find(r=>r.familyId==='national-cre'&&!r.archiveId&&!r.scopeError)||rounds.find(r=>r.familyId==='national-cre'&&!r.scopeError);
+    if(chosen)selectRound(chosen);else return false;
+   }
+  }else if(target.get('returnChannel')||(target.has('channel')&&(shellLink||reception||!['vendors','access','rates'].includes(resolved.key)))){
+   q.set('channel',target.get('returnChannel')||target.get('channel'));if(target.has('archive'))q.set('archive',target.get('archive'));else q.delete('archive');
   }else if(resolved.key==='vendors'&&target.get('program')&&target.get('program')!==CreoOperatorHome.family(state.channel)){
    const chosen=rounds.find(r=>r.familyId===target.get('program')&&!r.archiveId)||rounds.find(r=>r.familyId===target.get('program'));
    if(chosen){q.set('channel',chosen.channelId);if(chosen.archiveId)q.set('archive',chosen.archiveId);else q.delete('archive');}
@@ -75,7 +92,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(target.get('vendor')&&['items','members','bookings','regions','intake'].includes(resolved.key))q.set('vendor',target.get('vendor'));
   if(resolved.key==='bookings'&&target.get('action')==='region')q.set('action','region');
   if(resolved.key==='intake'&&target.get('status')==='approved')q.set('status','approved');
-  navigate('?'+q);
- });
+  return navigate('?'+q);
+ }
  window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
 });

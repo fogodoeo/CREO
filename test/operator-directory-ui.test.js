@@ -19,7 +19,7 @@ test('directory opens the whole selected program, filters dates without duplicat
  assert.equal($('date').querySelectorAll('option').length,6);
  const historical=document.querySelector('.vendor-broadcasts a');assert.match(historical.href,/archive=old/);assert.match(historical.href,/view=organizer/);
  const southern=[...document.querySelectorAll('.vendor-row')].find(r=>r.textContent.includes('10/28'));
- assert.match(southern.querySelector('a').href,/channel=national-cre-20261028&view=intake&vendor=v4/);
+ assert.match(southern.querySelector('.vendor-broadcasts a').href,/channel=national-cre-20261028&view=intake&vendor=v4/);
  $('date').value='2026-10-19';$('date').dispatchEvent(new window.Event('change'));assert.equal($('status').textContent,'1개 업체');assert.match($('rows').textContent,/가상 업체 1/);
  $('search').value='없는 이름';$('search').dispatchEvent(new window.Event('input'));assert.match($('rows').textContent,/검색어나 방송일을 바꿔/);
  $('reset').dispatchEvent(new window.Event('click'));assert.equal($('status').textContent,'5개 업체');

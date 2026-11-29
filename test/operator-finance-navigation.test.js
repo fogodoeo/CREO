@@ -49,7 +49,7 @@ test('home tile, sidebar, report link, reload and round changes all reach the sa
   picker.value=value;picker.dispatchEvent(new window.Event('change'));const [id,archive='']=value.split('@');
   const check=()=>{const u=new URL(frame.src,'https://test');assert.equal(u.pathname,'/organizer-shipping.html');assert.equal(u.searchParams.get('channel'),id);assert.equal(u.searchParams.get('archive')||'',archive);assert.equal(new URLSearchParams(location.search).get('view'),'organizer');};
   check();document.getElementById('refresh-home').dispatchEvent(new window.Event('click'));await new Promise(setImmediate);check();
-  assert.equal(document.querySelector('#admin-nav a[aria-current="page"]').textContent,'낙찰·배송·정산');
+  assert.equal(document.querySelector('#admin-nav a[aria-current="page"]').textContent,'업체 정산');
   const link=document.querySelector('#operator-task-nav a[aria-current="page"]');assert.equal(link.textContent,'업체 정산·입금 확인');click(link);check();
  }
  picker.value='national-cre@old';picker.dispatchEvent(new window.Event('change'));
@@ -63,7 +63,7 @@ test('native Parge navigation also exposes settlement for the currently selected
  const {document,window}=parseHTML('<html><head></head><body><main>운송 접수</main></body></html>');window.parent=window;window.matchMedia=()=>({matches:true,addEventListener(){}});
  vm.runInNewContext(source('operator-native-shell.js'),{document,window,location:{search:'?channel=national-cre-20261021'},CreoPlatform:{api:async()=>catalog,escapeHtml:String},CreoOperatorHome:Home,CreoOperatorShell:Shell});
  document.dispatchEvent(new window.Event('creo:native-operator-ready'));await new Promise(setImmediate);
- const link=document.querySelector('#native-operator-shell a[href*="view=organizer"]');assert(link);assert.equal(link.textContent,'업체 정산·입금 확인');assert.equal(link.href,'/main?channel=national-cre-20261021&view=organizer');
+ const link=document.querySelector('.native-task-nav a[href*="view=organizer"]');assert(link);assert.equal(link.textContent,'업체 정산·입금 확인');assert.equal(link.href,'/main?channel=national-cre-20261021&view=organizer');
 });
 
 test('print dispatch links already carry the selected channel before clicking or opening a new tab',()=>{
