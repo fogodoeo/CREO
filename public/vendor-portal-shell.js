@@ -1,5 +1,15 @@
 (function(global){
  'use strict';
+ // Older Safari/WebViews have AbortController but lack AbortSignal.timeout.
+ // This shell loads before the deferred vendor APIs on every portal entry page.
+ if(global.AbortSignal&&typeof global.AbortSignal.timeout!=='function'&&typeof global.AbortController==='function'){
+  global.AbortSignal.timeout=function(milliseconds){
+   if(!Number.isInteger(milliseconds)||milliseconds<0||milliseconds>2147483647)throw new RangeError('Invalid timeout');
+   const controller=new global.AbortController();
+   setTimeout(()=>controller.abort(new DOMException('The operation timed out.','TimeoutError')),milliseconds);
+   return controller.signal;
+  };
+ }
  const sections=[
   ['booking','출품 관리','<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 11h18"/>'],
   ['settlement','낙찰·정산','<path d="m4 4 2-1 3 2 3-2 3 2 3-2 2 1v17l-2-1-3 1-3-1-3 1-3-1-2 1Z"/><path d="M8 8h8M8 12h5M8 16h8"/>'],
