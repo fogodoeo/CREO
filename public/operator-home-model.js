@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./channel-runtime'):root.CreoChannelRuntime);if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoOperatorHome=api;})(typeof window!=='undefined'?window:globalThis,function(Runtime){
  'use strict';
  const national=c=>c?.id==='national-cre'||c?.nationalRound?.parentId==='national-cre';
- const family=c=>national(c)?'national-cre':/^(?:creyon|clab)(?:-|$)/.test(c.id)?'clab':c.id;
+ const family=c=>national(c)?'national-cre':/^(?:creyon|clab)(?:-|$)/.test(c.id)?'clab':/^(jjunine|rtb)(?:-\d{8})?$/.exec(c.id)?.[1]||c.id;
  const key=r=>r.channelId+(r.archiveId?'@'+r.archiveId:'');
  function home(channelId,archiveId=''){return '/main?'+new URLSearchParams({channel:channelId,...(archiveId?{archive:archiveId}:{})});}
  function selection(catalog,rounds,activeId,search){
@@ -43,7 +43,8 @@
   // remain available, including previous rounds of a still-operating program.
   const visible=new Set(channels.filter(c=>c.status!=='archived').map(family));
   if(selected)visible.add(family(selected));
-  return [...new Map(channels.filter(c=>visible.has(family(c))).map(c=>[family(c),{id:family(c),name:family(c)==='national-cre'?'전국크레자랑':family(c)==='clab'?'씨랩 · 크레용':c.name}])).values()];
+  const names={'national-cre':'전국크레자랑',clab:'씨랩 · 크레용',jjunine:'쭌이네',rtb:'RTB'};
+  return [...new Map(channels.filter(c=>visible.has(family(c))).map(c=>[family(c),{id:family(c),name:Object.hasOwn(names,family(c))?names[family(c)]:c.name}])).values()];
  }
  function agenda(rounds,filter='upcoming'){
   return rounds.filter(r=>!r.scopeError&&(filter==='all'||(filter==='past')===(r.phase==='finished'||!!r.archiveId||['archived','history'].includes(r.status))))

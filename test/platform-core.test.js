@@ -55,6 +55,18 @@ test('channel configuration is normalized and duplicate ids are rejected', () =>
     assert.match(result.errors.join(' '), /이미 사용 중/);
 });
 
+test('vendor access defaults to open and preserves an invite-only policy across partial channel edits', () => {
+    const channel = { id: 'invited-auction', name: '초대 경매' };
+    assert.equal(normalizeChannel(channel).vendorAccessMode, 'open');
+    const invited = normalizeChannel({ ...channel, vendorAccessMode: 'invite-only' });
+    assert.equal(normalizeChannel({ name: '수정한 이름' }, invited).vendorAccessMode, 'invite-only');
+    assert.equal(normalizeChannel({ vendorAccessMode: undefined }, invited).vendorAccessMode, 'invite-only');
+    assert.equal(normalizeChannel({ vendorAccessMode: 'open' }, invited).vendorAccessMode, 'open');
+    assert.equal(validateChannel(invited).valid, true);
+    assert.equal(validateChannel({ ...invited, vendorAccessMode: 'invalid' }).valid, false);
+    assert.equal(normalizeChannel({ vendorAccessMode: 'invalid' }, invited).vendorAccessMode, 'invite-only');
+});
+
 test('public broadcast items never expose winner or shipping contact data', () => {
     const item = publicItem({
         id: 'item_1', lotNumber: 3, name: '테스트 개체', winnerName: '홍길동',

@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded',()=>{
  'use strict';
  const $=id=>document.getElementById(id),esc=CreoPlatform.escapeHtml,query=new URLSearchParams(location.search);
- const program=id=>id==='national-cre'?'전국크레자랑':id==='clab'?'씨랩 · 크레용':id;
+ const program=id=>id==='national-cre'?'전국크레자랑':id==='clab'?'씨랩 · 크레용':id==='jjunine'?'쭌이네':id==='rtb'?'RTB':id;
  const day=date=>date?Number(date.slice(5,7))+'/'+Number(date.slice(8)):'날짜 미지정';
  const route=(page,params)=>'/'+page+'?'+new URLSearchParams(params);
  const phoneDigits=value=>String(value||'').replace(/\D/g,'');

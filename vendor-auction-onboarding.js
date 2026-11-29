@@ -12,6 +12,8 @@ function createVendorAuctionOnboarding({repository,directory,loadCatalog,lock,no
   const catalog=await loadCatalog(),today=new Date(now()+9*3600000).toISOString().slice(0,10),rows=[];
   for(const c of catalog.channels){
    if(c.status!=='active'||c.dataAdapter!=='platform'||c.features?.auction===false||c.features?.shipping===false||c.nationalRound?.parentId==='national-cre')continue;
+   // Invited vendors enter through their verified existing participation, never self-registration.
+   if(c.vendorAccessMode==='invite-only')continue;
    const policy=await repository.getRecord(c.id,'setting','entry-policy');
    const date=c.shippingDefaults?.deliverySchedule?.auctionDate||'';
    if(policy?.open!==true||policy.closesAt&&!(now()<Date.parse(policy.closesAt))||date&&date<today)continue;

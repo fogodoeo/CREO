@@ -355,6 +355,8 @@ function normalizeChannel(input = {}, fallback = {}) {
             ? {nationalRound:{parentId:'national-cre',date:source.nationalRound.date}} : {}),
         broadcastTemplate,
         dataAdapter,
+        vendorAccessMode: ['open', 'invite-only'].includes(source.vendorAccessMode)
+            ? source.vendorAccessMode : (fallback.vendorAccessMode === 'invite-only' ? 'invite-only' : 'open'),
         broadcastProfile,
         broadcastTheme: require('./public/broadcast-themes').resolve(source.broadcastTheme).id,
         pages: normalizePages(input.pages ?? source.pages, fallback.pages),
@@ -399,6 +401,9 @@ function validateChannel(channel, existingChannels = [], currentId = '') {
     const errors = [];
     if (!normalized.id) errors.push('채널 ID는 영문 소문자, 숫자, 하이픈으로 2~32자여야 합니다.');
     if (!normalized.name) errors.push('채널 이름을 입력해 주세요.');
+    if (channel?.vendorAccessMode !== undefined && !['open', 'invite-only'].includes(channel.vendorAccessMode)) {
+        errors.push('업체 참가 방식을 확인해 주세요.');
+    }
     const requestedBroadcastProfile = normalizeChannelId(channel?.broadcastProfile);
     if (channel?.broadcastProfile && !BROADCAST_PROFILES.includes(requestedBroadcastProfile)) {
         errors.push('지원하지 않는 방송 프로필입니다.');

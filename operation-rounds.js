@@ -1,7 +1,7 @@
 'use strict';
 const fail=message=>Object.assign(Error(message),{status:409,code:'ROUND_SCOPE_REQUIRED'});
 const itemDate=i=>i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';
-const family=c=>c.id==='national-cre'||c.nationalRound?.parentId==='national-cre'?'national-cre':/^(?:creyon|clab)(?:-|$)/.test(c.id)?'clab':c.id;
+const family=c=>c.id==='national-cre'||c.nationalRound?.parentId==='national-cre'?'national-cre':/^(?:creyon|clab)(?:-|$)/.test(c.id)?'clab':/^(jjunine|rtb)(?:-\d{8})?$/.exec(c.id)?.[1]||c.id;
 function displayName(channel,date,fallback=channel.name){
  if(family(channel)!=='national-cre'||!date)return fallback;
  const national=require('./national-broadcast'),region=national.regionAt(date);
