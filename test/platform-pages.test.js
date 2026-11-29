@@ -697,7 +697,7 @@ test('new platform channels use the shared three-page arranger and isolated regi
     assert.doesNotMatch(live, /transform:none!important;zoom:var\(--layout-font-scale/);
     assert.doesNotMatch(live, /state\.page3BannerOn=true/);
     assert.match(live, /layout-banner-placeholder/);
-    assert.match(live, /editorMode\)void refreshFull\(\)/);
+    assert.match(live, /if\(editorMode\|\|atelierPreviewRequested\)void refreshFull\(\)/);
     assert.match(runtime, /workspace:[\s\S]{0,240}path: '\/channel-workspace\.html'/);
     assert.match(legacyEntry, /channel-workspace\.html\?channel=/);
 });

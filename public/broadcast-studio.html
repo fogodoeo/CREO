@@ -59,13 +59,14 @@
             <button id="layout-3-button" type="button" data-view="layout-3">3P <span>집계</span></button>
             <button type="button" data-view="settings">전체 설정</button>
         </nav>
-        <details class="studio-theme" id="studio-theme"><summary>화면 디자인</summary><div class="theme-popover"><h2 id="theme-name">불러오는 중</h2><p>선택한 디자인은 이 회차의 모든 송출 화면에 즉시 반영됩니다.</p><div id="theme-styles" class="theme-styles"></div><h3 class="theme-color-title">색상</h3><div id="theme-options" class="theme-options"></div><div class="theme-custom"><label for="theme-color">직접 지정</label><input type="color" id="theme-color" value="#315fbb"><button id="theme-custom-apply" type="button">적용</button></div><p id="theme-message" role="status"></p></div></details>
+        <details class="studio-theme" id="studio-theme"><summary>화면 디자인</summary><div class="theme-popover"><button class="theme-dismiss" id="theme-dismiss" type="button" aria-label="화면 디자인 닫기">닫기</button><h2 id="theme-name">불러오는 중</h2><p>디자인을 누르면 이 회차의 P1~P3에 적용됩니다. 저장한 배치는 유지됩니다.</p><a class="theme-gallery-link" href="/broadcast-theme-gallery.html" target="_blank" rel="noopener">새 디자인 12개 비교 ↗</a><div id="theme-styles" class="theme-styles"></div><h3 class="theme-color-title">색상</h3><div id="theme-options" class="theme-options"></div><div class="theme-custom"><label for="theme-color">직접 지정</label><input type="color" id="theme-color" value="#315fbb"><button id="theme-custom-apply" type="button">적용</button></div><p id="theme-message" role="status"></p></div></details>
         <details class="studio-output" id="studio-output"><summary id="output-label">송출 화면 열기</summary><nav class="live-tools" aria-label="송출 화면 · 새 창"><a id="live-1" target="_blank" rel="noopener">1P 진행</a><a id="live-2" target="_blank" rel="noopener">2P 경매</a><a id="live-3" target="_blank" rel="noopener">3P 집계</a></nav></details>
     </section>
     <section class="frame-shell"><iframe id="control-frame" data-layout-draft-host="1" title="방송 화면 구성"></iframe></section>
 </main>
-<link rel="stylesheet" href="broadcast-themes.css?v=20261117-airport"><script src="broadcast-palette.js?v=20260915-retro-console"></script><script src="broadcast-themes.js?v=20261126-boxing"></script><script src="studio-theme.js?v=20260915-retro-console"></script>
+<link rel="stylesheet" href="broadcast-themes.css?v=20261117-airport"><script src="broadcast-palette.js?v=20260915-retro-console"></script><script src="broadcast-atelier-presets.js?v=20261130-atelier"></script><script src="broadcast-themes.js?v=20261130-atelier"></script><script src="studio-theme.js?v=20261130-atelier"></script>
 <link rel="stylesheet" href="studio-workspace.css?v=20261023-overview">
+<link rel="stylesheet" href="channel-theme-picker.css?v=20261130-atelier">
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
     const $=id=>document.getElementById(id),gate=$('login-gate'),studio=$('studio'),form=$('login-form'),password=$('admin-password'),submit=$('login-submit'),error=$('login-error'),select=$('channel-select'),switchButton=$('channel-switch-button'),frame=$('control-frame');

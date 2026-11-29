@@ -1,0 +1,305 @@
+/* Opt-in materials and details only. Shared atelier rules own placement,
+   manual sizing, opacity and the three independent P2 caption surfaces. */
+
+/* Royal lacquer: square gilt plaques, red seals and double ruled ledgers. */
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] {
+ --atelier-panel:#351512;
+ --atelier-raised:#58231b;
+ --atelier-text:#fff4db;
+ --atelier-muted:#e2c8a7;
+ --atelier-accent:#e4bc68;
+ --atelier-frame:url("/assets/broadcast-atelier/royal-lacquer-frame.webp");
+ --atelier-slice:20%;
+ --atelier-edge:24px;
+ --atelier-radius:2px;
+ --atelier-font:"Gmarket Sans","Atelier Sans",sans-serif;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage .host-role {
+ border-inline-start:3px double var(--atelier-accent);
+ background:var(--atelier-raised)!important;
+ letter-spacing:.04em;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage :is(.national-caption-number,.summary-rank) {
+ border:2px solid var(--atelier-accent)!important;
+ border-radius:1px!important;
+ background:var(--atelier-raised)!important;
+ color:var(--atelier-text)!important;
+ box-shadow:inset 0 0 0 3px var(--atelier-panel)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage .item-inline-identity h1 {
+ padding-inline-end:.35em;
+ border-inline-end:3px double var(--atelier-accent);
+ color:var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage .national-item-detail>.item-inline-traits {
+ box-shadow:inset 0 -3px 0 var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage :is(.broadcast-item-note>span,.ticker) {
+ border-block-end:3px double var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage .live-bid-amount {
+ border-inline-start:3px double var(--atelier-accent);
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage .simple-ranking .board-head {
+ border-block-end:3px double var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage .summary-row {
+ border-radius:2px!important;
+ border-block-end:1px solid color-mix(in srgb,var(--atelier-accent) 40%,transparent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="royal-lacquer"] #stage :is(.atelier-masthead,.auction-progress) {
+ box-shadow:inset 0 0 0 1px var(--atelier-accent),inset 0 0 0 5px var(--atelier-panel),inset 0 0 0 6px color-mix(in srgb,var(--atelier-accent) 45%,transparent),0 4px 8px #0004!important;
+}
+
+/* Archive: paper labels, a bookbinding spine and ruled catalogue rows. */
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] {
+ --atelier-panel:#e9dfc5;
+ --atelier-raised:#f7efd9;
+ --atelier-text:#25251f;
+ --atelier-muted:#575549;
+ --atelier-accent:#6b392e;
+ --atelier-frame:url("/assets/broadcast-atelier/joseon-archive-frame.webp");
+ --atelier-slice:20%;
+ --atelier-edge:20px;
+ --atelier-radius:1px;
+ --atelier-font:"Gmarket Sans","Atelier Sans",sans-serif;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage .host-role {
+ border-inline-start:1px solid var(--atelier-muted);
+ background:transparent!important;
+ color:var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage :is(.host-card>strong,.atelier-masthead,.simple-ranking .board-head) {
+ box-shadow:inset 5px 0 var(--atelier-accent),inset 9px 0 var(--atelier-panel),inset 10px 0 var(--atelier-accent),0 3px 8px #0003!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage :is(.national-caption-number,.summary-rank) {
+ border-radius:0!important;
+ border:1px solid var(--atelier-accent)!important;
+ color:var(--atelier-accent)!important;
+ background:transparent!important;
+ box-shadow:none!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage .item-inline-identity h1 {
+ color:var(--atelier-accent)!important;
+ text-decoration:underline;
+ text-decoration-thickness:2px;
+ text-underline-offset:.13em;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage :is(.national-item-detail>.item-inline-traits,.broadcast-item-note>span) {
+ border-block-end:1px solid var(--atelier-muted)!important;
+ border-inline-end:3px solid var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage .live-bid-amount {
+ border-inline-start:1px solid color-mix(in srgb,var(--atelier-muted) 55%,transparent);
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage .simple-ranking .board-head {
+ border-block-end:1px solid var(--atelier-text)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage .summary-row {
+ border-radius:0!important;
+ border-block-end:1px solid color-mix(in srgb,var(--atelier-muted) 38%,transparent)!important;
+ box-shadow:none!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="joseon-archive"] #stage :is(.ticker,.auction-progress) {
+ border-radius:0!important;
+ box-shadow:inset 0 -2px 0 var(--atelier-accent),0 3px 8px #0003!important;
+}
+
+/* Private saleroom: inset leather panels, brass collars and oval hallmarks. */
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] {
+ --atelier-panel:#17201d;
+ --atelier-raised:#27362e;
+ --atelier-text:#fff5e3;
+ --atelier-muted:#d1c1a6;
+ --atelier-accent:#d9b376;
+ --atelier-frame:url("/assets/broadcast-atelier/jjun-saleroom-frame.webp");
+ --atelier-slice:20%;
+ --atelier-edge:22px;
+ --atelier-radius:10px;
+ --atelier-font:"Atelier Sans",Pretendard,sans-serif;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage .host-role {
+ align-self:center;
+ margin-inline-end:.4em;
+ padding-block:.2em;
+ border-block:1px solid color-mix(in srgb,var(--atelier-accent) 65%,transparent);
+ color:var(--atelier-accent)!important;
+ background:transparent!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage :is(.national-caption-number,.summary-rank) {
+ border:1px solid var(--atelier-accent)!important;
+ border-radius:50%!important;
+ background:var(--atelier-panel)!important;
+ color:var(--atelier-accent)!important;
+ box-shadow:inset 0 0 0 3px var(--atelier-panel),inset 0 0 0 4px color-mix(in srgb,var(--atelier-accent) 45%,transparent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage .item-inline-identity h1 {
+ padding-inline-end:.45em;
+ border-inline-end:1px solid var(--atelier-accent);
+ letter-spacing:.015em;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage :is(.national-item-detail>.item-inline-traits,.broadcast-item-note>span,.live-bid-row) {
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--atelier-accent) 42%,transparent),inset 0 0 0 5px var(--atelier-panel),0 3px 8px #0004!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage .simple-ranking .board-head {
+ border-block-end:1px solid var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage .summary-row {
+ border-radius:6px!important;
+ border-block-end:1px solid color-mix(in srgb,var(--atelier-accent) 24%,transparent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage .summary-row[data-rank="1"] {
+ box-shadow:inset 3px 0 0 var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="jjun-saleroom"] #stage :is(.atelier-masthead,.ticker,.auction-progress) {
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--atelier-accent) 60%,transparent),inset 0 0 0 5px var(--atelier-panel),inset 0 0 0 6px color-mix(in srgb,var(--atelier-accent) 24%,transparent),0 4px 12px #0004!important;
+}
+
+/* Premiere: stepped endcaps and symmetrical Art Deco rules, without glow. */
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] {
+ --atelier-panel:#151416;
+ --atelier-raised:#29262b;
+ --atelier-text:#faf2e8;
+ --atelier-muted:#d0bfc0;
+ --atelier-accent:#dcc5ad;
+ --atelier-frame:url("/assets/broadcast-atelier/noir-premiere-frame.webp");
+ --atelier-slice:20%;
+ --atelier-edge:24px;
+ --atelier-radius:0px;
+ --atelier-font:"Atelier Sans",Pretendard,sans-serif;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage .host-role {
+ background:var(--atelier-raised)!important;
+ border-inline-start:3px double var(--atelier-accent);
+ box-shadow:inset 3px 0 var(--atelier-panel),inset 4px 0 var(--atelier-accent);
+ letter-spacing:.06em;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage :is(.national-caption-number,.summary-rank) {
+ border-radius:0!important;
+ border:3px double var(--atelier-accent)!important;
+ color:var(--atelier-accent)!important;
+ background:var(--atelier-panel)!important;
+ box-shadow:none!important;
+ clip-path:polygon(0 18%,18% 18%,18% 0,82% 0,82% 18%,100% 18%,100% 82%,82% 82%,82% 100%,18% 100%,18% 82%,0 82%);
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage .item-inline-identity h1 {
+ border-block-end:3px double var(--atelier-accent);
+ padding-block-end:.06em;
+ letter-spacing:.025em;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage :is(.national-item-detail>.item-inline-traits,.broadcast-item-note>span) {
+ box-shadow:inset 3px 0 var(--atelier-accent),inset -3px 0 var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage .live-bid-amount {
+ border-inline-start:3px double var(--atelier-accent);
+ background:var(--atelier-raised)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage .simple-ranking .board-head {
+ border-block-end:3px double var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage .summary-row {
+ border-radius:0!important;
+ border-inline:3px double color-mix(in srgb,var(--atelier-accent) 55%,transparent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="noir-premiere"] #stage :is(.atelier-masthead,.ticker,.auction-progress) {
+ box-shadow:inset 0 3px var(--atelier-accent),inset 0 6px var(--atelier-panel),inset 0 7px color-mix(in srgb,var(--atelier-accent) 55%,transparent),inset 0 -1px var(--atelier-accent),0 4px 10px #0005!important;
+}
+
+/* Collector: joined timber plaques, leather tabs and furniture-like rails. */
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] {
+ --atelier-panel:#32251e;
+ --atelier-raised:#4b382a;
+ --atelier-text:#f9edd8;
+ --atelier-muted:#d4bfa2;
+ --atelier-accent:#dfb775;
+ --atelier-frame:url("/assets/broadcast-atelier/collector-walnut-frame.webp");
+ --atelier-slice:20%;
+ --atelier-edge:24px;
+ --atelier-radius:4px;
+ --atelier-font:"Atelier Sans",Pretendard,sans-serif;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage .host-role {
+ border-inline-start:1px dashed var(--atelier-accent);
+ background:var(--atelier-raised)!important;
+ color:var(--atelier-text)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage :is(.national-caption-number,.summary-rank) {
+ border-radius:4px!important;
+ border:1px solid var(--atelier-accent)!important;
+ background:var(--atelier-raised)!important;
+ color:var(--atelier-text)!important;
+ box-shadow:inset 0 1px color-mix(in srgb,var(--atelier-accent) 55%,transparent),0 2px 0 #1e1713!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage .item-inline-identity h1 {
+ padding-inline-end:.4em;
+ border-inline-end:2px solid var(--atelier-accent);
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage :is(.national-item-detail>.item-inline-traits,.broadcast-item-note>span) {
+ border-inline-end:4px solid var(--atelier-accent)!important;
+ box-shadow:inset 0 1px color-mix(in srgb,var(--atelier-accent) 45%,transparent),0 3px 0 #1e1713!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage .live-bid-amount {
+ border-inline-start:1px dashed color-mix(in srgb,var(--atelier-accent) 70%,transparent);
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage .simple-ranking .board-head {
+ border-block-end:4px solid var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage .summary-row {
+ border-radius:3px!important;
+ border-block-end:1px dashed color-mix(in srgb,var(--atelier-accent) 45%,transparent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="collector-walnut"] #stage :is(.atelier-masthead,.ticker,.auction-progress) {
+ box-shadow:inset 4px 0 var(--atelier-accent),inset -4px 0 var(--atelier-accent),inset 0 1px color-mix(in srgb,var(--atelier-accent) 45%,transparent),0 4px 0 #1e1713,0 6px 12px #0004!important;
+}
+
+/* Editorial: ink blocks, an offset red rule and print-column separators. */
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] {
+ --atelier-panel:#e5e6df;
+ --atelier-raised:#f6f6ec;
+ --atelier-text:#172d3e;
+ --atelier-muted:#4e5e65;
+ --atelier-accent:#bf4b33;
+ --atelier-frame:url("/assets/broadcast-atelier/editorial-live-frame.webp");
+ --atelier-slice:20%;
+ --atelier-edge:20px;
+ --atelier-radius:0px;
+ --atelier-font:"Gmarket Sans","Atelier Sans",sans-serif;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage .host-role {
+ border-inline-start:5px solid var(--atelier-accent);
+ background:var(--atelier-text)!important;
+ color:var(--atelier-raised)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage :is(.national-caption-number,.summary-rank) {
+ border-radius:0!important;
+ border:0!important;
+ background:var(--atelier-text)!important;
+ color:var(--atelier-raised)!important;
+ box-shadow:3px 3px 0 var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage .item-inline-identity h1 {
+ padding:.08em .26em;
+ background:var(--atelier-text);
+ color:var(--atelier-raised)!important;
+ letter-spacing:-.025em;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage :is(.national-item-detail>.item-inline-traits,.broadcast-item-note>span) {
+ border-inline-end:5px solid var(--atelier-accent)!important;
+ box-shadow:0 2px 0 var(--atelier-text)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage .live-bid-amount {
+ border-inline-start:2px solid var(--atelier-text);
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage .simple-ranking .board-head {
+ border-block-end:4px solid var(--atelier-text)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage .summary-row {
+ border-radius:0!important;
+ border-block-end:1px solid color-mix(in srgb,var(--atelier-text) 40%,transparent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage .summary-row[data-rank="1"] {
+ box-shadow:inset 5px 0 var(--atelier-accent)!important;
+}
+body[data-broadcast-theme][data-page][data-broadcast-atelier="1"][data-broadcast-variant="editorial-live"] #stage :is(.atelier-masthead,.ticker,.auction-progress) {
+ box-shadow:inset 0 4px var(--atelier-accent),0 3px 0 var(--atelier-text),0 6px 9px #0003!important;
+}

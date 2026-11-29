@@ -1,0 +1,59 @@
+/* Alternate P3 boards share the selected atelier material; placement stays with the renderer. */
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.vendor-order-board,.quiz-card,.match,.rank-card){
+    background:var(--atelier-panel)!important;
+    color:var(--atelier-text)!important;
+    border:1px solid transparent!important;
+    border-radius:var(--atelier-radius)!important;
+    border-image:var(--atelier-frame) var(--atelier-slice) / var(--atelier-edge) / 0 stretch!important;
+    box-shadow:0 3px 9px #0005,inset 0 1px 0 #ffffff16!important;
+    backdrop-filter:none!important;
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.vendor-order-board,.quiz-card,.match,.rank-card) :is(h1,h2,strong,b,em,small,p,span,.quiz-winner){
+    font-family:var(--atelier-font)!important;
+    color:var(--atelier-text)!important;
+    text-shadow:none!important;
+    -webkit-text-stroke:0!important;
+    filter:none!important;
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.vendor-order-header>span,.vendor-order-number,.vendor-order-empty,.quiz-card small,.quiz-card p,.team small,.versus,.rank-card em,.rank-card span){
+    color:var(--atelier-muted)!important;
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.vendor-order-header,.quiz-winner){
+    border-color:color-mix(in srgb,var(--atelier-accent) 42%,transparent);
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage .vendor-order-part li:not(:last-child){
+    border-bottom-color:color-mix(in srgb,var(--atelier-muted) 24%,transparent);
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage .vendor-order-part li.is-current{
+    border-left-color:var(--atelier-accent);
+    border-radius:var(--atelier-radius);
+    background:var(--atelier-raised);
+    color:var(--atelier-text);
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.vendor-order-part strong,.team strong,.rank-card strong){
+    min-width:0;
+    white-space:normal;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+    line-height:1.25;
+    text-overflow:clip;
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage .vendor-order-part strong{
+    /* Leave two readable lines inside each fixed-height order row. */
+    font-size:min(1em,calc(72cqh / (var(--order-count,9) * 2.5)));
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.team,.quiz-card h1,.quiz-winner){
+    min-width:0;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+    line-height:1.25;
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage :is(.quiz-card p,.rank-card span,.team b){
+    line-height:1.4;
+    font-variant-numeric:tabular-nums;
+}
+body[data-broadcast-theme][data-broadcast-atelier="1"][data-page="3"] #stage .versus{
+    font-family:var(--atelier-font);
+    font-style:normal;
+    text-shadow:none;
+}

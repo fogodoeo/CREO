@@ -1,4 +1,4 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastThemes=api})(typeof globalThis!=='undefined'?globalThis:this,function(){
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./broadcast-atelier-presets'):root.CreoBroadcastAtelierPresets);if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastThemes=api})(typeof globalThis!=='undefined'?globalThis:this,function(Atelier){
  'use strict';
  // New visual concepts belong here and in broadcast-themes.css, never in auction rules.
  const presets=Object.freeze([
@@ -9,13 +9,21 @@
   Object.freeze({id:'recessive-special',name:'열성모프 특집',description:'아이보리 · 차콜 · 세이지 포인트',frame:''}),
   Object.freeze({id:'jjun-boutique',name:'쭌이네 모노크롬',description:'화이트 명판 · 블랙 캐릭터 · 실버 엣지',frame:''}),
   Object.freeze({id:'clab-gallery',name:'씨랩 메탈',description:'건메탈 플레이트 · 실버 엣지 · 스틸 포인트',frame:''}),
-  Object.freeze({id:'departure-blue',name:'과천 · 야간공항',description:'네이비 안내 패널 · 은은한 조명선 · 지마켓 산스',frame:''})
+  Object.freeze({id:'departure-blue',name:'과천 · 야간공항',description:'네이비 안내 패널 · 은은한 조명선 · 지마켓 산스',frame:''}),
+  ...(Atelier?.presets||[])
  ]);
  function resolve(id){return presets.find(p=>p.id===id)||presets[0]}
  function layoutTheme(id){const theme=resolve(id);return theme.layoutTheme||theme.id}
- function apply(doc,id){const theme=resolve(id);if(doc.body){doc.body.dataset.broadcastTheme=layoutTheme(id);doc.body.dataset.broadcastVariant=theme.id;}return theme.id}
+ function apply(doc,id){const theme=resolve(id);if(doc.body){doc.body.dataset.broadcastTheme=layoutTheme(id);doc.body.dataset.broadcastVariant=theme.id;if(theme.atelier)doc.body.dataset.broadcastAtelier='1';else delete doc.body.dataset.broadcastAtelier;}return theme.id}
  // Always mounted so changing themes can reveal/hide the frame without remounting media.
- function frame(channel){const name=String(channel?.shortName||channel?.name||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));return '<div class="broadcast-console" aria-hidden="true"><div class="console-shell"></div><div class="screen-bezel"></div><div class="console-stripes"><i></i><i></i><i></i><i></i></div><i class="console-power"></i><i class="console-dpad"></i><div class="console-buttons"><i></i><i></i></div><div class="console-speaker"><i></i><i></i><i></i><i></i><i></i></div></div>'+`<div class="recessive-brand"><span>${name}</span><strong>열성모프 특집</strong></div>`+studioFrame(channel)}
+ function frame(channel){const name=String(channel?.shortName||channel?.name||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));return '<div class="broadcast-console" aria-hidden="true"><div class="console-shell"></div><div class="screen-bezel"></div><div class="console-stripes"><i></i><i></i><i></i><i></i></div><i class="console-power"></i><i class="console-dpad"></i><div class="console-buttons"><i></i><i></i></div><div class="console-speaker"><i></i><i></i><i></i><i></i><i></i></div></div>'+`<div class="recessive-brand"><span>${name}</span><strong>열성모프 특집</strong></div>`+(resolve(channel?.broadcastTheme).atelier?atelierFrame(channel):studioFrame(channel))}
+ function atelierFrame(channel){
+  const esc=value=>String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const date=String(channel.nationalRound?.date||channel.shippingDefaults?.deliverySchedule?.auctionDate||''),parts=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date),day=parts?new Date(Date.UTC(+parts[1],+parts[2]-1,+parts[3])):null;
+  const valid=day&&day.getUTCFullYear()===+parts[1]&&day.getUTCMonth()===+parts[2]-1&&day.getUTCDate()===+parts[3];
+  const title=channel.shortName||channel.name||'',detail=channel.broadcastDefaults?.notice||'';
+  return '<div class="atelier-stage-frame" aria-hidden="true"></div>'+`<header class="atelier-masthead"><div class="atelier-title"><strong>${esc(title)}</strong>${detail&&detail!==title?`<span>${esc(detail)}</span>`:''}</div>${valid?`<time class="atelier-date" datetime="${esc(date)}"><strong>${parts[2]}.${parts[3]}</strong><span>${'일월화수목금토'[day.getUTCDay()]}요일</span></time>`:''}</header>`;
+ }
  function studioFrame(channel){
   if(!['jjun-boutique','clab-gallery','departure-blue'].includes(channel?.broadcastTheme))return '';
   const esc=value=>String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
