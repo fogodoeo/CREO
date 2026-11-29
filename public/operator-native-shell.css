@@ -1,5 +1,5 @@
 /* Navigation matches /main; carrier forms keep their existing work surface. */
-.native-operator-shell{--nav-bg:#0b0d10;--nav-panel:#12151a;--nav-raised:#1b2027;--nav-line:#343d49;--nav-text:#f4f5f7;--nav-muted:#a7b1bf;--nav-accent:#dfb55f;display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100dvh;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
+.native-operator-shell{--nav-bg:#0b0d10;--nav-panel:#12151a;--nav-raised:#1b2027;--nav-line:#343d49;--nav-text:#f4f5f7;--nav-muted:#a7b1bf;--nav-accent:#dfb55f;display:grid;grid-template-columns:208px minmax(0,1fr);min-height:100dvh;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 .native-sidebar{position:sticky;top:0;height:100dvh;overflow:auto;background:#11151b;border-inline-end:1px solid var(--nav-line);color:var(--nav-text);padding:24px 16px}
 .native-brand{display:block;font-size:20px;font-weight:750;padding:8px 12px 28px}
 .native-brand small{display:block;font-size:12px;font-weight:500;color:var(--nav-muted);margin-top:6px}
@@ -9,8 +9,9 @@
 .native-all-tools{margin-top:16px!important}.native-all-tools>summary{cursor:pointer;color:var(--nav-muted);justify-content:space-between}.native-all-tools>summary::after{content:'+'}.native-all-tools[open]>summary::after{content:'−'}.native-all-tools>nav{padding-inline-start:12px}
 .native-operator-shell a[aria-current]{background:#2c2518;color:var(--nav-accent);font-weight:650}
 .native-main{min-width:0}
+@media screen{body.native-operator{background:#0b0d10}.native-operator .native-main{background:var(--nav-bg)}}
 .native-top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 24px;min-height:80px;background:var(--nav-bg);color:var(--nav-text);border-bottom:1px solid var(--nav-line)}
-.native-heading{display:grid;gap:4px;min-width:0}.native-heading h1{font-size:21px;line-height:1.35;letter-spacing:-.03em;margin:0;overflow-wrap:anywhere}.native-heading span{font-size:13px;line-height:1.4;color:var(--nav-muted);overflow-wrap:anywhere}
+.native-heading{display:grid;gap:4px;min-width:0}.native-heading h1{font-size:20px;line-height:1.35;letter-spacing:-.03em;margin:0;overflow-wrap:anywhere}.native-heading span{font-size:13px;line-height:1.4;color:var(--nav-muted);overflow-wrap:anywhere}
 .native-top-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
 .native-top button,.native-displays>summary,.native-scope select,.native-task-picker select{min-height:44px;background:var(--nav-raised);border:1px solid var(--nav-line);color:var(--nav-text);border-radius:8px;font:inherit;padding:10px 12px}
 .native-top button,.native-displays>summary{font-size:13px;flex-shrink:0}
@@ -22,12 +23,12 @@
 .native-task-nav a{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:44px;padding:8px 12px;border-radius:7px;font-size:14px;text-decoration:none;color:inherit;white-space:nowrap}
 .native-task-picker{display:none}
 .native-operator>creo-operator-pipeline,.native-operator #back,.native-operator #native-work main>h1{display:none!important}
-.native-operator #native-work main{width:100%;max-width:none;margin:0;padding:20px 24px}
+.native-operator #native-work main{width:100%;max-width:none;margin:0;padding:24px}
 .native-operator-shell :is(.native-sidebar,.native-top,.native-scope,.native-task-nav,.native-task-picker) :is(a,button,summary,select):focus-visible{outline:2px solid var(--nav-accent);outline-offset:2px}
 .native-skip{position:fixed;inset:8px auto auto 8px;z-index:99;transform:translateY(-150%);background:var(--nav-accent);color:#171106;padding:12px}.native-skip:focus{transform:none}
 #native-navigation-status{margin:0;padding:12px 24px;background:var(--nav-panel);color:var(--nav-accent);font-size:14px}
 @media(hover:hover){.native-sidebar a:hover,.native-sidebar summary:hover,.native-task-nav a:hover,.native-displays a:hover{background:var(--nav-raised)}}
-@media(max-width:1439px){
+@media(max-width:1199px){
  .native-operator-shell{display:block}.native-sidebar{position:absolute;inset:0 auto auto 0;width:64px;height:64px;z-index:45;padding:0;border:0;overflow:visible;background:transparent}.native-brand{display:none}
  #native-menu>summary{display:flex;align-items:center;justify-content:center;position:absolute;inset:12px auto auto 12px;min-width:44px;min-height:44px;padding:8px;border:1px solid var(--nav-line);border-radius:8px;list-style:none;cursor:pointer;font-size:13px;background:var(--nav-panel)}
  #native-menu>summary::-webkit-details-marker{display:none}#native-menu[open]>summary{border-color:var(--nav-accent);color:var(--nav-accent)}
@@ -38,6 +39,6 @@
  .native-top{padding:8px 12px 8px 68px;gap:8px;align-items:start;flex-wrap:wrap;min-height:68px}.native-heading{flex:1 1 100%;gap:2px}.native-heading h1{font-size:17px;line-height:1.4}.native-heading span{font-size:12px}.native-top button{min-height:44px;font-size:13px}
  #native-menu>summary{top:8px}.native-scope{padding:12px 16px;grid-template-columns:1fr}.native-task-nav{display:none}
  .native-task-picker{display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--nav-panel);color:var(--nav-muted);border-bottom:1px solid var(--nav-line)}.native-task-picker label{font-size:13px;flex:none}.native-task-picker select{font-size:16px;min-width:0;flex:1}
- .native-operator #native-work main{padding:16px}.native-operator #native-work{min-width:0}.native-operator #native-work .dispatch-table-wrap{max-width:100%}
+ .native-operator #native-work main{padding:12px}.native-operator #native-work{min-width:0}.native-operator #native-work .dispatch-table-wrap{max-width:100%}
 }
 @media print{.native-sidebar,.native-top,.native-scope,.native-task-nav,.native-task-picker,.native-skip,#native-navigation-status{display:none!important}.native-operator-shell{display:block}.native-operator #native-work main{padding:0}}

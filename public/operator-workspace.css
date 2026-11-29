@@ -1,0 +1,189 @@
+/* Private operator work surfaces only. Mounted by the guarded embed/native
+   adapters. Screen-only rules never change printed records or label sizes.
+   Tokens match operator-home.css; public buyer/vendor views keep their theme. */
+@media screen {
+ :is(html.operator-embedded body,body.native-operator #native-work).operator-workspace {
+  --op-bg:#0b0d10;--op-surface:#12151a;--op-raised:#1b2027;--op-line:#343d49;--op-control-line:#596575;
+  --op-text:#f4f5f7;--op-muted:#a7b1bf;--op-accent:#dfb55f;--op-accent-ink:#171106;
+  --op-selected:#2c2518;--op-positive:#9bd9b1;--op-positive-bg:#152d21;
+  --op-warning:#f2cb86;--op-warning-bg:#332a19;--op-negative:#ffb4b4;--op-negative-bg:#382020;
+  --bg:var(--op-bg);--page:var(--op-bg);--bg-gradient:none;--card:var(--op-surface);--surface:var(--op-surface);--panel:var(--op-surface);--paper:var(--op-surface);--soft:var(--op-raised);
+  --ink:var(--op-text);--text:var(--op-text);--text-title:var(--op-text);--text-primary:var(--op-text);
+  --text-secondary:var(--op-muted);--muted:var(--op-muted);--line:var(--op-line);--border:var(--op-line);--bg-card:var(--op-surface);
+  --accent:var(--op-accent);--accent-hover:#e8c681;--accent-light:var(--op-selected);--blue:var(--op-accent);
+  --green:var(--op-positive);--red:var(--op-negative);--error:var(--op-negative);--danger:var(--op-negative);--sub:var(--op-muted);--radius:10px;--shadow:none;--shadow-md:none;
+  --checkout-focus:var(--op-accent);--checkout-control-border:var(--op-line);--checkout-action-soft:var(--op-selected);
+  --checkout-success-soft:var(--op-positive-bg);--checkout-danger-soft:var(--op-negative-bg);
+  color-scheme:dark;background:var(--op-bg);background-image:none;color:var(--op-text);
+  font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif;font-size:14px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+
+  & :is(button,input,select,textarea){font-family:inherit;font-size:14px;line-height:1.5}
+  & :is(button,.btn,.settlement-secondary,.orientation-btn,.workspace-link){min-height:44px;border:1px solid var(--op-line);border-radius:8px;padding:8px 12px;background:var(--op-raised);color:var(--op-text);box-shadow:none;font-weight:600;text-shadow:none;transform:none;transition:none}
+  & :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){min-height:40px;max-width:100%;border:1px solid var(--op-control-line);border-radius:8px;padding:8px 12px;background:var(--op-surface);color:var(--op-text);box-shadow:none}
+  & :is(input,textarea)::placeholder{color:var(--op-muted);opacity:1}
+  & :is(input[type=checkbox],input[type=radio]){accent-color:var(--op-accent)}
+  & :is(button.primary,.btn-primary,.settlement-primary,.closing-primary,.print-btn){background:var(--op-accent);border-color:var(--op-accent);color:var(--op-accent-ink);font-weight:650}
+  & :is(button,.btn):disabled{opacity:.55;cursor:not-allowed;transform:none}
+  & :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--op-accent);outline-offset:3px;box-shadow:none}
+  & :is(button[aria-pressed=true],button.active,.tab-btn.active,.number-row:has(:checked)){background:var(--op-selected);border-color:var(--op-accent);color:var(--op-accent)}
+  & :is(.muted,.settlement-muted,.hint,.scope,.control-group,.control-group label,.form-group label){color:var(--op-muted)}
+  & :is(.toolbar,.actions,.record-actions,.control-row){gap:8px 12px}
+  & :is(.toolbar,.actions,.record-actions) a{display:inline-flex;align-items:center;min-height:44px;color:var(--op-accent);font-size:14px}
+  & :is(.num,.amount,.quote-cell,.settlement-amount,.vendor-balance,.price-total){font-variant-numeric:tabular-nums}
+
+  /* Task chrome is flat and compact. Preserve each page's functional grid. */
+  & :is(main,.container){max-width:none;margin-inline:0;background:transparent;color:inherit}
+  &>main{padding:24px}
+  &>main.shell{width:100%}
+  &:is(.admin-mode,.operator-workspace-print){padding:24px}
+  & :is(.card,.table-wrap,.editor-panel-slot,.settlement-card,.totals,.report-record,.part,.saved-bar,.sender-form,.selection-toolbar,.booking-panel,.cost-summary,.dispatch-table-wrap){background:var(--op-surface);color:var(--op-text);border:1px solid var(--op-line);border-radius:10px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  & :is(.card:hover,.winner-card:hover,.organizer-vendor-row:active){box-shadow:none;transform:none;border-color:var(--op-line)}
+  & :is(.card,.sender-form,.part,.totals,.cost-summary){padding:16px}
+  &:not(.operator-workspace-print) article{background:var(--op-surface);color:var(--op-text);border-color:var(--op-line)}
+  & :is(.settlement-overview,.settlement-history,.settlement-divider,.settlement-fee-item,.organizer-carriers,.receipt-history-row,.receipt-date-row){border-color:var(--op-line)}
+  & :is(.settlement-status.done,.shipping-work-status.is-paid){background:var(--op-positive-bg);color:var(--op-positive)}
+  & :is(.settlement-status.waiting,.shipping-work-status.is-review,.attention){background:var(--op-warning-bg);color:var(--op-warning)}
+  & :is(.settlement-text,.settlement-top a,.report-record small,.report-record dt,.totals span,.organizer-totals,.vendor-holder,.organizer-vendor-row small,.settlement-pair>span){color:var(--op-muted)}
+  & :is(.organizer-totals b,.settlement-amount,.settlement-vendor-amounts b,.cost-totals strong,.partner-cost strong){color:var(--op-text)}
+  & :is(.settlement-vendor-amounts>div:last-child b,.totals>div:last-child strong){color:var(--op-accent)}
+  & :is(.receipt-error,#error,#sender-error,[role=alert]){color:var(--op-negative)}
+  html[data-operator-page="number-labels.html"] & #error{background:var(--op-negative-bg);border-color:var(--op-negative)}
+  & :is(.settlement-card summary,.organizer-carriers>summary,.advanced summary){min-height:44px}
+  & .report-record{border-color:var(--op-line)}
+  & .report-record dl{border-color:var(--op-line)}
+  & :is(h2,.settlement-section-head h2){font-size:18px;line-height:1.4;letter-spacing:-.02em}
+  & h3{font-size:16px;line-height:1.4}
+
+  /* Shipping list and editor: use the same surface without scaling controls. */
+  & :is(.winner-card,.modal-content,.modal-header,.search-item,.modal-results-list,.shipping-breakdown,.breakdown-company,.breakdown-money-grid>div,.modal-gecko-list,.segmented-control,.gecko-tag,.editor-object-label,.editor-object-names,.editor-combined-count){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  & :is(.winner-card.is-selected,.breakdown-company.is-current){background:var(--op-selected);border-color:var(--op-accent)}
+  & :is(.winner-card-name,.winner-card-price,.editor-object-summary,.modal-gecko-item,.formula-part strong,.breakdown-money-grid strong){color:var(--op-text)}
+  & :is(.winner-card-phone,.winner-card-shipping-summary,.breakdown-heading span,.formula-part span,.formula-operator,.breakdown-money-grid span,.workspace-guide){color:var(--op-muted);font-size:13px;line-height:1.5}
+  & .modal-gecko-item{border-color:var(--op-line);font-size:14px}
+  & .shipping-work-status{background:var(--op-raised);color:var(--op-muted)}
+  & .shipping-work-status.is-paid{background:var(--op-positive-bg);color:var(--op-positive)}
+  & .shipping-work-status.is-review{background:var(--op-warning-bg);color:var(--op-warning)}
+  & #shipping-work-filters button{background:var(--op-raised);color:var(--op-text);border-color:var(--op-line)}
+  & #shipping-work-filters button[aria-pressed=true]{background:var(--op-selected);color:var(--op-accent);border-color:var(--op-accent)}
+  & #winner-edit-modal :is(.modal-content,.modal-header){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line)}
+  /* Legacy shipping rules and inline headers use fixed light surfaces. These
+     targeted overrides live only inside the guarded private workspace. */
+  & .winner-card{background:var(--op-surface)!important;border-color:var(--op-line)!important}
+  & .winner-card:hover{background:var(--op-raised)!important;border-color:var(--op-control-line)!important}
+  & .winner-card.is-selected{background:var(--op-selected)!important;border-color:var(--op-accent)!important}
+  & :is(.input-text,.control-group input,.form-group input,.form-group select){background:var(--op-surface)!important;color:var(--op-text)!important;border-color:var(--op-control-line)!important;box-shadow:none!important}
+  & #editor-hub-search{background:var(--op-surface)!important}
+  & #winner-edit-modal :is(.modal-content,.modal-header){background:var(--op-surface)!important;border-color:var(--op-line)!important;box-shadow:none!important}
+  & #editor-pickup-wrap{background:var(--op-surface)!important;border-color:var(--op-line)!important}
+  & #winner-edit-modal .modal-body>div:has(+.segmented-control){color:var(--op-text)!important}
+  & #winner-edit-modal .modal-body>div:has(+.segmented-control)>span{color:var(--op-accent)!important}
+  & :is(.editor-action-footer,.editor-total-item,.editor-total-item.is-grand-total,.editor-selected-hub,.operator-shipping-review){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line);box-shadow:none}
+  & :is(.editor-total-item strong,.editor-selected-hub-name,.operator-shipping-review h3,.hub-result-shop,.hub-result-price){color:var(--op-text)}
+  & :is(.editor-total-item span,.editor-selected-hub-meta,.hub-result-meta){color:var(--op-muted)}
+  & :is(#editor-info-objects,#editor-summary-total,#b-summary-total,.editor-total-item.is-grand-total span,.search-item-price){color:var(--op-text)!important}
+  & #editor-summary-ship{color:var(--op-muted)!important}
+  & :is(#btn-toggle-breakdown,#btn-toggle-breakdown:hover){background:var(--op-raised)!important;color:var(--op-text)!important;border-color:var(--op-line)!important}
+  & .modal-results-list{background:var(--op-surface)!important;border-color:var(--op-line)!important}
+  & .search-item-region{background:var(--op-raised);color:var(--op-muted)}
+  & .segmented-btn.active{background:var(--op-selected)!important;color:var(--op-accent)!important;box-shadow:none!important;transform:none}
+  & #editor-hub-results{background:var(--op-surface)!important;border-color:var(--op-line)!important}
+  & .search-item:hover{background:var(--op-raised)!important}
+
+  /* Organizer receipt sheet and messaging controls belong to this private view. */
+  & :is(.organizer-vendor-row,.organizer-sheet,.settlement-dialog,.shipping-settlement,.receipt-footer,.receipt-undo){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line)}
+  & :is(.receipt-label,.receipt-history-row small,.receipt-history-row p,.settlement-overview span,.settlement-vendor-amounts span){color:var(--op-muted)}
+  & .organizer-vendor-row small.done{color:var(--op-positive)}
+  & .organizer-vendor-row small.request{color:var(--op-negative)}
+  & .organizer-auction-item{border-color:var(--op-line)}
+  & .auction-item-detail{background:var(--op-raised);color:var(--op-text)}
+  & :is(.auction-item-identity small,.auction-item-detail dt,.organizer-auction-item>summary::after){color:var(--op-muted)}
+  & .auction-item-detail .paid{color:var(--op-positive)}
+  & #message{color:var(--op-warning)}
+  & .organizer-vendor-row{min-height:72px;padding:14px 12px;border-bottom:1px solid var(--op-line);border-radius:0}
+  & .organizer-vendors{border-top:1px solid var(--op-line);padding-top:16px}
+  & #bank-settings[data-ready=true]{background:var(--op-raised);margin-inline:0;padding-inline:16px;border-radius:8px}
+  & .receipt-money{border-color:var(--op-line)}
+  & .receipt-money input{font-size:28px;background:transparent;border:0}
+  & .receipt-money:focus-within{border-color:var(--op-accent)}
+  & :is(#closing-tools,.closing-dialog){--closing-surface:var(--op-surface);--closing-ink:var(--op-text);--closing-muted:var(--op-muted);--closing-border:var(--op-line);--closing-primary:var(--op-accent);--closing-soft:var(--op-raised)}
+  & :is(.closing-row,.closing-dialog,.closing-dialog-actions){background:var(--op-surface);color:var(--op-text);box-shadow:none;border-radius:10px}
+  & #closing-tools :is(button[aria-pressed=true],.closing-route){color:var(--op-accent)}
+  & #closing-tools button[aria-pressed=true]{background:var(--op-selected)}
+
+  /* Entry review and the existing record editor share the same work surface.
+     Animal photographs and physical identity labels retain their source colour. */
+  & :is(.intake,.batch-bar,.entry-row,.entry-intake,.workspace-live,.live-panel,.buyer-contact-panel,.vendor-access-requests,.dialog,.login-box,.workspace-item-editor,.workspace-item-discard,.vendor-access-dialog,.buyer-contact-dialog,.photo-usage-dialog,#review-dialog,#entry-label-dialog){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line);box-shadow:none}
+  & :is(.dialog-head,.dialog-actions,.workspace-item-editor footer){background:var(--op-surface);border-color:var(--op-line)}
+  & :is(.entry-row:has(input:checked),.label-format-options label:has(:checked)){background:var(--op-selected);border-color:var(--op-accent)}
+  & .entry-photo{padding:0;border:0;box-shadow:none}
+  & .identity-label{color-scheme:light;background:#fff;color:#000;--muted:#555}
+  & .identity-label .identity-source{color:#555}
+  & :is(.modal,.shipping-admin-modal){backdrop-filter:none;-webkit-backdrop-filter:none}
+  & :is(.item-list-fields label,.item-list-feedback,.toolbar p,.item-cell-label,.item-identity span,.item-identity small,.item-buyer,.item-editor-fields label,.item-photo-help,.workspace-item-editor header p,.workspace-item-discard p,.item-photo-section h3 span,.workspace-live>summary,.vendor-detail,.vendor-missing,.vendor-mobile-label,.vendor-directory caption,.contact-context,.contact-state,.contact-row>div>span,.contact-disclosure>summary span,.vendor-access-note,.usage-scope,.usage-count,.usage-basis,.usage-footnote,.usage-checked,.usage-breakdown summary small,.photo-usage-dialog dt){color:var(--op-muted)}
+  & :is(.item-state,.vendor-region-name){background:var(--op-raised);color:var(--op-muted)}
+  & .item-state.is-live{background:var(--op-selected);color:var(--op-accent)}
+  & :is(.item-state.is-sold,.live-mode[data-mode=sold].active){background:var(--op-positive-bg);color:var(--op-positive);border-color:var(--op-positive)}
+  & .item-state.is-other{background:var(--op-warning-bg);color:var(--op-warning)}
+  & :is(.item-photo-error,.vendor-access-error,.vendor-blockers,.needs-attention,.photo-usage-dialog [data-error],.photo-usage-dialog .usage-incomplete){color:var(--op-negative)}
+  & :is(.workspace-item-editor #item-editor-error,#workspace-save-feedback){background:var(--op-raised);color:var(--op-text);border-color:var(--op-line)}
+  & .workspace-item-editor #item-editor-error{background:var(--op-negative-bg);color:var(--op-negative)}
+  & :is(.workspace-item-editor .primary,.buyer-contact-dialog .contact-primary){background:var(--op-accent);border-color:var(--op-accent);color:var(--op-accent-ink)}
+  & :is(.vendor-directory [data-organizer-row],.vendor-directory [data-organizer-row] td){background:var(--op-raised);color:var(--op-muted)}
+  & :is(.workspace-item-table,.vendor-directory) tbody th{background:transparent;color:var(--op-text)}
+  & :is(.workspace-item-table,.vendor-directory) tbody tr:hover :is(th,td){background:var(--op-raised)}
+  & input::file-selector-button{min-height:44px;padding:8px 12px;border:1px solid var(--op-control-line);border-radius:8px;background:var(--op-raised);color:var(--op-text);font:inherit}
+
+  /* Editable data tables, not the printed/paper previews. */
+  &:not(.operator-workspace-print) :is(table,.grid-table){font-size:14px;line-height:1.5;color:var(--op-text);background:var(--op-surface)}
+  &:not(.operator-workspace-print) :is(th,td){padding:10px 12px;border-color:var(--op-line)}
+  &:not(.operator-workspace-print) :is(th,.table-wrap th:first-child){background:var(--op-raised);color:var(--op-muted)}
+  &:not(.operator-workspace-print) .table-wrap td:first-child{background:var(--op-surface)}
+  & .dispatch-table .is-selected td{background:var(--op-selected)}
+  & .dispatch-table .is-confirmed td{background:var(--op-positive-bg)}
+  & .dispatch-table .is-confirmed .booking-state{color:var(--op-positive)}
+  & .dispatch-table .is-review .booking-state{color:var(--op-warning)}
+  & .dispatch-table .is-conflict .booking-state{color:var(--op-negative)}
+  & .dispatch-table small.attention{color:var(--op-warning);background:transparent}
+  & .dispatch-table tr[data-selectable=true]:hover td{background:var(--op-raised)}
+
+  /* Print controls use the common chrome; the actual page stays white. */
+  &.operator-workspace-print :is(.tab-bar,.label-toolbar,.label-preview-panel,.label-item,.settlement-stat,.settlement-tools,.dodosi-label-editor,.label-preview-bundle){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line);box-shadow:none;border-radius:8px}
+  /* Pending suggestions carry an inline light background in the legacy list. */
+  &.operator-workspace-print .label-item{background:var(--op-surface)!important}
+  &.operator-workspace-print :is(.label-preview-heading strong,.label-toolbar label,.label-buyer,.settlement-stat strong,.dodosi-side-caption){color:var(--op-text)}
+  &.operator-workspace-print :is(.label-preview-note,.label-preview-counter,.label-preview-heading span,.label-phone,.label-destination,.label-bundle-info,.filter-info,.settlement-stat span,.dodosi-label-editor p){color:var(--op-muted);font-size:13px;line-height:1.5}
+  &.operator-workspace-print :is(.label-bundle-info b,.label-preview-note a){color:var(--op-accent)}
+  &.operator-workspace-print .label-bundle-info em{color:var(--op-warning)}
+  &.operator-workspace-print :is(.label-payment,.label-printer-status){background:var(--op-raised);color:var(--op-muted);font-size:12px}
+  &.operator-workspace-print :is(.label-payment.is-paid,.label-printer-status.is-ready,.settlement-stat.is-done){background:var(--op-positive-bg);color:var(--op-positive)}
+  &.operator-workspace-print :is(.label-printer-status.is-error,.dodosi-label-warning){color:var(--op-negative)}
+  &.operator-workspace-print .settlement-stat.is-warn{background:var(--op-warning-bg)}
+  &.operator-workspace-print .settlement-stat.is-warn strong{color:var(--op-warning)}
+  &.operator-workspace-print .settlement-stat.is-done strong{color:var(--op-positive)}
+  &.operator-workspace-print .dodosi-side-toggle{background:var(--op-raised);border-color:var(--op-line);color:var(--op-text);border-radius:8px}
+  &.operator-workspace-print .dodosi-side-toggle:has(input:checked){background:var(--op-selected);border-color:var(--op-accent);color:var(--op-accent)}
+  &.operator-workspace-print .dodosi-side-toggle:has(input:focus-visible){outline:2px solid var(--op-accent);outline-offset:3px}
+  &.operator-workspace-print .label-preview-stage{background:var(--op-raised);box-shadow:none}
+  &.operator-workspace-print :is(#tab-list,#tab-results,#tab-company){color-scheme:light;color:#17202e;background:#fff;border-radius:8px;padding:16px}
+  &.operator-workspace-print #tab-company .filter-info{color:#586477}
+  & :is(.label-paper,.number-sheet){color-scheme:light;background:white;color:black}
+  & .number-row{background:var(--op-surface);color:var(--op-text)}
+  & .number-row:has(:checked){background:var(--op-selected)}
+
+  @media (hover:hover){
+   & :is(button,.btn):hover:not(:disabled){filter:none;transform:none;box-shadow:none;background:var(--op-raised);color:var(--op-text);border-color:var(--op-muted)}
+   & :is(button.primary,.btn-primary,.settlement-primary,.closing-primary,.print-btn):hover:not(:disabled){background:var(--accent-hover);color:var(--op-accent-ink);border-color:var(--accent-hover)}
+  }
+  @media (max-width:760px){
+   &>main,&:is(.admin-mode,.operator-workspace-print){padding:12px}
+   & :is(button,.btn,.settlement-secondary,.orientation-btn,.workspace-link,.toolbar a,.actions a,.record-actions a,summary){min-height:44px}
+   & :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){font-size:16px;min-height:44px}
+   & :is(.card,.sender-form,.part,.totals,.cost-summary){padding:14px}
+   & .receipt-money input{font-size:28px}
+  }
+  @media (max-width:800px){& :is(.workspace-item-table th,.workspace-item-table td,.vendor-directory .vendor-record>th,.vendor-directory .vendor-record>td){padding:0;background:transparent}}
+  @media (prefers-reduced-motion:reduce){& :is(button,.btn,.settlement-card summary::after,.organizer-sheet,.modal-content){transition:none;animation:none}}
+  @media (forced-colors:active){& :focus-visible{outline-color:Highlight}}
+ }
+}

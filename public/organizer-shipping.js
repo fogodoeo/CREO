@@ -10,7 +10,11 @@ function closingAccess(allowed){document.body.dataset.closingAdmin=String(allowe
 function organizerApi(path,options={}){if(receiptArchive&&path.startsWith('channels/'))path+=(path.includes('?')?'&':'?')+'archive='+encodeURIComponent(receiptArchive);return CreoPlatform.api(path,{cache:'no-store',...options,headers:{...options.headers,...(organizerCode?{'X-Creo-Organizer':organizerCode}:{})}})}
 let state, saving=false, dirty=false, bankRevision='', editingBank=false, receiptVendor=null, receiptAttempt=null, loadRevision=0, fresh=false, accessDenied=false;
 let organizerView='shipping';
+let viewRenderKeys={},carrierRenderKey='',backgroundLoading=false;
 let vendorFilter=null,vendorFilterScope='';
+// Compare rendered data, not response object identity or transport timestamps.
+function renderKey(value){return JSON.stringify(value,(_key,row)=>row&&typeof row==='object'&&!Array.isArray(row)?Object.fromEntries(Object.keys(row).sort().map(key=>[key,row[key]])):row);}
+function viewKey(view){return renderKey(view==='auction'?{channel:state.channel,round:state.round,items:state.auctionItems||[]}:{channel:state.channel,round:state.round,bank:state.bank,vendors:state.vendors.slice().sort((a,b)=>a.vendorId.localeCompare(b.vendorId)),carriers:state.carriers||[],unassignedReceipts:state.unassignedReceipts||[],unassignedReceiptCount:state.unassignedReceiptCount,includesVendorFees:state.includesVendorFees});}
 const money=n=>Number(n||0).toLocaleString('ko-KR')+'원';
 function roundLabel(){const r=state.round,name=r.name||state.channel.name;return name+(r.date&&!name.includes(r.date)?' · '+r.date:'');}
 const date=s=>s?new Date(s).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
@@ -20,6 +24,7 @@ function showMessage(text,retry=false){$('message').textContent=text;$('retry').
 function clearAccess(){
  closingAccess(false);
  ++loadRevision;fresh=false;accessDenied=true;state=null;receiptVendor=null;receiptAttempt=null;dirty=false;editingBank=false;bankRevision='';vendorFilter=null;vendorFilterScope='';
+ viewRenderKeys={};carrierRenderKey='';
  if($('receipt-dialog').open)$('receipt-dialog').close();
  $('content').hidden=true;$('login').hidden=!!organizerCode;
  for(const id of ['vendors','carriers','receipt-detail-content','auction-items','auction-vendor','unassigned-list'])$(id).replaceChildren();
@@ -98,6 +103,20 @@ function setOrganizerView(view){
  $('shipping-panel').hidden=view!=='shipping';$('auction-panel').hidden=view!=='auction';
  $('show-shipping').setAttribute('aria-pressed',String(view==='shipping'));$('show-auction').setAttribute('aria-pressed',String(view==='auction'));
  $('page-title').textContent=view==='auction'?'낙찰 내역':state?.includesVendorFees?'업체 정산':'배송비 정산';
+ renderSelectedView();
+}
+function renderSelectedView(force=false){
+ if(!state)return;const key=viewKey(organizerView);
+ if(!force&&viewRenderKeys[organizerView]===key)return;
+ if(organizerView==='auction')renderAuctionView();else renderShippingView();
+ viewRenderKeys[organizerView]=key;
+}
+function renderAuctionView(){
+ const selectedVendor=$('auction-vendor').value;
+ const auctionVendors=[...new Map((state.auctionItems||[]).map(item=>[item.vendorId,item.vendorName])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ko'));
+ $('auction-vendor').innerHTML='<option value="">전체 업체</option>'+auctionVendors.map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join('');
+ $('auction-vendor').value=auctionVendors.some(([id])=>id===selectedVendor)?selectedVendor:'';
+ renderAuction();
 }
 function renderAuction(){
  const all=state?.auctionItems||[],vendor=$('auction-vendor').value,query=$('auction-search').value.trim().toLocaleLowerCase('ko-KR');
@@ -113,9 +132,14 @@ function renderAuction(){
    return `<details class="organizer-auction-item" data-item="${esc(item.id)}"${opened.has(item.id)?' open':''}><summary><span class="auction-item-identity"><strong>${esc(item.code||'번호 미지정')}</strong><small>${esc(item.vendorName)}</small></span><span class="auction-item-result"><b>${money(item.amount)}</b><span>${cancelled?status:esc(item.buyerName)}</span></span></summary><dl class="auction-item-detail"><div><dt>낙찰자</dt><dd>${esc(item.buyerName)}</dd></div><div><dt>결제</dt><dd${item.paymentStatus==='paid'?' class="paid"':''}>${status}</dd></div><div><dt>수령 방식</dt><dd>${method}</dd></div><div><dt>수령지</dt><dd>${esc(destination)}</dd></div>${item.shippingNote?`<div><dt>메모</dt><dd>${esc(item.shippingNote)}</dd></div>`:''}${item.method==='delivery'?`<div><dt>배송비</dt><dd>${money(item.shippingFee)}</dd></div>`:''}</dl>${CreoDeliverySchedule.html(item.deliverySchedule)}</details>`;
  }).join('')||`<div class="settlement-empty">${all.length?'일치하는 내역이 없어요':'낙찰 내역이 없어요'}</div>`;
 }
-function render(){
+function render(force=false){
  $('broadcast-bookings').hidden=state.channel.id!=='national-cre';$('broadcast-bookings').href='/organizer-bookings.html?'+new URLSearchParams({channel:state.channel.id,...(organizerCode?{code:organizerCode}:{})});
  $('login').hidden=true;$('content').hidden=false;$('channel').textContent=roundLabel();
+ if(force)viewRenderKeys={};
+ setOrganizerView(organizerView);
+ if(state.includesVendorFees){$('show-shipping').textContent='업체 정산';$('all-total-label').textContent='총 정산금';}
+}
+function renderShippingView(){
  const sum=k=>state.vendors.reduce((n,v)=>n+(v[k]||0),0);
  $('remaining-label').textContent=state.unassignedReceiptCount?'기존 입금 회차 확인 전 잔액':'이 회차 전체 미입금';
  $('total').textContent=money(sum('remainingAmount'));$('all-total').textContent=money(sum('totalAmount'));$('received').textContent=money(sum('receivedAmount'));
@@ -123,13 +147,15 @@ function render(){
  const missingCount=state.vendors.reduce((n,v)=>n+(v.missingDestinationItems||[]).length,0);
  $('missing-total').hidden=!missingCount;$('missing-total').textContent=`배송지 미입력 ${missingCount}개체 · 배송비 미확정`;
  renderBank();renderUnassigned();
- const selectedVendor=$('auction-vendor').value;
- const auctionVendors=[...new Map((state.auctionItems||[]).map(item=>[item.vendorId,item.vendorName])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ko'));
- $('auction-vendor').innerHTML='<option value="">전체 업체</option>'+auctionVendors.map(([id,name])=>`<option value="${esc(id)}">${esc(name)}</option>`).join('');
- $('auction-vendor').value=auctionVendors.some(([id])=>id===selectedVendor)?selectedVendor:'';
- renderAuction();setOrganizerView(organizerView);if(state.includesVendorFees){$('show-shipping').textContent='업체 정산';$('all-total-label').textContent='총 정산금';}
  const vendors=settlementVendors();renderVendorList(vendors);
+ const section=$('carriers').closest?.('details');
+ if(section){section.ontoggle=()=>{if(section.open&&state)renderCarriers()};if(section.open)renderCarriers();}
+}
+function renderCarriers(){
+ const key=renderKey({vendors:state.vendors,carriers:state.carriers||[]});if(key===carrierRenderKey)return;
+ const vendors=settlementVendors();
  $('carriers').innerHTML=(state.carriers||[]).map(c=>`<details class="settlement-card"><summary><b>${esc(c.carrier)}</b><b>${money(c.totalAmount)}</b></summary>${vendors.filter(v=>Object.hasOwn(c.vendorAmounts,v.vendorId)).map(v=>`<details class="settlement-history"><summary><span>${esc(v.vendorName)}</span><b>${money(c.vendorAmounts[v.vendorId])}</b></summary>${feeRows((v.shippingFeeItems||[]).filter(i=>i.carrier===c.carrier),true)}</details>`).join('')}</details>`).join('')||'<div class="settlement-empty">등록된 배송비가 없어요</div>';
+ carrierRenderKey=key;
 }
 function updateReceiptBalance(){
  const amount=Number($('receipt-amount').value.replaceAll(',',''));
@@ -168,7 +194,7 @@ async function rejectReceipt(){
  if(saving||!receiptVendor.pendingReport||!confirm('입금 확인 요청을 미입금으로 처리할까요?'))return;
  const v=receiptVendor,r=v.pendingReport;setReceiptBusy(true);try{await organizerApi(route+'/review',{method:'POST',body:JSON.stringify({vendorId:v.vendorId,reportId:r.id,expectedAmount:r.amount,action:'rejected'})});$('receipt-dialog').close();savedMessage('미입금 처리 완료',await load());}catch(error){receiptError(error)}finally{setReceiptBusy(false)}
 }
-async function load(){
+async function load({background=false,forceRender=false}={}){
  const revision=++loadRevision;$('retry').disabled=true;if(!state)showMessage('불러오는 중…');
  try{
   if(!channelId&&organizerCode){const access=await organizerApi('organizer-access',{method:'POST',body:JSON.stringify({code:organizerCode,...(reportRef?{reportRef}:{})})});if(revision!==loadRevision)return false;if(reportRef&&!access.reportTarget)throw Object.assign(Error('입금신고 연결을 확인하지 못했어요. 원래 알림의 링크를 다시 열어 주세요.'),{status:409});reportTarget=access.reportTarget||null;if(reportTarget)receiptArchive=reportTarget.archiveId;channelId=access.channel.id;route='channels/'+encodeURIComponent(channelId)+'/organizer-shipping'}
@@ -176,7 +202,9 @@ async function load(){
   const next=await organizerApi(route);if(revision!==loadRevision)return false;
   const archive=receiptArchive;
   if(next.channel?.id!==channelId||next.scope!=='round'||next.round?.channelId!==channelId||next.round?.archiveId!==archive)throw Object.assign(Error('회차 정보가 일치하지 않습니다. 해당 회차를 다시 열거나 다시 불러와 주세요.'),{code:'ROUND_SCOPE_MISMATCH'});
-  state=next;fresh=true;accessDenied=false;render();closingAccess(true);showMessage(state.unassignedReceiptCount?'기존 입금 '+state.unassignedReceiptCount+'건의 회차 확인이 필요합니다. 아래 ‘기존 입금 회차 확인’을 열어 주세요. 해당 업체의 잔액은 연결 후 확정됩니다.':'');focusReport();return true;
+  // A user may start editing after the background read began. Do not replace that work.
+  if(background&&!canBackgroundRefresh())return false;
+  state=next;fresh=true;accessDenied=false;render(forceRender);closingAccess(true);showMessage(state.unassignedReceiptCount?'기존 입금 '+state.unassignedReceiptCount+'건의 회차 확인이 필요합니다. 아래 ‘기존 입금 회차 확인’을 열어 주세요. 해당 업체의 잔액은 연결 후 확정됩니다.':'');focusReport();return true;
  }catch(e){if(revision===loadRevision)readFailure(e);return false}
  finally{if(revision===loadRevision)$('retry').disabled=saving;}
 }
@@ -192,7 +220,7 @@ $('login-form').onsubmit=async e=>{e.preventDefault();try{if(!await CreoPlatform
 $('bank-form').oninput=()=>{dirty=true};
 $('edit-bank').onclick=()=>{if(saving)return;editingBank=true;renderBank();$('bankName').focus()};
 $('cancel-bank').onclick=()=>{if(saving)return;editingBank=false;dirty=false;renderBank();$('edit-bank').focus()};
-$('bank-form').onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;++loadRevision;$('save').disabled=true;try{const body={expectedUpdatedAt:bankRevision};for(const k of fields)body[k]=$(k).value.trim();await organizerApi(route,{method:'PUT',body:JSON.stringify(body)});dirty=false;editingBank=false;savedMessage('계좌 저장 완료',await load())}catch(err){if(err.status===401)clearAccess();else showMessage(err.message)}finally{saving=false;$('save').disabled=false;$('retry').disabled=false}};
+$('bank-form').onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;++loadRevision;$('save').disabled=true;try{const body={expectedUpdatedAt:bankRevision};for(const k of fields)body[k]=$(k).value.trim();await organizerApi(route,{method:'PUT',body:JSON.stringify(body)});dirty=false;editingBank=false;savedMessage('계좌 저장 완료',await load({forceRender:true}))}catch(err){if(err.status===401)clearAccess();else showMessage(err.message)}finally{saving=false;$('save').disabled=false;$('retry').disabled=false}};
 $('receipt-form').onsubmit=saveReceipt;
 $('receipt-amount').oninput=()=>{const input=$('receipt-amount');input.value=input.value.replace(/[^0-9]/g,'').slice(0,10);if(input.value)input.value=Number(input.value).toLocaleString('ko-KR');updateReceiptBalance()};
 $('receipt-amount').onfocus=()=>{$('receipt-amount').select()};
@@ -216,4 +244,10 @@ $('vendor-stage').onchange=()=>{vendorFilter=$('vendor-stage').value;renderVendo
 $('vendor-reset').onclick=()=>{vendorFilter='all';$('vendor-search').value='';renderVendorList();$('vendor-search').focus()};
 $('retry').onclick=()=>{if(!saving)load()};
 load();
-setInterval(()=>{if(!accessDenied&&!document.hidden&&!saving&&!dirty&&!editingBank&&!$('receipt-dialog').open&&!document.querySelector('details[open]'))load()},15000);
+function canBackgroundRefresh(){return !accessDenied&&!document.hidden&&!saving&&!dirty&&!editingBank&&!$('receipt-dialog').open&&!document.querySelector('details[open]')&&!document.activeElement?.closest?.('#vendors,#auction-items,#unassigned-list,#carriers');}
+async function refreshInBackground(){
+ if(backgroundLoading||!canBackgroundRefresh())return;
+ backgroundLoading=true;try{await load({background:true})}finally{backgroundLoading=false}
+}
+setInterval(refreshInBackground,15000);
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void refreshInBackground()});

@@ -5,8 +5,16 @@
     // frame. Buyer pages, vendor pages and actual broadcast output stay untouched.
     try {
         if (global.parent !== global && global.frameElement?.id === 'operator-frame' && ['/main','/main/','/index.html'].includes(global.parent.location.pathname)) {
+            // Fetch the private surface theme in parallel with the frame bridge.
+            if (['shipping.html','organizer-shipping.html','settlement-report.html','print.html','number-labels.html','vendor-entry-review.html','channel-workspace.html'].includes(global.location.pathname.split('/').pop()) && !document.getElementById('operator-workspace-style')) {
+                const theme = document.createElement('link');
+                theme.id = 'operator-workspace-style';
+                theme.rel = 'stylesheet';
+                theme.href = '/operator-workspace.css?v=20261129-unified';
+                document.head.appendChild(theme);
+            }
             const bridge = document.createElement('script');
-            bridge.src = '/operator-embed.js?v=20261023-whole-work';
+            bridge.src = '/operator-embed.js?v=20261129-optimized';
             document.head.appendChild(bridge);
         }
     } catch (_) {}
@@ -38,6 +46,14 @@
             error.status = response.status;
             error.payload = payload;
             throw error;
+        }
+        // Form submission is not save completion. Notify the admin frame only
+        // after a successful channel write; never include customer or ledger data.
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(options.method || 'GET').toUpperCase())) {
+            const channel = /^\/*channels\/([^/?#]+)(?:[/?#]|$)/.exec(String(path));
+            if (channel) {
+                try { global.dispatchEvent(new global.CustomEvent('creo:platform-data-changed', { detail: { channelId: decodeURIComponent(channel[1]) } })); } catch (_) {}
+            }
         }
         return payload;
     }

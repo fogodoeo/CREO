@@ -4631,7 +4631,10 @@ function createPlatformApi({
 
             if (segments.length === 3 && segments[2] === 'work-summary' && method === 'GET') {
                 if (!await requireAdmin(req,res)) return true;
-                const data=await OperationRounds.scopedWorkspace(repository,channel,await workspace(channelId),url.searchParams.get('archive')||'');
+                // The navigation badge needs financial records, not broadcast
+                // assets or state. Keep the same vendor hydration and round filter.
+                const [vendors,items,shipments]=await Promise.all([vendorDirectory.list(channelId),repository.listRecords(channelId,'item'),repository.listRecords(channelId,'shipment')]);
+                const data=await OperationRounds.scopedWorkspace(repository,channel,{vendors,items,shipments},url.searchParams.get('archive')||'');
                 const [settlement,changes,requests]=await Promise.all([organizerShippingSettlement(channelId,data.items,data.shipments,data.vendors),repository.listRecords(channelId,'checkoutchange'),repository.listRecords(channelId,'carrierrequest')]);
                 replyJson(res,200,{channelId,archiveId:data.round.archiveId||'',counts:require('./operator-work-summary').summarize(data,settlement,changes,requests)});return true;
             }

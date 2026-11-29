@@ -3,9 +3,16 @@
  try{if(window.parent===window||window.frameElement?.id!=='operator-frame'||!['/main','/main/','/index.html'].includes(window.parent.location.pathname))return;}catch{return;}
  if(document.documentElement.classList.contains('operator-embedded'))return;
  const send=(type,extra={})=>window.parent.postMessage({type,...extra},location.origin);
+ window.addEventListener?.('creo:platform-data-changed',event=>{const channelId=event.detail?.channelId;if(typeof channelId==='string'&&channelId)send('creo:operator-data-changed',{channelId});});
  document.documentElement.classList.add('operator-embedded');document.documentElement.dataset.operatorPage=location.pathname.split('/').pop()||'roulette';
  if(new URLSearchParams(location.search).get('broadcastDate'))document.documentElement.dataset.operatorDated='true';
  const style=document.createElement('link');style.rel='stylesheet';style.href='/operator-embed.css?v=20261112-audit';document.head.appendChild(style);
+ // Private work surfaces share tokens; paper previews and public pages do not.
+ if(['shipping.html','organizer-shipping.html','settlement-report.html','print.html','number-labels.html','vendor-entry-review.html','channel-workspace.html'].includes(document.documentElement.dataset.operatorPage)){
+  const markWorkspace=()=>{document.body.classList.add('operator-workspace');if(document.documentElement.dataset.operatorPage==='print.html')document.body.classList.add('operator-workspace-print');};
+  if(document.body)markWorkspace();else document.addEventListener('DOMContentLoaded',markWorkspace,{once:true});
+  if(!document.getElementById('operator-workspace-style')){const workspaceStyle=document.createElement('link');workspaceStyle.id='operator-workspace-style';workspaceStyle.rel='stylesheet';workspaceStyle.href='/operator-workspace.css?v=20261129-unified';document.head.appendChild(workspaceStyle);}
+ }
  // Resolve only known admin links. New windows, downloads, hash links and public
  // broadcast/buyer pages retain their existing behavior.
  const paths=new Set(['/main','/main/','/index.html','/channel-workspace.html','/broadcast-studio.html','/shipping.html','/shipping-status.html','/checkout-changes.html','/print.html','/settlement-report.html','/national-rounds.html','/organizer-bookings.html','/vendor-entry-review.html','/national-vendors.html','/operator-vendors.html','/channel-manager.html','/shipping-rates.html','/channel-archives.html','/capture-gallery.html','/parge-dispatch.html','/roulette/']);

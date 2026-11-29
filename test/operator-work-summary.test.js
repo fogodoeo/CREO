@@ -43,3 +43,22 @@ test('operator work counts are read-only, exact-round, private, reloadable and c
  await f.repository.upsertRecord(id,'carrierrequest',{id:'new-carrier',itemIds:['current-sale'],state:'approved'});
  assert.deepEqual((await request('')).json().counts,{shipping:0,organizer:0,changes:0});assert.equal((await request('?archive=old')).json().counts.shipping,1);
 });
+
+test('work summary skips broadcast assets/state reads without changing scoped financial counts or writing records',async t=>{
+ const f=await createFixture();t.after(f.close);const id='national-cre';
+ await f.repository.upsertRecord(id,'vendor',{id:'vendor-a',name:'가상 업체'});
+ await f.repository.upsertRecord(id,'archive',{id:'prior',closedAt:'2026-11-20T00:00:00Z'});
+ for(const [itemId,archiveId]of [['current',''],['previous','prior']]){
+  await f.repository.upsertRecord(id,'item',{id:itemId,vendorId:'vendor-a',status:'sold',soldPrice:100000,winnerPhone:'01000000001',...(archiveId?{auctionArchiveId:archiveId}:{})});
+  await f.repository.upsertRecord(id,'shipment',{id:'shipment-'+itemId,itemId,vendorId:'vendor-a',paymentStatus:'bank_transfer_reported'});
+ }
+ const reads=[],writes=[],list=f.repository.listRecords.bind(f.repository),get=f.repository.getRecord.bind(f.repository),upsert=f.repository.upsertRecord.bind(f.repository);
+ f.repository.listRecords=async(channel,type)=>{reads.push([channel,type]);if(type==='asset')throw Error('Summary must not wait for assets');return list(channel,type);};
+ f.repository.getRecord=async(channel,type,key)=>{reads.push([channel,type,key]);if(type==='broadcast')throw Error('Summary must not read broadcast state');return get(channel,type,key);};
+ f.repository.upsertRecord=async(...args)=>{writes.push(args);return upsert(...args);};
+ for(const archive of ['', '?archive=prior']){
+  const response=await f.call(f.client(),'GET','/api/platform/channels/'+id+'/work-summary'+archive,null,{'x-creo-admin':f.secret});
+  assert.equal(response.status,200,response.body);assert.deepEqual(response.json(),{channelId:id,archiveId:archive?'prior':'',counts:{shipping:1,organizer:0,changes:0}});
+ }
+ assert.ok(reads.some(([,type])=>type==='vendor'));assert.ok(reads.some(([,type])=>type==='item'));assert.ok(reads.some(([,type])=>type==='shipment'));assert.ok(reads.some(([,type])=>type==='archive'));assert.deepEqual(writes,[]);
+});

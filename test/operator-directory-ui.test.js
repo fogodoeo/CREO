@@ -15,8 +15,10 @@ test('directory opens the whole selected program, filters dates without duplicat
  document.dispatchEvent(new window.Event('DOMContentLoaded'));await tick();
  const $=id=>document.getElementById(id);
  assert.equal($('family').value,'national-cre');assert.equal($('status').textContent,'5개 업체');assert.equal(document.querySelectorAll('.vendor-row').length,5);
- assert.equal(document.querySelectorAll('.vendor-detail dl').length,10);assert.equal(document.querySelectorAll('details[open]').length,0);
+ assert.equal(document.querySelectorAll('.vendor-detail dl').length,0);assert.equal(document.querySelectorAll('details[open]').length,0);
  assert.equal($('date').querySelectorAll('option').length,6);
+ for(const detail of document.querySelectorAll('.vendor-disclosure')){detail.setAttribute('open','');detail.dispatchEvent(new window.Event('toggle'));}
+ assert.equal(document.querySelectorAll('.vendor-detail dl').length,10);
  const historical=document.querySelector('.vendor-broadcasts a');assert.match(historical.href,/archive=old/);assert.match(historical.href,/view=organizer/);
  const southern=[...document.querySelectorAll('.vendor-row')].find(r=>r.textContent.includes('10/28'));
  assert.match(southern.querySelector('.vendor-broadcasts a').href,/channel=national-cre-20261028&view=intake&vendor=v4/);

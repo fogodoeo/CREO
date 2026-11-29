@@ -2,7 +2,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  'use strict';const $=id=>document.getElementById(id),Model=CreoOperatorShell,esc=CreoPlatform.escapeHtml;
  let state=null,rounds=[],current='home',source='',dirty=false,busy=false,contextOpen=false,contextScope='round';
  $('operator-frame').setAttribute('allowfullscreen','');
- const desktop=window.matchMedia('(min-width:1440px)'),mobile=window.matchMedia('(max-width:760px)');
+ const desktop=window.matchMedia('(min-width:1200px)'),mobile=window.matchMedia('(max-width:760px)');
  const syncMenu=()=>{$('operator-menu').open=desktop.matches;};syncMenu();desktop.addEventListener('change',syncMenu);
  function syncToolbar(){
   const actions=document.querySelector('.operator-actions'),more=document.querySelector('.operator-more'),heading=document.querySelector('.operator-heading');
@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.addEventListener('creo:operator-ready',e=>render(e.detail));
  document.addEventListener('creo:operator-reset',clear);
  document.addEventListener('creo:operator-before-navigate',e=>{if(!allowed())e.preventDefault();else dirty=false;});
- $('operator-frame').addEventListener('load',()=>{try{const doc=$('operator-frame').contentDocument;if(doc&&!doc.documentElement.classList.contains('operator-embedded')){const bridge=doc.createElement('script');bridge.src='/operator-embed.js?v=20261124-dodosi';doc.head.appendChild(bridge);}}catch(_){}$('operator-loading').hidden=true;});
+ $('operator-frame').addEventListener('load',()=>{try{const doc=$('operator-frame').contentDocument;if(doc&&!doc.documentElement.classList.contains('operator-embedded')){const bridge=doc.createElement('script');bridge.src='/operator-embed.js?v=20261129-optimized';doc.head.appendChild(bridge);}}catch(_){}$('operator-loading').hidden=true;});
  $('operator-reload').addEventListener('click',()=>{if(!allowed())return;dirty=false;if(source){$('operator-loading').hidden=false;$('operator-frame').src=source;}});
  document.addEventListener('click',event=>{const a=event.target.closest?.('a');if(!a||!state||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||a.target==='_blank'||a.hasAttribute('download'))return;
   const url=new URL(a.href,location.href);if(url.origin!==location.origin)return;

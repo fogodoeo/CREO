@@ -32,22 +32,24 @@ test('cards use native buttons, escaped labels, correct callback and additional 
 });
 
 const html=fs.readFileSync(require.resolve('../public/shipping.html'),'utf8');
-function page(){
+function page(items=[item('a01','A',{shipping_cost:19000}),item('a02'),item('b03','B')]){
     const {document}=parseHTML(html),opened=[];
+    const timers=new Map();let now=0,nextTimer=0,amountCalls=0;
+    const advance=ms=>{now+=ms;for(const [id,timer] of [...timers])if(timer.at<=now){timers.delete(id);timer.callback();}};
     const select=document.getElementById('shipping-work-company');let selected='';Object.defineProperty(select,'value',{get:()=>selected,set:value=>{selected=value;}});
     const source=html.slice(html.indexOf("const shippingWorkFilters={"),html.indexOf('        function renderGrid('));
-    const ctx=vm.createContext({document,Option:function(label,value){const o=document.createElement('option');o.textContent=label;o.value=value;return o;},CreoShippingWorklist:work,allItems:[item('a01','A',{shipping_cost:19000}),item('a02'),item('b03','B')],uniqueSellerCompanies:['A','B','No sale'],activeEditorWinner:null,winnerStateMap:{},activeSellerCompany:'',editingShippingVendorId:'',shippingOperation:{channel:{dataAdapter:'platform'}},SHIPPING_DATA:{},CreoOperatorShippingPricing:{calculate:items=>({companies:Object.fromEntries([...new Set(items.map(i=>i.company))].map(company=>[company,items.filter(i=>i.company===company).reduce((sum,i)=>sum+i.shipping_cost,0)]))})},getWinnerIdentity:identity,settlementDiscountFor:items=>({payableAuctionAmount:items.reduce((s,i)=>s+i.soldAmountWon,0),discountAmount:0}),auctionItemWon:i=>i.soldAmountWon,auctionItemLabel:i=>i.name,fmtPhone:x=>x,parseSavedShippingRegion:()=>({region:'서울',hub:'가상점',memo:''}),updateCurrentCompanyBar(){},closeWinnerEditor(){ctx.activeEditorWinner=null;},openWinnerEditor(key){ctx.activeEditorWinner=key;opened.push({key,company:ctx.activeSellerCompany,item:ctx.activeBuyerLinkItem().id})}});
+    const ctx=vm.createContext({document,setTimeout(callback,delay){const id=++nextTimer;timers.set(id,{callback,at:now+delay});return id;},clearTimeout:id=>timers.delete(id),Option:function(label,value){const o=document.createElement('option');o.textContent=label;o.value=value;return o;},CreoShippingWorklist:work,allItems:items,uniqueSellerCompanies:['A','B','No sale'],activeEditorWinner:null,winnerStateMap:{},activeSellerCompany:'',editingShippingVendorId:'',shippingOperation:{channel:{dataAdapter:'platform'}},SHIPPING_DATA:{},CreoOperatorShippingPricing:{calculate:items=>({companies:Object.fromEntries([...new Set(items.map(i=>i.company))].map(company=>[company,items.filter(i=>i.company===company).reduce((sum,i)=>sum+i.shipping_cost,0)]))})},getWinnerIdentity:identity,settlementDiscountFor:items=>{amountCalls++;return {payableAuctionAmount:items.reduce((s,i)=>s+i.soldAmountWon,0),discountAmount:0};},auctionItemWon:i=>i.soldAmountWon,auctionItemLabel:i=>i.name,fmtPhone:x=>x,parseSavedShippingRegion:()=>({region:'서울',hub:'가상점',memo:''}),updateCurrentCompanyBar(){},closeWinnerEditor(){ctx.activeEditorWinner=null;},openWinnerEditor(key){ctx.activeEditorWinner=key;opened.push({key,company:ctx.activeSellerCompany,item:ctx.activeBuyerLinkItem().id})}});
     vm.runInContext(source,ctx);
     vm.runInContext(html.slice(html.indexOf('        function activeBuyerLinkItem('),html.indexOf('        async function openActiveBuyerPage(')),ctx);
     ctx.renderGrid=options=>ctx.renderPlatformShippingGrid(options);
-    ctx.populateShippingWorkCompanies();ctx.renderGrid();return {ctx,document,opened};
+    ctx.populateShippingWorkCompanies();ctx.renderGrid();return {ctx,document,opened,advance,get amountCalls(){return amountCalls;}};
 }
 test('page opens all companies without a modal and each vendor card anchors the right item',()=>{
     const f=page(),cards=[...f.document.querySelectorAll('.shipping-work-card')];assert.equal(cards.length,2);assert.equal(f.document.getElementById('shipping-work-tools').hidden,false);assert.equal(f.document.getElementById('company-select-modal').hasAttribute('open'),false);
     cards[1].click();assert.equal(f.opened[0].company,'B');assert.equal(f.opened[0].item,'b03');cards[0].click();assert.equal(f.opened[1].item,'a01');
 });
 test('page keeps search and status during refresh, supports empty result recovery and registered vendors with no sale',()=>{
-    const f=page(),query=f.document.getElementById('shipping-work-query');query.value='missing';query.oninput({target:query});assert.equal(f.document.querySelectorAll('.shipping-work-card').length,0);assert.match(f.document.getElementById('winner-list-container').textContent,/전체 보기/);
+    const f=page(),query=f.document.getElementById('shipping-work-query');query.value='missing';query.oninput({target:query});f.advance(120);assert.equal(f.document.querySelectorAll('.shipping-work-card').length,0);assert.match(f.document.getElementById('winner-list-container').textContent,/전체 보기/);
     f.ctx.populateShippingWorkCompanies();f.ctx.renderGrid();assert.equal(query.value,'missing');assert.equal(f.document.querySelectorAll('.shipping-work-card').length,0);
     f.document.getElementById('shipping-work-reset').onclick();assert.equal(f.document.querySelectorAll('.shipping-work-card').length,2);
     const select=f.document.getElementById('shipping-work-company');assert.match(select.textContent,/No sale/);select.value='No sale';select.onchange();assert.equal(f.document.querySelectorAll('.shipping-work-card').length,0);
@@ -68,4 +70,26 @@ test('unsaved editor input survives cancelled filter or buyer changes and select
     const query=f.document.getElementById('shipping-work-query');query.value='다른 낙찰자';query.oninput({target:query});assert.equal(query.value,'');assert.equal(f.ctx.activeEditorWinner,key);assert.equal(f.document.getElementById('editor-memo').value,'아직 저장하지 않은 메모');
     const select=f.document.getElementById('shipping-work-company');select.value='B';select.onchange();assert.equal(select.value,'');assert.equal(f.ctx.activeSellerCompany,'A');
     f.ctx.confirm=()=>true;select.value='B';select.onchange();assert.equal(f.ctx.activeEditorWinner,null);assert.equal(f.document.querySelectorAll('.shipping-work-card').length,1);
+});
+
+test('a ten-key search burst rebuilds totals once and keeps the search element and typed value',()=>{
+    const items=Array.from({length:40},(_,buyer)=>['A','B','C'].map(company=>item(`${company}${buyer}`,company,{winner_phone:'010'+String(buyer).padStart(8,'0')}))).flat();
+    const f=page(items),query=f.document.getElementById('shipping-work-query');query.focus();
+    assert.equal(f.amountCalls,120);
+    for(let size=1;size<=10;size++){query.value='0100000000'.slice(0,size);query.oninput({target:query});}
+    assert.equal(f.amountCalls,120);f.advance(119);assert.equal(f.amountCalls,120);f.advance(1);assert.equal(f.amountCalls,240);
+    assert.equal(f.document.getElementById('shipping-work-query'),query);assert.equal(query.value,'0100000000');
+    assert.equal(f.document.querySelectorAll('.shipping-work-card').length,30);
+});
+
+test('queued search cannot overwrite a newer refresh, reset, status filter or opened editor',()=>{
+    const f=page(),query=f.document.getElementById('shipping-work-query');
+    const search=value=>{query.value=value;query.oninput({target:query});};
+    search('a01');f.ctx.allItems=f.ctx.allItems.map(i=>i.id==='a01'?{...i,soldAmountWon:200000}:i);f.ctx.renderGrid();
+    const updated=f.amountCalls;f.advance(120);assert.equal(f.amountCalls,updated);assert.equal(query.value,'a01');
+    assert.equal(Object.values(f.ctx.winnerStateMap).find(row=>row.company==='A').grandTotal,326000);
+    search('missing');f.document.getElementById('shipping-work-reset').onclick();const reset=f.amountCalls;f.advance(120);assert.equal(f.amountCalls,reset);assert.equal(query.value,'');assert.equal(f.document.querySelectorAll('.shipping-work-card').length,2);
+    search('a01');f.document.querySelector('#shipping-work-filters button[data-status="pending"]').click();const filtered=f.amountCalls;f.advance(120);assert.equal(f.amountCalls,filtered);assert.equal(f.document.querySelectorAll('.shipping-work-card').length,1);
+    search('missing');f.document.querySelector('.shipping-work-card').click();const key=f.ctx.activeEditorWinner;f.document.getElementById('editor-memo').value='새 편집 내용';f.advance(120);
+    assert.equal(f.ctx.activeEditorWinner,key);assert.equal(f.document.getElementById('editor-memo').value,'새 편집 내용');assert.equal(f.amountCalls,filtered);
 });

@@ -2526,10 +2526,12 @@
         let registeredShippingVendors = [];
         window.getShippingClosingContext=()=>({channelId:SHIPPING_CHANNEL_ID,archiveId:new URLSearchParams(location.search).get('archive')||'',refresh:()=>refreshShippingWorkspace({preserveEditor:true})});
         async function loadShippingItems() {
-            const [items, workspace] = await Promise.all([
-                shippingOperation.loadShippingItems(),
-                CreoPlatform.api(`channels/${encodeURIComponent(SHIPPING_CHANNEL_ID)}/workspace?includeArchived=1`)
-            ]);
+            const items = await shippingOperation.loadShippingItems();
+            // The platform adapter already loaded this round and its complete vendor list.
+            // Legacy adapters still need the registered vendors from the platform workspace.
+            const loadedWorkspace = shippingOperation.channel?.dataAdapter === 'platform' ? shippingOperation.context?.workspace : null;
+            const workspace = Array.isArray(loadedWorkspace?.vendors) ? loadedWorkspace
+                : await CreoPlatform.api(`channels/${encodeURIComponent(SHIPPING_CHANNEL_ID)}/workspace?includeArchived=1`);
             registeredShippingVendors = workspace.vendors || [];
             return items;
         }
@@ -3291,6 +3293,20 @@
 
         const shippingWorkFilters={company:'',status:'all',query:''};
         let shippingWorkFilterBound=false;
+        let shippingWorkSearchTimer=null;
+        function cancelShippingWorkSearch() {
+            if(shippingWorkSearchTimer!==null)clearTimeout(shippingWorkSearchTimer);
+            shippingWorkSearchTimer=null;
+        }
+        function scheduleShippingWorkSearch() {
+            cancelShippingWorkSearch();
+            // Approved navigation out of an editor stays immediate. Never defer discarding a draft.
+            if(activeEditorWinner){renderGrid();return;}
+            shippingWorkSearchTimer=setTimeout(()=>{
+                shippingWorkSearchTimer=null;
+                if(!activeEditorWinner)renderGrid();
+            },120);
+        }
         function allowShippingWorkNavigation() {
             const state=winnerStateMap[activeEditorWinner];
             if(!state?.operatorInitialDraft)return true;
@@ -3316,7 +3332,7 @@
                 document.getElementById('shipping-work-filters').append(button);
             }
             select.onchange=()=>{if(!allowShippingWorkNavigation()){select.value=shippingWorkFilters.company;return;}shippingWorkFilters.company=select.value;activeSellerCompany=select.value;editingShippingVendorId='';updateCurrentCompanyBar();renderGrid();};
-            document.getElementById('shipping-work-query').oninput=event=>{if(!allowShippingWorkNavigation()){event.target.value=shippingWorkFilters.query;return;}shippingWorkFilters.query=event.target.value;renderGrid();};
+            document.getElementById('shipping-work-query').oninput=event=>{if(!allowShippingWorkNavigation()){event.target.value=shippingWorkFilters.query;return;}shippingWorkFilters.query=event.target.value;scheduleShippingWorkSearch();};
             document.getElementById('shipping-work-reset').onclick=()=>{
                 if(!allowShippingWorkNavigation())return;
                 Object.assign(shippingWorkFilters,{company:'',status:'all',query:''});select.value='';document.getElementById('shipping-work-query').value='';activeSellerCompany='';updateCurrentCompanyBar();renderGrid();select.focus();
@@ -3324,6 +3340,7 @@
         }
 
         function renderPlatformShippingGrid({restoreWinnerKey=null}={}) {
+            cancelShippingWorkSearch();
             const container=document.getElementById('winner-list-container');
             if(activeEditorWinner)closeWinnerEditor(Boolean(restoreWinnerKey));
             const rows=CreoShippingWorklist.build(allItems,{identity:getWinnerIdentity,amount:(items,buyerItems,company)=>{
@@ -3624,6 +3641,7 @@
         }
 
         function openWinnerEditor(winnerKey, { syncHistory = true, align = true } = {}) {
+            cancelShippingWorkSearch();
             try {
                 const selectedCo = activeSellerCompany;
                 const state = winnerStateMap[winnerKey];
