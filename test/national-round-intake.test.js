@@ -52,3 +52,53 @@ test('round vendor identifier collision cannot grant another company access',asy
  assert.equal((await f.prepare()).status,409);assert.deepEqual(await directory.read(),doc);
  const denied=await f.booking(null,TARGET);assert.equal(denied.status,401);
 });
+
+test('explicit panel participation survives preparation in either order, concurrent retries and restart',async t=>{
+ for(const prepareFirst of [true,false]){
+  const f=await fixture();t.after(f.close);
+  const date='2026-11-30',target=ROOT+'-20261130',directory=createVendorDirectory(f.repository);
+  const prepare=()=>f.request('POST','/national-rounds',{action:'prepare',date});
+  if(prepareFirst)assert.equal((await prepare()).status,200);
+  const profile=await directory.profileFor(ROOT,f.vendorId),ownerKey='vendor_entries_v1::'+profile.id;
+  const intakeBefore=await f.repository.getRowsByKeys([ownerKey]);
+  const state=(await f.request('GET','/channels/'+ROOT+'/broadcast-bookings')).json();
+  const assigned=await f.request('POST','/channels/'+ROOT+'/broadcast-bookings',{type:'panel-assignment',date,vendorId:f.vendorId,quantity:2,expectedVersion:state.version,requestId:require('node:crypto').randomUUID()});
+  assert.equal(assigned.status,200,assigned.body);
+  const bookingsBefore=await f.repository.getRecord(ROOT,'setting','national-broadcasts');
+  for(const result of await Promise.all([prepare(),prepare()]))assert.equal(result.status,200,result.body);
+  const vendor=await directory.find(target,f.vendorId);
+  assert.ok(vendor,'Preparing must include the explicitly assigned out-of-region panel vendor');
+  assert.equal(vendor.active,true,'Preparing must not release a panel with no approved items yet');
+  assert.equal(vendor.nationalAssignmentReleasedAt,undefined);
+  assert.equal((await directory.profileFor(target,f.vendorId)).id,profile.id);
+  assert.equal((await directory.profileFor(ROOT,f.vendorId)).members.filter(m=>m.channelId===target).length,1);
+  assert.deepEqual(await f.repository.listRecords(target,'item'),[]);
+  assert.deepEqual(await f.repository.getRowsByKeys([ownerKey]),intakeBefore);
+  assert.deepEqual(await f.repository.getRecord(ROOT,'setting','national-broadcasts'),bookingsBefore);
+  f.restart();assert.equal((await prepare()).json().duplicate,true);
+  assert.equal((await directory.find(target,f.vendorId)).active,true);
+  const calendar=await f.booking(null,target);assert.equal(calendar.status,200,calendar.body);
+  assert.equal(calendar.json().channel.id,ROOT);
+  const session=calendar.json().dates.find(d=>d.date===date);assert.equal(session.panelAssigned,true);assert.equal(session.panelLimit,2);
+ }
+});
+
+test('panel eligibility is date-specific, positive and cannot restore excluded vendors; normal regional participation remains',async t=>{
+ const f=await fixture();t.after(f.close);
+ const date='2026-11-30',target=ROOT+'-20261130',directory=createVendorDirectory(f.repository);
+ const prepare=()=>f.request('POST','/national-rounds',{action:'prepare',date});
+ for(const [id,region,active] of [['panel','전라·충청',true],['other-date','전라·충청',true],['zero','전라·충청',true],['excluded','전라·충청',true],['inactive','전라·충청',false],['regional','경기',true]]){
+  await f.repository.upsertRecord(ROOT,'vendor',{id,name:id,broadcastRegion:region,active});
+ }
+ const state=await f.repository.getRecord(ROOT,'setting','national-broadcasts');
+ await f.repository.upsertRecord(ROOT,'setting',{...state,id:'national-broadcasts',regions:{...state.regions,excluded:-1},panels:{[date]:{panel:2,zero:0,excluded:2,inactive:2,regional:0},'2026-12-02':{'other-date':2}}});
+ assert.equal((await prepare()).status,200);
+ assert.deepEqual((await directory.list(target)).map(v=>v.id).sort(),['panel','regional']);
+ for(const id of ['other-date','zero','excluded','inactive'])assert.equal(await directory.profileFor(target,id),null);
+ const saved=await f.repository.getRecord(ROOT,'setting','national-broadcasts');
+ await f.repository.upsertRecord(ROOT,'setting',{...saved,id:'national-broadcasts',panels:{...saved.panels,[date]:{...saved.panels[date],panel:0}}});
+ assert.equal((await prepare()).status,200);
+ assert.equal((await directory.find(target,'panel')).active,false);
+ assert.ok((await directory.find(target,'panel')).nationalAssignmentReleasedAt);
+ assert.equal((await directory.find(target,'regional')).active,true);
+});

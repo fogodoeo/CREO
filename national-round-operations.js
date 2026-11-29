@@ -113,6 +113,7 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
     // the root channel; only the shared business identity joins the round.
     const usedVendors=new Set(sourceVendors.filter(v=>v.active!==false&&!v.deletedAt&&(
      National.regionForVendor(v)===region||bookings?.reservations.some(r=>r.vendorId===v.id&&r.date===date&&r.status==='confirmed')
+     ||(bookings?.panels?.[date]?.[v.id]>0&&(bookings.regions?.[v.id]??National.regionForVendor(v))!==-1)
      ||targetItems.some(i=>i.vendorId===v.id)
     )).map(v=>v.id));
     let lot=Math.max(0,...targetItems.map(i=>Number(i.lotNumber)||0));
