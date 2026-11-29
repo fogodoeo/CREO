@@ -27,6 +27,9 @@ function makeCatalog(vendors){
   const overrides=approved.filter(x=>x.vendorId===v.id||(x.legacyVendorId===v.id&&!vendors.some(v=>v.id===x.vendorId))||(x.displayOnly&&sameName(v.name,x.name)));
   for(const x of overrides.length?overrides:[null]){
    const region=National.regionForVendor(v)??National.regionForVendor({broadcastRegion:x?.region});
+   // Participation exclusion keeps the account/history active, but must not
+   // advertise that vendor in either all-partner or regional selections.
+   if(region===-1)continue;
    const useLocal=x&&(!v.logoUrl||!x.url||sameLogo(v.logoUrl,x.url)||overrides.length>1);
    const logo=useLocal?{file:x.file,crop:x.crop,circle:x.circle,squareBackground:x.squareBackground,fingerprint:x.fingerprint}:safeLogoURL(v.logoUrl)?{url:safeLogoURL(v.logoUrl)}:null;
    items.push({key:v.id+(overrides.length>1?':'+x.name:''),vendorId:v.id,name:x?.name||String(v.name||'').slice(0,80),region:Number.isInteger(region)?region:null,logo});

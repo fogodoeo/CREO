@@ -2,6 +2,16 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createPromoPartners,makeCatalog,publicCatalog,selection,safeLogoURL,logoBytes,curatedId}=require('../promo-partners');
 const curated=require('../tools/promo-partners.json');
+test('excluded regional vendors stay out of all promotion selections without disabling their accounts',()=>{
+ const approved=curated[0];
+ const vendors=[{id:curatedId(approved),name:approved.name,active:true,broadcastRegion:'참여 제외'},{id:'excluded-new',name:'불참 업체',active:true,broadcastRegion:'참여 제외'},{id:'participating',name:'참가 업체',active:true,broadcastRegion:'경기'}];
+ const c=makeCatalog(vendors),p=publicCatalog(c);
+ assert.equal(c.items.some(v=>v.vendorId===curatedId(approved)||v.vendorId==='excluded-new'),false);
+ assert.equal(p.items.some(v=>v.region===-1),false);
+ assert.equal(p.regions[1].count,1);
+ assert.equal(vendors[0].active,true);
+ assert.notEqual(c.version,makeCatalog(vendors.map(v=>({...v,broadcastRegion:'경기'}))).version);
+});
 test('catalog uses live active membership and regions; expands approved split brands without contact data',()=>{
  const doze=curated[0],split=curated.find(v=>v.name==='도레미');
  const vendors=[{id:curatedId(doze),name:'Doze gecko',broadcastRegion:'대구·경북',phone:'secret',address:'private'},{id:curatedId(split),name:'도레미&셀렙',broadcastRegion:'부산·울산·경남'},{id:'inactive',name:'inactive',active:false},{id:'deleted',deletedAt:'now'},{id:'new',name:'새 업체',broadcastRegion:'경기'}];
