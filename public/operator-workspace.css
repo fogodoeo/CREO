@@ -56,6 +56,7 @@
   & h3{font-size:16px;line-height:1.4}
 
   /* Shipping list and editor: use the same surface without scaling controls. */
+  & .empty-list-state{background:var(--op-surface);color:var(--op-muted);border-color:var(--op-line);padding:40px 24px}
   & :is(.winner-card,.modal-content,.modal-header,.search-item,.modal-results-list,.shipping-breakdown,.breakdown-company,.breakdown-money-grid>div,.modal-gecko-list,.segmented-control,.gecko-tag,.editor-object-label,.editor-object-names,.editor-combined-count){background:var(--op-surface);color:var(--op-text);border-color:var(--op-line);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
   & :is(.winner-card.is-selected,.breakdown-company.is-current){background:var(--op-selected);border-color:var(--op-accent)}
   & :is(.winner-card-name,.winner-card-price,.editor-object-summary,.modal-gecko-item,.formula-part strong,.breakdown-money-grid strong){color:var(--op-text)}
