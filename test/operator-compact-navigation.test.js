@@ -125,23 +125,24 @@ test('P1-P4 links open separately, retaining the current work document and draft
 
 test('mobile common work preserves exact channel, archive and vendor while public routes stay outside the shell',()=>{
  const state=selected('?channel=national-cre&archive=november');
- for(const key of ['vendors','shipping']){
+ for(const key of ['shipping']){
   const url=new URL(Shell.mobileHref(state,key,'?vendor=vendor-1&company=가상업체&winner=낙찰자'),'https://test');
   assert.equal(url.pathname,'/operator-mobile.html');assert.deepEqual(Object.fromEntries(url.searchParams),{channel:'national-cre',archive:'november',view:key,vendor:'vendor-1',company:'가상업체',winner:'낙찰자'});
   assert.equal(Shell.mobileHref(state,key,'?desktop=1'),'');
  }
  assert.equal(Shell.mobileHref(state,'changes'),'/checkout-changes.html?channel=national-cre&archive=november&mobile=1');
- for(const key of ['home','broadcast','print','organizer','access'])assert.equal(Shell.mobileHref(state,key),'');
+ for(const key of ['home','vendors','broadcast','print','organizer','access'])assert.equal(Shell.mobileHref(state,key),'');
  assert.equal(Shell.mobileHref({...state,channel:{...state.channel,dataAdapter:'legacy'}},'shipping'),'');
  for(const href of ['/buyer-shipping.html?code=private','/vendor-access.html','/operator-mobile.html?channel=national-cre'])assert.equal(Shell.resolve(href,state),null);
 });
 
 test('mobile work opens directly, home keeps the schedule, and desktop escape survives reload and round selection',async()=>{
- for(const key of ['vendors','shipping','changes']){
+ for(const key of ['shipping','changes']){
   const app=await harness('?channel=national-cre&archive=november&view='+key+'&vendor=local-vendor',true);
   const url=new URL(app.location.redirect,'https://test');assert.equal(url.pathname,key==='changes'?'/checkout-changes.html':'/operator-mobile.html');assert.equal(url.searchParams.get('channel'),'national-cre');assert.equal(url.searchParams.get('archive'),'november');
   if(key!=='changes')assert.equal(url.searchParams.get('vendor'),'local-vendor');assert.equal(app.frame.getAttribute('src'),null);assert.ok(app.calls.every(c=>!c.options));
  }
+ const vendors=await harness('?channel=national-cre&view=vendors&vendor=root-a',true);assert.equal(vendors.location.redirect,undefined);assert.match(vendors.frame.src,/operator-vendors.html/);assert.equal(new URL(vendors.frame.src,'https://test').searchParams.get('vendor'),'root-a');
  const home=await harness('?channel=clab-1126',true);assert.equal(home.location.redirect,undefined);assert.equal(home.document.getElementById('work-panel').hidden,false);assert.equal(home.document.getElementById('operator-mobile-entry').hidden,false);assert.ok(home.document.getElementById('schedule-list').children.length);
  const app=await harness('?channel=national-cre&archive=november&view=shipping&vendor=local-vendor&company=가상업체&winner=낙찰자&desktop=1',true);
  assert.equal(app.location.redirect,undefined);const frame=new URL(app.frame.src,'https://test');assert.equal(frame.searchParams.get('company'),'가상업체');assert.equal(frame.searchParams.get('winner'),'낙찰자');assert.equal(new URLSearchParams(app.location.search).get('desktop'),'1');

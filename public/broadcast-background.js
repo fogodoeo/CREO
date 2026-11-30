@@ -2,14 +2,14 @@
  'use strict';
  const query=new URLSearchParams(location.search),api=window.CreoBroadcastAtelierPreview,image=document.getElementById('background');
  const channel=query.get('channel')||'',fixed=query.has('theme')&&!channel,interval=5000,layer=['all','background','info'].includes(query.get('layer'))?query.get('layer'):'all';
- let timer,pending=false,sequence=0,controller=null,current='',theme='',channelData=null,sourceState={},previewState=null,lastRevision=null,lastFullAt=0;
+ let timer,pending=false,sequence=0,controller=null,current='',theme='',channelData=null,sourceState={},sourceVendors=[],previewState=null,previewVendors=null,lastRevision=null,lastFullAt=0;
  const state=value=>{document.body.dataset.backgroundState=value;};
  function announce(){
   document.body.dataset.backgroundTheme=theme;
   document.body.dataset.backgroundChannel=channelData?.id||'';
   // Optional theme-specific signage receives public channel data, never a separate lookup.
   document.body.dataset.backgroundLayer=layer;
-  window.dispatchEvent(new window.CustomEvent('creo-background-theme',{detail:{theme,channel:channelData,state:{...sourceState,...previewState},layer,region:channelData?'':query.get('region')||''}}));
+  window.dispatchEvent(new window.CustomEvent('creo-background-theme',{detail:{theme,channel:channelData,state:{...sourceState,...previewState},vendors:previewVendors||sourceVendors,layer,region:channelData?'':query.get('region')||''}}));
  }
  function show(id,data=null,settings=sourceState){
   const preset=api.supported(id)?api.resolve(id):null,config={...settings,...previewState},next=layer!=='info'&&config.page4BackgroundOn!==false?preset?.background||'':'';
@@ -39,7 +39,7 @@
    if(shouldRead){
     const data=await read('broadcast?page=1',signal);if(run!==sequence)return;
     if(data.channel?.id!==channel)throw Error('channel mismatch');
-    lastRevision=String(data.revision??0);lastFullAt=Date.now();show(data.channel.broadcastTheme,data.channel,data.state||{});
+    lastRevision=String(data.revision??0);lastFullAt=Date.now();sourceVendors=window.CreoP4Vendors.catalog(data.page4Vendors);show(data.channel.broadcastTheme,data.channel,data.state||{});
    }
   }catch{if(run===sequence){lastRevision=null;show('');state('error');}}
   finally{if(run===sequence){pending=false;controller=null;}}
@@ -47,7 +47,7 @@
  function stop(){clearInterval(timer);controller?.abort();sequence++;pending=false;controller=null;}
  function start(){stop();if(!document.hidden){void refresh(true);timer=setInterval(()=>void refresh(false),interval);}}
  state('empty');
- if(query.get('editor')==='1')window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='creo-p4-preview'||event.data.channelId!==channel)return;previewState=window.CreoP4Composition?.normalize(event.data.state)||null;show(theme||channelData?.broadcastTheme,channelData,sourceState);});
+ if(query.get('editor')==='1')window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='creo-p4-preview'||event.data.channelId!==channel)return;previewState=window.CreoP4Composition?.normalize(event.data.state)||null;previewVendors=window.CreoP4Vendors.catalog(event.data.vendors);show(theme||channelData?.broadcastTheme,channelData,sourceState);});
  if(fixed){show(query.get('theme'));return;}
  if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(channel))return;
  document.addEventListener('visibilitychange',start);window.addEventListener('pagehide',stop);start();

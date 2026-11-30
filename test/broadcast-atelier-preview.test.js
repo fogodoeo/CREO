@@ -23,7 +23,7 @@ test('each sample returns fresh state and wide/tall placements remain on the sta
  }
 });
 async function background(search,reply){
- const {document,window}=parseHTML('<html><body><img id="background" hidden></body></html>'),calls=[],timers=[];let poll,hidden=false;window.CreoBroadcastAtelierPreview=Preview;
+ const {document,window}=parseHTML('<html><body><img id="background" hidden></body></html>'),calls=[],timers=[];let poll,hidden=false;window.CreoBroadcastAtelierPreview=Preview;window.CreoP4Vendors=require('../public/broadcast-p4-vendors');
  Object.defineProperty(document,'hidden',{get:()=>hidden});
  const context={document,window,location:{search},URLSearchParams,AbortSignal,AbortController,setInterval:(fn,delay)=>(poll=fn,timers.push(delay),1),clearInterval(){},fetch:async(url,options)=>{calls.push({url,options});const value=typeof reply==='function'?await reply(url,calls.length):reply;if(value instanceof Error)throw value;return{ok:true,json:async()=>value};},CreoBroadcastAtelierPreview:Preview};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/broadcast-background.js'),'utf8'),context);await new Promise(r=>setImmediate(r));

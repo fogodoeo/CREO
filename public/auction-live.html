@@ -172,14 +172,14 @@
     <link rel="stylesheet" href="broadcast-native.css?v=20261130-rebuilt">
     <script src="broadcast-native-renderer.js?v=20261130-rebuilt"></script>
     <script src="broadcast-native-layout.js?v=20261130-rebuilt"></script>
-    <link rel="stylesheet" href="broadcast-signature.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature.css?v=20261130-hierarchy">
     <link rel="stylesheet" href="broadcast-signature-cinema.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-jjun.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-specials.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-national.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-heritage.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-editorial.css?v=20261130-rebuilt">
-    <script src="broadcast-signature-renderer.js?v=20261130-rebuilt"></script>
+    <script src="broadcast-signature-renderer.js?v=20261130-hierarchy"></script>
     <script type="module" src="broadcast-signature-motion.js?v=20261130-rebuilt"></script>
 </head>
 <body><main class="stage" id="stage"></main><div class="error" id="error" hidden></div>
@@ -188,6 +188,7 @@
 <script>
 const params=new URLSearchParams(location.search),channelId=params.has('previewTheme')?'atelier-preview':(params.get('channel')||'').replace(/[^a-z0-9-]/g,''),page=Math.max(1,Math.min(3,Number(params.get('page'))||1)),editorMode=params.get('editor')==='1',stage=document.getElementById('stage'),error=document.getElementById('error');let lastRevision='',lastPulseRevision=null,latestData=null,lastFullRefreshAt=0,fullRefreshInFlight=false,pulseInFlight=false;const odometerHistory=new Map,scoreCounterValues=new Map,scoreCounterAnimations=new Map;document.body.dataset.layoutEditor=editorMode?'1':'0';document.body.dataset.page=String(page);
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+stage.addEventListener('error',event=>{if(event.target.matches?.('.sig-rank-logo')){event.target.remove();CreoBroadcastNativeLayout.fitAll(stage);}},true);
 const atelierPreviewRequested=params.has('previewTheme'),atelierPreviewTheme=CreoBroadcastThemes.presets.find(p=>(p.atelier||p.id==='national-stage')&&p.id===params.get('previewTheme'));
 if(atelierPreviewRequested)document.body.dataset.atelierPreview='1';
 let lastP2View=null,editorP2Scene=params.get('scene')==='waiting'?'waiting':'item';
@@ -363,7 +364,8 @@ function nativeBroadcastModel(data,state,items,assets,progress,profile){
     const channel=data.channel,contract=CreoBroadcastProfiles.pageContract(channel,3,state).id,item=CreoBroadcastStandby.view(state,items,channel.id).item;
     const boards=channel.scoreboards||[],grouped=['tournament','academy'].includes(contract);
     const board=(grouped?boards.find(row=>row.dimension==='group'):boards.find(row=>row.id===state.scoreboardId))||boards[0]||{dimension:grouped?'group':'vendor',metric:contract==='academy'?'points':'soldAmount',topN:contract==='academy'?4:8};
-    return {page,now:Date.now(),editor:editorMode,channel,state,assets,progress,item,contract,
+    const vendorMarks=[...new Map(items.map(i=>{const matches=assets.filter(a=>a.kind==='vendor'&&String(a.targetName||'').trim()===String(i.vendorName||'').trim());return {id:i.vendorId,name:i.vendorName,logoUrl:i.vendorLogoUrl||(matches.length===1?matches[0].imageUrl:'')};}).filter(v=>v.name&&v.logoUrl).map(v=>[v.id||v.name,v])).values()];
+    return {page,now:Date.now(),editor:editorMode,channel,state,assets,progress,item,contract,vendorMarks,
         traits:item?pageTwoInfoTraits(item):[],bids:item?pageTwoBidRows(item):[],
         note:item?CreoBroadcastItemNotes.itemText(item,CreoAuctionContract.parseChecklist(item.attributes?.checklist||item.checklist||'')):'',
         terms:item?CreoBroadcastItemNotes.pricingTerms(item,data.pricing||{}):[],parents:item?CreoBroadcastSummary.parentPhotos(item):[],

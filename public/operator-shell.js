@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  function render(detail){state=detail.state;rounds=detail.rounds||[];const previous=current,q=new URLSearchParams(location.search);current=q.get('view')||'home';if(current==='bookings'&&q.get('action')==='region')current='regions';const e=Model.entry(state,current);if(current!==previous)contextOpen=false;contextScope=e?.scope||'round';
   const groups=Model.menu(state);
   const mobileTarget=mobile.matches?Model.mobileHref(state,current,location.search):'';
-  const mobileEntry=$('operator-mobile-entry');if(mobileEntry){mobileEntry.hidden=!mobile.matches||current!=='home';mobileEntry.href=Model.mobileHref(state,'vendors',location.search,true);if(!mobileEntry.href)mobileEntry.hidden=true;}
+  const mobileEntry=$('operator-mobile-entry');if(mobileEntry){mobileEntry.hidden=!mobile.matches||current!=='home';mobileEntry.href=Model.entry(state,'vendors')?Model.home(state,'vendors'):'';if(!mobileEntry.href)mobileEntry.hidden=true;}
   if(mobileTarget){location.replace(mobileTarget);return;}
   const shortcuts=Model.quickLinks(state),outputs=Model.displays(state);
   $('admin-nav').innerHTML=`<a class="nav-home" href="${esc(Model.home(state))}"${current==='home'?' aria-current="page"':''}>방송 일정</a>`+shortcuts.map(n=>`<a data-work-key="${n.key}" href="${esc(n.href)}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join('')+`<details class="operator-all-tools"><summary>전체 도구</summary>${groups.map(g=>`<a data-work-group="${g.id}" href="${esc(Model.home(state,g.entries[0].key))}"${g.id===e?.group?' data-current-group="true"':''}>${esc(g.label)}</a>`).join('')}</details>`;

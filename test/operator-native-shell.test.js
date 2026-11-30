@@ -42,7 +42,7 @@ test('native mobile shortcuts open direct mobile work without embedding or bypas
  const p=await page('/dodosi-dispatch.html',false,true);
  assert.equal(p.document.querySelector('.native-displays summary').textContent,'P1~P4');
  const vendors=p.document.querySelector('.native-sidebar a[href*="view=vendors"]'),shipping=p.document.querySelector('.native-sidebar a[href*="view=shipping"]');
- for(const a of [vendors,shipping]){const url=new URL(a.href,'https://test');assert.equal(url.pathname,'/operator-mobile.html');assert.equal(url.searchParams.get('channel'),'round-a');}
+ for(const a of [vendors,shipping]){const url=new URL(a.href,'https://test');assert.equal(url.pathname,a===vendors?'/main':'/operator-mobile.html');assert.equal(url.searchParams.get('channel'),'round-a');}
  assert.ok(p.document.querySelector('.native-task-nav a[href*="checkout-changes.html"][href*="mobile=1"]'));
  p.document.dispatchEvent(new p.window.CustomEvent('creo:native-operator-state',{detail:{busy:true}}));const click=new p.window.Event('click',{bubbles:true,cancelable:true});click.button=0;shipping.dispatchEvent(click);assert.equal(click.defaultPrevented,true);assert.equal(p.moves.length,0);
 });

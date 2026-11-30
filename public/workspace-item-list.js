@@ -5,8 +5,8 @@
     'use strict';
     const text=value=>String(value??'').trim();
     const esc=value=>text(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const states=[['','전체 상태'],['waiting','대기'],['live','진행 중'],['sold','낙찰'],['passed','유찰'],['cancelled','취소'],['other','상태 확인 필요']];
-    const stateOf=item=>states.some(([key])=>key&&key===item.status)?item.status:'other';
+    const states=[['','전체 상태'],['waiting','대기'],['hold','참여 보류'],['live','진행 중'],['sold','낙찰'],['passed','유찰'],['cancelled','취소'],['other','상태 확인 필요']];
+    const stateOf=item=>item.participationHold?'hold':states.some(([key])=>key&&key===item.status)?item.status:'other';
     function select(context,filters={}){
         const vendors=new Map((context.vendors||[]).map(v=>[v.id,v.name]));
         const words=text(filters.query).toLocaleLowerCase('ko-KR').split(/\s+/).filter(Boolean);
@@ -27,7 +27,7 @@
             const state=stateOf(item),name=text(item.name)||'이름 미등록',vendor=vendors.get(item.vendorId)||item.vendorName||'업체 미지정';
             const result=item.soldPrice?`${esc(context.money(item.soldPrice))}원`:'—';
             const buyer=context.buyerName?.(item.winnerName)||'';
-            return `<tr role="row" data-item-id="${esc(item.id)}">${cell('진행 순서',`<b>${esc(item.lotNumber||'—')}</b>`,'order')}<th scope="row" role="rowheader" class="item-identity"><strong>${esc(name)}</strong><span>${esc(vendor)}</span>${item.category?`<small>${esc(item.category)}</small>`:''}</th>${group?cell(context.groupLabel||'그룹',esc(context.groupName?.(item.groupId)||item.teamName||'—'),'group'):''}${cell('상태',`<span class="item-state is-${state}">${esc(context.statusName(item.status))}</span>`,'status')}${cell('낙찰 내역',`<b>${result}</b>${buyer?`<span class="item-buyer">${esc(buyer)}</span>`:''}`,'result')}${cell('관리',`<div role="group" aria-label="${esc(name)} 관리">${context.actions('items',item.id)}</div>`,'actions')}</tr>`;
+            return `<tr role="row" data-item-id="${esc(item.id)}">${cell('진행 순서',`<b>${esc(item.lotNumber||'—')}</b>`,'order')}<th scope="row" role="rowheader" class="item-identity"><strong>${esc(name)}</strong><span>${esc(vendor)}</span>${item.category?`<small>${esc(item.category)}</small>`:''}</th>${group?cell(context.groupLabel||'그룹',esc(context.groupName?.(item.groupId)||item.teamName||'—'),'group'):''}${cell('상태',`<span class="item-state is-${state}">${esc(item.participationHold?'참여 보류':context.statusName(item.status))}</span>`,'status')}${cell('낙찰 내역',`<b>${result}</b>${buyer?`<span class="item-buyer">${esc(buyer)}</span>`:''}`,'result')}${cell('관리',`<div role="group" aria-label="${esc(name)} 관리">${context.actions('items',item.id)}</div>`,'actions')}</tr>`;
         }).join('')}</tbody></table>`;
     }
     function create({document,onChange}){

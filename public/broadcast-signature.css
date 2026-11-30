@@ -26,6 +26,14 @@ body[data-layout-editor="1"] .sig-scene [data-layout-slot]{pointer-events:auto}
 .sig-program-copy h1{margin-top:6px;font-size:36px;line-height:1.2;letter-spacing:-.04em;word-break:keep-all;overflow-wrap:anywhere;font-weight:750}
 .sig-program-monogram{font-family:'Signature Display',sans-serif;font-size:48px;line-height:.9;flex:none;max-width:150px}
 .sig-program-logo{width:82px;height:100px;object-fit:contain;flex:none}
+.sig-masthead{position:absolute;left:4%;top:4%;width:22%;max-width:440px;padding:16px 20px 15px;background:var(--sig-surface);color:var(--sig-ink);border-inline-start:4px solid var(--sig-accent);line-height:1.25}
+.sig-masthead-mark{display:flex;align-items:center;gap:14px;min-width:0}
+.sig-masthead-mark strong{font-size:30px;font-weight:700;letter-spacing:-.045em;word-break:keep-all;overflow-wrap:anywhere}
+.sig-masthead-mark img{height:48px;width:48px;object-fit:contain;flex:none}
+.sig-masthead>p{font-size:19px;line-height:1.4;font-weight:500;color:var(--sig-muted);margin-top:7px;word-break:keep-all;overflow-wrap:anywhere}
+.sig-scene:is([data-signature="jjun"],[data-signature="jjun-saleroom"],[data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="collector-walnut"]) .sig-masthead-mark strong{font-family:'Jjun Catalogue Serif',Georgia,serif;font-weight:400}
+.sig-scene[data-signature="national"] .sig-masthead-mark strong{font-family:'Signature National',sans-serif;font-weight:700}
+.sig-scene:is([data-signature="league"],[data-signature="superleague-arena"],[data-signature="cinema"]) .sig-masthead{border-inline-start-width:5px}
 .sig-live{font-size:16px;font-weight:750;letter-spacing:.12em;align-self:flex-start;color:var(--sig-accent)}
 .sig-host{left:4%;top:79%;width:35%;height:10%;display:flex;align-items:stretch;background:var(--sig-surface)}
 .sig-host[data-layout-slot="p1-host-2"]{left:61%}
@@ -118,6 +126,9 @@ body[data-layout-editor="1"] .sig-scene [data-layout-slot]{pointer-events:auto}
 .sig-rank-row{display:grid;grid-template-columns:46px minmax(0,1fr) minmax(0,34%);grid-template-rows:minmax(0,1fr);gap:22px;align-items:center;flex:1;min-height:0;padding:clamp(4px,1.3cqh,14px) 0}
 .sig-rank-row+.sig-rank-row{border-top:1px solid var(--sig-line)}
 .sig-rank-number{font-family:'Signature Display',sans-serif;font-size:calc(36px * var(--sig-scale));font-weight:400;color:var(--sig-muted);text-align:left}
+.sig-rank-identity{display:flex;align-items:center;gap:18px;min-width:0;min-height:0;height:100%}
+.sig-rank-identity .sig-rank-name{flex:1}
+.sig-rank-logo{display:block;flex:none;width:min(64px,8cqh);height:min(64px,8cqh);object-fit:contain;background:#fff;padding:4px;outline:1px solid rgb(0 0 0 / .08);border-radius:3px}
 .sig-scene .sig-rank-name{font-size:calc(36px * var(--sig-scale) * var(--native-fit-scale,1));font-weight:550;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere;height:100%;min-height:0;display:flex;align-items:center}
 .sig-scene .sig-rank-amount{font-size:calc(40px * var(--sig-scale) * var(--native-fit-scale,1));line-height:1.15;letter-spacing:-.035em;white-space:nowrap;height:100%;min-height:0;display:flex;align-items:center;justify-content:flex-end}
 .sig-rank-amount small{font-size:.5em;font-weight:450;margin-left:8px;color:var(--sig-muted)}

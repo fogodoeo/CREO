@@ -257,6 +257,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 if(entry.version!==input.expectedVersion)throw fail('출품이 변경됐어요. 내용을 다시 확인해 주세요.');
                 if(input.broadcastDate&&entry.broadcastDate!==input.broadcastDate)throw fail('선택한 방송일의 출품만 처리할 수 있어요.');
                 if(['approve','renumber','unassign'].includes(type)){
+                    if(type!=='unassign'&&context.channel.id==='national-cre'&&entry.broadcastDate){
+                        const national=require('./national-broadcast'),settings=await repository.getRecord('national-cre','setting','national-broadcasts');
+                        if(settings?.participation?.[context.vendor.id]&&!national.participatesOn(context.vendor,settings,entry.broadcastDate,{panel:entry.auctionKind==='event'}))throw fail('업체 참여가 보류된 출품입니다. 참여 설정을 확인해 주세요.');
+                    }
                     if(entry.auctionChannelId&&entry.auctionChannelId!==target.id)throw fail('편성된 방송일을 선택해 다시 확인해 주세요.');
                     if(auctionChannel){
                         if(entry.broadcastDate!==target.nationalRound.date)throw fail('다른 방송일에는 출품을 등록할 수 없어요.');

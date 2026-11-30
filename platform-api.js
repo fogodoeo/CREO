@@ -1139,7 +1139,7 @@ function createPlatformApi({
     const carrierRequests=require('./carrier-requests').createCarrierRequests({repository,notificationService,now:vendorAccessNow,origin:vendorAccessOrigin,rates:pargeRates,canNotify:id=>!id.startsWith('checkout-test-')||testDeliveryChannels.has(id),resolveContext:token=>buyerBundleContext(token,{operatorAccess:true}),locked:async context=>!CheckoutRounds.open(context.channel)||ownCheckoutShipments(context).some(destinationChangeLocked)||Boolean(await pendingCheckoutChange(context)),touch:id=>{touchCheckout(id);touchChannel(id);}});
     const vendorDirectory = require('./vendor-directory').createVendorDirectory(repository);
     const numberLabelPlans = require('./number-label-plans').create({repository,lock:withMutationLock});
-    const nationalRounds = NationalRounds.createNationalRoundOperations({repository,directory:vendorDirectory,lock:withMutationLock,touch:touchChannel});
+    const nationalRounds = NationalRounds.createNationalRoundOperations({repository,directory:vendorDirectory,lock:withMutationLock,touch:touchChannel,now:bookingNow});
     const pargeDispatch = require('./parge-dispatch').createPargeDispatch({
         readSender: id => repository.getRecord(id,'setting','parge-sender'),
         writeSender: (id,sender) => repository.upsertRecord(id,'setting',{id:'parge-sender',channelId:id,...sender}),
@@ -1169,7 +1169,9 @@ function createPlatformApi({
         entries:vendorEntries,
         contextForVendor:async(channel,vendor)=>({channel,vendor,profile:await vendorDirectory.profileFor(channel.id,vendor.id),catalog:await loadCatalog()}),
         now: bookingNow, notificationService,
-        withParticipation:(context,input,commit)=>input.type==='region'
+        withParticipation:(context,input,commit,state)=>input.type==='participation'
+            ?nationalParticipation.setParticipation(input.vendorId,state,commit)
+            :input.type==='region'
             ?nationalParticipation.reassign(input.vendorId,input.region,commit)
             :nationalParticipation.transaction(async stage=>commit(await stage(['panel-assignment','guest-assignment'].includes(input.type)?context.vendors.find(v=>v.id===input.vendorId):context.vendor,{date:input.date}))),
         entriesFor: async context => context.profile
@@ -3449,7 +3451,8 @@ function createPlatformApi({
             repository.listRecords(channelId, 'asset'),
             repository.getRecord(channelId, 'broadcast', 'state')
         ]);
-        return { vendors, items, shipments, assets, broadcast: broadcast || { id: 'state', mode: 'standby', page: 1 } };
+        const heldVendors=new Set(vendors.filter(v=>v.active===false&&v.nationalAssignmentReleasedAt).map(v=>v.id));
+        return { vendors, items:items.map(item=>heldVendors.has(item.vendorId)&&NationalRounds.safeUnstarted(item)?{...item,participationHold:true,participationHoldReason:'업체 참여 보류'}:item), shipments, assets, broadcast: broadcast || { id: 'state', mode: 'standby', page: 1 } };
     }
 
     function activeAudienceSession(state = {}) {
@@ -3718,7 +3721,7 @@ function createPlatformApi({
         return { catalog, channelId, channel };
     }
 
-    const promoCenter = require('./promo-center').createPromoCenter({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), now:vendorAccessNow});
+    const promoCenter = require('./promo-center').createPromoCenter({repository, vendorsFor:async()=>(await vendorDirectory.list('national-cre')).filter(v=>!v.deletedAt&&require('./national-broadcast').participationFor(v).enabled), now:vendorAccessNow});
     const promoPartners = require('./promo-partners').createPromoPartners({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), storage:vendorLogoStorage, now:vendorAccessNow});
     async function handle(req, res, url) {
         if(await vendorAccess.handle(req,res,url))return true;
@@ -4598,7 +4601,7 @@ function createPlatformApi({
                     const input=await readJson(req);
                     result=await withMutationLock(`channel:${channelId}`,async()=>booking.command({channel,vendors},input,{operator:true}));touchCheckout(channelId);
                 }
-                replyJson(res,200,{...await booking.operatorView(channel,vendors),...result});return true;
+                replyJson(res,200,{...await booking.operatorView(channel,method==='POST'?await vendorDirectory.list(channelId):vendors),...result});return true;
             }
 
             if (segments.length===3 && segments[2]==='organizer-link' && ['GET','POST'].includes(method)) {
@@ -5322,6 +5325,9 @@ function createPlatformApi({
                     revision: channelRevision(channelId)
                 }));
                 const data = OperationRounds.scopeWorkspace(channel,snapshot.data);
+                // Keep held entries in the operator ledger, never in the live
+                // lineup, progress denominator or public specimen selection.
+                data.items=data.items.filter(item=>!item.participationHold);
                 const bidUnit = Number(snapshot.pricingConfig?.values?.auction_bid_unit_manwon || 0);
                 if(data.broadcast?.bannerSelectionConfigured){
                     data.assets=[...data.assets.filter(asset=>asset.kind!=='banner'),...await bannerLibrary.selected(data.broadcast)];
@@ -5394,6 +5400,7 @@ function createPlatformApi({
                     channel,
                     audience,
                     itemProgress,
+                    page4Vendors: require('./public/broadcast-p4-vendors').catalog(data.vendors),
                     pricing: { bidUnitManwon: Number.isFinite(bidUnit) && bidUnit >= 0 && bidUnit <= 999999 ? bidUnit : 0 },
                     state: data.broadcast ? {
                         ...data.broadcast,
@@ -5494,6 +5501,7 @@ function createPlatformApi({
                     if (current?.attributes?.roundTargetChannelId) throw Object.assign(new Error('별도 회차로 가져온 접수 개체입니다. 회차 선택에서 해당 방송을 열어 주세요.'),{status:409});
                     if (body.state?.activeItemId) {
                         const selected=data.items.find(item=>item.id===body.state.activeItemId);
+                        if(selected?.participationHold)throw buyerInputError('업체 참여가 보류된 개체입니다. 참여 설정을 확인해 주세요.',409);
                         AuctionRounds.assertCurrent(selected);
                         if(selected&&!OperationRounds.scopeWorkspace(channel,data).items.some(i=>i.id===selected.id))throw buyerInputError('다른 회차의 개체를 방송에 선택할 수 없습니다.',409);
                         if(selected)NationalRounds.assertDate(channel,{...selected,status:'live'});
@@ -5503,6 +5511,7 @@ function createPlatformApi({
                         return;
                     }
                     const requestedStatus = ['waiting', 'live', 'sold', 'passed'].includes(body.status) ? body.status : '';
+                    if(current?.participationHold&&(requestedStatus||body.mode==='live'||body.mode==='sold'))throw buyerInputError('업체 참여가 보류된 개체입니다. 참여 설정을 확인해 주세요.',409);
                     const requestedMode = ['standby', 'live', 'sold'].includes(body.mode) ? body.mode : (requestedStatus === 'live' ? 'live' : requestedStatus === 'sold' ? 'sold' : 'standby');
                     const staleShipments = current && ['waiting', 'live'].includes(requestedStatus)
                         ? data.shipments.filter((shipment) => shipment.itemId === current.id)
@@ -6085,8 +6094,8 @@ function createPlatformApi({
             if (segments.length === 3 && segments[2] === 'broadcast-background-settings' && ['GET', 'PUT'].includes(method)) {
                 if (!await requireAdmin(req, res)) return true;
                 if (method === 'GET') {
-                    const current = await repository.getRecord(channelId, 'broadcast', 'state');
-                    replyJson(res, 200, broadcastBackgroundSettings(mergeChannelBroadcastState(channel, current || {}, {})), {'Cache-Control':'no-store, private'});
+                    const [current, vendors] = await Promise.all([repository.getRecord(channelId, 'broadcast', 'state'), vendorDirectory.list(channelId)]);
+                    replyJson(res, 200, {...broadcastBackgroundSettings(mergeChannelBroadcastState(channel, current || {}, {})), page4Vendors: require('./public/broadcast-p4-vendors').catalog(vendors)}, {'Cache-Control':'no-store, private'});
                     return true;
                 }
                 const body = await readJson(req);
@@ -6120,7 +6129,9 @@ function createPlatformApi({
                         const selected=await repository.getRecord(channelId,'item',selectedId);
                         AuctionRounds.assertCurrent(selected);
                         if(selected)NationalRounds.assertDate(channel,{...selected,status:'live'});
-                        if(selected&&!OperationRounds.scopeWorkspace(channel,await workspace(channelId)).items.some(i=>i.id===selected.id))throw buyerInputError('다른 회차의 개체를 방송에 선택할 수 없습니다.',409);
+                        const scoped=OperationRounds.scopeWorkspace(channel,await workspace(channelId));
+                        if((body.activeItemId||body.mode==='live'||body.mode==='sold')&&scoped.items.find(i=>i.id===selectedId)?.participationHold)throw buyerInputError('업체 참여가 보류된 개체입니다. 참여 설정을 확인해 주세요.',409);
+                        if(selected&&!scoped.items.some(i=>i.id===selected.id))throw buyerInputError('다른 회차의 개체를 방송에 선택할 수 없습니다.',409);
                     }
                     const record = await repository.upsertRecord(channelId, 'broadcast', {
                         ...sanitizeBroadcastState(mergeChannelBroadcastState(channel, current || {}, body)),

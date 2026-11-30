@@ -18,3 +18,11 @@ test('saving region keeps the selected company, announces the result and preserv
  f.context.save=async()=>false;$('region-choice').value='3';await $('region-form').onsubmit({preventDefault(){}});
  assert.equal($('region-choice').value,'3');assert.equal($('region-save-status').textContent,'');
 });
+
+test('current national admin region entry uses the same searchable participation directory without writes',async()=>{
+ const f=page('?action=region&vendor=v1&embedded=1&adminShell=1');let target='';f.context.URLSearchParams=URLSearchParams;f.context.location={replace:value=>target=value};
+ f.context.api=async()=>({mode:'regional-cycle-v1',version:1,vendors:[{id:'v1',name:'가상 업체',region:3}],regions:['서울·인천','경기']});
+ await f.context.load();assert.equal(target,'/operator-vendors.html?program=national-cre&vendor=v1&embedded=1&adminShell=1');assert.equal(f.document.getElementById('region-form'),null);assert.equal(f.calls.length,0);
+ // Organizer bearer links keep their existing authorized form, not an admin-only destination.
+ f.context.code='organizer-token';f.context.regionsForm();assert.ok(f.document.getElementById('region-form'));
+});

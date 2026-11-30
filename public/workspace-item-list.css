@@ -31,7 +31,7 @@ body.item-list-view #table-wrap{overflow:visible}
 .item-identity strong{display:block;font-size:17px}
 .item-identity span,.item-identity small,.item-buyer{display:block;margin-top:4px;font-size:13px;font-weight:400;color:#475569}
 .item-state{display:inline-block;border-radius:6px;padding:4px 8px;background:#eef2f6;color:#475569;font-size:13px;font-weight:650;white-space:nowrap}
-.item-state.is-live{background:#e9efff;color:#254ac7}.item-state.is-sold{background:#e9f7f1;color:#116544}.item-state.is-other{background:#fff3df;color:#7a4d04}
+.item-state.is-live{background:#e9efff;color:#254ac7}.item-state.is-sold{background:#e9f7f1;color:#116544}.item-state.is-other,.item-state.is-hold{background:#fff3df;color:#7a4d04}
 .item-result b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .workspace-item-table .row-actions{flex-wrap:wrap;gap:6px}
 .workspace-item-table .row-actions .btn{min-height:40px;padding:8px 10px;font-size:13px}

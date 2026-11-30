@@ -31,6 +31,7 @@ async function listOperatorVendors(channels,vendorDirectory,repository){
  }
  const vendors=[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
  for(const v of vendors)v.broadcasts.sort((a,b)=>a.date.localeCompare(b.date));
- return{vendors,rounds};
+ const nationalVendors=root?records[eligible.indexOf(root)]:[];
+ return{vendors,rounds,participation:booking?{version:booking.version,regions:National.REGIONS,vendors:nationalVendors.map(v=>({id:v.id,...National.participationFor(v,booking)}))}:null};
 }
 module.exports={listOperatorVendors};

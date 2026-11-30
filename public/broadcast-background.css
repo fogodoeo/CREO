@@ -10,15 +10,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #p4-brand-title{margin:0;font-size:calc(3.6cqw * var(--p4-type));line-height:1.4;font-weight:750;letter-spacing:-.04em;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 7px #0007}
 #p4-brand-logo{display:block;width:min(100%,calc(80% * var(--p4-type)));max-height:calc(12.5cqw * var(--p4-type));object-fit:contain;margin:auto}
 #region-label{font:700 calc(2.15cqw * var(--p4-type))/1.4 'Regional Sign',sans-serif;letter-spacing:-.045em;padding:.12em .5em;border-block:1px solid currentColor;white-space:nowrap}
-#p4-guests{max-height:15%;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:calc(1.4cqw * var(--p4-fit,1));padding:calc(.65cqw * var(--p4-fit,1)) calc(1.15cqw * var(--p4-fit,1));border:1px solid #ffffff40;background:#101318f2;color:#f6f5f1;font-family:'P4 Sans',sans-serif;font-synthesis:none}
-#p4-guests h2{font-size:calc(.8cqw * var(--p4-type));line-height:1.4;font-weight:550;margin:0;letter-spacing:.03em;white-space:nowrap}
-#p4-guests ul{min-width:0;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.25cqw * var(--p4-type)) calc(1.3cqw * var(--p4-type));list-style:none;padding:0;margin:0;font-size:calc(1.55cqw * var(--p4-type));line-height:1.4;font-weight:650;overflow-wrap:anywhere}
-#p4-guests li{min-width:0;max-width:100%;text-align:center}
-#p4-guests[data-theme="cinema-premiere"]{border-top:3px solid #ed1c24}
-#p4-guests[data-theme="jjun-signature"]{background:#fffdf6f5;color:#142f3d;border-color:#142f3d44}
-#p4-guests[data-theme="rtb-research"]{background:#f7f8f0f5;color:#17231c;border-color:#17231c44;border-top:3px solid #b3cf42}
-#p4-guests[data-theme="superleague-live"]{background:#111e30f5;color:#f7f8fb;border-top:3px solid #d5fa40}
-#p4-guests[data-theme="national-show"]{background:#102c4df5;color:#fffdf4;border-color:#ffffff55}
+#p4-guests{--p4-logo-height:4.4cqw;--p4-logo-gap:1cqw;--p4-logo-row-gap:.55cqw;max-height:15%;padding:0;border:0;background:none;color:#fff;font-family:'P4 Sans',sans-serif;font-synthesis:none}
+#p4-guests[data-rows="2"]{--p4-logo-height:3.15cqw;--p4-logo-gap:.9cqw}
+#p4-guests ul{box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:calc(var(--p4-logo-row-gap) * var(--p4-type)) calc(var(--p4-logo-gap) * var(--p4-type));width:min(100%,calc(44cqw * var(--p4-type)),calc((var(--p4-columns) * 8cqw + (var(--p4-columns) - 1) * var(--p4-logo-gap)) * var(--p4-type)));min-width:0;list-style:none;padding:0;margin:0 auto}
+#p4-guests .p4-guest{box-sizing:border-box;position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;flex:0 0 calc((100% - (var(--p4-columns) - 1) * var(--p4-logo-gap) * var(--p4-type)) / var(--p4-columns));height:calc(var(--p4-logo-height) * var(--p4-type));min-width:0;min-height:0;max-width:100%;text-align:center}
+#p4-guests img{display:block;grid-area:1/1;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;object-position:center;filter:drop-shadow(0 1px 1px #ffffffb3) drop-shadow(0 2px 3px #0008);pointer-events:none;user-select:none}
+#p4-guests .p4-guest-name{box-sizing:border-box;display:block;width:100%;min-width:0;font-size:calc(1.32cqw * var(--p4-type) * var(--guest-text-fit,1));line-height:1.4;font-weight:650;letter-spacing:-.025em;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none}
 #p4-info[data-theme="cinema-premiere"] #p4-brand-title{font:400 calc(5cqw * var(--p4-type))/1.3 'P4 Display',sans-serif;letter-spacing:.025em;color:#f5f3ed}
 #p4-info[data-theme="rtb-research"]{color:#17231c}
 #p4-info[data-theme="rtb-research"] #p4-brand-title{font-size:calc(7cqw * var(--p4-type));font-weight:750;letter-spacing:-.06em;text-shadow:none}
@@ -31,7 +28,6 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #p4-info:is([data-theme="native-studio"],[data-theme="royal-lacquer"],[data-theme="joseon-archive"],[data-theme="gallery-white"],[data-theme="editorial-live"],[data-theme="signal-studio"]) #p4-brand-title{text-shadow:none}
 #p4-info[data-theme="jjun-saleroom"] #p4-brand-logo{box-sizing:border-box;padding:calc(.6cqw * var(--p4-type));background:#fffdf4f5;border-radius:6px}
 #p4-info[data-theme="national-stage"] #region-label{background:#fffdf4;color:#173c62;border:0;padding:.2em .65em}
-#p4-guests[data-theme="national-stage"]{background:#102c4df5;color:#fffdf4;border-color:#ffffff55}
 .background-canvas[data-editor=true] .p4-layer{pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
 .background-canvas[data-editor=true] .p4-layer:active{cursor:grabbing}
 .background-canvas[data-editor=true] .p4-layer:focus-visible{outline:2px solid #4dbaef;outline-offset:2px}

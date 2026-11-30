@@ -25,6 +25,30 @@ test('responsive table preserves escaped names, financial display and precise ed
     c.items[1].teamName='팀 A';assert.match(list.table(c),/팀 A/);
     assert.equal(parseHTML(list.table(c)).document.querySelectorAll('thead th').length,6);
 });
+
+test('held participation stays visible and editable but is separate from the waiting queue',()=>{
+    const c=context();c.items[1].participationHold=true;
+    const before=JSON.stringify(c.items),{document}=parseHTML(list.table(c));
+    assert.deepEqual(list.select(c,{status:'waiting'}),[]);
+    assert.deepEqual(list.select(c,{status:'hold'}).map(item=>item.id),['a']);
+    assert.equal(document.querySelector('[data-item-id="a"] .item-state').textContent,'참여 보류');
+    assert.ok(document.querySelector('[data-item-id="a"] [data-edit]'));
+    assert.equal(JSON.stringify(c.items),before);
+});
+
+test('broadcast selection excludes held entries and rejects stale selections before any write',async()=>{
+    const html=fs.readFileSync(require.resolve('../public/channel-workspace.html'),'utf8');
+    const {document}=parseHTML(html),ctx=vm.createContext({document,$:id=>document.getElementById(id),esc:s=>s,livePending:false,channelId:'test',data:{items:[{id:'held',name:'A01',lotNumber:1,participationHold:true},{id:'ok',name:'B01',lotNumber:2}],broadcast:{activeItemId:'held',mode:'standby'}},toast:message=>ctx.message=message,CreoPlatform:{api:()=>{throw Error('must not write');}}});
+    vm.runInContext(html.slice(html.indexOf('function syncLive(){'),html.indexOf('function term(')),ctx);
+    ctx.syncLive();
+    assert.equal(document.querySelector('option[value="held"]').hasAttribute('disabled'),true);
+    assert.equal(document.querySelector('option[value="held"]').hasAttribute('selected'),false);
+    assert.equal(document.querySelector('option[value="ok"]').hasAttribute('disabled'),false);
+    Object.defineProperty(document.getElementById('live-item'),'value',{get:()=> 'held'});
+    await ctx.setLive('live');
+    assert.match(ctx.message,/참여 보류/);
+    assert.equal(ctx.livePending,false);
+});
 function fixture(){
     const {document}=parseHTML('<html><body><section id="item-list-tools"></section></body></html>');let changes=[];
     const controller=list.create({document,onChange:html=>changes.push(html)});

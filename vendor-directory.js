@@ -50,12 +50,12 @@ function createVendorDirectory(repository) {
             ]):[]
         ]);
         // Use the operator's persisted region in login and profile views too.
-        const regions=cycle[0]?.mode===National.MODE?cycle[1]?.regions||{}:{};
+        const state=cycle[0]?.mode===National.MODE?cycle[1]||{}:null,regions=state?.regions||{};
         return records.map(record=>{
             const region=regions[record.id];
             const local=region===-1?{...record,broadcastRegion:National.EXCLUDED_REGION}:Number.isInteger(region)&&region>=0&&region<National.REGIONS.length
                 ?{...record,broadcastRegion:National.REGIONS[region],bookingRegion:[0,3,4,6,7][region]}:record;
-            return hydrate(local,directory.profiles.find(p=>member(p,channelId,record.id)));
+            return hydrate(state?{...local,nationalParticipation:National.participationFor(record,state)}:local,directory.profiles.find(p=>member(p,channelId,record.id)));
         });
     }
     async function find(channelId,vendorId) { return (await list(channelId)).find(v=>v.id===vendorId)||null; }

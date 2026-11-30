@@ -46,7 +46,7 @@
   async function load(){if(busy)return;const seq=++revision;error('admin-error','');
     try{if(code){const access=await api('organizer-access',{method:'POST',body:JSON.stringify({code})});if(seq!==revision)return;channel=access.channel.id;}
       const data=await api(route());if(seq!==revision)return;state=data;render();$('admin-status').textContent='';
-      if(!initialActionDone&&query.get('action')==='region'){initialActionDone=true;regionsForm();if(state.vendors.some(v=>v.id===query.get('vendor'))){$('region-vendor').value=query.get('vendor');$('region-vendor').onchange();}}
+      if(!initialActionDone&&query.get('action')==='region'){initialActionDone=true;regionsForm();if((state.mode!=='regional-cycle-v1'||code)&&state.vendors.some(v=>v.id===query.get('vendor'))){$('region-vendor').value=query.get('vendor');$('region-vendor').onchange();}}
       $('organizer-home').href=code?'/o/'+encodeURIComponent(code):'/channel-workspace.html?channel='+encodeURIComponent(query.get('returnChannel')||channel);
     }catch(e){if(seq!==revision)return;error('admin-error',e.message||'예약을 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.');$('admin-status').textContent='';$('admin-retry').hidden=false;if(e.status===401){state=null;$('admin-content').hidden=true;$('admin-login').hidden=!!code;if($('admin-dialog').open)$('admin-dialog').close();}}
   }
@@ -78,6 +78,11 @@
     $('defaults-form').onsubmit=async e=>{e.preventDefault();const defaults=Object.fromEntries(Object.keys(d).map(k=>[k,state.mode==='regional-cycle-v1'&&k==='maxQuantity'&&$('default-'+k).value===''?null:Number($('default-'+k).value)]));if(await save({type:'defaults',expectedVersion:state.version,defaults}))$('admin-dialog').close();};
   }
   function regionsForm(){
+    if(state.mode==='regional-cycle-v1'&&!code){
+      const params=new URLSearchParams({program:'national-cre'});
+      for(const key of ['vendor','embedded','adminShell'])if(query.get(key))params.set(key,query.get(key));
+      location.replace('/operator-vendors.html?'+params);return;
+    }
     open('업체 지역 관리',`<p class="booking-muted">업체를 선택해 방송 지역을 변경하세요.</p><form id="region-form" class="booking-region-form"><label for="region-vendor">업체<select id="region-vendor" required></select></label><label for="region-choice">지역<select id="region-choice" required><option value="">지역 선택</option>${state.regions.map((name,i)=>`<option value="${i}">${esc(name)}</option>`).join('')}</select></label><button class="booking-primary" type="submit">지역 저장</button></form><div id="region-directory"></div>`,'<button class="booking-secondary" id="dialog-back" type="button">닫기</button>');
     renderRegionDirectory();
     if(state.mode==='regional-cycle-v1')$('region-choice').insertAdjacentHTML('beforeend','<option value="-1">참여 제외 (업체·거래 기록 유지)</option>');

@@ -38,6 +38,25 @@ test('cross-region panel assignment is visible separately, with a one-entry limi
 });
 function submitted(){const data=payload(),date=data.dates[2],entries=Array.from({length:4},(_,i)=>({id:'entry-'+i,version:1,status:'submitted',sex:'unknown',weight:'3',hatchDate:'2026-09-01'}));data.reservations=[{id:'reservation',date:date.date,status:'confirmed',session:date,completed:4,entryLimit:4,entryIds:entries.map(e=>e.id),entries}];data.entryState.entries=entries;return data;}
 
+test('participation hold preserves submitted records but exposes no edit, photo, pickup or submit action',async()=>{
+ const data=submitted();data.dates[2].participationBlocked=true;data.dates[2].paused=true;data.dates[2].panelLimit=0;data.reservations[0].participationBlocked=true;
+ const f=await fixture(data);assert.match(f.$('.vendor-round-card').textContent,/참여 보류/);assert.equal(f.$('.parent-task'),null);assert.equal(f.$('[data-start-registration]'),null);
+ f.$('.vendor-round-card [data-date]').click();await tick();assert.match(f.$('#sheet-body').textContent,/등록 자료는 보관/);assert.equal(f.document.querySelectorAll('.bulk-row').length,4);assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),true);
+ for(const selector of ['[data-action="bulk-reopen"]','[data-bulk-photo]','[data-action="pickup"]','[data-action="panel-add"]','#bulk-entry-form button[type="submit"]'])assert.equal(f.$(selector),null,selector);assert.equal(f.requests.length,0);
+});
+
+test('current exclusion never relabels historical participation as a future hold',async()=>{
+ const data=submitted();data.now='2026-10-22T00:00:00Z';data.dates[2].participationBlocked=true;data.dates[2].paused=true;data.dates[2].panelLimit=0;
+ const f=await fixture(data);assert.match(f.$('.vendor-round-card .round-status').textContent,/방송 종료/);assert.equal(f.$('.vendor-round-card [data-date]').textContent,'출품 내역 보기');assert.doesNotMatch(f.$('.vendor-round-card').textContent,/참여 보류|등록 이어/);
+ f.$('.vendor-round-card [data-date]').click();assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),true);assert.equal(f.$('[data-action="bulk-reopen"]'),null);assert.doesNotMatch(f.$('#sheet-body').textContent,/현재 참여가 보류/);assert.equal(f.requests.length,0);
+});
+
+test('removed panel assignment keeps existing panel readable without add, delete or editing',async()=>{
+ const data=submitted();data.vendor.id='vendor';data.dates[2].panelLimit=0;data.entryState.entries.push({id:'old-panel',entryNumber:1,channelId:'national-cre',channelVendorId:'vendor',broadcastDate:data.dates[2].date,auctionKind:'event',status:'draft',version:1,weight:'12'});
+ const f=await fixture(data);assert.match(f.$('[data-panel-date]').textContent,/기존 자료 보기/);f.$('[data-panel-date]').click();await tick();assert.match(f.$('#sheet-body').textContent,/참여가 보류/);assert.equal(f.$('[name="weight-0"]').value,'12');assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),true);
+ assert.equal(f.$('[data-action="panel-add"]'),null);assert.equal(f.$('[data-action="panel-delete"]'),null);assert.equal(f.$('[data-bulk-photo]'),null);assert.equal(f.requests.length,0);
+});
+
 test('panel editor shows a separate count and preserves stable rows and the normal four-entry route',async()=>{
  const data=submitted();data.vendor.id='vendor';
  const panels=[2,1].map(i=>({id:'panel-'+i,entryNumber:i,channelId:'national-cre',channelVendorId:'vendor',broadcastDate:data.dates[2].date,auctionKind:'event',status:'draft',version:1,sex:'unknown',weight:String(i+10),hatchDate:'2025-01-01'}));data.entryState.entries.push(...panels);

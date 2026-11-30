@@ -64,10 +64,51 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
   const catalog=await repository.getCatalog(),ids=catalog.channels.filter(c=>c.nationalRound?.parentId===ROOT).map(c=>c.id).sort();
   const run=index=>index<ids.length?lock('channel:'+ids[index],()=>run(index+1)):transaction(async stage=>{
    const vendor=await directory.find(ROOT,vendorId);
-   return commit(await stage({...vendor,broadcastRegion:region===-1?National.EXCLUDED_REGION:National.REGIONS[region]},{reconcile:true}));
+   return commit(await stage({...vendor,broadcastRegion:region===-1?National.EXCLUDED_REGION:National.REGIONS[region],nationalParticipation:{enabled:region!==-1,region:region===-1?National.participationFor(vendor).region:region}},{reconcile:true}));
   });
   return run(0);
  }
- return {transaction,reassign};
+ // Explicit operator participation supersedes the old all-or-nothing region
+ // reassignment. Preserve every entry/booking and synchronize only unstarted
+ // future channel memberships, atomically with the authoritative setting.
+ async function setParticipation(vendorId,state,commit){
+  const catalog=await repository.getCatalog(),channels=catalog.channels.filter(c=>c.nationalRound?.parentId===ROOT).sort((a,b)=>a.id.localeCompare(b.id));
+  const run=index=>index<channels.length?lock('channel:'+channels[index].id,()=>run(index+1)):directory.lifecycle(ROOT,'',async(_profile,document,key)=>{
+   const vendor=await directory.find(ROOT,vendorId);
+   if(!vendor||vendor.active===false||vendor.deletedAt)throw fail('참여 업체를 다시 확인해 주세요.');
+   const before=JSON.stringify(document),stamp=new Date(now()).toISOString(),today=new Date(now()+9*3600000).toISOString().slice(0,10);
+   const profile=directory.enrollInDocument(document,ROOT,vendor,stamp),rows=[],touched=[];
+   if(profile.deletedAt)throw fail('삭제된 업체는 방송에 배정할 수 없어요.');
+   const source=await repository.listRecords(ROOT,'item'),safe=require('./national-round-operations').safeUnstarted;
+   for(const channel of channels){
+    const date=channel.nationalRound.date;
+    if(!['draft','active'].includes(channel.status)||channel.dataAdapter!=='platform'||date<today||!National.APPLICATION_DATES.includes(date))continue;
+    const [items,shipments,broadcast]=await Promise.all([repository.listRecords(channel.id,'item'),repository.listRecords(channel.id,'shipment'),repository.getRecord(channel.id,'broadcast','state')]);
+    if(shipments.length||items.some(i=>!safe(i))||broadcast?.mode==='live'||source.some(i=>(i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate)===date&&!safe(i)))continue;
+    const member=profile.members.find(m=>m.channelId===channel.id),id=member?.vendorId||vendor.id,existing=await repository.getRecord(channel.id,'vendor',id);
+    const included=National.participatesOn(vendor,state,date,{panel:true});
+    if(!included){
+     if(member&&existing?.active!==false&&existing){rows.push({key:channelKey(channel.id,'vendor',id),value:JSON.stringify({...existing,active:false,nationalAssignmentReleasedAt:stamp,updatedAt:stamp})});touched.push(channel.id);}
+     continue;
+    }
+    const owner=document.profiles.find(p=>p.members.some(m=>m.channelId===channel.id&&m.vendorId===id));
+    if(owner&&owner.id!==profile.id||existing&&!member)throw fail('같은 회차의 기존 업체 연결을 먼저 확인해 주세요.');
+    if(existing?.active===false&&!existing.nationalAssignmentReleasedAt)throw fail('별도로 중지된 업체 연결은 운영자 확인이 필요해요.');
+    if(!member){profile.members.push({channelId:channel.id,vendorId:id});profile.revision++;}
+    const participation=National.participationFor(vendor,state);
+    const next={...(existing||vendor),...(!existing?profile.info:{}),id,channelId:channel.id,active:true,broadcastRegion:National.REGIONS[participation.region]||'',nationalParticipation:participation,updatedAt:stamp};
+    delete next.nationalAssignmentReleasedAt;
+    if(!existing)next.createdAt=stamp;
+    // Keep an existing round's original display region/profile; inclusion alone
+    // changes. Directory identity stays shared, never matched by name.
+    if(existing){next.broadcastRegion=existing.broadcastRegion;delete next.nationalParticipation;}
+    if(!existing||existing.active===false){rows.push({key:channelKey(channel.id,'vendor',id),value:JSON.stringify(next)});touched.push(channel.id);}
+   }
+   if(JSON.stringify(document)!==before)rows.push({key,value:JSON.stringify(document)});
+   const result=await commit(rows);touch(ROOT);for(const id of touched)touch(id);return result;
+  });
+  return run(0);
+ }
+ return {transaction,reassign,setParticipation};
 }
 module.exports={createNationalVendorParticipation};

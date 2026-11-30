@@ -111,7 +111,8 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
     const bookings=cycle?.mode===National.MODE?(await National.createNationalBroadcast(repository).read(source)).state:null;
     // Participation exists before approval. Keep intake documents and photos on
     // the root channel; only the shared business identity joins the round.
-    const usedVendors=new Set(sourceVendors.filter(v=>v.active!==false&&!v.deletedAt&&(
+    const explicitEligible=v=>!bookings?.participation?.[v.id]||National.participatesOn(v,bookings,date,{panel:true});
+    const usedVendors=new Set(sourceVendors.filter(v=>v.active!==false&&!v.deletedAt&&explicitEligible(v)&&(
      National.regionForVendor(v)===region||bookings?.reservations.some(r=>r.vendorId===v.id&&r.date===date&&r.status==='confirmed')
      ||(bookings?.panels?.[date]?.[v.id]>0&&(bookings.regions?.[v.id]??National.regionForVendor(v))!==-1)
      ||targetItems.some(i=>i.vendorId===v.id)
@@ -122,6 +123,9 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
      if(targetItems.some(i=>i.id===importId(item.id)))throw fail('개체 식별자가 겹칩니다. 확인 후 다시 준비해 주세요.');
      if(item.attributes?.roundTargetChannelId&&item.attributes.roundTargetChannelId!==targetId)throw fail('이미 다른 회차로 가져온 개체입니다.');
      const vendor=sourceVendors.find(v=>v.id===item.vendorId&&v.active!==false&&!v.deletedAt);if(!vendor)throw fail('출품 업체 정보를 확인해 주세요.');
+     // Pausing participation keeps submitted/photos/waiting items intact; it
+     // must not re-import or reactivate them through another prepare request.
+     if(!explicitEligible(vendor))continue;
      const copy=copyItem(item,target,date,++lot);copy.createdAt=stamp;copy.updatedAt=stamp;rows.push(row('item',copy));usedVendors.add(vendor.id);
      rows.push({key:channelKey(ROOT,'item',item.id),value:JSON.stringify({...item,attributes:{...item.attributes,roundTargetChannelId:targetId},updatedAt:stamp})});
     }

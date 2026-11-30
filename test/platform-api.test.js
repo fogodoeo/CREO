@@ -33,10 +33,22 @@ test('P4 settings have independent CAS, preserve auction state and survive stale
  const restarted=createPlatformApi({repository});assert.deepEqual((await call(restarted,'GET',path)).json(),saved);
  const placementSave=await call(api,'PUT',path,{expectedVersion:1,settings:{page4Placements:{brand:{x:12,y:20,width:22,fontScale:1.4},region:{x:72,y:25,width:20,fontScale:.8},guests:{x:50,y:4,width:70,fontScale:1.1},unknown:{x:100}}}});
  assert.equal(placementSave.status,200);const placed=placementSave.json();assert.equal(placed.version,2);assert.deepEqual(Object.keys(placed.settings.page4Placements),['brand','region','guests']);assert.equal(placed.settings.page4Placements.region.x,72);
- await call(api,'PUT',base+'/broadcast-state',{page4Placements:{guests:{x:1,y:99}}});assert.deepEqual((await call(api,'GET',path)).json(),placed);
+ await call(api,'PUT',base+'/broadcast-state',{page4Placements:{guests:{x:1,y:99}}});const reloaded=(await call(api,'GET',path)).json();assert.deepEqual(reloaded.settings,placed.settings);assert.equal(reloaded.version,placed.version);
  const publicState=(await call(api,'GET',base+'/broadcast?page=1',null,'')).json().state;assert.equal(publicState.page4GuestNames,saved.settings.page4GuestNames);
  assert.equal((await call(api,'GET','/api/platform/channels/beta/broadcast-background-settings')).json().version,0);
  assert.equal(JSON.stringify(await repository.listRecords('alpha','item')),items);assert.equal((await repository.listRecords('alpha','notification')).length,0);
+});
+
+test('P4 logo catalog is read-only, channel-scoped and never publishes private vendor fields',async()=>{
+ const repository=new MemoryRepository(),api=createPlatformApi({repository}),base='/api/platform/channels/alpha';
+ await repository.upsertRecord('alpha','vendor',{id:'p4-company',name:'참가 업체',active:true,logoUrl:'/company.webp',phone:'01012345678',businessRegistrationNumber:'1234567890',bankAccount:'private-account'});
+ await repository.upsertRecord('alpha','vendor',{id:'p4-away',name:'불참 업체',active:false,logoUrl:'/away.webp'});
+ await repository.upsertRecord('beta','vendor',{id:'p4-other',name:'다른 방송',active:true,logoUrl:'/other.webp'});
+ const before=JSON.stringify(await repository.listRecords('alpha','vendor'));
+ const admin=(await call(api,'GET',base+'/broadcast-background-settings')).json(),publicData=(await call(api,'GET',base+'/broadcast?page=1',null,'')).json();
+ assert.deepEqual(admin.page4Vendors,[{id:'p4-company',name:'참가 업체',logoUrl:'/company.webp'}]);assert.deepEqual(publicData.page4Vendors,admin.page4Vendors);
+ assert.doesNotMatch(JSON.stringify(publicData.page4Vendors),/01012345678|1234567890|private-account|p4-away|p4-other/);
+ assert.equal(JSON.stringify(await repository.listRecords('alpha','vendor')),before);assert.equal((await repository.listRecords('alpha','notification')).length,0);
 });
 
 test('number label planning is admin-only, independent of entries, immutable and isolated from auction data',async()=>{

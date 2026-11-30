@@ -21,8 +21,8 @@
     </style>
     <link rel="stylesheet" href="/workspace-vendor-table.css?v=20261012-vendor-directory">
     <script src="/workspace-vendor-table.js?v=20261012-vendor-directory"></script>
-    <link rel="stylesheet" href="/workspace-item-list.css?v=20261023-item-search">
-    <script src="/workspace-item-list.js?v=20261023-item-search"></script>
+    <link rel="stylesheet" href="/workspace-item-list.css?v=20261130-participation">
+    <script src="/workspace-item-list.js?v=20261130-participation"></script>
     <link rel="stylesheet" href="/workspace-item-editor.css?v=20261023-photo-editor">
     <script src="/workspace-item-facts.js?v=20261023-photo-editor"></script>
     <script src="/workspace-item-photos.js?v=20261023-photo-editor"></script>
@@ -74,13 +74,14 @@ function legacyWorkspaceUrl(channel){if(channel?.dataAdapter!=='legacy-cdcup')re
 async function loadCatalog(){catalog=await CreoPlatform.api('channels?includeArchived=1');catalog.channels=catalog.channels.filter(c=>['active','draft'].includes(c.status));if(new URLSearchParams(location.search).has('archive'))throw Error('보관 회차는 운영 홈의 낙찰·배송 메뉴에서 열어 주세요.');runtime=CreoChannelRuntime.create({client:CreoPlatform,catalog,location,allowActiveFallback:false});await runtime.load();const selected=runtime.channel,legacyUrl=legacyWorkspaceUrl(selected);if(legacyUrl){location.replace(legacyUrl);return false}channelId=selected.id;$('channel-select').innerHTML=catalog.channels.map(c=>`<option value="${esc(c.id)}" ${c.id===channelId?'selected':''}>${esc(c.name)}</option>`).join('');return true}
 async function loadWorkspace(){const requestedChannelId=channelId,sequence=++workspaceLoadSequence,response=await CreoPlatform.api(`channels/${encodeURIComponent(requestedChannelId)}/workspace?scope=round`);if(sequence!==workspaceLoadSequence||requestedChannelId!==channelId)return;if(response.channel?.id!==requestedChannelId)throw new Error('채널 자료 응답이 일치하지 않습니다. 새로고침해 주세요.');data=response;$('review-entries').href='/vendor-entry-review.html?channel='+encodeURIComponent(requestedChannelId);data.broadcast=data.broadcast||{id:'state',mode:'standby',activeItemId:''};const c=selectedChannel(),routes=runtime.routes();$('channel-name').textContent=c?.name||requestedChannelId;$('channel-description').textContent=c?.description||'';$('channel-home-link').href=routes.home;$('archives-link').href=routes.home;$('archives-link').textContent='회차 선택';if(c?.nationalRound)$('review-entries').href='/vendor-entry-review.html?'+new URLSearchParams({channel:'national-cre',broadcastDate:c.nationalRound.date});$('live-panel').hidden=c?.features?.broadcast===false;$('vendor-count').textContent=data.vendors.length;$('item-count').textContent=data.items.length;$('shipment-count').textContent=data.shipments.length;$('live-link').href=routes.live;$('live-link').hidden=c?.features?.broadcast===false;CreoOperatorPipeline.sync(requestedChannelId,c?.name||requestedChannelId,c);document.querySelector('[data-tab="vendors"]').hidden=c?.features?.vendors===false;document.querySelector('[data-tab="shipping"]').hidden=c?.features?.shipping===false;if((tab==='vendors'&&c?.features?.vendors===false)||(tab==='shipping'&&c?.features?.shipping===false))tab='items';syncLive();render()}
 function syncLive(){
-    $('live-item').innerHTML='<option value="">개체 선택</option>'+data.items.slice().sort((a,b)=>a.lotNumber-b.lotNumber).map(i=>`<option value="${esc(i.id)}" ${i.id===data.broadcast.activeItemId?'selected':''}>${String(i.lotNumber).padStart(3,'0')} · ${esc(i.name)}</option>`).join('');
+    $('live-item').innerHTML='<option value="">개체 선택</option>'+data.items.slice().sort((a,b)=>a.lotNumber-b.lotNumber).map(i=>`<option value="${esc(i.id)}" ${i.id===data.broadcast.activeItemId&&!i.participationHold?'selected':''} ${i.participationHold?'disabled':''}>${String(i.lotNumber).padStart(3,'0')} · ${esc(i.name)}${i.participationHold?' · 참여 보류':''}</option>`).join('');
     $('live-item').disabled=livePending;
     document.querySelectorAll('.live-mode').forEach(button=>{button.classList.toggle('active',button.dataset.mode===(data.broadcast.mode||'standby'));button.disabled=livePending});
 }
 async function setLive(mode=data.broadcast.mode||'standby'){
     if(livePending)return;
     const requestedChannelId=channelId,itemId=$('live-item').value,next={...data.broadcast,activeItemId:itemId,mode};
+    if(data.items.find(item=>item.id===itemId)?.participationHold){toast('참여 보류 중인 업체의 개체입니다. 업체 참여 설정을 확인해 주세요.');syncLive();return;}
     livePending=true;syncLive();
     try{
         const status=itemId?(mode==='live'?'live':(mode==='sold'?'sold':'waiting')):'';

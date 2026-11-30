@@ -25,6 +25,22 @@ test('P1 shows only entered panel names and display information without numbered
   assert.equal(view({page:1,signature,state:{hostRole1:'소속만 입력'}}).querySelector('.sig-host'),null);
  }
 });
+test('compact broadcast identity follows the actual channel rather than advertising a different theme brand',()=>{
+ const national=view({page:1,signature:'jjun',channel:{id:'national-cre-20261130',name:'전국크레자랑',shortName:'11/30 경기',nationalRound:{date:'2026-11-30'}}});
+ assert.equal(national.querySelector('.sig-masthead strong').textContent,'전국크레자랑');
+ assert.equal(national.querySelector('.sig-masthead img'),null);
+ assert.equal(national.querySelector('.sig-masthead p').textContent,'11/30 경기');
+ const actualJjun=view({page:1,signature:'jjun',channel:{id:'jjunine',name:'쭌이네 경매',shortName:'12/1 특집'}});
+ assert.equal(actualJjun.querySelector('.sig-masthead img').getAttribute('alt'),'쭌이네');
+});
+test('ranking logos prefer exact vendor identity and never attach vendor logos to buyer rankings',()=>{
+ const rows=[{key:'b',name:'같은 이름',total:120000}],marks=[{id:'a',name:'같은 이름',logoUrl:'/a.png'},{id:'b',name:'같은 이름',logoUrl:'/b.png'}];
+ const patch={page:3,signature:'national',vendorMarks:marks,summary:{kind:'vendor',rows}};
+ assert.equal(view(patch).querySelector('.sig-rank-logo').getAttribute('src'),'/b.png');
+ assert.equal(view({...patch,summary:{kind:'vendor',rows:[{name:'같은 이름',total:1000}]}}).querySelector('.sig-rank-logo'),null);
+ assert.equal(view({...patch,summary:{kind:'buyer',rows}}).querySelector('.sig-rank-logo'),null);
+ assert.equal(view({...patch,vendorMarks:[{id:'b',name:'같은 이름',logoUrl:'javascript:bad'}]}).querySelector('.sig-rank-logo'),null);
+});
 test('parent rotation includes named father mother and sibling while preserving media safety',()=>{
  for(const [now,label,src]of [[0,'부','/father.jpg'],[5000,'모','/mother.jpg'],[10000,'동배','/sibling.jpg']]){const d=view({now,signature:'jjun'});assert.equal(d.querySelector('.sig-parent img').getAttribute('src'),src);assert.equal(d.querySelector('.sig-parent figcaption>span').textContent,label);}
  assert.equal(view({parents:[{label:'부',url:'javascript:bad'}]}).querySelector('.sig-parent'),null);
