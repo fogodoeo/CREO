@@ -32,3 +32,29 @@ test('bidder names are escaped in content and titles',()=>{
     const html=render({bidLog:[{name:'<img src=x onerror="alert(1)">',amount:5}]});
     assert.ok(!html.includes('<img'));assert.ok(html.includes('&quot;'));assert.ok(html.includes('5만'));
 });
+
+test('P2 displays slash separators and repeated whitespace as one space',()=>{
+    const {parseHTML}=require('linkedom');
+    for(const name of ['민수/경기','민수//경기','민수///경기',' / 민수 / /  경기 / ','민수／／경기','민수\t/\n 경기','민수   경기']){
+        const item={bidLog:[{name,bidder_key:'same-bidder',amount:12}]},before=JSON.stringify(item);
+        const row=rows(item)[0],node=parseHTML(render(item)).document.querySelector('.live-bid-name');
+        assert.equal(row.name,'민수 경기',name);
+        assert.equal(node.textContent,'민수 경기');
+        assert.equal(node.getAttribute('title'),'민수 경기');
+        assert.equal(node.style.getPropertyValue('--bid-name-units'),'5');
+        assert.equal(row.key,'same-bidder');
+        assert.equal(JSON.stringify(item),before);
+    }
+});
+
+test('display cleanup preserves bidder identity and highest-bid ordering',()=>{
+    const item={bidLog:[{name:'민수/경기',amount:10},{name:'민수 경기',amount:20},{name:'민수/경기',amount:30}]};
+    assert.deepEqual(Array.from(rows(item),row=>[row.key,row.name,row.amount]),[
+        ['민수/경기','민수 경기',30],['민수 경기','민수 경기',20]
+    ]);
+});
+
+test('multiple slash-separated name parts remain visible and separator-only names have a fallback',()=>{
+    assert.equal(rows({bidLog:[{name:'크레집사 / 민수 /// 경기 / 수원',amount:5}]})[0].name,'크레집사 민수 경기 수원');
+    assert.equal(rows({bidLog:[{name:' / ／ / ',bidder_key:'member',amount:5}]})[0].name,'입찰자');
+});
