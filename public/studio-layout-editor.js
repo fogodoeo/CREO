@@ -8,7 +8,8 @@
  for(const p of [1,2,3])labels['p'+p+'-frame']='게임기 프레임';
  const isFrame=slot=>slot.endsWith('-frame');
  const usesTransparency=slot=>slot==='p2-parents'||isFrame(slot);
- const textLayout=CreoBroadcastTextLayout;
+ const textLayout=CreoBroadcastNativeLayout.adapter(CreoBroadcastTextLayout);
+ const lowerCaption=element=>element?.classList.contains('is-lower-caption')||element?.dataset.nativeLower==='1';
  const theme=()=>doc()?.body.dataset.broadcastTheme;
  let selected='',drag=null,saving=false,ready=false,toastTimer,loadTimer,pendingTheme=null,pendingStyle=null,settingsDirty=false,settingsSaving=false,assetTrigger=null;
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number(value)||0));
@@ -18,7 +19,7 @@
  function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2400);}
  function currentBox(element){const rect=element.getBoundingClientRect(),view=doc().documentElement;return {x:rect.left/view.clientWidth*100,y:rect.top/view.clientHeight*100,width:rect.width/view.clientWidth*100,height:rect.height/view.clientHeight*100,...(textLayout.rightAnchored(theme(),element.dataset.layoutSlot)?{rightEdge:rect.right/view.clientWidth*100}:{}),fontScale:Number(element.style.getPropertyValue('--layout-font-scale'))||1,opacity:100,visible:true};}
  function box(slot=selected){return model.values()[slot]||(target(slot)?currentBox(target(slot)):null);}
- function manualBox(){const value=box();if(!textLayout.automatic(theme(),selected,value))return value;const actual=currentBox(target());return {...value,width:actual.width,height:actual.height,...(target().classList.contains('is-lower-caption')?{y:actual.y}:{}),autoWidth:false};}
+ function manualBox(){const value=box();if(!textLayout.automatic(theme(),selected,value))return value;const actual=currentBox(target());return {...value,width:actual.width,height:actual.height,...(lowerCaption(target())?{y:actual.y}:{}),autoWidth:false};}
  function paint(slot,value){
   const element=target(slot);if(!element)return;
   textLayout.apply(element,theme(),slot,value);
@@ -46,7 +47,7 @@
   for(const name of ['x','y','width','height'])$(name).disabled=!value||isFrame(selected);
   const rightAnchored=textLayout.rightAnchored(theme(),selected);
   $('x-label').textContent=rightAnchored?'오른쪽 기준':'가로 X';$('x').min=rightAnchored?'4':'0';$('x').max=rightAnchored?'120':'96';$('right-anchor-note').hidden=!rightAnchored;
-  if(value&&rightAnchored)$('x').value=textLayout.rightEdge(value,theme()).toFixed(1);
+  if(value&&rightAnchored&&document.activeElement!==$('x'))$('x').value=textLayout.rightEdge(value,theme()).toFixed(1);
   $('font').disabled=!value||selected==='p2-parents'||isFrame(selected);$('font').value=value?.fontScale||1;$('font-value').textContent=Math.round((value?.fontScale||1)*100)+'%';
   $('font-number').disabled=$('font').disabled;if(document.activeElement!==$('font-number'))$('font-number').value=Math.round((value?.fontScale||1)*100);
   const canFit=textLayout.supports(theme(),selected),autoWidth=textLayout.automatic(theme(),selected,value);
@@ -57,7 +58,7 @@
   const displayOpacity=usesTransparency(selected)?100-(value?.opacity??100):(value?.opacity??100);
   $('opacity-label').textContent=usesTransparency(selected)?'투명도':'불투명도';$('opacity').value=displayOpacity;$('opacity-value').textContent=Math.round(displayOpacity)+'%';$('visible').checked=value?.visible!==false;
   $('reset').disabled=!value||!model.values()[selected];
-  requestAnimationFrame(()=>{$('fit-note').hidden=![...(target()?.querySelectorAll('.host-role,.host-name,.item-inline-pill,h1,h2,.live-bid-name,.ticker-text')||[])].some(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2)});
+  requestAnimationFrame(()=>{$('fit-note').hidden=![...(target()?.querySelectorAll('.host-role,.host-name,.item-inline-pill,h1,h2,.live-bid-name,.ticker-text,[data-native-fit],.native-vendor-name,.native-bid-name,.native-info-traits')||[])].some(el=>el.clientWidth>0&&(el.scrollWidth>el.clientWidth+2||el.dataset.nativeFit==='box'&&el.clientHeight>0&&el.scrollHeight>el.clientHeight+2))});
  }
  function select(slot){selected=target(slot)?slot:'';$('slot').value=selected;doc()?.querySelectorAll('[data-layout-slot]').forEach(el=>el.classList.toggle('layout-selected',el.dataset.layoutSlot===selected));syncFields();}
  function install(){
@@ -76,7 +77,7 @@
    element.onfocus=()=>select(slot);
    element.onkeydown=event=>{const steps={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(event.key==='Enter'||event.key===' '){event.preventDefault();select(slot);return;}if(!steps[event.key])return;event.preventDefault();select(slot);const [dx,dy]=steps[event.key],value=box(),step=event.shiftKey?1:.1;change(slot,textLayout.move(theme(),slot,value,dx*step,dy*step));};
    const rightAnchored=textLayout.rightAnchored(theme(),slot);handle.style.setProperty('left',rightAnchored?'-10px':'auto','important');handle.style.setProperty('right',rightAnchored?'auto':'-10px','important');handle.style.setProperty('cursor',rightAnchored?'nesw-resize':'nwse-resize','important');
-   const start=(event,type)=>{if(drag||event.button!==0)return;event.preventDefault();event.stopPropagation();select(slot);let value=box();if(type==='resize'&&textLayout.automatic(theme(),slot,value)){const actual=currentBox(element);value={...value,width:actual.width,height:actual.height,autoWidth:false};if(element.classList.contains('is-lower-caption'))value.y=actual.y;}drag={slot,type,pointer:event.pointerId,startX:event.clientX,startY:event.clientY,box:value};event.currentTarget.setPointerCapture(event.pointerId);};
+   const start=(event,type)=>{if(drag||event.button!==0)return;event.preventDefault();event.stopPropagation();select(slot);let value=box();if(type==='resize'&&textLayout.automatic(theme(),slot,value)){const actual=currentBox(element);value={...value,width:actual.width,height:actual.height,autoWidth:false};if(lowerCaption(element))value.y=actual.y;}drag={slot,type,pointer:event.pointerId,startX:event.clientX,startY:event.clientY,box:value};event.currentTarget.setPointerCapture(event.pointerId);};
    element.onpointerdown=event=>{if(event.target!==handle)start(event,'move')};handle.onpointerdown=event=>start(event,'resize');
   }
   document.onpointermove=event=>{if(!drag||event.pointerId!==drag.pointer)return;const view=document.documentElement,dx=(event.clientX-drag.startX)/view.clientWidth*100,dy=(event.clientY-drag.startY)/view.clientHeight*100;change(drag.slot,(drag.type==='move'?textLayout.move:textLayout.resize)(theme(),drag.slot,drag.box,dx,dy));};
@@ -106,7 +107,7 @@
  $('font').oninput=()=>box()&&change(selected,{...box(),fontScale:$('font').value});$('visible').onchange=()=>box()&&change(selected,{...box(),visible:$('visible').checked});
  $('font-number').oninput=()=>{const value=Number($('font-number').value);if(box()&&value>=50&&value<=250)change(selected,{...box(),fontScale:value/100});};
  $('font-number').onchange=()=>{if(box())change(selected,{...box(),fontScale:clamp($('font-number').value,50,250)/100});$('font-number').value=Math.round((box()?.fontScale||1)*100);};
- $('auto-width').onchange=()=>{if(!box())return;const value=box(),actual=currentBox(target());change(selected,{...value,...(!$('auto-width').checked?{width:actual.width,height:actual.height,...(target().classList.contains('is-lower-caption')?{y:actual.y}:{})}:{}),autoWidth:$('auto-width').checked});};
+ $('auto-width').onchange=()=>{if(!box())return;const value=box(),actual=currentBox(target());change(selected,{...value,...(!$('auto-width').checked?{width:actual.width,height:actual.height,...(lowerCaption(target())?{y:actual.y}:{})}:{}),autoWidth:$('auto-width').checked});};
  $('reset').onclick=()=>{if(!selected)return;model.change(selected,null);paint(selected,null);syncFields();status();toast('배치 저장을 누르면 기본 위치로 반영돼요');};
  const settings=()=>$('settings-dock').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});
  $('content').onclick=settings;$('banners').onclick=()=>{assetTrigger=$('banners');settingsFrame.contentWindow?.postMessage({type:'creo-open-assets',filter:'banner'},location.origin)};

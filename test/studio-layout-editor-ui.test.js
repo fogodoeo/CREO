@@ -2,19 +2,19 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom');
 const html=fs.readFileSync(require.resolve('../public/platform-layout-editor.html'),'utf8'),script=fs.readFileSync(require.resolve('../public/studio-layout-editor.js'),'utf8');
 const placements={x:10,y:20,width:30,height:10,fontScale:1,opacity:100,visible:true};
-function setup({page=1,slot='p1-host-1',theme='national',initial=placements}={}){
+function setup({page=1,slot='p1-host-1',theme='national',initial=placements,rect={left:192,top:216,width:576,height:108,right:768}}={}){
  const {document,window}=parseHTML(html),preview=parseHTML(`<html><head></head><body data-broadcast-theme="${theme}"><div data-layout-slot="${slot}"></div></body></html>`).document,messages=[],writes=[];
  let failure=false,hold=null;
  const frame=document.getElementById('frame'),settings=document.getElementById('settings-frame');frame.contentDocument=preview;frame.contentWindow={};settings.contentWindow={postMessage:data=>messages.push(JSON.parse(JSON.stringify(data)))};
  Object.defineProperties(preview.documentElement,{clientWidth:{value:1920},clientHeight:{value:1080}});
- preview.querySelector('[data-layout-slot]').getBoundingClientRect=()=>({left:192,top:216,width:576,height:108,right:768});
+ preview.querySelector('[data-layout-slot]').getBoundingClientRect=()=>rect;
  for(const id of ['slot','p2-scene'])Object.defineProperty(document.getElementById(id),'value',{writable:true,value:id==='slot'?'':'item'});
  Object.defineProperties(document.getElementById('canvas-surface'),{clientWidth:{value:640},clientHeight:{value:360}});
  window.frameElement=null;window.parent={postMessage:data=>messages.push(JSON.parse(JSON.stringify(data)))};
- vm.runInNewContext(script,{document,window,location:{search:`?channel=national-cre&page=${page}`,origin:'http://test.invalid'},URLSearchParams,Option:function(text,value){const option=document.createElement('option');option.textContent=text;option.value=value;return option},requestAnimationFrame:f=>f(),setTimeout:()=>1,clearTimeout(){},matchMedia:()=>({matches:false}),ResizeObserver:class{observe(){}},CreoLayoutDraft:require('../public/studio-layout-draft'),CreoBroadcastTextLayout:require('../public/broadcast-text-layout'),CreoPlatform:{api:async(path,options)=>{const body=JSON.parse(options.body);writes.push([path,body]);if(hold)await hold;if(failure)throw Object.assign(Error('연결 끊김'),{status:503});return {state:{layoutPlacements:body.layoutPlacements}}}}});
+ vm.runInNewContext(script,{document,window,location:{search:`?channel=national-cre&page=${page}`,origin:'http://test.invalid'},URLSearchParams,Option:function(text,value){const option=document.createElement('option');option.textContent=text;option.value=value;return option},requestAnimationFrame:f=>f(),setTimeout:()=>1,clearTimeout(){},matchMedia:()=>({matches:false}),ResizeObserver:class{observe(){}},CreoLayoutDraft:require('../public/studio-layout-draft'),CreoBroadcastTextLayout:require('../public/broadcast-text-layout'),CreoBroadcastNativeLayout:require('../public/broadcast-native-layout'),CreoPlatform:{api:async(path,options)=>{const body=JSON.parse(options.body);writes.push([path,body]);if(hold)await hold;if(failure)throw Object.assign(Error('연결 끊김'),{status:503});return {state:{layoutPlacements:body.layoutPlacements}}}}});
  const message=(source,data,origin='http://test.invalid')=>window.dispatchEvent(Object.assign(new window.Event('message'),{origin,source,data}));
  const ready=(values={[slot]:initial})=>message(frame.contentWindow,{type:'creo-layout-ready',page,placements:values});ready();
- return {document,window,messages,writes,ready,change(x){const field=document.getElementById('x');field.value=String(x);field.oninput()},settingsMessage(data,origin){message(settings.contentWindow,data,origin)},settingsSaved(){message(settings.contentWindow,{type:'creo-broadcast-settings-saved',page:1})},fail(value=true){failure=value},hold(value){hold=value}};
+ return {document,window,preview,messages,writes,ready,change(x){const field=document.getElementById('x');field.value=String(x);field.oninput()},settingsMessage(data,origin){message(settings.contentWindow,data,origin)},settingsSaved(){message(settings.contentWindow,{type:'creo-broadcast-settings-saved',page:1})},fail(value=true){failure=value},hold(value){hold=value}};
 }
 test('saving content refreshes the preview without publishing an unsaved placement or reset',()=>{
  const f=setup();f.change(25);assert.equal(f.messages.at(-1).dirty,true);f.settingsSaved();assert.deepEqual(f.writes,[]);f.ready();assert.equal(f.document.getElementById('x').value,'25.0');assert.equal(f.messages.at(-1).dirty,true);
@@ -56,6 +56,46 @@ test('P2 numeric size edits unlock automatic sizing and retain measured other di
   assert.equal(saved.autoWidth,false);assert.equal(saved[dimension],25);assert.equal(saved.rightEdge,95);
   assert.equal(saved[dimension==='width'?'height':'width'],dimension==='width'?10:30);
   f.ready({'p2-info':saved});assert.equal(f.document.getElementById(dimension).value,'25.0');
+ }
+});
+
+test('native P2 editor changes exact size, keeps right edge and resets without legacy DOM classes',async()=>{
+ const f=setup({page:2,slot:'p2-info',theme:'native-studio',initial:{...placements,width:70,height:40,rightEdge:95,autoWidth:true}});
+ const el=f.preview.querySelector('[data-layout-slot]');
+ assert.equal(el.classList.contains('item-copy'),false);assert.equal(el.dataset.nativeLayout,'1');
+ assert.equal(f.document.getElementById('x-label').textContent,'오른쪽 기준');assert.equal(f.document.getElementById('auto-width-field').hidden,false);
+ const width=f.document.getElementById('width');width.value='25';width.oninput();
+ assert.equal(el.dataset.textAutoWidth,'0');assert.equal(el.style.getPropertyValue('--layout-width'),'25%');
+ f.change(97);assert.equal(el.style.getPropertyValue('--text-anchor-right'),'97%');
+ await f.document.getElementById('save').onclick();
+ const saved=f.writes[0][1].layoutPlacements['p2-info'];assert.equal(saved.width,25);assert.equal(saved.height,10);assert.equal(saved.rightEdge,97);assert.equal(saved.autoWidth,false);
+ f.ready({'p2-info':saved});f.document.getElementById('reset').onclick();
+ assert.equal(el.dataset.layoutCustom,undefined);assert.equal(el.dataset.textAutoWidth,'1');assert.equal(el.style.getPropertyValue('--layout-width'),undefined);
+});
+
+test('typing a decimal right anchor keeps the focused field intact in native and legacy editors',async()=>{
+ for(const theme of ['native-studio','national-stage']){
+  const f=setup({page:2,slot:'p2-info',theme,initial:{...placements,rightEdge:95,autoWidth:false}}),field=f.document.getElementById('x');
+  Object.defineProperty(f.document,'activeElement',{configurable:true,get:()=>field});
+  for(const value of ['9','97','97.','97.5']){field.value=value;field.oninput();assert.equal(field.value,value,theme);}
+  await f.document.getElementById('save').onclick();assert.equal(f.writes[0][1].layoutPlacements['p2-info'].rightEdge,97.5);
+ }
+});
+
+test('native lower captions preserve measured top on numeric resize, auto toggle and handle resize',async()=>{
+ for(const action of ['number','toggle','handle']){
+  const f=setup({page:2,slot:'p2-info',theme:'native-studio',initial:{...placements,y:70,width:70,height:20,rightEdge:95,autoWidth:true},rect:{left:1248,top:820.8,width:576,height:151.2,right:1824}});
+  const el=f.preview.querySelector('[data-layout-slot]');assert.equal(el.dataset.nativeLower,'1');assert.equal(el.classList.contains('is-lower-caption'),false);
+  if(action==='number'){const width=f.document.getElementById('width');width.value='35';width.oninput();}
+  if(action==='toggle'){const field=f.document.getElementById('auto-width');field.checked=false;field.onchange();}
+  if(action==='handle'){
+   const handle=el.querySelector('.creo-layout-handle');handle.setPointerCapture=()=>{};
+   handle.onpointerdown({button:0,pointerId:1,clientX:500,clientY:500,currentTarget:handle,preventDefault(){},stopPropagation(){}});
+   f.preview.onpointermove({pointerId:1,clientX:404,clientY:500});f.preview.onpointerup();
+  }
+  await f.document.getElementById('save').onclick();const saved=f.writes[0][1].layoutPlacements['p2-info'];
+  assert.ok(Math.abs(saved.y-76)<.001,action);assert.ok(Math.abs(saved.height-14)<.001,action);assert.equal(saved.rightEdge,95);assert.equal(saved.autoWidth,false);
+  if(action!=='toggle')assert.equal(saved.width,35);
  }
 });
 test('settings drafts join layout navigation protection with channel/source/page validation and relay authentication',()=>{

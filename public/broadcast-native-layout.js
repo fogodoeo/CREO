@@ -1,0 +1,146 @@
+(function(root,factory){
+ 'use strict';
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.CreoBroadcastNativeLayout=api;
+})(typeof window==='object'?window:globalThis,function(){
+ 'use strict';
+ const textSlots=new Set(['p2-info','p2-progress','p2-bidders','p2-price','p2-sold']);
+ const watches=new WeakMap();
+ const finite=(value,fallback)=>value!==null&&value!==''&&Number.isFinite(Number(value))?Number(value):fallback;
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const supports=(theme,slot)=>theme==='native-studio'&&textSlots.has(slot);
+ const automatic=(theme,slot,value)=>supports(theme,slot)&&value?.autoWidth!==false;
+ const rightAnchored=(theme,slot)=>theme==='native-studio'&&slot==='p2-info';
+ // National placements without an explicit edge already used the 98% camera-safe anchor.
+ const rightEdge=value=>clamp(finite(value?.rightEdge,98),4,120);
+ const move=(theme,slot,value,dx,dy)=>({...value,...(rightAnchored(theme,slot)?{rightEdge:rightEdge(value)+dx}:{x:value.x+dx}),y:value.y+dy});
+ const resize=(theme,slot,value,dx,dy)=>({...value,...(rightAnchored(theme,slot)?{rightEdge:rightEdge(value)}:{}),width:value.width+(rightAnchored(theme,slot)?-dx:dx),height:value.height+dy});
+ const set=(element,key,value)=>element.style?.setProperty(key,String(value));
+
+ function fit(element){
+  if(!element?.style)return 1;
+  set(element,'--native-fit-scale',1);
+  const bounds=element.closest?.('[data-native-fit-bounds]')||element.closest?.('[data-layout-slot]');
+  const computed=bounds&&bounds!==element?element.ownerDocument?.defaultView?.getComputedStyle?.(bounds):null;
+  const space=(size,start,end)=>Math.max(0,size-(parseFloat(computed?.[start])||0)-(parseFloat(computed?.[end])||0));
+  const boundWidth=bounds?space(bounds.clientWidth,'paddingLeft','paddingRight'):0;
+  const boundHeight=bounds?space(bounds.clientHeight,'paddingTop','paddingBottom'):0;
+  const width=boundWidth?Math.min(element.clientWidth,boundWidth):element.clientWidth;
+  // An auto-height span can be taller than its caption; its own box is not a useful limit.
+  const height=boundHeight?Math.min(element.clientHeight,boundHeight):element.clientHeight;
+  if(!width||element.dataset?.nativeFit==='box'&&!height)return 1;
+  const fits=()=>element.scrollWidth<=width+1&&(element.dataset?.nativeFit!=='box'||element.scrollHeight<=height+1);
+  if(fits())return 1;
+  let low=clamp(finite(element.dataset?.nativeFitMin,.25),.1,1),high=1;
+  for(let n=0;n<12;n++){
+   const scale=(low+high)/2;set(element,'--native-fit-scale',scale);
+   if(fits())low=scale;else high=scale;
+  }
+  const scale=Math.floor(low*1000)/1000;
+  set(element,'--native-fit-scale',scale);
+  return scale;
+ }
+ function fitAll(container){
+  if(container?.matches?.('[data-native-fit]'))fit(container);
+  for(const element of container?.querySelectorAll?.('[data-native-fit]')||[])fit(element);
+ }
+ function scheduleFit(element){
+  const view=element?.ownerDocument?.defaultView;
+  if(view?.requestAnimationFrame)view.requestAnimationFrame(()=>{if(element.isConnected!==false)fitAll(element);});
+  else fitAll(element);
+ }
+ function paint(element,value,fitSoon=true){
+  if(!element?.dataset)return;
+  const slot=element.dataset.layoutSlot;
+  element.dataset.nativeLayout='1';
+  if(textSlots.has(slot))element.dataset.textAutoWidth=value?.autoWidth===false?'0':'1';
+  else delete element.dataset.textAutoWidth;
+  if(slot==='p2-info'){
+   set(element,'--text-anchor-right',rightEdge(value)+'%');
+   element.dataset.nativeLower=finite(value?.y,0)>=50?'1':'0';
+  }
+  set(element,'--text-anchor-y',clamp(finite(value?.y,0),0,96)+'vh');
+  if(!value){
+   delete element.dataset.layoutCustom;
+   delete element.dataset.layoutHidden;
+   for(const key of ['x','y','width','height','font-scale','opacity','content-width','content-height'])element.style?.removeProperty('--layout-'+key);
+   if(fitSoon)scheduleFit(element);
+   return;
+  }
+  const coords={x:clamp(finite(value.x,0),0,96),y:clamp(finite(value.y,0),0,96),width:clamp(finite(value.width,30),1,100),height:clamp(finite(value.height,10),1,100)};
+  element.dataset.layoutCustom='1';
+  element.dataset.layoutHidden=value.visible===false?'1':'0';
+  for(const [key,number]of Object.entries(coords))set(element,'--layout-'+key,number+'%');
+  set(element,'--layout-font-scale',clamp(finite(value.fontScale,1),.5,2.5));
+  set(element,'--layout-opacity',clamp(finite(value.opacity,100),0,100)/100);
+  // Generic editor paint still writes these aliases; native CSS intentionally uses exact dimensions.
+  set(element,'--layout-content-width',coords.width+'%');
+  set(element,'--layout-content-height',coords.height+'%');
+  if(fitSoon)scheduleFit(element);
+ }
+ function resolve(stage,state,page){
+  const placements={...(state?.layoutPlacements||{})},legacy=placements['p1-hosts'];
+  if(Number(page)===1&&legacy){
+   const slots=['p1-host-1','p1-host-2','p1-host-3'].filter(slot=>stage.querySelector?.(`[data-layout-slot="${slot}"]`));
+   if(!slots.length)return placements;
+   const width=Math.max(1,finite(legacy.width,53)),gap=Math.min(1,width/(slots.length*8)),cardWidth=Math.max(1,(width-gap*(slots.length-1))/slots.length),baseX=finite(legacy.x,0);
+   slots.forEach((slot,index)=>{if(!placements[slot])placements[slot]={...legacy,x:baseX+(slots.length-1-index)*(cardWidth+gap),width:cardWidth};});
+  }
+  return placements;
+ }
+ function observe(stage,elements){
+  const view=stage.ownerDocument?.defaultView;
+  if(!view?.ResizeObserver)return;
+  let watch=watches.get(stage);
+  if(!watch){
+   watch={elements:new Set(),sizes:new WeakMap(),pending:false};
+   const schedule=()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected!==false)fitAll(stage);});};
+   watch.observer=new view.ResizeObserver(entries=>{
+    let changed=false;
+    for(const {target}of entries){const size=target.clientWidth+':'+target.clientHeight;if(watch.sizes.get(target)!==size){watch.sizes.set(target,size);changed=true;}}
+    if(changed)schedule();
+   });
+   watch.observer.observe(stage);
+   stage.ownerDocument.fonts?.ready.then(schedule);
+   watches.set(stage,watch);
+  }
+  for(const old of watch.elements)if(!elements.includes(old)){watch.observer.unobserve(old);watch.elements.delete(old);}
+  for(const element of elements)if(!watch.elements.has(element)){watch.observer.observe(element);watch.elements.add(element);}
+ }
+ function apply(stage,state,page){
+  const placements=resolve(stage,state,page),prefix='p'+Number(page)+'-';
+  const elements=[...(stage?.querySelectorAll?.('[data-layout-slot]')||[])].filter(element=>element.dataset.layoutSlot.startsWith(prefix));
+  const sharedTickerScale=clamp(finite(placements['p1-ticker']?.fontScale??placements['p2-ticker']?.fontScale,1),.5,2.5);
+  const ticker=placements['p'+Number(page)+'-ticker'];
+  const maxBottom=state?.['page'+Number(page)+'TickerOn']!==false&&ticker?.visible!==false?clamp(finite(ticker?.y,98),0,98):98;
+  for(const element of elements){
+   const slot=element.dataset.layoutSlot;
+   paint(element,placements[slot],false);
+   if(slot.endsWith('-ticker'))set(element,'--layout-font-scale',sharedTickerScale);
+   if(slot==='p2-bidders'||slot==='p2-parents')set(element,'--p2-info-font-scale',clamp(finite(placements['p2-info']?.fontScale,1),.5,2.5));
+   if(slot.startsWith('p1-host-')||slot==='p2-bidders')set(element,'--native-max-bottom',maxBottom+'%');
+  }
+  fitAll(stage);
+  observe(stage,elements);
+  return placements;
+ }
+ function release(stage){
+  const watch=watches.get(stage);
+  if(!watch)return;
+  watch.observer.disconnect();
+  watches.delete(stage);
+ }
+ function adapter(legacy){
+  const api={...legacy};
+  for(const [name,method]of Object.entries({supports,automatic,rightAnchored,move,resize}))api[name]=(theme,...args)=>theme==='native-studio'?method(theme,...args):legacy[name](theme,...args);
+  api.rightEdge=(value,theme)=>theme==='native-studio'?rightEdge(value):legacy.rightEdge(value,theme);
+  api.apply=(element,theme,slot,value)=>{
+   if(theme!=='native-studio')return legacy.apply(element,theme,slot,value);
+   element.dataset.layoutSlot=slot;
+   paint(element,value);
+  };
+  return Object.freeze(api);
+ }
+ return Object.freeze({apply,paint,resolve,fit,fitAll,release,adapter,supports,automatic,rightAnchored,rightEdge,move,resize});
+});

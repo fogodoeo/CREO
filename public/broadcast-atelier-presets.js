@@ -2,6 +2,7 @@
  'use strict';
  // Public design metadata only. Generated artwork contains no live auction text.
  const rows=[
+  ['native-studio','네이티브 스튜디오','얇은 구분선과 또렷한 정보 위계','native'],
   ['royal-lacquer','전크자 · 조선 어보','주칠과 금속 공예의 궁중 명패','royal'],
   ['joseon-archive','전크자 · 조선 서고','한지와 먹선, 서책의 단정한 방송','archive'],
   ['jjun-saleroom','쭌이네 · 프라이빗 살롱','월넛과 샴페인 브라스의 경매장','salon'],
@@ -15,6 +16,6 @@
   ['sapphire-desk','사파이어 데스크','방송국의 적층 아크릴과 조명선','sapphire'],
   ['carbon-grid','카본 그리드','정밀 가공과 속도감 있는 캡션','carbon']
  ];
- const presets=Object.freeze(rows.map(([id,name,description,shape])=>Object.freeze({id,name,description,shape,atelier:true,layoutTheme:'national-stage',frame:`/assets/broadcast-atelier/${id}-frame.webp`,studio:`/assets/broadcast-atelier/${id}-studio.webp`})));
+ const presets=Object.freeze(rows.map(([id,name,description,shape])=>Object.freeze({id,name,description,shape,atelier:true,...(id==='native-studio'?{native:true}:{}),layoutTheme:id==='native-studio'?'native-studio':'national-stage',frame:id==='native-studio'?'':`/assets/broadcast-atelier/${id}-frame.webp`,studio:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`})));
  return Object.freeze({presets});
 });

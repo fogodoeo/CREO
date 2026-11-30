@@ -1,7 +1,9 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom'),Preview=require('../public/broadcast-atelier-preview');
-test('atelier previews allow only twelve themes and never inherit caller channel data',()=>{
- assert.equal(Preview.themes.length,12);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,12);
+test('collection previews allow only registered themes and never inherit caller channel data',()=>{
+ assert.equal(Preview.themes.length,13);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,13);
+ assert.equal(Preview.defaultTheme,'native-studio');assert.equal(Preview.supported(Preview.defaultTheme),true);
+ assert.deepEqual(Preview.themes.map(t=>t.id),require('../public/broadcast-atelier-presets').presets.map(t=>t.id));
  assert.equal(Preview.data('../bad',new URLSearchParams()),null);assert.equal(Preview.supported('base'),false);
  for(const theme of Preview.themes)for(const variant of ['normal','long','empty']){
   const data=Preview.data(theme.id,new URLSearchParams({previewCase:variant,channel:'production'}));
@@ -32,4 +34,31 @@ test('fixed background sources never call an API and unknown themes stay transpa
 test('channel background reads only its own channel and fails transparent on error or mismatch',async()=>{
  const f=await background('?channel=sample',{channel:{id:'sample',broadcastTheme:'rtb-optic'}});assert.equal(f.calls.length,1);assert.equal(f.calls[0].url,'/api/platform/channels/sample/broadcast?page=1');assert.equal(f.calls[0].options.method,undefined);assert.equal(f.image.getAttribute('src'),Preview.resolve('rtb-optic').background);
  for(const reply of [Error('offline'),{channel:{id:'other',broadcastTheme:'rtb-optic'}},{channel:{id:'sample',broadcastTheme:'base'}}]){const b=await background('?channel=sample',reply);assert.equal(b.image.hasAttribute('hidden'),true);assert.equal(b.image.getAttribute('src'),null);}
+});
+
+test('native preview reuses existing background assets and keeps the decorative frame empty',()=>{
+ const native=Preview.resolve('native-studio');assert.equal(native.frame,'');
+ assert.equal(native.background,Preview.resolve('gallery-white').background);
+ assert.equal(native.backgroundDownload,Preview.resolve('gallery-white').backgroundDownload);
+ assert.equal(native.thumbnail,'/assets/broadcast-atelier/native-studio-preview.webp');assert.notEqual(native.thumbnail,native.background);
+ for(const asset of [native.background,native.backgroundDownload,native.thumbnail])assert.equal(fs.existsSync(require('node:path').join(__dirname,'../public',asset)),true,asset);
+});
+
+function gallery(search){
+ const {document,window}=parseHTML(fs.readFileSync(require.resolve('../public/broadcast-theme-gallery.html'),'utf8')),history=[],calls=[];
+ for(const select of document.querySelectorAll('select')){let value='';Object.defineProperty(select,'value',{get:()=>value,set:next=>{value=next},configurable:true});}
+ window.CreoBroadcastAtelierPreview=Preview;
+ vm.runInNewContext(fs.readFileSync(require.resolve('../public/broadcast-theme-gallery.js'),'utf8'),{window,document,location:{search},URLSearchParams,ResizeObserver:class{observe(){}},history:{replaceState:(_state,_title,url)=>history.push(url)},fetch:()=>{calls.push('fetch');throw Error('gallery must not call APIs');}});
+ return {document,window,history,calls};
+}
+
+test('gallery defaults to native without writes and preserves explicit existing theme selection',()=>{
+ for(const query of ['', '?theme=unknown', '?theme=royal-lacquer&page=2']){
+  const f=gallery(query),id=query.includes('royal-lacquer')?'royal-lacquer':'native-studio',theme=Preview.resolve(id),page=id==='royal-lacquer'?'2':'1';
+  assert.equal(f.document.getElementById('theme').value,id);assert.equal(f.document.getElementById('collection-title').textContent,'13개 테마');
+  assert.equal(f.document.querySelectorAll('#theme-grid button').length,13);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
+  assert.equal(f.document.getElementById('studio').getAttribute('src'),theme.background);assert.equal(f.document.getElementById('download-background').getAttribute('href'),theme.backgroundDownload);
+  const preview=new URL(f.document.getElementById('broadcast-preview').getAttribute('src'),'https://test.invalid');assert.equal(preview.searchParams.get('previewTheme'),id);assert.equal(preview.searchParams.get('page'),page);assert.equal(preview.searchParams.has('channel'),false);assert.deepEqual(f.calls,[]);
+  const img=f.document.getElementById('studio');img.dispatchEvent(new f.window.Event('load'));assert.doesNotMatch(f.document.getElementById('preview-status').textContent,/배경 이미지를 불러오지/);
+ }
 });

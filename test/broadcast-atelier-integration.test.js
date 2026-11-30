@@ -4,16 +4,17 @@ const Themes=require('../public/broadcast-themes'),Atelier=require('../public/br
 const live=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8'),studio=fs.readFileSync(require.resolve('../public/broadcast-studio.html'),'utf8');
 const legacy=['base','clab-boxing','pixel','national-stage','recessive-special','jjun-boutique','clab-gallery','departure-blue'];
 
-test('twenty themes preserve legacy IDs and every atelier variant inherits the national layout without changing channel data',()=>{
- assert.deepEqual(Themes.presets.slice(0,8).map(t=>t.id),legacy);assert.equal(Themes.presets.length,20);assert.equal(Atelier.presets.length,12);assert.equal(new Set(Themes.presets.map(t=>t.id)).size,20);
+test('all themes preserve legacy IDs and native layout is independent without changing channel data',()=>{
+ assert.deepEqual(Themes.presets.slice(0,8).map(t=>t.id),legacy);assert.equal(Themes.presets.length,21);assert.equal(Atelier.presets.length,13);assert.equal(new Set(Themes.presets.map(t=>t.id)).size,21);
  const source={id:'fixture',name:'테스트',broadcastProfile:'cdcup-tournament',theme:Palette.presets[3].theme,broadcastDefaults:{notice:'유지',layoutPreset:'standard-v1'}},before=normalizeChannel(source),doc={body:{dataset:{broadcastProfile:'cdcup-tournament'}}};
  for(const preset of Atelier.presets){
-  assert.equal(preset.atelier,true);assert.equal(Themes.layoutTheme(preset.id),'national-stage');assert.ok(Object.isFrozen(preset));
-  assert.equal(preset.frame,`/assets/broadcast-atelier/${preset.id}-frame.webp`);assert.equal(preset.studio,`/assets/broadcast-atelier/${preset.id}-studio.webp`);assert.equal(preset.prompt,undefined);
+  const native=preset.id==='native-studio';assert.equal(preset.atelier,true);assert.equal(Themes.layoutTheme(preset.id),native?'native-studio':'national-stage');assert.ok(Object.isFrozen(preset));
+  assert.equal(preset.native,native?true:undefined);assert.equal(preset.frame,native?'':`/assets/broadcast-atelier/${preset.id}-frame.webp`);assert.equal(preset.studio,`/assets/broadcast-atelier/${native?'gallery-white':preset.id}-studio.webp`);assert.equal(preset.prompt,undefined);
   const channel=normalizeChannel({...source,broadcastTheme:preset.id});assert.equal(channel.broadcastTheme,preset.id);assert.deepEqual({...channel,broadcastTheme:'base'},before);
-  Themes.apply(doc,preset.id);assert.deepEqual(doc.body.dataset,{broadcastProfile:'cdcup-tournament',broadcastTheme:'national-stage',broadcastVariant:preset.id,broadcastAtelier:'1'});
+  Themes.apply(doc,preset.id);assert.deepEqual(doc.body.dataset,{broadcastProfile:'cdcup-tournament',broadcastTheme:native?'native-studio':'national-stage',broadcastVariant:preset.id,...(native?{broadcastNative:'1'}:{broadcastAtelier:'1'})});
  }
- for(const id of legacy){Themes.apply(doc,id);assert.equal(doc.body.dataset.broadcastAtelier,undefined);assert.equal(doc.body.dataset.broadcastVariant,id);}
+ for(const id of legacy){Themes.apply(doc,'native-studio');Themes.apply(doc,id);assert.equal(doc.body.dataset.broadcastAtelier,undefined);assert.equal(doc.body.dataset.broadcastNative,undefined);assert.equal(doc.body.dataset.broadcastVariant,id);}
+ assert.equal(Themes.frame({broadcastTheme:'native-studio',name:'Native fixture'}),'','native rendering never inherits console, atelier or studio markup');
  Themes.apply(doc,'not-a-theme');assert.equal(doc.body.dataset.broadcastTheme,'base');
 });
 
@@ -35,8 +36,8 @@ function picker(){
  return {document,window,calls,messages,channel,select:id=>document.querySelector(`[data-style="${id}"]`),hold(value){hold=value},fail(error){failure=error}};
 }
 
-test('theme picker exposes all twenty choices and thirty-six isolated scene previews with no save on preview',()=>{
- const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,20);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,36);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,12);assert.equal(f.document.querySelectorAll('#theme-styles img').length,12);
+test('theme picker exposes every choice and isolated scene previews with no save on preview',()=>{
+ const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,Themes.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,Atelier.presets.length*3);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,Atelier.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles img').length,Atelier.presets.length);assert.match(f.document.querySelector('.theme-gallery-link').textContent,/13개/);
  for(const link of f.document.querySelectorAll('.theme-preview-links a')){const url=new URL(link.href,'http://test.invalid');assert.equal(url.searchParams.has('channel'),false);if(url.pathname==='/auction-live.html'){assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('previewTheme')));assert.match(url.searchParams.get('page'),/^[123]$/);}else{assert.equal(url.pathname,'/broadcast-theme-gallery.html');assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('theme')));}assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener');link.click();}
  assert.deepEqual(f.calls,[]);
  const image=f.document.querySelector('#theme-styles img');image.dispatchEvent(new f.window.Event('error'));assert.equal(image.isConnected,false,'a missing thumbnail does not replace the theme label or action');
@@ -44,16 +45,16 @@ test('theme picker exposes all twenty choices and thirty-six isolated scene prev
 
 test('studio visual changes use catalog CAS, suppress double saves and preserve palette, layout and profile',async()=>{
  const f=picker(),before=structuredClone(f.channel);let release;f.hold(new Promise(resolve=>{release=resolve}));
- const first=f.select('rtb-optic').onclick();await f.select('royal-lacquer').onclick();assert.equal(f.calls.length,1);assert.equal(f.select('rtb-optic').disabled,true);release();await first;
- assert.deepEqual(f.calls.map(c=>c.path),['channels','channels/alpha']);assert.deepEqual(JSON.parse(f.calls[1].options.body),{channel:{broadcastTheme:'rtb-optic'},expectedVersion:72});assert.equal(f.calls[1].options.method,'PUT');assert.deepEqual(f.channel,before);
- assert.equal(f.select('rtb-optic').getAttribute('aria-pressed'),'true');assert.equal(f.messages.length,1);assert.equal(f.messages[0].origin,'http://test.invalid');assert.equal(f.messages[0].message.channelId,'alpha');assert.equal(f.messages[0].message.broadcastTheme,'rtb-optic');
+ const first=f.select('native-studio').onclick();await f.select('royal-lacquer').onclick();assert.equal(f.calls.length,1);assert.equal(f.select('native-studio').disabled,true);release();await first;
+ assert.deepEqual(f.calls.map(c=>c.path),['channels','channels/alpha']);assert.deepEqual(JSON.parse(f.calls[1].options.body),{channel:{broadcastTheme:'native-studio'},expectedVersion:72});assert.equal(f.calls[1].options.method,'PUT');assert.deepEqual(f.channel,before);
+ assert.equal(f.select('native-studio').getAttribute('aria-pressed'),'true');assert.equal(f.messages.length,1);assert.equal(f.messages[0].origin,'http://test.invalid');assert.equal(f.messages[0].message.channelId,'alpha');assert.equal(f.messages[0].message.broadcastTheme,'native-studio');
 });
 
 test('channel manager builds every theme and its matching gallery link before making a selection',()=>{
  const html=fs.readFileSync(require.resolve('../public/channel-manager.html'),'utf8'),{document}=parseHTML(html);let dirty=false,updates=0;
  const context=vm.createContext({document,URLSearchParams,$:id=>document.getElementById(id),CreoBroadcastThemes:Themes,CreoBroadcastPalette:Palette,setDirty:value=>{dirty=value},updatePreview:()=>{updates++}});
  vm.runInContext(html.slice(html.indexOf('function setupThemePicker(){'),html.indexOf('function renderList(){')),context);context.setupThemePicker();
- assert.equal(document.querySelectorAll('[data-channel-theme]').length,20);assert.equal(dirty,false);assert.equal(updates,0);
+ assert.equal(document.querySelectorAll('[data-channel-theme]').length,Themes.presets.length);assert.equal(dirty,false);assert.equal(updates,0);
  for(const card of document.querySelectorAll('#channel-theme-options .theme-choice')){const id=card.querySelector('button').dataset.channelTheme,link=card.querySelector('a[href^="/broadcast-theme-gallery.html"]');if(Themes.resolve(id).atelier){assert.ok(link);assert.equal(new URL(link.href,'http://test.invalid').searchParams.get('theme'),id);}else assert.equal(link,null);}
  for(const [key,value] of Object.entries(Palette.presets[3].theme))document.getElementById('theme-'+key).value=value;
  document.querySelector('[data-channel-theme="rtb-optic"]').onclick();assert.equal(document.getElementById('broadcast-style').value,'rtb-optic');assert.equal(dirty,true);assert.equal(updates,1);
@@ -70,7 +71,7 @@ test('a channel switch or CAS failure never applies the selected theme to a diff
 test('preview rendering cannot fetch production, including invalid IDs, explicit production channels or pulse callbacks',async()=>{
  const declarations=live.slice(live.indexOf('const params=new URLSearchParams(location.search)'),live.indexOf('let lastP2View='));
  const refresh=live.slice(live.indexOf('async function refreshFull('),live.indexOf('let pulseTimer'));
- for(const id of ['royal-lacquer','rtb-optic','unknown','']){
+ for(const id of ['native-studio','royal-lacquer','rtb-optic','unknown','']){
   let calls=0,rendered=null;const {document}=parseHTML('<html><body><div id="stage"></div><div id="error" hidden></div></body></html>');
   const context=vm.createContext({document,location:{search:'?previewTheme='+id+'&channel=production&page=2'},URLSearchParams,CreoBroadcastThemes:Themes,CreoBroadcastAtelierPreview:Preview,window:{CreoBroadcastAtelierPreview:Preview},fetch:()=>{calls++;throw Error('forbidden')},renderIfChanged:data=>{rendered=data;}});
   vm.runInContext(declarations,context);vm.runInContext(refresh,context);await context.refreshFull();await context.pollPulse();await context.refreshFull();assert.equal(calls,0);
@@ -87,16 +88,15 @@ test('renderer theme switch refreshes native masthead while preserving saved geo
  assert.match(live,/CreoBroadcastThemes\.frame\(visualChannel\)/);
 });
 
-test('theme dependencies load in order and existing prime and placement styling remains mounted',()=>{
+test('theme dependencies load in order and shared styling remains mounted',()=>{
  for(const name of ['auction-live.html','broadcast-studio.html','channel-manager.html']){
   const html=fs.readFileSync(require.resolve('../public/'+name),'utf8');assert.ok(html.indexOf('src="broadcast-atelier-presets.js')<html.indexOf('src="broadcast-themes.js'));
   for(const [,attrs,code] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g))if(!attrs.includes('src='))assert.doesNotThrow(()=>new Function(code));
  }
- assert.match(live,/broadcast-prime\.css\?v=20261112-prime-hud-v2/);
- for(const file of ['broadcast-atelier.css','broadcast-atelier-heritage.css','broadcast-atelier-modern.css','broadcast-atelier-preview.js'])assert.ok(live.includes(file));
+ for(const file of ['broadcast-ui.css','broadcast-modern.css','broadcast-atelier.css','broadcast-atelier-heritage.css','broadcast-atelier-modern.css','broadcast-atelier-preview.js','broadcast-native.css','broadcast-native-renderer.js','broadcast-native-layout.js'])assert.ok(live.includes(file));
 });
 
-test('all twelve atelier IDs survive server saves and restart without modifying live data, saved boxes or another channel',async t=>{
+test('all collection IDs survive server saves and restart without modifying live data, saved boxes or another channel',async t=>{
  const {fixture}=require('../tools/national-settlement-fixture.cjs'),f=await fixture();t.after(()=>f.close());
  await f.request('PUT','/channels/national-cre/broadcast-state',{mode:'standby',page2NoteOn:false,layoutPlacements:{'p2-info':{x:58,y:4,width:36,height:24,fontScale:1.3,opacity:90,visible:true,autoWidth:false,rightEdge:98}}});
  const state=await f.repository.getRecord('national-cre','broadcast','state'),items=await f.repository.listRecords('national-cre','item'),vendors=await f.repository.listRecords('national-cre','vendor'),catalog=await f.repository.getCatalog(),source=catalog.channels.find(c=>c.id==='national-cre'),other=catalog.channels.find(c=>c.id==='creyon');
