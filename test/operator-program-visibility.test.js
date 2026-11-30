@@ -48,8 +48,8 @@ test('home reload and history preserve an explicit retired round, then remove it
 });
 
 test('native dispatch picker also excludes retired programs',async()=>{
- const {document,window}=parseHTML('<html><head></head><body><main>운송 접수</main></body></html>');window.parent=window;window.matchMedia=()=>({matches:true,addEventListener(){}});
- vm.runInNewContext(source('operator-native-shell.js'),{document,window,location:{search:'?channel=national-cre-20261021'},CreoPlatform:{api:async()=>catalog,escapeHtml:String},CreoOperatorHome:Home,CreoOperatorShell:Shell});
+ const {document,window}=parseHTML('<html><head></head><body><main>운송 접수</main></body></html>');window.parent=window;window.matchMedia=query=>({matches:query.includes('min-width'),addEventListener(){}});
+ vm.runInNewContext(source('operator-native-shell.js'),{document,window,URLSearchParams,location:{search:'?channel=national-cre-20261021'},CreoPlatform:{api:async()=>catalog,escapeHtml:String},CreoOperatorHome:Home,CreoOperatorShell:Shell});
  document.dispatchEvent(new window.Event('creo:native-operator-ready'));await new Promise(setImmediate);
  assert.deepEqual([...document.querySelectorAll('#native-family option')].map(o=>o.value),['national-cre','clab']);
  assert.equal(document.querySelectorAll('#native-round option').length,4);

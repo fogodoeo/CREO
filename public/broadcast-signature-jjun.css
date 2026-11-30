@@ -1,0 +1,550 @@
+/* 쭌이네: original identity, formal live-auction typography.
+   Geometry, manual placements and live fitting belong to the signature base. */
+@font-face {
+  font-family: 'Jjun Catalogue Serif';
+  src: url('/assets/jjunine/fonts/JjunCatalogueSerif-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+.sig-scene[data-signature="jjun"] {
+  --sig-surface: #fcfaf5;
+  --sig-ink: #102c3b;
+  --sig-muted: #596771;
+  --sig-accent: #102c3b;
+  --sig-line: #d2d6d8;
+  --jjun-soft: #eff0ed;
+  --jjun-paper-shadow: 0 1px 8px rgb(0 0 0 / .07);
+  --jjun-index-font: 'Jjun Catalogue Serif', Georgia, serif;
+  color: var(--sig-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sig-scene[data-signature="jjun"] :is(.sig-program,.sig-host,.sig-count,.sig-progress,.sig-ticker,.sig-bids,.sig-parent,.sig-price,.sig-sold,.sig-waiting,.sig-board) {
+  border: 0;
+  border-radius: 0;
+  background: var(--sig-surface);
+  color: var(--sig-ink);
+  box-shadow: var(--jjun-paper-shadow);
+  backdrop-filter: none;
+}
+
+/* P1: a full signature, then names; the live camera is the main image. */
+.sig-scene[data-signature="jjun"] .sig-program {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 24px 30px 24px 24px;
+}
+.sig-scene[data-signature="jjun"] .sig-program-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 78px;
+  object-fit: contain;
+  background: transparent;
+}
+.sig-scene[data-signature="jjun"] .sig-program-copy {
+  min-width: 0;
+  padding-inline-start: 26px;
+  border-inline-start: 1px solid var(--sig-line);
+}
+.sig-scene[data-signature="jjun"] .sig-program-copy :is(.sig-program-eyebrow,.sig-kicker,p) {
+  margin: 0 0 9px;
+  color: var(--sig-muted);
+  font-size: 18px;
+  font-weight: 450;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.sig-scene[data-signature="jjun"] .sig-program-copy h1 {
+  margin: 0;
+  font-family: var(--jjun-index-font);
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.sig-scene[data-signature="jjun"] .sig-host {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+.sig-scene[data-signature="jjun"] .sig-host-mark {
+  display: flex;
+  flex: 0 0 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-inline-end: 1px solid var(--sig-line);
+  color: var(--sig-muted);
+  font-family: var(--jjun-index-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: calc(29px * var(--sig-scale,1));
+  font-weight: 400;
+  line-height: 1;
+}
+.sig-scene[data-signature="jjun"] .sig-host-copy {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 15px 24px;
+  gap: 18px;
+}
+.sig-scene[data-signature="jjun"] .sig-host-name {
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-size: calc(42px * var(--sig-scale,1));
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+.sig-scene[data-signature="jjun"] .sig-host-role {
+  color: var(--sig-muted);
+  font-size: calc(23px * var(--sig-scale,1));
+  font-weight: 450;
+  line-height: 1.3;
+}
+.sig-scene[data-signature="jjun"] .sig-progress {
+  padding: 20px 24px;
+}
+.sig-scene[data-signature="jjun"] .sig-progress-head {
+  gap: 24px;
+  color: var(--sig-ink);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.sig-scene[data-signature="jjun"] .sig-progress progress {
+  border: 0;
+  border-radius: 0;
+  accent-color: var(--sig-ink);
+  background: var(--sig-line);
+}
+.sig-scene[data-signature="jjun"] .sig-progress progress::-webkit-progress-bar {
+  border-radius: 0;
+  background: var(--sig-line);
+}
+.sig-scene[data-signature="jjun"] .sig-progress progress::-webkit-progress-value {
+  border-radius: 0;
+  background: var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-progress progress::-moz-progress-bar {
+  border-radius: 0;
+  background: var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-progress-foot {
+  color: var(--sig-muted);
+  font-weight: 450;
+  line-height: 1.3;
+}
+.sig-scene[data-signature="jjun"] .sig-ticker {
+  gap: 0;
+  padding: 0;
+}
+.sig-scene[data-signature="jjun"] .sig-ticker-label {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 10px 24px;
+  border-inline-end: 1px solid var(--sig-line);
+  color: var(--sig-ink);
+  font-weight: 650;
+}
+.sig-scene[data-signature="jjun"] .sig-ticker-copy {
+  min-width: 0;
+  padding-inline: 26px;
+  color: var(--sig-ink);
+  font-weight: 450;
+  letter-spacing: -.02em;
+}
+
+/* P2: the lot index is a functional black tab, never a whole-width banner. */
+.sig-scene[data-signature="jjun"] .sig-info {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.sig-scene[data-signature="jjun"] .sig-info-head {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  max-width: 100%;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--sig-surface);
+  box-shadow: var(--jjun-paper-shadow);
+}
+.sig-scene[data-signature="jjun"] .sig-lot {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 23px 14px;
+  border-radius: 0;
+  background: var(--sig-ink);
+  color: var(--sig-surface);
+}
+.sig-scene[data-signature="jjun"] .sig-lot small {
+  font-size: calc(17px * var(--sig-scale,1));
+  font-weight: 450;
+  line-height: 1.2;
+  letter-spacing: .08em;
+}
+.sig-scene[data-signature="jjun"] .sig-lot strong {
+  font-family: var(--jjun-index-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: calc(54px * var(--sig-scale,1));
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+}
+.sig-scene[data-signature="jjun"] .sig-identity {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  min-width: 0;
+  gap: 6px;
+  padding: 13px 24px;
+}
+.sig-scene[data-signature="jjun"] .sig-kicker {
+  color: var(--sig-muted);
+  font-size: calc(19px * var(--sig-scale,1));
+  font-weight: 450;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.sig-scene[data-signature="jjun"] .sig-vendor {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-size: calc(36px * var(--sig-scale,1));
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -.035em;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.sig-scene[data-signature="jjun"] .sig-traits {
+  gap: 6px 0;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 0;
+  color: var(--sig-ink);
+  background: var(--sig-surface);
+  box-shadow: var(--jjun-paper-shadow);
+  font-size: calc(26px * var(--sig-scale,1));
+  font-weight: 450;
+  line-height: 1.35;
+}
+.sig-scene[data-signature="jjun"] .sig-traits > span + span {
+  margin-inline-start: 14px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--sig-line);
+}
+.sig-scene[data-signature="jjun"] .sig-note {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: right;
+  font-size: calc(26px * var(--sig-scale,1));
+  font-weight: 450;
+  line-height: 1.5;
+  color: var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-note > span {
+  padding: .16em .55em .2em;
+  border-radius: 0;
+  background: var(--sig-surface);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.sig-scene[data-signature="jjun"] .sig-count {
+  gap: 18px;
+  padding: 17px 22px;
+}
+.sig-scene[data-signature="jjun"] .sig-count-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 51px;
+  object-fit: contain;
+  background: transparent;
+}
+.sig-scene[data-signature="jjun"] .sig-count strong {
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: calc(45px * var(--sig-scale,1));
+  font-weight: 400;
+  line-height: 1.05;
+}
+.sig-scene[data-signature="jjun"] .sig-count small {
+  color: var(--sig-muted);
+  font-weight: 450;
+}
+.sig-scene[data-signature="jjun"] .sig-bids {
+  padding: 0 20px 6px;
+  background: color-mix(in srgb,var(--sig-surface) calc(var(--sig-bids-opacity,1) * 100%),transparent);
+}
+.sig-scene[data-signature="jjun"] .sig-bids-header {
+  padding: 17px 4px 15px;
+  border-bottom: 1px solid var(--sig-ink);
+  color: var(--sig-ink);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sig-scene[data-signature="jjun"] .sig-bids-header small {
+  color: var(--sig-muted);
+  font-weight: 450;
+}
+.sig-scene[data-signature="jjun"] .sig-bid-list {
+  gap: 0;
+  padding: 7px 0 0;
+}
+.sig-scene[data-signature="jjun"] .sig-bid-row {
+  gap: 14px;
+  padding: 11px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--sig-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-bid-row:first-child {
+  margin-inline: -7px;
+  padding-inline: 17px;
+  border-color: var(--sig-ink);
+  background: var(--sig-ink);
+  color: var(--sig-surface);
+}
+.sig-scene[data-signature="jjun"] .sig-bid-row:last-child {
+  border-bottom: 0;
+}
+.sig-scene[data-signature="jjun"] :is(.sig-bid-rank,.sig-rank-number) {
+  color: inherit;
+  font-family: var(--jjun-index-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 400;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.sig-scene[data-signature="jjun"] :is(.sig-bid-name,.sig-bid-value) {
+  color: inherit;
+  letter-spacing: -.025em;
+}
+.sig-scene[data-signature="jjun"] .sig-bid-name {
+  font-size: calc(32px * var(--sig-scale,1) * var(--native-fit-scale,1));
+  font-weight: 450;
+}
+.sig-scene[data-signature="jjun"] .sig-bid-value {
+  font-family: var(--jjun-index-font);
+  font-size: calc(49px * var(--sig-scale,1) * var(--native-fit-scale,1));
+  font-weight: 400;
+  line-height: 1.5;
+}
+.sig-scene[data-signature="jjun"] .sig-bid-value small {
+  color: inherit;
+  font-family: 'Atelier Sans',Pretendard,sans-serif;
+  font-weight: 450;
+}
+.sig-scene[data-signature="jjun"] .sig-parent {
+  padding: 0;
+  overflow: hidden;
+}
+.sig-scene[data-signature="jjun"] .sig-parent figcaption {
+  padding: 13px 19px;
+  border-top: 1px solid var(--sig-line);
+  background: var(--sig-surface);
+  color: var(--sig-ink);
+  font-weight: 550;
+  line-height: 1.3;
+}
+.sig-scene[data-signature="jjun"] .sig-price {
+  padding: 20px 24px;
+  border-inline-start: 1px solid var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-price > span { color: var(--sig-muted); }
+.sig-scene[data-signature="jjun"] .sig-price > strong {
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-weight: 400;
+  letter-spacing: -.04em;
+}
+.sig-scene[data-signature="jjun"] .sig-sold {
+  align-items: flex-start;
+  padding: 28px 34px;
+  border-top: 2px solid var(--sig-ink);
+  text-align: left;
+}
+.sig-scene[data-signature="jjun"] .sig-sold-kicker {
+  color: var(--sig-muted);
+  font-family: inherit;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+.sig-scene[data-signature="jjun"] .sig-sold h1 {
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-weight: 400;
+  letter-spacing: -.03em;
+}
+.sig-scene[data-signature="jjun"] .sig-sold-value {
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-weight: 400;
+  letter-spacing: -.045em;
+}
+.sig-scene[data-signature="jjun"] .sig-sold p {
+  color: var(--sig-muted);
+  text-align: left;
+}
+
+/* P3: one readable catalogue page, with the original lockup in its masthead. */
+.sig-scene[data-signature="jjun"] .sig-board {
+  padding: 32px 42px 22px;
+  border-top: 2px solid var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-board-heading {
+  align-items: center;
+  gap: 24px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-board-brandimg {
+  display: block;
+  flex: 0 0 auto;
+  width: 54px;
+  height: 66px;
+  object-fit: contain;
+  background: transparent;
+}
+.sig-scene[data-signature="jjun"] .sig-board-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sig-scene[data-signature="jjun"] .sig-board-title p {
+  margin: 0 0 7px;
+  color: var(--sig-muted);
+  font-size: calc(19px * var(--sig-scale,1));
+  font-weight: 450;
+  line-height: 1.3;
+}
+.sig-scene[data-signature="jjun"] .sig-board-title h1 {
+  margin: 0;
+  color: var(--sig-ink);
+  font-family: var(--jjun-index-font);
+  font-size: calc(44px * var(--sig-scale,1));
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.sig-scene[data-signature="jjun"] .sig-board-page {
+  align-self: flex-end;
+  margin-bottom: 4px;
+  color: var(--sig-muted);
+  font-size: calc(23px * var(--sig-scale,1));
+  font-weight: 450;
+  white-space: nowrap;
+}
+.sig-scene[data-signature="jjun"] .sig-board-columns { border-top: 0; }
+.sig-scene[data-signature="jjun"] .sig-ranking {
+  gap: 0;
+  padding-top: 12px;
+}
+.sig-scene[data-signature="jjun"] .sig-rank-row {
+  gap: 24px;
+  padding: 17px 19px;
+  border: 0;
+  border-bottom: 1px solid var(--sig-line);
+  border-radius: 0;
+  color: var(--sig-ink);
+  background: transparent;
+}
+.sig-scene[data-signature="jjun"] .sig-rank-row:first-child {
+  border-color: var(--sig-ink);
+  color: var(--sig-ink);
+  background: var(--jjun-soft);
+}
+.sig-scene[data-signature="jjun"] .sig-rank-row:last-child { border-bottom: 0; }
+.sig-scene[data-signature="jjun"] .sig-rank-number {
+  font-size: calc(30px * var(--sig-scale,1));
+  line-height: 1.1;
+}
+.sig-scene[data-signature="jjun"] .sig-rank-name {
+  color: inherit;
+  font-family: var(--jjun-index-font);
+  font-size: calc(34px * var(--sig-scale,1) * var(--native-fit-scale,1));
+  font-weight: 400;
+  letter-spacing: -.03em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sig-scene[data-signature="jjun"] .sig-rank-amount {
+  color: inherit;
+  font-family: var(--jjun-index-font);
+  font-size: calc(44px * var(--sig-scale,1) * var(--native-fit-scale,1));
+  font-weight: 400;
+  letter-spacing: -.035em;
+}
+.sig-scene[data-signature="jjun"] .sig-rank-amount small {
+  color: inherit;
+  font-family: 'Atelier Sans',Pretendard,sans-serif;
+  font-weight: 450;
+}
+.sig-scene[data-signature="jjun"] .sig-order-columns { gap: 32px; }
+.sig-scene[data-signature="jjun"] .sig-order-columns > section + section {
+  padding-inline-start: 32px;
+  border-inline-start: 1px solid var(--sig-line);
+}
+.sig-scene[data-signature="jjun"] .sig-order-columns h2 {
+  margin-bottom: 12px;
+  color: var(--sig-muted);
+  font-family: var(--jjun-index-font);
+  font-weight: 400;
+}
+.sig-scene[data-signature="jjun"] .sig-order-columns li {
+  gap: 15px;
+  border: 0;
+  border-bottom: 1px solid var(--sig-line);
+  border-radius: 0;
+  color: var(--sig-ink);
+  background: transparent;
+  line-height: 1.35;
+}
+.sig-scene[data-signature="jjun"] .sig-order-columns li:is(.is-current,[data-current="1"],[aria-current="step"]) {
+  color: var(--sig-surface);
+  background: var(--sig-ink);
+  border-color: var(--sig-ink);
+}
+.sig-scene[data-signature="jjun"] .sig-order-columns li[aria-current="step"] > :is(span,small) {
+  color: inherit;
+}
+.sig-scene[data-signature="jjun"] .sig-quiz-body {
+  color: var(--sig-ink);
+  font-weight: 450;
+  line-height: 1.4;
+  letter-spacing: -.03em;
+}
+.sig-scene[data-signature="jjun"] .sig-quiz-result {
+  padding-block-start: 20px;
+  border-top: 1px solid var(--sig-line);
+  color: var(--sig-muted);
+  font-weight: 450;
+  line-height: 1.4;
+}

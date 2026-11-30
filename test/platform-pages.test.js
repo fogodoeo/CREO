@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { spawnSync } = require('node:child_process');
 
 const PAGES = [
     'index.html',
@@ -41,11 +42,14 @@ test('platform pages contain valid inline JavaScript and required viewport metad
             .map((match) => match[1])
             .filter((script) => script.trim());
         const localScripts = [...source.matchAll(/<script[^>]+src=["']([^"'?#]+)(?:[^"']*)["'][^>]*>/gi)]
-            .map(match => match[1]).filter(src => !/^https?:/.test(src));
+            .map(match => ({src:match[1],module:/\btype=["']module["']/.test(match[0])})).filter(({src}) => !/^https?:/.test(src));
         assert.ok(inlineScripts.length || localScripts.length, `${file} should load behavior`);
-        for (const src of localScripts) {
+        for (const {src,module} of localScripts) {
             const script = fs.readFileSync(path.join(__dirname, '..', 'public', src.replace(/^\//, '')), 'utf8');
-            assert.doesNotThrow(() => new vm.Script(script, {filename: src}));
+            if (module) {
+                const result=spawnSync(process.execPath,['--input-type=module','--check'],{input:script,encoding:'utf8'});
+                assert.equal(result.status,0,`${src}: ${result.stderr || result.error || ''}`);
+            } else assert.doesNotThrow(() => new vm.Script(script, {filename: src}));
         }
         inlineScripts.forEach((script, index) => {
             assert.doesNotThrow(() => new vm.Script(script, { filename: `${file}#${index + 1}` }));

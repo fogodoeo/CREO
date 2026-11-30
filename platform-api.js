@@ -201,6 +201,12 @@ function sessionKey(token) {
     return crypto.createHash('sha256').update(String(token || '')).digest('base64url');
 }
 
+const P4_SETTING_KEYS = ['page4BackgroundOn', 'page4BrandOn', 'page4RegionOn', 'page4GuestsOn', 'page4GuestNames', 'page4CenterX', 'page4CenterY', 'page4CenterWidth', 'page4FontScale'];
+function broadcastBackgroundSettings(input = {}) {
+    const state = sanitizeBroadcastState(input);
+    return { settings: Object.fromEntries(P4_SETTING_KEYS.map(key => [key, state[key]])), version: state.page4Version };
+}
+
 function sanitizeBroadcastState(input = {}) {
     const extraMode = ['bracket', 'ranking', 'status', 'vendor', 'team'].includes(input.extraMode) ? input.extraMode : 'vendor';
     const positions = ['auto', 'top-left', 'top-center', 'top-right', 'middle-left', 'center', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
@@ -273,6 +279,16 @@ function sanitizeBroadcastState(input = {}) {
         page1NoticePosition: position(input.page1NoticePosition),
         page1BannerPosition: position(input.page1BannerPosition),
         page1TickerPosition: ['auto', 'top', 'bottom'].includes(input.page1TickerPosition) ? input.page1TickerPosition : 'auto',
+        page4BackgroundOn: booleanValue(input.page4BackgroundOn),
+        page4BrandOn: booleanValue(input.page4BrandOn),
+        page4RegionOn: booleanValue(input.page4RegionOn),
+        page4GuestsOn: booleanValue(input.page4GuestsOn, false),
+        page4GuestNames: multilineText(input.page4GuestNames, 500),
+        page4CenterX: clampLayoutNumber(input.page4CenterX, 10, 90, 50),
+        page4CenterY: clampLayoutNumber(input.page4CenterY, 10, 90, 42),
+        page4CenterWidth: clampLayoutNumber(input.page4CenterWidth, 12, 60, 24),
+        page4FontScale: clampLayoutNumber(input.page4FontScale, 0.5, 2, 1),
+        page4Version: Math.max(0, Number.parseInt(input.page4Version, 10) || 0),
         page2InfoOn: booleanValue(input.page2InfoOn),
         page2NoteOn: booleanValue(input.page2NoteOn),
         page2ProgressOn: booleanValue(input.page2ProgressOn),
@@ -2791,6 +2807,67 @@ function createPlatformApi({
         const context = await buyerBundleContext({v:2,...await buyerLinkSubject(channelId,phone,item),itemId},{operatorAccess:true});
         if (!context) throw buyerInputError('낙찰자 내역을 다시 선택해 주세요.',404);
         return context;
+    }
+
+    async function operatorPaymentDetails(context, itemId) {
+        const anchor=context.bundleItems.find(item=>item.id===itemId), snapshot=await checkoutSnapshot(context);
+        const group=snapshot.groups.find(row=>row.key===vendorKeyForItem(anchor || {}));
+        if(!anchor || !group)throw buyerInputError('선택한 낙찰자의 결제 내역을 찾을 수 없습니다.',404);
+        const requiresCardCancellation=group.shipments.some(row=>row.cardLinkCancellationRequired || row.cardPaymentUrl || row.cardNoticeMethod==='external' || row.cardLinkPreparedAt);
+        let reason='';
+        if(group.shipments.some(checkoutChangeLocked))reason='결제 신고·확인 또는 발송 후에는 결제수단을 변경할 수 없어요.';
+        else if(await pendingCheckoutChange(context))reason='변경 요청을 승인·반려한 뒤 결제수단을 변경해 주세요.';
+        else if(!snapshot.selection || group.items.some(item=>!group.shipments.some(row=>row.itemId===item.id && row.buyerSubmittedAt)))reason='수령 정보를 먼저 저장해 주세요.';
+        const allowedMethods=Checkout.normalizeVendorPaymentMethods(group.vendor);
+        if(!reason && !allowedMethods.length)reason='업체의 결제수단을 먼저 설정해 주세요.';
+        return {snapshot,group,details:{itemId,vendorKey:group.key,method:group.payment.latest?.paymentMethod || '',allowedMethods,
+            canEdit:!reason,reason,requiresCardCancellation,amount:group.totalAmount}};
+    }
+
+    async function saveOperatorPaymentDetails(context, body) {
+        const requestId=cleanText(body.requestId,80), itemId=cleanText(body.itemId,64), paymentMethod=cleanText(body.paymentMethod,30);
+        if(requestId.length<8)throw buyerInputError('저장 요청값이 올바르지 않습니다. 다시 열어 주세요.');
+        const {snapshot,group,details}=await operatorPaymentDetails(context,itemId);
+        if(body.vendorKey!==undefined && body.vendorKey!==group.key)throw buyerInputError('선택한 개체의 업체를 다시 확인해 주세요.',409);
+        const receiptKey=checkoutActionReceiptKey(context,group.key,'operator-payment:'+context.round.key,requestId);
+        const fingerprint=sessionKey(JSON.stringify([itemId,body.expectedArchiveId,body.expectedVersion,paymentMethod,body.expectedAmount,body.confirmedCardLinksCancelled===true,body.confirmedUnpaid===true]));
+        if(await readCheckoutActionReceipt(context.channel.id,receiptKey,fingerprint))return {duplicate:true};
+        if(!body.expectedVersion || body.expectedVersion!==buyerEditVersion(context))throw buyerInputError('낙찰·결제 정보가 바뀌었습니다. 창을 닫고 다시 열어 주세요.',409);
+        if(!details.canEdit)throw buyerInputError(details.reason,409);
+        if(!Checkout.PAYMENT_METHODS.includes(paymentMethod) || !details.allowedMethods.includes(paymentMethod))throw buyerInputError('업체에서 가능한 결제수단을 선택해 주세요.');
+        if(!Number.isFinite(body.expectedAmount) || body.expectedAmount!==group.totalAmount)throw buyerInputError('결제금액이 바뀌었습니다. 창을 닫고 다시 확인해 주세요.',409);
+        const changed=paymentMethod!==details.method;
+        if(changed && details.requiresCardCancellation && (body.confirmedCardLinksCancelled!==true || body.confirmedUnpaid!==true))throw buyerInputError('기존 카드 안내를 취소·차단하고 미결제 상태인지 확인해 주세요.',409);
+        const now=new Date().toISOString();
+        let saved=[];
+        if(changed) {
+            // Share canonical checkout validation and card-guide retirement, but
+            // persist only this vendor's payment fields. Shipping, bank snapshots,
+            // confirmed amounts and provider references remain immutable here.
+            const copy=structuredClone(context);
+            const result=await saveBuyerShipping(copy,{...snapshot.selection,requestId:'operator-payment-'+sessionKey(receiptKey).slice(0,40),
+                payments:[{vendorKey:group.key,method:paymentMethod}]},{dryRun:true,requirePaymentMethod:false});
+            if(result.payload.vendors.find(row=>row.key===group.key)?.totals.totalAmount!==body.expectedAmount)throw buyerInputError('결제금액이 바뀌었습니다. 창을 닫고 다시 확인해 주세요.',409);
+            const fields=['paymentMethod','paymentStatus','paymentRequestedAmount','paymentMethodPrevious','paymentMethodChangedAt',
+                'cardPaymentUrl','cardNoticeMethod','cardLinkPreparedAt','cardLinkRequestId','cardLinkCancellationRequired',
+                'retiredCardPaymentUrl','retiredCardNoticeMethod','cardCancellationVersion'];
+            saved=group.shipments.map(current=>{
+                const prepared=result.records.find(row=>row.id===current.id);
+                if(!prepared || prepared.paymentMethod!==paymentMethod)throw buyerInputError('결제 내역이 바뀌었습니다. 다시 확인해 주세요.',409);
+                const patch=Object.fromEntries(fields.map(key=>[key,prepared[key]]));
+                if(details.requiresCardCancellation)Object.assign(patch,{paymentStatus:paymentMethod==='card'?'card_link_pending':'bank_transfer_pending',cardPaymentUrl:'',cardNoticeMethod:'link',cardLinkPreparedAt:'',cardLinkRequestId:'',cardLinkCancellationRequired:false,
+                    retiredCardPaymentUrl:current.cardPaymentUrl || current.retiredCardPaymentUrl || '',retiredCardNoticeMethod:current.cardNoticeMethod || current.retiredCardNoticeMethod || 'link',cardCancellationVersion:requestId});
+                return {...current,...patch,updatedAt:now};
+            });
+        }
+        const rows=saved.map(row=>({key:channelKey(context.channel.id,'shipment',row.id),value:JSON.stringify(row)}));
+        rows.push({key:receiptKey,value:JSON.stringify({fingerprint,createdAt:now,action:'operator-payment',vendorKey:group.key,
+            itemIds:group.items.map(item=>item.id),previousShipments:group.shipments,paymentMethod,
+            confirmedUnpaid:body.confirmedUnpaid===true,confirmedCardLinksCancelled:body.confirmedCardLinksCancelled===true,
+            notification:{skipped:true,reason:'operator_payment_edit'}})});
+        await repository.upsertRows(rows);
+        touchCheckout(context.channel.id);touchChannel(context.channel.id);
+        return {duplicate:false};
     }
 
     async function prepareOperatorShipping(context, body) {
@@ -6002,9 +6079,37 @@ function createPlatformApi({
                 });return true;
             }
 
+            if (segments.length === 3 && segments[2] === 'broadcast-background-settings' && ['GET', 'PUT'].includes(method)) {
+                if (!await requireAdmin(req, res)) return true;
+                if (method === 'GET') {
+                    const current = await repository.getRecord(channelId, 'broadcast', 'state');
+                    replyJson(res, 200, broadcastBackgroundSettings(mergeChannelBroadcastState(channel, current || {}, {})), {'Cache-Control':'no-store, private'});
+                    return true;
+                }
+                const body = await readJson(req);
+                if (!Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0 || !body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) throw buyerInputError('P4 설정을 다시 열어 주세요.', 422);
+                await withMutationLock(`channel:${channelId}`, async () => {
+                    const current = await repository.getRecord(channelId, 'broadcast', 'state');
+                    const merged = mergeChannelBroadcastState(channel, current || {}, {});
+                    const previous = broadcastBackgroundSettings(merged);
+                    if (previous.version !== body.expectedVersion) throw buyerInputError('다른 창에서 P4 설정을 바꿨어요. 다시 열어 주세요.', 409);
+                    const patch = Object.fromEntries(P4_SETTING_KEYS.filter(key => Object.hasOwn(body.settings, key)).map(key => [key, body.settings[key]]));
+                    const next = broadcastBackgroundSettings({...merged, ...patch, page4Version: previous.version + 1});
+                    const record = await repository.upsertRecord(channelId, 'broadcast', {
+                        ...(current || {}), id: 'state', ...next.settings, page4Version: next.version,
+                        revision: Date.now()
+                    });
+                    touchChannel(channelId);
+                    replyJson(res, 200, broadcastBackgroundSettings(record), {'Cache-Control':'no-store, private'});
+                });
+                return true;
+            }
+
             if (segments.length === 3 && segments[2] === 'broadcast-state' && method === 'PUT') {
                 if (!await requireAdmin(req, res)) return true;
                 const body = await readJson(req);
+                // P4 has its own revision. A stale auction editor must not overwrite it.
+                for (const key of [...P4_SETTING_KEYS, 'page4Version']) delete body[key];
                 await withMutationLock(`channel:${channelId}`, async () => {
                     const current = await repository.getRecord(channelId, 'broadcast', 'state');
                     const selectedId = body.activeItemId || current?.activeItemId;
@@ -6031,6 +6136,19 @@ function createPlatformApi({
                 const work=async()=>{
                     const context=await operatorShippingContext(channelId,cleanText(body.itemId,64),body.expectedArchiveId);
                     replyJson(res,200,method==='GET'?await buyerShippingPayload(context):await saveOperatorShipping(context,body));
+                };
+                if(method==='POST')await withMutationLock('channel:'+channelId,work);else await work();
+                return true;
+            }
+
+            if (segments.length === 3 && segments[2] === 'buyer-payment-details' && ['GET','POST'].includes(method)) {
+                if(!await requireAdmin(req,res))return true;
+                const body=method==='POST'?await readJson(req):{itemId:url.searchParams.get('itemId'),expectedArchiveId:url.searchParams.get('archive')||''};
+                if(typeof body.expectedArchiveId!=='string')throw buyerInputError('회차를 다시 선택해 주세요.',409);
+                const work=async()=>{
+                    const itemId=cleanText(body.itemId,64), context=await operatorShippingContext(channelId,itemId,body.expectedArchiveId);
+                    if(method==='POST')replyJson(res,200,await saveOperatorPaymentDetails(context,body));
+                    else replyJson(res,200,{...await buyerShippingPayload(context),operatorPayment:(await operatorPaymentDetails(context,itemId)).details});
                 };
                 if(method==='POST')await withMutationLock('channel:'+channelId,work);else await work();
                 return true;

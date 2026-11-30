@@ -1,14 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom'),Preview=require('../public/broadcast-atelier-preview');
 test('collection previews allow only registered themes and never inherit caller channel data',()=>{
- assert.equal(Preview.themes.length,13);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,13);
- assert.equal(Preview.defaultTheme,'native-studio');assert.equal(Preview.supported(Preview.defaultTheme),true);
+ assert.equal(Preview.themes.length,18);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,18);
+ assert.equal(Preview.defaultTheme,'cinema-premiere');assert.equal(Preview.supported(Preview.defaultTheme),true);
  assert.deepEqual(Preview.themes.map(t=>t.id),require('../public/broadcast-atelier-presets').presets.map(t=>t.id));
  assert.equal(Preview.data('../bad',new URLSearchParams()),null);assert.equal(Preview.supported('base'),false);
  for(const theme of Preview.themes)for(const variant of ['normal','long','empty']){
   const data=Preview.data(theme.id,new URLSearchParams({previewCase:variant,channel:'production'}));
   assert.equal(data.channel.broadcastTheme,theme.id);assert.equal(data.channel.id,'atelier-preview');assert.equal(data.channel.broadcastProfile,'standard');assert.equal(data.channel.dataAdapter,'platform');
-  assert.ok(data.items.every(i=>i.channelId==='atelier-preview'));assert.ok(theme.background.startsWith('/assets/broadcast-atelier/'));
+  assert.ok(data.items.every(i=>i.channelId==='atelier-preview'));assert.ok(theme.background.startsWith(theme.signature?'/assets/broadcast-signature/':'/assets/broadcast-atelier/'));
   if(variant==='empty'){assert.equal(data.items.length,0);assert.equal(data.state.mode,'standby');assert.equal(data.state.activeItemId,'');}else assert.equal(data.state.mode,'live');
  }
 });
@@ -22,10 +22,11 @@ test('each sample returns fresh state and wide/tall placements remain on the sta
  }
 });
 async function background(search,reply){
- const {document,window}=parseHTML('<html><body><img id="background" hidden></body></html>'),calls=[];let poll;window.CreoBroadcastAtelierPreview=Preview;
- const context={document,window,location:{search},URLSearchParams,AbortSignal,setInterval:fn=>(poll=fn,1),clearInterval(){},fetch:async(url,options)=>{calls.push({url,options});if(reply instanceof Error)throw reply;return{ok:true,json:async()=>reply};},CreoBroadcastAtelierPreview:Preview};
+ const {document,window}=parseHTML('<html><body><img id="background" hidden></body></html>'),calls=[],timers=[];let poll,hidden=false;window.CreoBroadcastAtelierPreview=Preview;
+ Object.defineProperty(document,'hidden',{get:()=>hidden});
+ const context={document,window,location:{search},URLSearchParams,AbortSignal,AbortController,setInterval:(fn,delay)=>(poll=fn,timers.push(delay),1),clearInterval(){},fetch:async(url,options)=>{calls.push({url,options});const value=typeof reply==='function'?await reply(url,calls.length):reply;if(value instanceof Error)throw value;return{ok:true,json:async()=>value};},CreoBroadcastAtelierPreview:Preview};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/broadcast-background.js'),'utf8'),context);await new Promise(r=>setImmediate(r));
- return {image:document.querySelector('img'),calls,poll};
+ return {image:document.querySelector('img'),document,window,calls,poll,timers,setHidden(value){hidden=value;document.dispatchEvent(new window.Event('visibilitychange'));}};
 }
 test('fixed background sources never call an API and unknown themes stay transparent',async()=>{
  const f=await background('?theme=royal-lacquer');assert.equal(f.calls.length,0);assert.equal(f.image.getAttribute('src'),Preview.resolve('royal-lacquer').background);
@@ -52,13 +53,57 @@ function gallery(search){
  return {document,window,history,calls};
 }
 
-test('gallery defaults to native without writes and preserves explicit existing theme selection',()=>{
+test('gallery defaults to cinema without writes and preserves explicit existing theme selection',()=>{
  for(const query of ['', '?theme=unknown', '?theme=royal-lacquer&page=2']){
-  const f=gallery(query),id=query.includes('royal-lacquer')?'royal-lacquer':'native-studio',theme=Preview.resolve(id),page=id==='royal-lacquer'?'2':'1';
-  assert.equal(f.document.getElementById('theme').value,id);assert.equal(f.document.getElementById('collection-title').textContent,'13개 테마');
-  assert.equal(f.document.querySelectorAll('#theme-grid button').length,13);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
+  const f=gallery(query),id=query.includes('royal-lacquer')?'royal-lacquer':'cinema-premiere',theme=Preview.resolve(id),page=id==='royal-lacquer'?'2':'1';
+  assert.equal(f.document.getElementById('theme').value,id);assert.equal(f.document.getElementById('collection-title').textContent,'18개 테마');
+  assert.equal(f.document.querySelectorAll('#theme-grid button').length,18);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
   assert.equal(f.document.getElementById('studio').getAttribute('src'),theme.background);assert.equal(f.document.getElementById('download-background').getAttribute('href'),theme.backgroundDownload);
   const preview=new URL(f.document.getElementById('broadcast-preview').getAttribute('src'),'https://test.invalid');assert.equal(preview.searchParams.get('previewTheme'),id);assert.equal(preview.searchParams.get('page'),page);assert.equal(preview.searchParams.has('channel'),false);assert.deepEqual(f.calls,[]);
   const img=f.document.getElementById('studio');img.dispatchEvent(new f.window.Event('load'));assert.doesNotMatch(f.document.getElementById('preview-status').textContent,/배경 이미지를 불러오지/);
  }
+});
+
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('P4 checks a lightweight pulse every five seconds and refreshes changed channel themes',async()=>{
+ let changed=false;
+ const f=await background('?channel=sample',(url)=>url.endsWith('broadcast-pulse')?{revision:changed?2:1}:{channel:{id:'sample',broadcastTheme:changed?'rtb-research':'cinema-premiere'},revision:changed?2:1});
+ assert.deepEqual(f.timers,[5000]);assert.equal(f.calls.length,1);
+ f.poll();await flush();assert.equal(f.calls.length,2);assert.ok(f.calls[1].url.endsWith('/broadcast-pulse'));
+ changed=true;f.poll();await flush();assert.equal(f.calls.length,4);assert.ok(f.calls[3].url.endsWith('/broadcast?page=1'));
+ assert.equal(f.image.getAttribute('src'),Preview.resolve('rtb-research').background);
+ assert.ok(f.calls.every(call=>call.options.method===undefined&&call.options.cache==='no-store'));
+});
+test('P4 channel data wins over a fixed-theme query and hidden pages reject stale responses',async()=>{
+ let release;
+ const first=new Promise(resolve=>{release=resolve;});
+ const f=await background('?channel=sample&theme=royal-lacquer',(_url,n)=>n===1?first:{channel:{id:'sample',broadcastTheme:'rtb-research'},revision:2});
+ assert.equal(f.calls.length,1);f.poll();assert.equal(f.calls.length,1,'pending reads must not overlap');
+ f.setHidden(true);f.poll();await flush();assert.equal(f.calls.length,1);
+ f.setHidden(false);await flush();assert.equal(f.calls.length,2);assert.equal(f.image.getAttribute('src'),Preview.resolve('rtb-research').background);
+ release({channel:{id:'sample',broadcastTheme:'royal-lacquer'},revision:1});await flush();
+ assert.equal(f.image.getAttribute('src'),Preview.resolve('rtb-research').background,'old response must not replace the resumed channel theme');
+});
+test('P4 stays transparent while images load and on errors, then retries the channel read',async()=>{
+ let offline=false;
+ const f=await background('?channel=sample',()=>offline?Error('offline'):{channel:{id:'sample',broadcastTheme:'rtb-research'},revision:1});
+ assert.equal(f.image.hidden,true);assert.equal(f.document.body.dataset.backgroundState,'loading');
+ f.image.dispatchEvent(new f.window.Event('load'));assert.equal(f.image.hidden,false);assert.equal(f.document.body.dataset.backgroundState,'ready');
+ offline=true;f.poll();await flush();assert.equal(f.image.hidden,true);assert.equal(f.image.getAttribute('src'),null);assert.equal(f.document.body.dataset.backgroundState,'error');
+ offline=false;f.poll();await flush();assert.ok(f.calls.at(-1).url.endsWith('/broadcast?page=1'));assert.equal(f.image.getAttribute('src'),Preview.resolve('rtb-research').background);
+});
+test('gallery starts with a transparent P1 and P2/P3 cannot display the background layer',()=>{
+ const normal=gallery('');assert.equal(normal.document.getElementById('background-on').checked,false);const studio=normal.document.getElementById('studio');studio.dispatchEvent(new normal.window.Event('load'));assert.equal(studio.hidden,true);
+ for(const page of ['2','3']){const f=gallery('?theme=rtb-research&page='+page+'&background=on');f.document.getElementById('studio').dispatchEvent(new f.window.Event('load'));assert.equal(f.document.getElementById('studio').hidden,true);assert.equal(f.document.getElementById('background-on').disabled,true);}
+});
+test('gallery P4 uses only the static background source and preserves the optional preview region',()=>{
+ const f=gallery('?theme=national-show&page=4&region=경기'),frame=f.document.getElementById('broadcast-preview'),url=new URL(frame.getAttribute('src'),'https://test.invalid');
+ assert.equal(url.pathname,'/broadcast-background.html');assert.equal(url.searchParams.get('theme'),'national-show');assert.equal(url.searchParams.get('region'),'경기');assert.equal(url.searchParams.has('channel'),false);
+ assert.equal(f.document.getElementById('studio').hidden,true);assert.equal(f.document.getElementById('background-on').disabled,true);assert.equal(f.document.getElementById('sample-case').disabled,true);assert.equal(f.document.getElementById('sample-size').disabled,true);assert.deepEqual(f.calls,[]);
+ const {document}=parseHTML('<html><body data-background-state="ready"><img id="background"></body></html>');Object.defineProperty(frame,'contentDocument',{value:document,configurable:true});frame.dispatchEvent(new f.window.Event('load'));assert.match(f.document.getElementById('preview-status').textContent,/P4 배경·중앙 안내/);assert.equal(new URL(f.document.getElementById('open-output').getAttribute('href'),'https://test.invalid').href,url.href);
+});
+test('studio exposes a separate P4 link for active and fixed preview channels without activating either',()=>{
+ const html=fs.readFileSync(require.resolve('../public/broadcast-studio.html'),'utf8'),{document}=parseHTML(html),link=document.getElementById('live-4');assert.ok(link);assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener');
+ const source=html.match(/function liveUrl\(channel,page\)\{[^\n]+/)[0],context={operatingChannelId:'active',encodeURIComponent};vm.runInNewContext(source,context);
+ assert.equal(context.liveUrl({id:'active'},4),'broadcast-router.html?page=4&live=1');assert.equal(context.liveUrl({id:'pending'},4),'broadcast-router.html?event=pending&page=4&preview=1');
 });

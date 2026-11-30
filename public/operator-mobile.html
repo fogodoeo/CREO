@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow"><title>모바일 운영 · CREO</title>
+  <link rel="stylesheet" href="/operator-mobile.css?v=20261130">
+  <script src="/platform-client.js" defer></script><script src="/checkout-client.js" defer></script>
+  <script src="/operator-mobile-model.js?v=20261130" defer></script><script src="/operator-mobile.js?v=20261130" defer></script>
+</head>
+<body>
+  <a class="skip" href="#mobile-content">본문으로</a>
+  <header class="mobile-header"><a id="desktop-link" href="/main">CREO <span>운영</span></a><button id="refresh" type="button">새로고침</button></header>
+  <main id="mobile-content">
+    <p id="status" role="status" aria-live="polite">업체를 불러오는 중…</p>
+    <section id="access-error" hidden><h1>로그인이 필요해요</h1><a id="login-link" class="primary action" href="/operator-login.html">로그인</a></section>
+    <section id="directory" hidden aria-labelledby="directory-title">
+      <h1 id="directory-title">업체 찾기</h1>
+      <label class="search-label" for="vendor-search">업체명·담당자·전화번호</label>
+      <input id="vendor-search" type="search" autocomplete="off" placeholder="어느 업체를 찾으세요?">
+      <p id="vendor-count" class="muted"></p><div id="vendor-list" class="vendor-list"></div>
+    </section>
+    <section id="vendor-detail" hidden aria-labelledby="vendor-title">
+      <button id="vendor-back" class="back" type="button">‹ 업체 목록</button>
+      <div id="vendor-contact"></div>
+      <label for="round-select" class="round-label">방송일</label><select id="round-select"></select>
+      <div id="round-content" hidden>
+        <div id="summary" class="summary"></div>
+        <div class="list-heading"><h2>낙찰자</h2><span id="buyer-count" class="muted"></span></div>
+        <label class="sr-only" for="buyer-search">낙찰자·개체번호 검색</label><input id="buyer-search" type="search" autocomplete="off" placeholder="낙찰자·개체번호 검색">
+        <div id="buyer-list" class="buyer-list"></div>
+        <a id="round-link" class="text-link" href="/main">이 회차 전체 업무</a>
+        <a id="changes-link" class="text-link" href="/checkout-changes.html">배송·결제 변경 요청</a>
+      </div>
+    </section>
+  </main>
+  <dialog id="buyer-dialog" aria-labelledby="buyer-title"><div class="dialog-shell"><header class="dialog-header"><div><p id="buyer-round" class="muted"></p><h2 id="buyer-title">낙찰 내역</h2></div><button type="button" data-close="buyer-dialog">닫기</button></header><div id="buyer-detail" class="dialog-body"></div><p id="buyer-error" class="dialog-message" role="alert"></p><footer id="buyer-actions" class="dialog-actions"></footer></div></dialog>
+  <dialog id="shipping-dialog" aria-labelledby="shipping-title"><form id="shipping-form" class="dialog-shell"><header class="dialog-header"><div><p id="shipping-buyer" class="muted"></p><h2 id="shipping-title">수령 정보 변경</h2></div><button type="button" data-close="shipping-dialog">닫기</button></header><div class="dialog-body">
+    <p id="shipping-scope" class="notice"></p>
+    <label for="destination">수령 방식</label><select id="destination" required></select>
+    <div id="carrier-fields"><label for="hub-search">지점 찾기</label><input id="hub-search" type="search" placeholder="지역 또는 지점명" autocomplete="off"><div id="hub-results"></div><label for="region">지역</label><select id="region"></select><label for="hub">수령 지점</label><select id="hub"></select></div>
+    <div id="custom-fields" hidden><label for="custom-company">배송사</label><input id="custom-company" maxlength="120"><label for="custom-address">주소</label><input id="custom-address" maxlength="300"></div>
+    <label for="shipping-note">메모 <span class="muted">선택</span></label><textarea id="shipping-note" maxlength="500" rows="3"></textarea>
+    <div id="shipping-quote" class="quote" aria-live="polite"></div><p id="shipping-error" role="alert"></p>
+  </div><footer class="dialog-actions"><button id="shipping-check" type="button">변경 금액 확인</button><button id="shipping-save" class="primary" type="submit" disabled>변경 저장</button></footer></form></dialog>
+  <dialog id="payment-dialog" aria-labelledby="payment-title"><form id="payment-form" class="dialog-shell"><header class="dialog-header"><h2 id="payment-title">결제 확인</h2><button type="button" data-close="payment-dialog">닫기</button></header><div class="dialog-body"><div id="payment-detail"></div><label class="check"><input id="payment-confirmed" type="checkbox" required><span>실제 입금·카드 승인 내역을 확인했어요.</span></label><p class="muted">저장하면 기존 결제 확인 알림이 발송될 수 있어요.</p><p id="payment-error" role="alert"></p></div><footer class="dialog-actions"><button id="payment-save" class="primary" type="submit">결제완료 처리</button></footer></form></dialog>
+  <dialog id="method-dialog" aria-labelledby="method-title"><form id="method-form" class="dialog-shell"><header class="dialog-header"><h2 id="method-title">결제수단 변경</h2><button type="button" data-close="method-dialog">닫기</button></header><div class="dialog-body"><p id="method-buyer"></p><label for="payment-method">결제수단</label><select id="payment-method"></select><p id="method-amount" class="detail-total"></p><div id="method-card-checks" hidden><label class="check"><input id="card-cancelled" type="checkbox"><span>기존 카드결제 안내를 취소·차단했어요.</span></label><label class="check"><input id="card-unpaid" type="checkbox"><span>해당 결제가 승인·입금되지 않았음을 확인했어요.</span></label></div><p id="method-reason" class="notice" hidden></p><p id="method-error" role="alert"></p></div><footer class="dialog-actions"><button id="method-save" class="primary" type="submit">결제수단 저장</button></footer></form></dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</body></html>

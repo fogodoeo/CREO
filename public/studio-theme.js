@@ -13,7 +13,7 @@
   const title=document.createElement('strong');title.textContent=preset.name;button.append(sample,title);
   const description=document.createElement('small');description.textContent=preset.description;button.append(description);
   button.onclick=()=>save(preset.id==='pixel'&&current?.broadcastTheme!=='pixel'?{broadcastTheme:preset.id,theme:CreoBroadcastPalette.presets.find(p=>p.id==='retro').theme}:{broadcastTheme:preset.id});card.append(button);
-  if(preset.atelier){const links=document.createElement('nav');links.className='theme-preview-links';links.setAttribute('aria-label',preset.name+' 미리보기');for(const page of [1,2,3]){const link=document.createElement('a');link.href='/auction-live.html?'+new URLSearchParams({previewTheme:preset.id,page:String(page)});link.target='_blank';link.rel='noopener';link.textContent='P'+page;link.setAttribute('aria-label',preset.name+' P'+page+' 미리보기 · 새 창');links.append(link);}const gallery=document.createElement('a');gallery.href='/broadcast-theme-gallery.html?'+new URLSearchParams({theme:preset.id});gallery.target='_blank';gallery.rel='noopener';gallery.textContent='비교';gallery.setAttribute('aria-label',preset.name+' 디자인 비교 · 새 창');links.append(gallery);card.append(links);}
+  if(preset.atelier){const links=document.createElement('nav');links.className='theme-preview-links';links.setAttribute('aria-label',preset.name+' 미리보기');for(const page of [1,2,3,4]){const link=document.createElement('a');link.href=page===4?'/broadcast-background.html?'+new URLSearchParams({theme:preset.id}):'/auction-live.html?'+new URLSearchParams({previewTheme:preset.id,page:String(page)});link.target='_blank';link.rel='noopener';link.textContent='P'+page;link.setAttribute('aria-label',preset.name+' P'+page+(page===4?' 배경':'')+' 미리보기 · 새 창');links.append(link);}const gallery=document.createElement('a');gallery.href='/broadcast-theme-gallery.html?'+new URLSearchParams({theme:preset.id});gallery.target='_blank';gallery.rel='noopener';gallery.textContent='비교';gallery.setAttribute('aria-label',preset.name+' 디자인 비교 · 새 창');links.append(gallery);card.append(links);}
   $('theme-styles').append(card);
  }
  function sync(){const found=CreoBroadcastPalette.match(current?.theme),style=CreoBroadcastThemes.resolve(current?.broadcastTheme);$('theme-name').textContent=style.name+' · '+(found?.name||'직접 지정');$('theme-color').value=current?.theme?.primary||'#315fbb';options.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(found?.id===b.dataset.palette));b.disabled=busy||!current});$('theme-styles').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(style.id===b.dataset.style));b.disabled=busy||!current});$('theme-custom-apply').disabled=busy||!current;menu.dataset.busy=String(busy);}
@@ -27,7 +27,7 @@
    if(current?.id!==channelId)return;
    current={...current,theme:result.channel.theme,broadcastTheme:result.channel.broadcastTheme};
    $('control-frame').contentWindow?.postMessage({type:'creo-broadcast-theme',channelId,theme:current.theme,broadcastTheme:current.broadcastTheme},location.origin);
-   $('theme-message').textContent='P1 · P2 · P3 적용됨';
+   $('theme-message').textContent='P1 · P2 · P3 · P4 적용됨';
   }catch(error){if(current?.id===channelId)$('theme-message').textContent=error.status===409?'다른 설정이 변경됐어요. 다시 선택해 주세요.':(error.message||'적용하지 못했어요. 다시 선택해 주세요.');}
   finally{busy=false;sync();}
  }

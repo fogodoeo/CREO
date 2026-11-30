@@ -24,6 +24,9 @@ document.addEventListener('DOMContentLoaded',()=>{
  function navigate(search,push=true){if(!allowed())return false;dirty=false;document.dispatchEvent(new CustomEvent('creo:operator-navigate',{detail:{search,push}}));return true;}
  function render(detail){state=detail.state;rounds=detail.rounds||[];const previous=current,q=new URLSearchParams(location.search);current=q.get('view')||'home';if(current==='bookings'&&q.get('action')==='region')current='regions';const e=Model.entry(state,current);if(current!==previous)contextOpen=false;contextScope=e?.scope||'round';
   const groups=Model.menu(state);
+  const mobileTarget=mobile.matches?Model.mobileHref(state,current,location.search):'';
+  const mobileEntry=$('operator-mobile-entry');if(mobileEntry){mobileEntry.hidden=!mobile.matches||current!=='home';mobileEntry.href=Model.mobileHref(state,'vendors',location.search,true);if(!mobileEntry.href)mobileEntry.hidden=true;}
+  if(mobileTarget){location.replace(mobileTarget);return;}
   const shortcuts=Model.quickLinks(state),outputs=Model.displays(state);
   $('admin-nav').innerHTML=`<a class="nav-home" href="${esc(Model.home(state))}"${current==='home'?' aria-current="page"':''}>방송 일정</a>`+shortcuts.map(n=>`<a data-work-key="${n.key}" href="${esc(n.href)}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join('')+`<details class="operator-all-tools"><summary>전체 도구</summary>${groups.map(g=>`<a data-work-group="${g.id}" href="${esc(Model.home(state,g.entries[0].key))}"${g.id===e?.group?' data-current-group="true"':''}>${esc(g.label)}</a>`).join('')}</details>`;
   $('operator-outputs').hidden=!outputs.length;
@@ -65,7 +68,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const resolved=Model.resolve(data.href,state);if(resolved)follow(resolved);
  });
  function follow(resolved){const q=new URLSearchParams(location.search),target=resolved.url.searchParams;
-  q.set('view',resolved.key);for(const key of ['vendor','action','status'])q.delete(key);
+  q.set('view',resolved.key);for(const key of ['vendor','company','winner','action','status'])q.delete(key);
+  if(target.get('desktop')==='1')q.set('desktop','1');
   // Only the common national reception URL inherits a selected round. Concrete
   // event links (including CLAB intake) and explicit returnChannel always win.
   const shellLink=['/main','/main/','/index.html'].includes(resolved.url.pathname);
@@ -89,7 +93,8 @@ document.addEventListener('DOMContentLoaded',()=>{
    const chosen=rounds.find(r=>r.familyId===target.get('program')&&!r.archiveId)||rounds.find(r=>r.familyId===target.get('program'));
    if(chosen){q.set('channel',chosen.channelId);if(chosen.archiveId)q.set('archive',chosen.archiveId);else q.delete('archive');}
   }
-  if(target.get('vendor')&&['items','members','bookings','regions','intake'].includes(resolved.key))q.set('vendor',target.get('vendor'));
+  if(target.get('vendor')&&['vendors','shipping','items','members','bookings','regions','intake'].includes(resolved.key))q.set('vendor',target.get('vendor'));
+  if(['shipping','organizer'].includes(resolved.key))for(const key of ['company','winner'])if(target.get(key))q.set(key,target.get(key));
   if(resolved.key==='bookings'&&target.get('action')==='region')q.set('action','region');
   if(resolved.key==='intake'&&target.get('status')==='approved')q.set('status','approved');
   return navigate('?'+q);

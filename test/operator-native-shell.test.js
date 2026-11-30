@@ -3,9 +3,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const Home=require('../public/operator-home-model'),Shell=require('../public/operator-shell-model');
 const channels=['round-a','round-b'].map((id,i)=>({id,name:'전크자 '+i,status:'active',dataAdapter:'platform',nationalRound:{parentId:'national-cre',date:'2026-11-'+(23+i*2)},shippingDefaults:{enabledCarriers:['dodosi','parge']}}));
 const rounds=channels.map(c=>({channelId:c.id,name:c.name,familyId:Home.family(c),date:c.nationalRound.date,status:'active'}));
-async function page(path='/dodosi-dispatch.html',fail=false){
+async function page(path='/dodosi-dispatch.html',fail=false,mobile=false){
  const {document,window}=parseHTML('<html><head></head><body><creo-operator-pipeline></creo-operator-pipeline><main><a id="back">배송 관리로</a><h1>원래 배송 화면</h1><form id="sender-form"><input id="sender-name" value="보내는 분"></form><table id="rows"><tbody><tr><td>받는 분</td></tr></tbody></table></main></body></html>');
- window.parent=window;window.matchMedia=()=>({matches:false,addEventListener(){}});window.confirm=()=>false;
+ window.parent=window;window.matchMedia=query=>({matches:query.includes('max-width')&&mobile,addEventListener(){}});window.confirm=()=>false;
  const moves=[],reads=[],location={pathname:path,search:'?channel=round-a',assign:url=>moves.push(url)};
  const main=document.querySelector('main'),rows=document.getElementById('rows');
  const sandbox={document,window,location,URLSearchParams,CreoPlatform:{escapeHtml:HomeText,api:async route=>{reads.push(route);if(fail)throw Error('offline');return{channels,rounds,activeChannelId:'round-b'};}},CreoOperatorHome:Home,CreoOperatorShell:Shell};
@@ -20,7 +20,7 @@ test('Dodosi mounts shared chrome once, keeps its top-level form and the explici
  assert.equal(p.document.querySelector('#native-work>main'),p.main);assert.equal(p.$('rows'),p.rows);assert.equal(p.document.querySelector('iframe'),null);
  assert.equal(p.document.querySelector('.native-heading h1').textContent,'도도시 배송 입력');assert.equal(p.document.querySelector('.native-heading span').textContent,'전크자 0');
  assert.equal(p.$('native-scope').hidden,true);assert.equal(p.$('native-context-toggle').getAttribute('aria-expanded'),'false');p.$('native-context-toggle').click();assert.equal(p.$('native-scope').hidden,false);
- assert.equal(p.document.querySelectorAll('.native-displays a').length,3);for(const a of p.document.querySelectorAll('.native-displays a')){assert.equal(a.target,'_blank');assert.equal(new URL(a.href,'https://test').searchParams.get('event'),'round-a');}
+ assert.equal(p.document.querySelectorAll('.native-displays a').length,4);for(const a of p.document.querySelectorAll('.native-displays a')){assert.equal(a.target,'_blank');assert.equal(new URL(a.href,'https://test').searchParams.get('event'),'round-a');}
  assert(p.reads.every(r=>r==='operation-rounds'));
  p.$('native-round').value='round-b';p.$('native-round').dispatchEvent(new p.window.Event('change'));assert.equal(p.moves[0],'/dodosi-dispatch.html?channel=round-b');
 });
@@ -36,6 +36,15 @@ test('native navigation blocks during automation and retains unsaved sender edit
 });
 test('Dodosi loads the common chrome models before its workflow',()=>{
  const html=fs.readFileSync(require.resolve('../public/dodosi-dispatch.html'),'utf8');assert(html.includes('/operator-native-shell.js'));assert(html.indexOf('/operator-shell-model.js')<html.indexOf('/operator-native-shell.js'));assert(html.indexOf('/operator-native-shell.js')<html.indexOf('/dodosi-workflow.js'));
+});
+
+test('native mobile shortcuts open direct mobile work without embedding or bypassing reservation guards',async()=>{
+ const p=await page('/dodosi-dispatch.html',false,true);
+ assert.equal(p.document.querySelector('.native-displays summary').textContent,'P1~P4');
+ const vendors=p.document.querySelector('.native-sidebar a[href*="view=vendors"]'),shipping=p.document.querySelector('.native-sidebar a[href*="view=shipping"]');
+ for(const a of [vendors,shipping]){const url=new URL(a.href,'https://test');assert.equal(url.pathname,'/operator-mobile.html');assert.equal(url.searchParams.get('channel'),'round-a');}
+ assert.ok(p.document.querySelector('.native-task-nav a[href*="checkout-changes.html"][href*="mobile=1"]'));
+ p.document.dispatchEvent(new p.window.CustomEvent('creo:native-operator-state',{detail:{busy:true}}));const click=new p.window.Event('click',{bubbles:true,cancelable:true});click.button=0;shipping.dispatchEvent(click);assert.equal(click.defaultPrevented,true);assert.equal(p.moves.length,0);
 });
 test('authenticated Dodosi keeps shared navigation available when shipment loading fails',async()=>{
  const {document,window}=parseHTML(fs.readFileSync(require.resolve('../public/dodosi-dispatch.html'),'utf8'));

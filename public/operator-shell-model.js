@@ -19,10 +19,16 @@
   changes:links.shipping?'/checkout-changes.html?'+q:''};}
  function menu(state){const links=routes(state);return groups.map(([id,label,entries])=>({id,label,entries:entries.map(([key,label,scope='round'])=>({key,label:state.finished&&key==='items'?'출품 내역 확인':state.finished&&key==='parge'?'기존 파르게 접수 내역':label,scope,href:links[key]||'',group:id})).filter(e=>e.href)})).filter(g=>g.entries.length);}
  function quickLinks(state){return [['vendors','업체 연락처'],['intake','출품·순서'],['shipping','낙찰·배송'],['print','라벨·인쇄'],['organizer','업체 정산'],['broadcast','송출·방송']].map(([key,label])=>{const e=entry(state,key);return e?{key,label,group:e.group,href:home(state,key)}:null;}).filter(Boolean);}
- function displays(state){if(!entry(state,'broadcast'))return [];return [1,2,3].map(page=>({key:'p'+page,label:'P'+page,href:'/broadcast-router.html?'+new URLSearchParams({event:state.channel.id,page:String(page),preview:'1'})}));}
+ function displays(state){if(!entry(state,'broadcast'))return [];return [1,2,3,4].map(page=>({key:'p'+page,label:page===4?'P4 배경':'P'+page,href:'/broadcast-router.html?'+new URLSearchParams({event:state.channel.id,page:String(page),preview:'1'})}));}
+ function mobileHref(state,key,search='',force=false){const q=new URLSearchParams(search);if(!state?.channel||state.channel.dataAdapter!=='platform'||(!force&&q.get('desktop')==='1')||!['vendors','shipping','changes'].includes(key)||!entry(state,key))return '';
+  const params=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{})});
+  if(key==='changes'){params.set('mobile','1');return '/checkout-changes.html?'+params;}
+  params.set('view',key);for(const name of ['vendor','company','winner'])if(q.get(name))params.set(name,q.get(name));
+  return '/operator-mobile.html?'+params;
+ }
  function entry(state,key='home'){if(key==='home')return{key,label:'운영 홈',scope:'round',group:'',href:''};return menu(state).flatMap(g=>g.entries).find(e=>e.key===key)||null;}
  function home(state,key='home',extra={}){const url=new URL(state.home,origin);if(key!=='home')url.searchParams.set('view',key);for(const[k,v]of Object.entries(extra))if(v)url.searchParams.set(k,v);return url.pathname+url.search;}
- function frame(state,key,search=''){const e=entry(state,key);if(!e?.href)return '';const url=new URL(e.href,origin);if(url.origin!==origin)return '';const q=new URLSearchParams(search);if(['items','members','bookings','regions','intake'].includes(key)&&q.get('vendor'))url.searchParams.set('vendor',q.get('vendor'));if(key==='bookings'&&q.get('action')==='region')url.searchParams.set('action','region');if(key==='intake'&&q.get('status')==='approved')url.searchParams.set('status','approved');url.searchParams.set('embedded','1');url.searchParams.set('adminShell','1');return url.pathname+url.search+url.hash;}
+ function frame(state,key,search=''){const e=entry(state,key);if(!e?.href)return '';const url=new URL(e.href,origin);if(url.origin!==origin)return '';const q=new URLSearchParams(search);if(['vendors','items','members','bookings','regions','intake'].includes(key)&&q.get('vendor'))url.searchParams.set('vendor',q.get('vendor'));if(['shipping','organizer'].includes(key))for(const name of ['company','winner'])if(q.get(name))url.searchParams.set(name,q.get(name));if(key==='bookings'&&q.get('action')==='region')url.searchParams.set('action','region');if(key==='intake'&&q.get('status')==='approved')url.searchParams.set('status','approved');url.searchParams.set('embedded','1');url.searchParams.set('adminShell','1');return url.pathname+url.search+url.hash;}
  // Only known same-origin administration pages can become shell destinations.
  // Broadcast displays and buyer/vendor access links deliberately remain separate.
  function resolve(href,state){let url;try{url=new URL(href,origin)}catch{return null}if(url.origin!==origin||url.searchParams.has('broadcast')||url.searchParams.has('live'))return null;
@@ -34,5 +40,5 @@
   if(url.pathname==='/dodosi-dispatch.html')return{key:'dodosi',url};
   const cross={'/organizer-bookings.html':url.searchParams.get('action')==='region'?'regions':'bookings','/vendor-entry-review.html':'intake','/channel-workspace.html':url.searchParams.get('tab')==='items'?'items':'members','/number-labels.html':'numberLabels','/broadcast-studio.html':'broadcast','/roulette/':'pinball','/capture-gallery.html':'captures','/parge-dispatch.html':'parge','/channel-archives.html':'archives','/national-rounds.html':'rounds','/channel-manager.html':'settings','/operator-vendors.html':'vendors','/national-vendors.html':'access','/shipping-rates.html':'rates','/operator-drive.html':'drive','/monitor-download.html':'desktopApp','/capture-setup.html':'captureSetup','/band-members.html':'monitor'};
   return cross[url.pathname]?{key:cross[url.pathname],url}:null;}
- return{groups,routes,menu,entry,home,frame,resolve,quickLinks,displays};
+ return{groups,routes,menu,entry,home,frame,resolve,quickLinks,displays,mobileHref};
 });

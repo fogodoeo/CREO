@@ -14,6 +14,27 @@ const { normalizeChannel } = require('../platform-core');
 const { createCrewartHouseService } = require('../crewart-house-service');
 const {CheckoutNotificationService} = require('../checkout-notifications');
 
+test('P4 settings have independent CAS, preserve auction state and survive stale generic editor saves',async()=>{
+ const repository=new MemoryRepository(),api=createPlatformApi({repository}),base='/api/platform/channels/alpha',path=base+'/broadcast-background-settings';
+ await repository.upsertRecord('alpha','item',{id:'p4-live',name:'A01',status:'live'});
+ await repository.upsertRecord('alpha','broadcast',{id:'state',mode:'live',activeItemId:'p4-live',page:2,hostName1:'진행자',layoutPlacements:{}});
+ const items=JSON.stringify(await repository.listRecords('alpha','item'));
+ assert.equal((await call(api,'GET',path,null,'')).status,401);
+ assert.equal((await call(api,'PUT',path,{settings:{page4GuestsOn:true},expectedVersion:0},'')).status,401);
+ const initial=(await call(api,'GET',path)).json();assert.equal(initial.version,0);assert.equal(initial.settings.page4CenterX,50);assert.equal(initial.settings.page4GuestsOn,false);
+ assert.equal((await call(api,'PUT',path,{settings:{page4GuestsOn:true}})).status,422);
+ const changed=await call(api,'PUT',path,{expectedVersion:0,settings:{page4BackgroundOn:false,page4GuestsOn:true,page4GuestNames:'첫 업체\n둘째 업체',page4CenterWidth:500,page4FontScale:0.1,mode:'sold',activeItemId:'bad'}});
+ assert.equal(changed.status,200);assert.equal(changed.json().version,1);assert.equal(changed.json().settings.page4CenterWidth,60);assert.equal(changed.json().settings.page4FontScale,0.5);
+ assert.equal((await call(api,'PUT',path,{expectedVersion:0,settings:{page4GuestsOn:false}})).status,409);
+ await call(api,'PUT',base+'/broadcast-state',{page2NoteOn:false,page4GuestsOn:false,page4GuestNames:'stale',page4Version:0});
+ const saved=(await call(api,'GET',path)).json();assert.equal(saved.version,1);assert.equal(saved.settings.page4GuestsOn,true);assert.equal(saved.settings.page4GuestNames,'첫 업체\n둘째 업체');
+ const state=await repository.getRecord('alpha','broadcast','state');assert.equal(state.mode,'live');assert.equal(state.activeItemId,'p4-live');assert.equal(state.page,2);assert.equal(state.hostName1,'진행자');assert.equal(state.page2NoteOn,false);
+ const restarted=createPlatformApi({repository});assert.deepEqual((await call(restarted,'GET',path)).json(),saved);
+ const publicState=(await call(api,'GET',base+'/broadcast?page=1',null,'')).json().state;assert.equal(publicState.page4GuestNames,saved.settings.page4GuestNames);
+ assert.equal((await call(api,'GET','/api/platform/channels/beta/broadcast-background-settings')).json().version,0);
+ assert.equal(JSON.stringify(await repository.listRecords('alpha','item')),items);assert.equal((await repository.listRecords('alpha','notification')).length,0);
+});
+
 test('number label planning is admin-only, independent of entries, immutable and isolated from auction data',async()=>{
  const repository=new MemoryRepository(),api=createPlatformApi({repository});
  const path='/api/platform/channels/alpha/number-label-plans';

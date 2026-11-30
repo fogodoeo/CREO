@@ -36,18 +36,18 @@ test('routine menu positions stay stable after a broadcast ends and both labels 
  assert.deepEqual(Shell.menu(s).find(g=>g.id==='labels').entries.map(e=>e.key),['print','numberLabels']);
 });
 
-test('P1-P3 preview URLs pin the selected channel without changing the live output and are absent for archives',()=>{
+test('P1-P4 preview URLs pin the selected channel without changing the live output and are absent for archives',()=>{
  const s=selected('?channel=clab-1126'),urls=Shell.displays(s).map(d=>new URL(d.href,'https://test'));
- assert.deepEqual(urls.map(u=>u.searchParams.get('page')),['1','2','3']);
+ assert.deepEqual(urls.map(u=>u.searchParams.get('page')),['1','2','3','4']);
  for(const url of urls){assert.equal(url.pathname,'/broadcast-router.html');assert.equal(url.searchParams.get('event'),'clab-1126');assert.equal(url.searchParams.get('preview'),'1');assert.equal(url.searchParams.has('live'),false);assert.equal(Shell.resolve(url.pathname+url.search,s),null);}
  assert.deepEqual(Shell.displays(selected('?channel=national-cre&archive=november')),[]);
  assert.deepEqual(Shell.displays({...s,channel:{...s.channel,features:{broadcast:false}}}),[]);
 });
 
-async function harness(search='?channel=national-cre-20261130&view=shipping'){
+async function harness(search='?channel=national-cre-20261130&view=shipping',mobile=false){
  const {document,window}=parseHTML(source('index.html'));
  for(const select of document.querySelectorAll('select'))Object.defineProperty(select,'value',{value:'',writable:true});
- window.matchMedia=()=>({matches:true,addEventListener(){}});window.confirm=()=>true;
+ window.matchMedia=query=>({matches:query.includes('max-width')?mobile:!mobile,addEventListener(){}});window.confirm=()=>true;
  const location={search,origin:'https://test',href:'https://test/main'+search,replace(url){this.redirect=url;}};
  const history={replaceState(_,__,url){location.search=new URL(url,location.origin).search;location.href=location.origin+'/main'+location.search;},pushState(_,__,url){this.replaceState(_,__,url);}};
  const calls=[],blocked=[];
@@ -115,10 +115,43 @@ test('an unknown national reception date never falls back to a different event o
  }
 });
 
-test('P1-P3 links open separately, retaining the current work document and draft',async()=>{
+test('P1-P4 links open separately, retaining the current work document and draft',async()=>{
  const app=await harness(),before={search:app.location.search,frame:app.frame.src};
- const links=[...app.document.querySelectorAll('#operator-output-links a')];assert.equal(links.length,3);
+ const links=[...app.document.querySelectorAll('#operator-output-links a')];assert.equal(links.length,4);
  app.message({type:'creo:operator-dirty',dirty:true,busy:false});app.window.confirm=()=>{throw Error('Read-only preview must not leave the current work');};
  for(const link of links){assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener');const event=new app.window.Event('click',{bubbles:true,cancelable:true});event.button=0;link.dispatchEvent(event);assert.equal(event.defaultPrevented,false);}
  assert.equal(app.location.search,before.search);assert.equal(app.frame.src,before.frame);assert.ok(app.calls.every(c=>!c.options));
+});
+
+test('mobile common work preserves exact channel, archive and vendor while public routes stay outside the shell',()=>{
+ const state=selected('?channel=national-cre&archive=november');
+ for(const key of ['vendors','shipping']){
+  const url=new URL(Shell.mobileHref(state,key,'?vendor=vendor-1&company=가상업체&winner=낙찰자'),'https://test');
+  assert.equal(url.pathname,'/operator-mobile.html');assert.deepEqual(Object.fromEntries(url.searchParams),{channel:'national-cre',archive:'november',view:key,vendor:'vendor-1',company:'가상업체',winner:'낙찰자'});
+  assert.equal(Shell.mobileHref(state,key,'?desktop=1'),'');
+ }
+ assert.equal(Shell.mobileHref(state,'changes'),'/checkout-changes.html?channel=national-cre&archive=november&mobile=1');
+ for(const key of ['home','broadcast','print','organizer','access'])assert.equal(Shell.mobileHref(state,key),'');
+ assert.equal(Shell.mobileHref({...state,channel:{...state.channel,dataAdapter:'legacy'}},'shipping'),'');
+ for(const href of ['/buyer-shipping.html?code=private','/vendor-access.html','/operator-mobile.html?channel=national-cre'])assert.equal(Shell.resolve(href,state),null);
+});
+
+test('mobile work opens directly, home keeps the schedule, and desktop escape survives reload and round selection',async()=>{
+ for(const key of ['vendors','shipping','changes']){
+  const app=await harness('?channel=national-cre&archive=november&view='+key+'&vendor=local-vendor',true);
+  const url=new URL(app.location.redirect,'https://test');assert.equal(url.pathname,key==='changes'?'/checkout-changes.html':'/operator-mobile.html');assert.equal(url.searchParams.get('channel'),'national-cre');assert.equal(url.searchParams.get('archive'),'november');
+  if(key!=='changes')assert.equal(url.searchParams.get('vendor'),'local-vendor');assert.equal(app.frame.getAttribute('src'),null);assert.ok(app.calls.every(c=>!c.options));
+ }
+ const home=await harness('?channel=clab-1126',true);assert.equal(home.location.redirect,undefined);assert.equal(home.document.getElementById('work-panel').hidden,false);assert.equal(home.document.getElementById('operator-mobile-entry').hidden,false);assert.ok(home.document.getElementById('schedule-list').children.length);
+ const app=await harness('?channel=national-cre&archive=november&view=shipping&vendor=local-vendor&company=가상업체&winner=낙찰자&desktop=1',true);
+ assert.equal(app.location.redirect,undefined);const frame=new URL(app.frame.src,'https://test');assert.equal(frame.searchParams.get('company'),'가상업체');assert.equal(frame.searchParams.get('winner'),'낙찰자');assert.equal(new URLSearchParams(app.location.search).get('desktop'),'1');
+ const picker=app.document.getElementById('quick-round');picker.value=Home.key(rounds.find(r=>r.channelId==='national-cre-20261130'));picker.dispatchEvent(new app.window.Event('change'));assert.equal(new URLSearchParams(app.location.search).get('desktop'),'1');assert.equal(app.location.redirect,undefined);
+ const reload=await harness(app.location.search,true);assert.equal(reload.location.redirect,undefined);assert.match(reload.frame.src,/shipping.html/);
+});
+
+test('mobile redirects honor the existing dirty and automation guards before leaving desktop work',async()=>{
+ const app=await harness('?channel=clab-1126&view=items',true),before={search:app.location.search,frame:app.frame.src};
+ app.message({type:'creo:operator-dirty',dirty:true,busy:false});app.window.confirm=()=>false;app.click('/main?channel=clab-1126&view=shipping');assert.equal(app.location.redirect,undefined);assert.equal(app.location.search,before.search);assert.equal(app.frame.src,before.frame);
+ app.message({type:'creo:operator-dirty',dirty:true,busy:true});app.window.confirm=()=>true;app.click('/main?channel=clab-1126&view=vendors');assert.equal(app.location.redirect,undefined);assert.equal(app.blocked.at(-1).type,'creo:operator-navigation-blocked');
+ app.message({type:'creo:operator-dirty',dirty:false,busy:false});app.click('/main?channel=clab-1126&view=shipping&vendor=local-id');assert.match(app.location.redirect,/operator-mobile.html/);assert.equal(new URL(app.location.redirect,'https://test').searchParams.get('vendor'),'local-id');
 });

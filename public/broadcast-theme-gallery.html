@@ -1,23 +1,23 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>송출 테마 미리보기 · CREO</title><link rel="stylesheet" href="/broadcast-theme-gallery.css?v=20261130-native-studio"><script defer src="/broadcast-atelier-preview.js?v=20261130-native-studio"></script><script defer src="/broadcast-theme-gallery.js?v=20261130-native-studio"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>송출 테마 미리보기 · CREO</title><link rel="stylesheet" href="/broadcast-theme-gallery.css?v=20261130-signature"><script defer src="/broadcast-atelier-preview.js?v=20261130-signature"></script><script defer src="/broadcast-theme-gallery.js?v=20261130-p4"></script></head>
 <body>
 <a class="skip" href="#preview">미리보기로 이동</a>
 <header class="gallery-header"><div><a class="brand" href="/main">CREO</a><h1>송출 테마 미리보기</h1></div><p>샘플 화면 · 실제 방송은 바뀌지 않아요</p></header>
 <main>
  <section class="controls" aria-label="미리보기 설정">
   <label class="theme-choice" for="theme">테마<select id="theme"></select></label>
-  <fieldset><legend>송출 화면</legend><div class="segmented"><label><input type="radio" name="page" value="1" checked><span>P1 진행</span></label><label><input type="radio" name="page" value="2"><span>P2 개체</span></label><label><input type="radio" name="page" value="3"><span>P3 순위</span></label></div></fieldset>
+  <fieldset><legend>송출 화면</legend><div class="segmented"><label><input type="radio" name="page" value="1" checked><span>P1 진행</span></label><label><input type="radio" name="page" value="2"><span>P2 개체</span></label><label><input type="radio" name="page" value="3"><span>P3 순위</span></label><label><input type="radio" name="page" value="4"><span>P4 배경</span></label></div></fieldset>
   <label for="sample-case">문구<select id="sample-case"><option value="normal">기본</option><option value="long">긴 이름</option><option value="empty">빈 상태</option></select></label>
   <label for="sample-size">박스 크기<select id="sample-size"><option value="normal">기본</option><option value="compact">작게</option><option value="wide">가로로 넓게</option><option value="tall">세로로 길게</option></select></label>
  </section>
  <section id="preview" class="preview-section" aria-labelledby="theme-name" tabindex="-1">
   <div class="preview-heading"><div><h2 id="theme-name"></h2><p id="theme-description"></p></div><span class="sample-label">샘플 · 1920 × 1080</span></div>
   <div id="preview-wrap" class="preview-wrap" data-key="transparent"><div id="native-canvas" class="native-canvas"><img id="studio" alt="" hidden><iframe id="broadcast-preview" title="P1 송출 샘플" sandbox="allow-scripts allow-same-origin" referrerpolicy="same-origin"></iframe></div></div>
-  <div class="preview-bottom"><div class="preview-background-controls"><label class="check"><input id="background-on" type="checkbox" checked> P1 배경 보기</label><label class="key-choice" for="key-color">합성 바탕<select id="key-color"><option value="transparent">투명 체크</option><option value="green">녹색</option><option value="blue">청색</option></select></label></div><a id="open-output" class="button" target="_blank" rel="noopener">송출만 크게 보기 ↗</a></div>
+  <div class="preview-bottom"><div class="preview-background-controls"><label class="check"><input id="background-on" type="checkbox"> P1에 배경 합성</label><label class="key-choice" for="key-color">합성 바탕<select id="key-color"><option value="transparent">투명 체크</option><option value="green">녹색</option><option value="blue">청색</option></select></label></div><a id="open-output" class="button" target="_blank" rel="noopener">송출만 크게 보기 ↗</a></div>
   <p id="preview-status" role="status"></p>
  </section>
- <section class="background-download" aria-labelledby="background-title"><div><h2 id="background-title">P1 배경 이미지</h2><p>배경은 P1에서만 사용해요. P2 중앙은 개체 촬영 공간으로 비워 둡니다.</p></div><div class="download-actions"><a id="download-background" class="button primary" download>배경 다운로드</a><a id="open-background" class="button" target="_blank" rel="noopener">배경 소스 열기 ↗</a></div></section>
+ <section class="background-download" aria-labelledby="background-title"><div><h2 id="background-title">P4 배경·중앙 안내</h2><p>로고·지역·업체 안내는 P4에서 함께 보여요. PRISM에서 별도 소스로 켜거나 끄세요. P1~P3에는 배경이 포함되지 않아요.</p></div><div class="download-actions"><a id="download-background" class="button primary" download>배경 이미지 다운로드</a><a id="open-background" class="button" target="_blank" rel="noopener">P4 열기 ↗</a></div></section>
  <section class="theme-collection" aria-labelledby="collection-title"><h2 id="collection-title">테마</h2><div id="theme-grid" class="theme-grid"></div></section>
 </main>
 </body></html>

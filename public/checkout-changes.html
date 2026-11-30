@@ -31,7 +31,7 @@ async function load(){
  if(!channel)throw Error('배송 관리에서 채널을 선택한 뒤 변경 요청을 열어 주세요.');
  const scope=new URLSearchParams({...((archive)?{archive}:{}),...(focusId?{recordId:focusId}:{})});
  const data=await client.api('channels/'+encodeURIComponent(channel)+'/checkout-changes'+(scope.size?'?'+scope:''));
- archive=data.archiveId||archive;$('back').href='/shipping.html?'+new URLSearchParams({channel,...(archive?{archive}:{})});
+ archive=data.archiveId||archive;const mobileView=new URLSearchParams(location.search).get('mobile')==='1';$('back').href=(mobileView?'/operator-mobile.html?':'/shipping.html?')+new URLSearchParams({channel,...(archive?{archive}:{}),...(mobileView?{view:'shipping'}:{})});
  if(!carrierData)carrierData=await client.api('channels/'+encodeURIComponent(channel)+'/carrier-requests'+(archive?'?archive='+encodeURIComponent(archive):''));
  CreoCarrierRequestReview.render({document,container:$('carrier-requests'),records:carrierData.records,focusId:carrierFocusId,onBusy:value=>setBusy(value,'carrier'),review:(id,body)=>client.api('channels/'+encodeURIComponent(channel)+'/carrier-requests/'+encodeURIComponent(id),{method:'POST',body:JSON.stringify(body)})});
  CreoCheckoutChangeReview.render({document,container:$('list'),records:data.records,focusId,onBusy:value=>setBusy(value,'changes'),review:(id,body)=>client.api('channels/'+encodeURIComponent(channel)+'/checkout-changes/'+encodeURIComponent(id),{method:'POST',body:JSON.stringify(body)})});

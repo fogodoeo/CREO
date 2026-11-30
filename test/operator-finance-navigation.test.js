@@ -61,7 +61,7 @@ test('home tile, sidebar, report link, reload and round changes all reach the sa
 
 test('native Parge navigation also exposes settlement for the currently selected round',async()=>{
  const {document,window}=parseHTML('<html><head></head><body><main>운송 접수</main></body></html>');window.parent=window;window.matchMedia=()=>({matches:true,addEventListener(){}});
- vm.runInNewContext(source('operator-native-shell.js'),{document,window,location:{search:'?channel=national-cre-20261021'},CreoPlatform:{api:async()=>catalog,escapeHtml:String},CreoOperatorHome:Home,CreoOperatorShell:Shell});
+ vm.runInNewContext(source('operator-native-shell.js'),{document,window,URLSearchParams,location:{search:'?channel=national-cre-20261021'},CreoPlatform:{api:async()=>catalog,escapeHtml:String},CreoOperatorHome:Home,CreoOperatorShell:Shell});
  document.dispatchEvent(new window.Event('creo:native-operator-ready'));await new Promise(setImmediate);
  const link=document.querySelector('.native-task-nav a[href*="view=organizer"]');assert(link);assert.equal(link.textContent,'업체 정산·입금 확인');assert.equal(link.href,'/main?channel=national-cre-20261021&view=organizer');
 });

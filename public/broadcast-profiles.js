@@ -134,6 +134,7 @@
     }
 
     function broadcastTarget(channel, page) {
+        if (String(page) === '4') return `broadcast-background.html?channel=${channelId(channel)}`;
         const selectedPage = validPage(page);
         const profile = resolve(channel);
         if (!usesLegacyEngine(channel, profile, selectedPage)) return `${SHARED_PLATFORM_RENDERER.live}?channel=${channelId(channel)}&page=${selectedPage}`;

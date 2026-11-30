@@ -32,10 +32,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.querySelector('.onair')?.toggleAttribute('data-finished',onairRound?.phase==='finished');
   $('selection-panel').hidden=false;$('work-panel').hidden=false;$('load-error').hidden=true;$('platform-status').textContent='';document.title=state.label+' · 운영 홈';
   renderAgenda();
-  const params=new URLSearchParams(search),shellParams=new URLSearchParams(state.home.split('?')[1]);for(const k of ['view','vendor','action','status'])if(params.get(k))shellParams.set(k,params.get(k));
+  const params=new URLSearchParams(search),shellParams=new URLSearchParams(state.home.split('?')[1]);for(const k of ['view','vendor','company','winner','action','status','desktop'])if(params.get(k))shellParams.set(k,params.get(k));
   history[push?'pushState':'replaceState'](null,'','/main?'+shellParams);
   lastUrl='/main?'+shellParams;
-  document.querySelector('.topbar .brand').href=state.home;
+  document.querySelector('.topbar .brand').href=state.home+(params.get('desktop')==='1'?'&desktop=1':'');
   emit('creo:operator-ready',{state,catalog,rounds});
  }
  function failure(e){emit('creo:operator-reset');$('work-panel').hidden=true;$('load-error').hidden=false;$('load-error-text').textContent=e.message||'자료를 불러오지 못했습니다. 새로고침해 주세요.';$('platform-status').textContent='';}
@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    render();
   }catch(e){if(seq!==sequence)return;if(e.status===401)return login('다시 로그인해 주세요.');failure(e)}finally{if(seq===sequence)$('refresh-home').disabled=false}}
  async function dashboard(){$('login-gate').hidden=true;$('dashboard').hidden=false;await load()}
- function changeScope(search){if(typeof CustomEvent!=='undefined'&&!document.dispatchEvent(new CustomEvent('creo:operator-before-navigate',{cancelable:true}))){render();return;}const q=new URLSearchParams(search),view=new URLSearchParams(location.search).get('view');if(view)q.set('view',view);try{render('?'+q,true)}catch(e){failure(e)}}
+ function changeScope(search){if(typeof CustomEvent!=='undefined'&&!document.dispatchEvent(new CustomEvent('creo:operator-before-navigate',{cancelable:true}))){render();return;}const q=new URLSearchParams(search),current=new URLSearchParams(location.search),view=current.get('view');if(view)q.set('view',view);if(current.get('desktop')==='1')q.set('desktop','1');try{render('?'+q,true)}catch(e){failure(e)}}
  $('quick-channel').addEventListener('change',()=>{const id=$('quick-channel').value,choices=rounds.filter(r=>r.familyId===id),chosen=choices.find(r=>r.channelId===activeId&&!r.archiveId)||choices.find(r=>!r.archiveId)||choices[0];changeScope(new URLSearchParams({channel:chosen?.channelId||id,...(chosen?.archiveId?{archive:chosen.archiveId}:{})}));});
  $('quick-round').addEventListener('change',()=>{const r=rounds.find(r=>Model.key(r)===$('quick-round').value);if(r)changeScope(new URLSearchParams({channel:r.channelId,...(r.archiveId?{archive:r.archiveId}:{})}));});
  document.addEventListener('creo:operator-navigate',e=>{try{render(e.detail.search,e.detail.push)}catch(error){failure(error)}});

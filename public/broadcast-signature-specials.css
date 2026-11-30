@@ -1,0 +1,253 @@
+/* Signature art directions. Geometry and saved slot sizes remain in the common layout. */
+
+/* RTB: scientific editorial, opaque paper labels and measured rules. */
+.sig-scene[data-signature="rtb"] {
+  --sig-ink: #171c18;
+  --sig-muted: #515a50;
+  --sig-surface: #f7f8f0;
+  --sig-accent: #d5ef64;
+  --sig-line: #c7cec0;
+  --sig-paper-inset: #e9edde;
+  --sig-inverse: #f7f8f0;
+  --sig-number-font: 'Atelier Sans', Pretendard, sans-serif;
+  letter-spacing: -.018em;
+}
+
+.sig-scene[data-signature="rtb"] :is(.sig-host,.sig-progress,.sig-count,.sig-ticker,.sig-bids,.sig-parent,.sig-price,.sig-sold,.sig-board) {
+  border: 1px solid var(--sig-line);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--sig-surface);
+  color: var(--sig-ink);
+}
+
+.sig-scene[data-signature="rtb"] .sig-program {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--sig-line);
+  border-top: 5px solid var(--sig-ink);
+  border-radius: 0;
+  background: var(--sig-surface);
+  box-shadow: none;
+}
+.sig-scene[data-signature="rtb"] .sig-program-monogram {
+  display: block;
+  font-family: var(--sig-number-font);
+  padding-right: 24px;
+  border-right: 1px solid var(--sig-ink);
+  font-size: 64px;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -.07em;
+  color: var(--sig-ink);
+}
+.sig-scene[data-signature="rtb"] .sig-program-copy {min-width: 0;}
+.sig-scene[data-signature="rtb"] .sig-program-copy p {color: var(--sig-muted);letter-spacing: .08em;font-weight: 500;}
+.sig-scene[data-signature="rtb"] .sig-program-copy h1 {font-weight: 600;letter-spacing: -.035em;}
+.sig-scene[data-signature="rtb"] .sig-live {align-self: flex-start;border: 1px solid var(--sig-ink);background: var(--sig-accent);color: var(--sig-ink);}
+
+.sig-scene[data-signature="rtb"] .sig-host {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  align-items: stretch;
+  gap: 20px;
+  padding: 0 22px 0 0;
+  border-top: 3px solid var(--sig-ink);
+}
+.sig-scene[data-signature="rtb"] .sig-host-mark {
+  display: grid;
+  place-items: center;
+  min-width: 58px;
+  padding: 0 16px;
+  border-right: 1px solid var(--sig-line);
+  color: var(--sig-muted);
+  font: 500 calc(24px * var(--sig-scale,1))/1.2 var(--sig-number-font);
+  font-variant-numeric: tabular-nums;
+}
+.sig-scene[data-signature="rtb"] .sig-host-copy {min-width: 0;min-height: 0;}
+.sig-scene[data-signature="rtb"] .sig-host-name {font-weight: 600;}
+.sig-scene[data-signature="rtb"] .sig-host-role {font-weight: 450;color: var(--sig-muted);}
+.sig-scene[data-signature="rtb"] .sig-progress {border-top: 3px solid var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-progress-head {font-weight: 500;}
+.sig-scene[data-signature="rtb"] .sig-progress progress {height: 5px;border-radius: 0;background: var(--sig-line);}
+.sig-scene[data-signature="rtb"] .sig-progress progress::-webkit-progress-bar {background: var(--sig-line);border-radius: 0;}
+.sig-scene[data-signature="rtb"] .sig-progress progress::-webkit-progress-value {background: var(--sig-ink);border-radius: 0;}
+.sig-scene[data-signature="rtb"] .sig-progress progress::-moz-progress-bar {background: var(--sig-ink);border-radius: 0;}
+.sig-scene[data-signature="rtb"] .sig-progress-foot {color: var(--sig-muted);}
+.sig-scene[data-signature="rtb"] .sig-count {border-left: 8px solid var(--sig-accent);}
+.sig-scene[data-signature="rtb"] .sig-count-label {color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-ticker {gap: 22px;padding-inline: 22px;border-top: 2px solid var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-ticker-label {padding: 6px 13px;border: 1px solid var(--sig-ink);background: var(--sig-accent);color: var(--sig-ink);font-weight: 600;}
+.sig-scene[data-signature="rtb"] .sig-ticker-copy {font-weight: 450;}
+
+.sig-scene[data-signature="rtb"] .sig-info-head {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--sig-line);
+  border-top: 3px solid var(--sig-ink);
+  background: var(--sig-surface);
+  border-radius: 0;
+}
+.sig-scene[data-signature="rtb"] .sig-lot {display: flex;flex-direction: column;justify-content: center;gap: 3px;padding: 12px 20px;background: var(--sig-ink);color: var(--sig-inverse);}
+.sig-scene[data-signature="rtb"] .sig-lot small {font-weight: 450;letter-spacing: .16em;color: var(--sig-accent);}
+.sig-scene[data-signature="rtb"] .sig-lot strong {font-weight: 650;letter-spacing: -.055em;}
+.sig-scene[data-signature="rtb"] .sig-identity {min-width: 0;display: flex;flex-direction: column;justify-content: center;gap: 3px;padding: 12px 24px;text-align: right;}
+.sig-scene[data-signature="rtb"] .sig-kicker {display: block;font-size: calc(15px * var(--sig-scale,1));font-weight: 450;letter-spacing: .05em;color: var(--sig-muted);}
+.sig-scene[data-signature="rtb"] .sig-vendor {font-weight: 550;}
+.sig-scene[data-signature="rtb"] .sig-traits {border: 1px solid var(--sig-line);border-radius: 0;background: var(--sig-surface);color: var(--sig-ink);font-weight: 450;}
+.sig-scene[data-signature="rtb"] .sig-traits>span+span {border-color: var(--sig-line);}
+.sig-scene[data-signature="rtb"] .sig-note {color: var(--sig-ink);font-weight: 450;}
+.sig-scene[data-signature="rtb"] .sig-note>span {border-radius: 0;background: var(--sig-surface);box-shadow: none;box-decoration-break: clone;-webkit-box-decoration-break: clone;}
+.sig-scene[data-signature="rtb"] .sig-bids {padding-top: 0;border-top: 3px solid var(--sig-ink);background: rgba(247,248,240,var(--sig-bids-opacity,1));}
+.sig-scene[data-signature="rtb"] .sig-bids-header {padding-block: 12px;border-bottom: 1px solid var(--sig-ink);font-weight: 600;}
+.sig-scene[data-signature="rtb"] .sig-bid-row {border-color: var(--sig-line);}
+.sig-scene[data-signature="rtb"] .sig-bid-rank {color: var(--sig-muted);font-weight: 450;}
+.sig-scene[data-signature="rtb"] .sig-bid-row:first-child .sig-bid-value {color: var(--sig-ink);text-decoration: underline;text-decoration-color: var(--sig-accent);text-decoration-thickness: 5px;text-underline-offset: 6px;}
+.sig-scene[data-signature="rtb"] .sig-parent figcaption {border-top: 3px solid var(--sig-ink);color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-parent figcaption>span:first-child {color: var(--sig-muted);}
+.sig-scene[data-signature="rtb"] .sig-price {border-left: 8px solid var(--sig-accent);}
+.sig-scene[data-signature="rtb"] .sig-price>span {color: var(--sig-muted);}
+.sig-scene[data-signature="rtb"] .sig-sold {border-top: 8px solid var(--sig-accent);}
+.sig-scene[data-signature="rtb"] .sig-sold-kicker {color: var(--sig-muted);letter-spacing: .08em;}
+.sig-scene[data-signature="rtb"] .sig-sold-value {color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-waiting {border-top: 5px solid var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-waiting-mark {color: var(--sig-muted);}
+
+.sig-scene[data-signature="rtb"] .sig-board {padding: 28px 32px 20px;border-top: 6px solid var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-board-heading {border-bottom: 1px solid var(--sig-ink);padding-bottom: 24px;margin-bottom: 4px;}
+.sig-scene[data-signature="rtb"] .sig-board-index {color: var(--sig-muted);font-weight: 500;letter-spacing: .12em;}
+.sig-scene[data-signature="rtb"] .sig-board-title p {color: var(--sig-muted);letter-spacing: .045em;}
+.sig-scene[data-signature="rtb"] .sig-board-title h1 {font-weight: 600;letter-spacing: -.04em;}
+.sig-scene[data-signature="rtb"] .sig-board-page {align-self: flex-start;padding: 7px 12px;background: var(--sig-paper-inset);color: var(--sig-ink);border: 1px solid var(--sig-line);}
+.sig-scene[data-signature="rtb"] .sig-rank-row {grid-template-columns: 54px minmax(0,1fr) minmax(0,34%);gap: 24px;border-color: var(--sig-line);padding-inline: 0;}
+.sig-scene[data-signature="rtb"] .sig-rank-number {align-self: stretch;display: flex;align-items: center;justify-content: center;border-right: 1px solid var(--sig-line);color: var(--sig-muted);font-weight: 450;}
+.sig-scene[data-signature="rtb"] .sig-rank-row:first-child .sig-rank-number {background: var(--sig-accent);color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-rank-name {font-weight: 500;}
+.sig-scene[data-signature="rtb"] .sig-rank-amount {font-weight: 650;color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-order-columns>section+section {border-left: 1px solid var(--sig-line);padding-left: 26px;}
+.sig-scene[data-signature="rtb"] .sig-order-columns h2 {border-bottom: 2px solid var(--sig-ink);color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-order-columns li[aria-current] {background: var(--sig-paper-inset);border-radius: 0;border-left: 5px solid var(--sig-accent);}
+.sig-scene[data-signature="rtb"] .sig-order-columns li>small {color: var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-matches>article {border: 1px solid var(--sig-line);border-radius: 0;background: var(--sig-paper-inset);}
+.sig-scene[data-signature="rtb"] .sig-quiz-result {border-top: 1px solid var(--sig-ink);}
+.sig-scene[data-signature="rtb"] .sig-quiz-result>strong {color: var(--sig-ink);}
+
+/* Superleague: flat broadcast scorebugs, numeric rails and a decisive first row. */
+.sig-scene[data-signature="league"] {
+  --sig-ink: #f6f8fa;
+  --sig-muted: #b8c2d1;
+  --sig-surface: #111b29;
+  --sig-accent: #dfff37;
+  --sig-line: #354155;
+  --sig-inverse: #111b29;
+  --sig-raised: #202c3e;
+  --sig-number-font: 'Signature Display', 'Atelier Sans', Pretendard, sans-serif;
+  letter-spacing: -.025em;
+}
+.sig-scene[data-signature="league"] :is(.sig-host,.sig-progress,.sig-count,.sig-ticker,.sig-bids,.sig-parent,.sig-price,.sig-sold,.sig-board) {
+  background: var(--sig-surface);
+  color: var(--sig-ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sig-scene[data-signature="league"] .sig-program {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 24px 16px 20px;
+  border: 0;
+  border-left: 8px solid var(--sig-accent);
+  border-radius: 0;
+  background: var(--sig-surface);
+  box-shadow: none;
+}
+.sig-scene[data-signature="league"] .sig-program-monogram {font-family: var(--sig-number-font);font-size: 58px;line-height: 1.05;font-weight: 400;letter-spacing: -.015em;color: var(--sig-accent);padding-right: 22px;border-right: 1px solid var(--sig-line);}
+.sig-scene[data-signature="league"] .sig-program-copy {min-width: 0;}
+.sig-scene[data-signature="league"] .sig-program-copy p {color: var(--sig-muted);font-weight: 500;letter-spacing: .06em;}
+.sig-scene[data-signature="league"] .sig-program-copy h1 {color: var(--sig-ink);font-weight: 800;letter-spacing: -.05em;}
+.sig-scene[data-signature="league"] .sig-live {align-self: flex-start;border: 0;background: var(--sig-accent);color: var(--sig-inverse);font-weight: 750;}
+.sig-scene[data-signature="league"] .sig-host {display: grid;grid-template-columns: auto minmax(0,1fr);grid-template-rows: minmax(0,1fr);align-items: stretch;gap: 18px;padding: 0 24px 0 0;}
+.sig-scene[data-signature="league"] .sig-host-mark {display: grid;place-items: center;min-width: 62px;padding: 10px 14px;background: var(--sig-accent);color: var(--sig-inverse);font: 400 calc(36px * var(--sig-scale,1))/1 var(--sig-number-font);font-variant-numeric: tabular-nums;}
+.sig-scene[data-signature="league"] .sig-host-copy {min-width: 0;min-height: 0;padding-block: 12px;}
+.sig-scene[data-signature="league"] .sig-host-name {font-weight: 750;letter-spacing: -.04em;}
+.sig-scene[data-signature="league"] .sig-host-role {font-weight: 500;color: var(--sig-muted);}
+.sig-scene[data-signature="league"] .sig-progress {padding: 18px 22px;border-bottom: 6px solid var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-progress-head {font-weight: 650;}
+.sig-scene[data-signature="league"] .sig-progress-head strong {font-weight: 800;letter-spacing: -.06em;}
+.sig-scene[data-signature="league"] .sig-progress progress {height: 6px;border-radius: 0;background: var(--sig-line);}
+.sig-scene[data-signature="league"] .sig-progress progress::-webkit-progress-bar {background: var(--sig-line);border-radius: 0;}
+.sig-scene[data-signature="league"] .sig-progress progress::-webkit-progress-value {background: var(--sig-accent);border-radius: 0;}
+.sig-scene[data-signature="league"] .sig-progress progress::-moz-progress-bar {background: var(--sig-accent);border-radius: 0;}
+.sig-scene[data-signature="league"] .sig-progress-foot {color: var(--sig-muted);}
+.sig-scene[data-signature="league"] .sig-count {padding: 15px 22px;background: var(--sig-accent);color: var(--sig-inverse);}
+.sig-scene[data-signature="league"] .sig-count :is(strong,small,span) {color: var(--sig-inverse);}
+.sig-scene[data-signature="league"] .sig-count strong {font-weight: 800;}
+.sig-scene[data-signature="league"] .sig-ticker {gap: 22px;padding: 0 24px 0 0;}
+.sig-scene[data-signature="league"] .sig-ticker-label {align-self: stretch;display: flex;align-items: center;padding: 8px 22px;background: var(--sig-accent);color: var(--sig-inverse);border: 0;font-weight: 750;}
+.sig-scene[data-signature="league"] .sig-ticker-copy {font-weight: 550;}
+.sig-scene[data-signature="league"] .sig-info-head {display: grid;grid-template-columns: auto minmax(0,1fr);align-items: stretch;gap: 0;padding: 0;background: var(--sig-surface);border: 0;border-radius: 0;}
+.sig-scene[data-signature="league"] .sig-lot {display: flex;flex-direction: column;justify-content: center;gap: 2px;padding: 10px 22px;background: var(--sig-accent);color: var(--sig-inverse);}
+.sig-scene[data-signature="league"] .sig-lot small {color: var(--sig-inverse);font-weight: 650;letter-spacing: .15em;}
+.sig-scene[data-signature="league"] .sig-lot strong {font-weight: 850;letter-spacing: -.065em;}
+.sig-scene[data-signature="league"] .sig-identity {min-width: 0;display: flex;flex-direction: column;justify-content: center;gap: 2px;padding: 10px 24px;text-align: right;}
+.sig-scene[data-signature="league"] .sig-kicker {color: var(--sig-muted);font-weight: 500;}
+.sig-scene[data-signature="league"] .sig-vendor {font-weight: 750;letter-spacing: -.04em;color: var(--sig-ink);}
+.sig-scene[data-signature="league"] .sig-traits {border: 0;border-radius: 0;border-right: 6px solid var(--sig-accent);background: var(--sig-raised);color: var(--sig-ink);font-weight: 550;}
+.sig-scene[data-signature="league"] .sig-traits>span+span {border-color: var(--sig-line);}
+.sig-scene[data-signature="league"] .sig-note {font-weight: 500;color: var(--sig-ink);}
+.sig-scene[data-signature="league"] .sig-note>span {border-radius: 0;background: var(--sig-surface);box-shadow: none;box-decoration-break: clone;-webkit-box-decoration-break: clone;}
+.sig-scene[data-signature="league"] .sig-bids {padding: 0;background: rgba(17,27,41,var(--sig-bids-opacity,1));}
+.sig-scene[data-signature="league"] .sig-bids-header {padding: 12px 20px;background: var(--sig-raised);border-bottom: 3px solid var(--sig-accent);font-weight: 750;}
+.sig-scene[data-signature="league"] .sig-bids-header small {color: var(--sig-muted);}
+.sig-scene[data-signature="league"] .sig-bid-row {grid-template-columns: 40px minmax(0,1fr) minmax(90px,max-content);gap: 14px;padding: 7px 20px 7px 0;border-color: var(--sig-line);}
+.sig-scene[data-signature="league"] .sig-bid-rank {height: 100%;display: flex;align-items: center;justify-content: center;background: var(--sig-raised);color: var(--sig-muted);font-weight: 700;}
+.sig-scene[data-signature="league"] .sig-bid-row:first-child .sig-bid-rank {background: var(--sig-accent);color: var(--sig-inverse);}
+.sig-scene[data-signature="league"] .sig-bid-row:first-child .sig-bid-value {color: var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-bid-value {font-weight: 800;letter-spacing: -.05em;line-height: 1.35;}
+.sig-scene[data-signature="league"] .sig-parent figcaption {padding: 11px 16px;border: 0;border-left: 6px solid var(--sig-accent);background: var(--sig-surface);color: var(--sig-ink);}
+.sig-scene[data-signature="league"] .sig-parent figcaption>span:first-child {color: var(--sig-muted);}
+.sig-scene[data-signature="league"] .sig-price {border-left: 8px solid var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-price>span {color: var(--sig-muted);font-weight: 550;}
+.sig-scene[data-signature="league"] .sig-price>strong {font-weight: 800;letter-spacing: -.05em;}
+.sig-scene[data-signature="league"] .sig-sold {border-top: 7px solid var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-sold-kicker {color: var(--sig-accent);font-weight: 750;}
+.sig-scene[data-signature="league"] .sig-sold-value {font-weight: 850;color: var(--sig-ink);letter-spacing: -.055em;}
+.sig-scene[data-signature="league"] .sig-sold>p {color: var(--sig-muted);}
+.sig-scene[data-signature="league"] .sig-board {padding: 0 24px 18px;border-top: 7px solid var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-board-heading {padding: 24px 4px 22px;gap: 24px;}
+.sig-scene[data-signature="league"] .sig-board-index {color: var(--sig-accent);font-family: var(--sig-number-font);font-size: 30px;font-weight: 400;letter-spacing: .025em;}
+.sig-scene[data-signature="league"] .sig-board-title p {color: var(--sig-accent);font-weight: 650;letter-spacing: .05em;}
+.sig-scene[data-signature="league"] .sig-board-title h1 {font-weight: 800;letter-spacing: -.05em;}
+.sig-scene[data-signature="league"] .sig-board-page {padding: 8px 14px;background: var(--sig-raised);color: var(--sig-ink);font-weight: 600;}
+.sig-scene[data-signature="league"] .sig-ranking {gap: 5px;}
+.sig-scene[data-signature="league"] .sig-rank-row {grid-template-columns: 70px minmax(0,1fr) minmax(0,34%);gap: 24px;padding: 0 20px 0 0;background: var(--sig-raised);border: 0;}
+.sig-scene[data-signature="league"] .sig-rank-number {height: 100%;display: flex;align-items: center;justify-content: center;background: var(--sig-line);color: var(--sig-ink);font-weight: 800;}
+.sig-scene[data-signature="league"] .sig-rank-name {font-weight: 650;}
+.sig-scene[data-signature="league"] .sig-rank-amount {font-weight: 800;letter-spacing: -.05em;color: var(--sig-ink);}
+.sig-scene[data-signature="league"] .sig-rank-row:first-child .sig-rank-number {background: var(--sig-accent);color: var(--sig-inverse);}
+.sig-scene[data-signature="league"] .sig-rank-row:first-child .sig-rank-amount {color: var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-rank-amount small {font-weight: 500;color: inherit;}
+.sig-scene[data-signature="league"] .sig-order-columns {gap: 24px;}
+.sig-scene[data-signature="league"] .sig-order-columns h2 {padding: 10px 16px;background: var(--sig-accent);color: var(--sig-inverse);font-weight: 750;}
+.sig-scene[data-signature="league"] .sig-order-columns li {padding-inline: 12px;border-color: var(--sig-line);}
+.sig-scene[data-signature="league"] .sig-order-columns li[aria-current] {border-radius: 0;border-left: 5px solid var(--sig-accent);background: var(--sig-raised);}
+.sig-scene[data-signature="league"] .sig-order-columns li>small {color: var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-matches>article {padding: 20px;border-radius: 0;border-top: 3px solid var(--sig-accent);background: var(--sig-raised);}
+.sig-scene[data-signature="league"] .sig-matches>article>small {color: var(--sig-accent);font-weight: 800;}
+.sig-scene[data-signature="league"] .sig-quiz-result {border-top: 3px solid var(--sig-accent);}
+.sig-scene[data-signature="league"] .sig-quiz-result>strong {color: var(--sig-accent);font-weight: 800;}
+.sig-scene[data-signature="league"] :is(.sig-lot strong,.sig-count strong,.sig-progress-head strong,.sig-bid-rank,.sig-bid-value,.sig-rank-number,.sig-rank-amount,.sig-price>strong,.sig-sold-value) {font-family: var(--sig-number-font);font-weight: 400;letter-spacing: -.01em;}
+.sig-scene[data-signature="league"] :is(.sig-bid-value,.sig-rank-amount,.sig-price>strong,.sig-sold-value) small {font-family: 'Atelier Sans', Pretendard, sans-serif;font-weight: 450;}
+
+/* Essential data is never clipped by decorative masks or animated by this file. */
+.sig-scene:is([data-signature="rtb"],[data-signature="league"]) :is(.sig-program,.sig-info-head,.sig-host-copy,.sig-board-title) {min-width: 0;}
+.sig-scene:is([data-signature="rtb"],[data-signature="league"]) :is(.sig-lot strong,.sig-rank-number,.sig-rank-amount,.sig-bid-value) {font-variant-numeric: tabular-nums;}

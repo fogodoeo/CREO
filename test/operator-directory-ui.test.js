@@ -60,7 +60,7 @@ test('program and all scheduled dates remain selectable before vendors are assig
 
 test('main separates whole-program directory from dated work and follows exact intake, region and archived settlement links',async()=>{
  const {document,window}=page('index.html'),$=id=>document.getElementById(id),calls=[];
- window.matchMedia=()=>({matches:true,addEventListener(){}});window.confirm=()=>true;
+ window.matchMedia=query=>({matches:query.includes('min-width'),addEventListener(){}});window.confirm=()=>true;
  const channels=[{id:'national-cre',name:'전국크레자랑',status:'active',dataAdapter:'platform'},{id:'national-cre-20261028',name:'경남편',status:'draft',dataAdapter:'platform',nationalRound:{parentId:'national-cre',date:dates[4]}},{id:'creyon',name:'씨랩',status:'active',dataAdapter:'platform'}];
  const rounds=[{channelId:'national-cre',familyId:'national-cre',date:dates[1],name:'경기편'},{channelId:'national-cre',archiveId:'old',familyId:'national-cre',date:dates[0],name:'서울·인천편'},{channelId:channels[1].id,familyId:'national-cre',date:dates[4],name:'경남편'},{channelId:'creyon',familyId:'clab',name:'씨랩'}];
  const location={search:'?channel=national-cre&view=vendors',origin:'https://test',href:'https://test/main?channel=national-cre&view=vendors'};

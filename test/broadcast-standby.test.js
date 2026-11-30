@@ -56,7 +56,7 @@ test('first-open P3 rotation uses the same new-channel defaults as rendering',()
  const html=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');
  const source=html.slice(html.indexOf('function renderIfChanged('),html.indexOf('async function refreshFull('));
  let kind='vendor',renders=0;
- const context=vm.createContext({page:3,editorMode:false,CreoBroadcastProfiles:profiles,CreoBroadcastSummary:{standard:()=>true},
+ const context=vm.createContext({page:3,editorMode:false,CreoBroadcastThemes:require('../public/broadcast-themes'),CreoBroadcastProfiles:profiles,CreoBroadcastSummary:{standard:()=>true},
   CreoContributionResult:{visible:()=>false},pageAssets:()=>[],activeItem:()=>null,
   summaryScene:(_,state)=>{assert.equal(state.page3BuyerRankingOn,true);return {kind,page:0};},
   lastRevision:null,render:()=>renders++});

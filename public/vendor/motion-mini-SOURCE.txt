@@ -1,0 +1,5 @@
+Motion mini 14.14.0
+https://github.com/motiondivision/motion
+MIT. Bundled ESM export animate from motion/mini using esbuild 0.25.12, ES2020 target.
+Runtime dependencies framer-motion, motion-dom and motion-utils: licenses beside this file.
+No network, React runtime, telemetry, or dynamic CDN load.
