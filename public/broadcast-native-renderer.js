@@ -24,7 +24,7 @@
   const video=/\.(mp4|webm)(?:[?#]|$)/i.test(source);
   return slot(`p${page}-banner`,'native-banner',video?`<video src="${esc(source)}" autoplay muted playsinline loop></video>`:`<img src="${esc(source)}" alt="방송 배너">`);
  }
- function host(name,role,index){return slot(`p1-host-${index}`,'native-host',`<div class="native-host-copy" data-native-fit-bounds><strong class="native-host-name">${fit(name)}</strong><span class="native-host-role">${fit(role)}</span></div>`);}
+ function host(name,role,index){return slot(`p1-host-${index}`,'native-host',`<div class="native-host-copy" data-native-fit-bounds><strong class="native-host-name">${fit(name)}</strong>${role?`<span class="native-host-role">${fit(role)}</span>`:''}</div>`);}
  function progress(model,page){
   const s=model.state,p=model.progress||{},total=Math.max(0,+p.total||0),current=Math.max(0,+p.current||0),complete=Math.max(0,+p.completed||0),remaining=Math.max(0,+p.remaining||0);
   if(page===2&&s.page2ProgressOn===false)return '';
@@ -33,7 +33,7 @@
   return slot('p1-progress','native-progress',`<div class="native-progress-heading"><span>오늘의 경매</span><strong>${current}<small> / ${total}</small></strong></div><progress max="${total||1}" value="${complete}" aria-label="총 ${total}개 중 ${complete}개 완료"></progress><div class="native-progress-caption">${complete}개 완료<span>${remaining}개 남음</span></div>`);
  }
  function pageOne(m){
-  const {channel:c,state:s}=m,title=c.shortName||c.name||'',date=dateLabel(c),hosts=s.page1HostsOn===false?'':[1,2,3].map(i=>{const name=String(s[`hostName${i}`]||'').trim();return name?host(name,s[`hostRole${i}`]||(['진행','함께','초대'][i-1]),i):'';}).join('');
+  const {channel:c,state:s}=m,title=c.shortName||c.name||'',date=dateLabel(c),hosts=s.page1HostsOn===false?'':[1,2,3].map(i=>{const name=String(s[`hostName${i}`]||'').trim();return name?host(name,String(s[`hostRole${i}`]||'').trim(),i):'';}).join('');
   return `<header class="native-program"><span class="native-program-eyebrow">${esc(date)}</span><h1>${esc(title)}</h1></header>${progress(m,1)}${hosts}${banner(c,s,m.assets,1,m.now,m.editor)}${ticker(c,s,1,m.now)}`;
  }
  function info(m){

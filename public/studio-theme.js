@@ -2,7 +2,7 @@
  'use strict';
  const $=id=>document.getElementById(id),menu=$('studio-theme'),options=$('theme-options');
  let current=null,busy=false;
- menu.querySelector('.theme-gallery-link').textContent='디자인 '+CreoBroadcastThemes.presets.filter(p=>p.atelier).length+'개 비교 ↗';
+ menu.querySelector('.theme-gallery-link').textContent='디자인 '+CreoBroadcastThemes.presets.filter(p=>p.atelier||p.id==='national-stage').length+'개 비교 ↗';
  for(const preset of CreoBroadcastPalette.presets){const button=document.createElement('button');button.type='button';button.dataset.palette=preset.id;button.setAttribute('aria-pressed','false');const dot=document.createElement('i');dot.style.background=preset.theme.secondary;dot.setAttribute('aria-hidden','true');button.append(dot,document.createTextNode(preset.name));button.onclick=()=>save({theme:preset.theme});options.append(button);}
  for(const preset of CreoBroadcastThemes.presets){
   const card=document.createElement('article');card.className='theme-choice';

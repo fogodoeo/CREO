@@ -5,19 +5,37 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .background-canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.7777778vh);height:min(100vh,56.25vw);container-type:inline-size}
 #background{display:block;width:100%;height:100%;object-fit:contain}
 .background-canvas [hidden]{display:none!important}
-#p4-info{--p4-type:calc(var(--p4-font,1) * var(--p4-fit,1));position:absolute;left:var(--p4-x,50%);top:var(--p4-y,42%);width:var(--p4-width,24%);max-height:88%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:calc(1.15cqw * var(--p4-fit,1));box-sizing:border-box;text-align:center;color:#f6f5f1;font-family:'P4 Sans',sans-serif;font-synthesis:none;pointer-events:none}
-#p4-brand{width:100%;min-width:0}
-#p4-brand-title{margin:0;font-size:calc(3.6cqw * var(--p4-type));line-height:1.12;font-weight:750;letter-spacing:-.04em;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 7px #0007}
-#p4-brand-logo{display:block;width:calc(80% * var(--p4-fit,1));max-height:22cqw;object-fit:contain;margin:auto}
+#p4-info{position:absolute;inset:0;text-align:center;color:#f6f5f1;font-family:'P4 Sans',sans-serif;font-synthesis:none;pointer-events:none}
+.p4-layer{--p4-type:calc(var(--p4-font,1) * var(--p4-fit,1));position:absolute;width:var(--p4-width,24%);transform:translate(-50%,-50%);box-sizing:border-box;min-width:0;pointer-events:none}
+#p4-brand-title{margin:0;font-size:calc(3.6cqw * var(--p4-type));line-height:1.4;font-weight:750;letter-spacing:-.04em;white-space:pre-line;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 7px #0007}
+#p4-brand-logo{display:block;width:min(100%,calc(80% * var(--p4-type)));max-height:calc(12.5cqw * var(--p4-type));object-fit:contain;margin:auto}
 #region-label{font:700 calc(2.15cqw * var(--p4-type))/1.4 'Regional Sign',sans-serif;letter-spacing:-.045em;padding:.12em .5em;border-block:1px solid currentColor;white-space:nowrap}
-#p4-guests{width:100%;padding:1cqw 0 0;border-top:1px solid currentColor}
-#p4-guests h2{font-size:calc(.8cqw * var(--p4-type));line-height:1.4;font-weight:550;margin:0 0 .5cqw;letter-spacing:.04em}
-#p4-guests ul{display:flex;flex-wrap:wrap;justify-content:center;gap:.25cqw .8cqw;list-style:none;padding:0;margin:0;font-size:calc(1.25cqw * var(--p4-type));line-height:1.5;font-weight:650;overflow-wrap:anywhere}
-#p4-info[data-theme="cinema-premiere"] #p4-brand-title{font:400 calc(5cqw * var(--p4-type))/1 'P4 Display',sans-serif;letter-spacing:.025em;color:#f5f3ed}
+#p4-guests{max-height:15%;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:calc(1.4cqw * var(--p4-fit,1));padding:calc(.65cqw * var(--p4-fit,1)) calc(1.15cqw * var(--p4-fit,1));border:1px solid #ffffff40;background:#101318f2;color:#f6f5f1;font-family:'P4 Sans',sans-serif;font-synthesis:none}
+#p4-guests h2{font-size:calc(.8cqw * var(--p4-type));line-height:1.4;font-weight:550;margin:0;letter-spacing:.03em;white-space:nowrap}
+#p4-guests ul{min-width:0;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.25cqw * var(--p4-type)) calc(1.3cqw * var(--p4-type));list-style:none;padding:0;margin:0;font-size:calc(1.55cqw * var(--p4-type));line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+#p4-guests li{min-width:0;max-width:100%;text-align:center}
+#p4-guests[data-theme="cinema-premiere"]{border-top:3px solid #ed1c24}
+#p4-guests[data-theme="jjun-signature"]{background:#fffdf6f5;color:#142f3d;border-color:#142f3d44}
+#p4-guests[data-theme="rtb-research"]{background:#f7f8f0f5;color:#17231c;border-color:#17231c44;border-top:3px solid #b3cf42}
+#p4-guests[data-theme="superleague-live"]{background:#111e30f5;color:#f7f8fb;border-top:3px solid #d5fa40}
+#p4-guests[data-theme="national-show"]{background:#102c4df5;color:#fffdf4;border-color:#ffffff55}
+#p4-info[data-theme="cinema-premiere"] #p4-brand-title{font:400 calc(5cqw * var(--p4-type))/1.3 'P4 Display',sans-serif;letter-spacing:.025em;color:#f5f3ed}
 #p4-info[data-theme="rtb-research"]{color:#17231c}
 #p4-info[data-theme="rtb-research"] #p4-brand-title{font-size:calc(7cqw * var(--p4-type));font-weight:750;letter-spacing:-.06em;text-shadow:none}
 #p4-info[data-theme="jjun-signature"]{color:#142f3d}
-#p4-info[data-theme="superleague-live"] #p4-brand-title{font:400 calc(5.6cqw * var(--p4-type))/1 'P4 Display',sans-serif;letter-spacing:.02em;color:#d5fa40}
+#p4-info[data-theme="superleague-live"] #p4-brand-title{font:400 calc(5.6cqw * var(--p4-type))/1.3 'P4 Display',sans-serif;letter-spacing:.02em;color:#d5fa40}
 #p4-info[data-theme="national-show"]{color:#fffdf4}
 #p4-info[data-theme="national-show"] #p4-brand-title{font:700 calc(3.4cqw * var(--p4-type))/1.25 'Regional Sign',sans-serif;letter-spacing:-.065em;text-shadow:0 2px 5px #071b36a0}
 #p4-info[data-theme="national-show"] #region-label{background:#fffdf4;color:#173c62;border:0;padding:.2em .65em}
+#p4-info:is([data-theme="native-studio"],[data-theme="royal-lacquer"],[data-theme="joseon-archive"],[data-theme="gallery-white"],[data-theme="editorial-live"],[data-theme="signal-studio"]){color:#202722}
+#p4-info:is([data-theme="native-studio"],[data-theme="royal-lacquer"],[data-theme="joseon-archive"],[data-theme="gallery-white"],[data-theme="editorial-live"],[data-theme="signal-studio"]) #p4-brand-title{text-shadow:none}
+#p4-info[data-theme="jjun-saleroom"] #p4-brand-logo{box-sizing:border-box;padding:calc(.6cqw * var(--p4-type));background:#fffdf4f5;border-radius:6px}
+#p4-info[data-theme="national-stage"] #region-label{background:#fffdf4;color:#173c62;border:0;padding:.2em .65em}
+#p4-guests[data-theme="national-stage"]{background:#102c4df5;color:#fffdf4;border-color:#ffffff55}
+.background-canvas[data-editor=true] .p4-layer{pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
+.background-canvas[data-editor=true] .p4-layer:active{cursor:grabbing}
+.background-canvas[data-editor=true] .p4-layer:focus-visible{outline:2px solid #4dbaef;outline-offset:2px}
+#p4-edit-outline{position:absolute;box-sizing:border-box;border:2px solid #4dbaef;pointer-events:none;z-index:20;color:#fff;font:12px/1.4 'P4 Sans',sans-serif}
+#p4-edit-outline:before{content:attr(data-label);position:absolute;top:0;left:0;transform:translateY(-100%);padding:2px 5px;background:#102c4d;white-space:nowrap}
+#p4-width-handle{position:absolute;right:-12px;bottom:-12px;width:44px;height:44px;border:1px solid #fff;border-radius:5px;background:#102c4de8;color:white;font:22px/1 sans-serif;pointer-events:auto;cursor:ew-resize;touch-action:none}
+#p4-width-handle:focus-visible{outline:2px solid #fff;outline-offset:3px}

@@ -2,13 +2,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../public/auction-live.html'),'utf8'),css=fs.readFileSync(path.join(__dirname,'../public/broadcast-national.css'),'utf8');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-test('national presenter captions use Korean defaults and retain explicitly configured names and roles',()=>{
+test('national presenter captions show explicitly configured names and optional display information only',()=>{
  const ctx={esc,banner:()=>'',showBanner:()=>false,pageTicker:()=>'',c:{broadcastTheme:'national-stage'},s:{hostName1:'옹동2',hostName2:'함께하는 업체',hostName3:'초대 손님'}};
  vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf('function hostCaptionRole('),html.indexOf('function activeItem(')),ctx);
  const render=()=>vm.runInContext('pageOne(c,s,[])',ctx);
- assert.match(render(),/>진행<.*>함께<.*>초대</);ctx.s.hostRole1='특별 진행';assert.match(render(),/>특별 진행</);
+ assert.match(render(),/>옹동2<.*>함께하는 업체<.*>초대 손님</);assert.doesNotMatch(render(),/host-role|national-caption-number/);ctx.s.hostRole1='특별 진행';assert.match(render(),/>특별 진행</);
  ctx.s.hostName1='<img onerror="bad">';assert.doesNotMatch(render(),/<img/);assert.match(render(),/&lt;img/);
- ctx.s.page1HostsOn=false;assert.doesNotMatch(render(),/host-card/);ctx.s.page1HostsOn=true;ctx.c.broadcastTheme='base';ctx.s.hostRole1='';assert.match(render(),/MAIN HOST/);
+ ctx.s.page1HostsOn=false;assert.doesNotMatch(render(),/host-card/);ctx.s.page1HostsOn=true;ctx.c.broadcastTheme='base';ctx.s.hostRole1='';assert.doesNotMatch(render(),/MAIN HOST|host-role/);
 });
 test('national captions remain theme-scoped, transparent outside their slots, and load after shared overrides',()=>{
  for(const match of css.matchAll(/([^{}]+)\{/g)){const selector=match[1].replace(/\/\*[\s\S]*?\*\//g,'').replace(/:is\([^)]*\)/g,':is(*)').trim();for(const part of selector.split(','))assert.ok(part.trim().startsWith('body[data-broadcast-theme="national-stage"]'),part);}

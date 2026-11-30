@@ -1,0 +1,345 @@
+/* Six native broadcast directions. Saved slot geometry and text fitting are
+   owned by broadcast-native-layout; this sheet only composes slot interiors. */
+.sig-scene:is([data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="jjun-saleroom"],[data-signature="rtb-optic"],[data-signature="superleague-arena"],[data-signature="gallery-white"]) {
+  --her-serif: 'Jjun Catalogue Serif', Georgia, 'Noto Serif KR', serif;
+  --her-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --her-soft: #efede6;
+  color: var(--sig-ink);
+}
+:is([data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="jjun-saleroom"],[data-signature="rtb-optic"],[data-signature="superleague-arena"],[data-signature="gallery-white"]) :is(.sig-program,.sig-host,.sig-count,.sig-progress,.sig-ticker,.sig-parent,.sig-price,.sig-sold,.sig-waiting,.sig-board) {
+  background: var(--sig-surface);
+  color: var(--sig-ink);
+  border-radius: 0;
+  border-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.sig-scene:is([data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="jjun-saleroom"],[data-signature="rtb-optic"],[data-signature="superleague-arena"],[data-signature="gallery-white"]) .sig-info {background: transparent;border:0;box-shadow:none;align-items:flex-end;}
+.sig-scene:is([data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="jjun-saleroom"],[data-signature="rtb-optic"],[data-signature="superleague-arena"],[data-signature="gallery-white"]) .sig-note {text-align:right;max-width:100%;}
+.sig-scene:is([data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="jjun-saleroom"],[data-signature="rtb-optic"],[data-signature="superleague-arena"],[data-signature="gallery-white"]) .sig-note>span {box-decoration-break:clone;-webkit-box-decoration-break:clone;}
+.sig-scene:is([data-signature="royal-lacquer"],[data-signature="joseon-archive"],[data-signature="jjun-saleroom"],[data-signature="rtb-optic"],[data-signature="superleague-arena"],[data-signature="gallery-white"]) :is(.sig-matches>article,.sig-order-columns li[aria-current]) {background:var(--her-soft);}
+
+/* ROYAL — Korean exhibition captions: vermilion rule, ivory, serif names.
+   P1 names are stacked; P2 uses a separate red lot tile; P3 a formal folio. */
+.sig-scene[data-signature="royal-lacquer"] {--sig-surface:#faf7ef;--sig-ink:#392b28;--sig-muted:#6a5950;--sig-line:#d9cec0;--sig-accent:#8c2e25;--her-soft:#eee6dc;}
+[data-signature="royal-lacquer"] .sig-program {padding:22px 30px 22px 22px;border-left:6px solid var(--sig-accent);gap:28px;align-items:center;}
+[data-signature="royal-lacquer"] .sig-program-monogram {font-family:var(--her-serif);font-size:34px;line-height:1.35;letter-spacing:-.07em;max-width:132px;color:var(--sig-accent);white-space:pre-line;}
+[data-signature="royal-lacquer"] .sig-program-copy {padding-left:24px;border-left:1px solid var(--sig-line);}
+[data-signature="royal-lacquer"] .sig-program-copy p {font-size:16px;letter-spacing:.1em;}
+[data-signature="royal-lacquer"] .sig-program-copy h1 {font:400 38px/1.4 var(--her-serif);letter-spacing:-.04em;margin-top:4px;}
+[data-signature="royal-lacquer"] .sig-live {color:var(--sig-surface);background:var(--sig-accent);font-size:12px;padding:5px 8px;letter-spacing:.08em;}
+[data-signature="royal-lacquer"] .sig-host {border-top:3px solid var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-host-copy {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.6fr) minmax(0,1fr);padding:8px 24px;gap:0;text-align:center;}
+[data-signature="royal-lacquer"] .sig-host-name {font:400 calc(43px * var(--sig-scale))/1.45 var(--her-serif);letter-spacing:-.045em;}
+[data-signature="royal-lacquer"] .sig-host-role {font-size:calc(22px * var(--sig-scale));line-height:1.35;text-align:center;letter-spacing:.02em;}
+[data-signature="royal-lacquer"] .sig-host-copy [data-native-fit] {justify-content:center;}
+[data-signature="royal-lacquer"] .sig-progress {padding:18px 24px;border-top:3px solid var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-progress-head strong {font-family:var(--her-serif);font-weight:400;font-size:calc(40px * var(--sig-scale));}
+[data-signature="royal-lacquer"] .sig-progress progress {height:3px;}
+[data-signature="royal-lacquer"] .sig-ticker {border-top:1px solid var(--sig-line);gap:22px;}
+[data-signature="royal-lacquer"] .sig-ticker-label {font:400 calc(23px * var(--sig-scale))/1.4 var(--her-serif);border:0;border-left:6px solid var(--sig-accent);color:var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-ticker-copy {font-weight:450;font-size:calc(33px * var(--sig-scale) * var(--native-fit-scale,1));}
+[data-signature="royal-lacquer"] .sig-count {gap:16px;border-bottom:2px solid var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-count strong {font-family:var(--her-serif);font-weight:400;font-size:calc(40px * var(--sig-scale));}
+[data-signature="royal-lacquer"] .sig-info-head {gap:0;border-bottom:1px solid var(--sig-line);}
+[data-signature="royal-lacquer"] .sig-lot {background:var(--sig-accent);color:var(--sig-surface);flex-direction:column;align-items:flex-start;justify-content:center;padding:8px 19px;gap:0;}
+[data-signature="royal-lacquer"] .sig-lot small {font-size:calc(11px * var(--sig-scale));letter-spacing:.13em;font-weight:450;}
+[data-signature="royal-lacquer"] .sig-lot strong {font:400 calc(43px * var(--sig-scale))/1.4 var(--her-serif);letter-spacing:-.045em;}
+[data-signature="royal-lacquer"] .sig-identity {padding:8px 22px;}
+[data-signature="royal-lacquer"] .sig-vendor {font:400 calc(31px * var(--sig-scale))/1.45 var(--her-serif);letter-spacing:-.045em;}
+[data-signature="royal-lacquer"] .sig-traits {font-size:calc(24px * var(--sig-scale));padding:9px 16px;}
+[data-signature="royal-lacquer"] .sig-note {font-size:calc(25px * var(--sig-scale));line-height:1.65;font-weight:450;}
+[data-signature="royal-lacquer"] .sig-note>span {border-right:3px solid var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-bids {border-top:3px solid var(--sig-accent);padding:12px 24px 7px;}
+[data-signature="royal-lacquer"] .sig-bids-header {color:var(--sig-muted);font-weight:450;font-size:calc(18px * var(--sig-scale));}
+[data-signature="royal-lacquer"] .sig-bid-rank {font-family:var(--her-serif);font-size:calc(24px * var(--sig-scale));}
+[data-signature="royal-lacquer"] .sig-bid-value {font-family:var(--her-serif);font-weight:400;font-size:calc(43px * var(--sig-scale) * var(--native-fit-scale,1));line-height:1.5;}
+[data-signature="royal-lacquer"] .sig-price {border-top:3px solid var(--sig-accent);}
+[data-signature="royal-lacquer"] :is(.sig-price>strong,.sig-sold-value) {font-family:var(--her-serif);font-weight:400;}
+[data-signature="royal-lacquer"] .sig-sold {border-top:5px solid var(--sig-accent);gap:10px;}
+[data-signature="royal-lacquer"] .sig-sold-kicker {font:400 calc(34px * var(--sig-scale))/1.4 var(--her-serif);color:var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-parent figcaption {border-top:2px solid var(--sig-accent);}
+[data-signature="royal-lacquer"] .sig-board {border-top:5px solid var(--sig-accent);padding:24px 42px 18px;}
+[data-signature="royal-lacquer"] .sig-board-heading {padding-bottom:16px;}
+[data-signature="royal-lacquer"] .sig-board-index {font-size:15px;letter-spacing:.2em;}
+[data-signature="royal-lacquer"] .sig-board-title h1 {font:400 calc(42px * var(--sig-scale))/1.45 var(--her-serif);letter-spacing:-.05em;}
+[data-signature="royal-lacquer"] .sig-rank-row {grid-template-columns:54px minmax(0,1fr) minmax(0,34%);gap:22px;}
+[data-signature="royal-lacquer"] .sig-rank-number {font:400 calc(34px * var(--sig-scale))/1.4 var(--her-serif);color:var(--sig-accent);}
+[data-signature="royal-lacquer"] :is(.sig-rank-name,.sig-rank-amount) {font-family:var(--her-serif);font-weight:400;line-height:1.5;}
+[data-signature="royal-lacquer"] .sig-order-columns h2 {font:400 calc(28px * var(--sig-scale))/1.5 var(--her-serif);border-bottom:2px solid var(--sig-accent);}
+
+/* ARCHIVE — an open scholarly ledger, marginal indexes, neutral ink.
+   P1 is an asymmetric book label; the P3 table has a quiet index gutter. */
+.sig-scene[data-signature="joseon-archive"] {--sig-surface:#f5f3ed;--sig-ink:#34332f;--sig-muted:#67655e;--sig-line:#ceccc3;--sig-accent:#484d43;--her-soft:#e8e7df;}
+[data-signature="joseon-archive"] .sig-program {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:26px;padding:25px 30px;border-bottom:1px solid var(--sig-ink);}
+[data-signature="joseon-archive"] .sig-program-monogram {font-family:var(--her-serif);font-size:28px;line-height:1.35;max-width:none;white-space:pre;padding-right:25px;border-right:1px solid var(--sig-line);}
+[data-signature="joseon-archive"] .sig-program-copy p {font-size:15px;letter-spacing:.12em;}
+[data-signature="joseon-archive"] .sig-program-copy h1 {font:400 35px/1.45 var(--her-serif);letter-spacing:-.035em;}
+[data-signature="joseon-archive"] .sig-live {font-size:12px;letter-spacing:.15em;border-bottom:1px solid var(--sig-ink);padding-bottom:4px;}
+[data-signature="joseon-archive"] .sig-host {border-bottom:2px solid var(--sig-ink);}
+[data-signature="joseon-archive"] .sig-host-copy {grid-template-columns:minmax(0,1fr) minmax(0,.7fr);gap:24px;padding:12px 27px;}
+[data-signature="joseon-archive"] .sig-host-name {font:400 calc(43px * var(--sig-scale))/1.5 var(--her-serif);letter-spacing:-.05em;}
+[data-signature="joseon-archive"] .sig-host-role {font-size:calc(23px * var(--sig-scale));font-weight:400;}
+[data-signature="joseon-archive"] .sig-progress {border-left:1px solid var(--sig-ink);padding:20px 27px;}
+[data-signature="joseon-archive"] .sig-progress-head strong {font-family:var(--her-mono);font-size:calc(36px * var(--sig-scale));font-weight:400;letter-spacing:-.06em;}
+[data-signature="joseon-archive"] .sig-progress progress {height:2px;}
+[data-signature="joseon-archive"] .sig-ticker {border-top:1px solid var(--sig-ink);padding-left:12px;}
+[data-signature="joseon-archive"] .sig-ticker-label {font-weight:450;font-size:calc(19px * var(--sig-scale));border:0;border-right:1px solid var(--sig-line);}
+[data-signature="joseon-archive"] .sig-count {border-left:1px solid var(--sig-ink);padding:15px 22px;gap:22px;}
+[data-signature="joseon-archive"] .sig-count-label {font-size:calc(14px * var(--sig-scale));font-weight:450;letter-spacing:.12em;}
+[data-signature="joseon-archive"] .sig-count strong {font:400 calc(40px * var(--sig-scale))/1.3 var(--her-serif);}
+[data-signature="joseon-archive"] .sig-info {gap:0;}
+[data-signature="joseon-archive"] .sig-info-head {border-top:1px solid var(--sig-ink);border-bottom:1px solid var(--sig-line);}
+[data-signature="joseon-archive"] .sig-lot {flex-direction:column;justify-content:center;align-items:flex-start;gap:0;border-right:1px solid var(--sig-line);padding:8px 20px;}
+[data-signature="joseon-archive"] .sig-lot small {font:400 calc(11px * var(--sig-scale))/1.3 var(--her-mono);letter-spacing:.1em;}
+[data-signature="joseon-archive"] .sig-lot strong {font:400 calc(44px * var(--sig-scale))/1.4 var(--her-serif);}
+[data-signature="joseon-archive"] .sig-identity {padding:8px 22px;}
+[data-signature="joseon-archive"] .sig-vendor {font:400 calc(31px * var(--sig-scale))/1.5 var(--her-serif);}
+[data-signature="joseon-archive"] .sig-traits {padding:10px 20px;font-size:calc(24px * var(--sig-scale));font-weight:400;}
+[data-signature="joseon-archive"] .sig-traits>span+span {border:0;margin-left:12px;padding-left:12px;}
+[data-signature="joseon-archive"] .sig-note {font-size:calc(25px * var(--sig-scale));line-height:1.7;padding-top:6px;}
+[data-signature="joseon-archive"] .sig-bids {border-top:1px solid var(--sig-ink);padding:12px 25px 8px;}
+[data-signature="joseon-archive"] .sig-bids-header {font-size:calc(18px * var(--sig-scale));font-weight:450;}
+[data-signature="joseon-archive"] .sig-bid-row {grid-template-columns:25px minmax(0,1fr) minmax(72px,max-content);gap:17px;}
+[data-signature="joseon-archive"] .sig-bid-rank {font:400 calc(21px * var(--sig-scale))/1.3 var(--her-mono);}
+[data-signature="joseon-archive"] .sig-bid-value {font-family:var(--her-serif);font-size:calc(42px * var(--sig-scale) * var(--native-fit-scale,1));font-weight:400;line-height:1.5;}
+[data-signature="joseon-archive"] :is(.sig-price,.sig-sold,.sig-waiting) {border-top:1px solid var(--sig-ink);border-bottom:1px solid var(--sig-line);}
+[data-signature="joseon-archive"] .sig-sold {align-items:flex-start;gap:8px;padding:26px 36px;}
+[data-signature="joseon-archive"] .sig-sold-kicker {font-size:calc(26px * var(--sig-scale));letter-spacing:.1em;color:var(--sig-muted);}
+[data-signature="joseon-archive"] .sig-sold-value {font-family:var(--her-serif);font-weight:400;line-height:1.4;}
+[data-signature="joseon-archive"] .sig-board {border-top:2px solid var(--sig-ink);padding:24px 40px 18px;}
+[data-signature="joseon-archive"] .sig-board-index {font:400 calc(14px * var(--sig-scale))/1.3 var(--her-mono);letter-spacing:.16em;}
+[data-signature="joseon-archive"] .sig-board-title h1 {font:400 calc(42px * var(--sig-scale))/1.5 var(--her-serif);}
+[data-signature="joseon-archive"] .sig-board-heading {align-items:flex-end;padding-bottom:16px;}
+[data-signature="joseon-archive"] .sig-rank-row {grid-template-columns:62px minmax(0,1fr) minmax(0,32%);gap:24px;}
+[data-signature="joseon-archive"] .sig-rank-number {font:400 calc(25px * var(--sig-scale))/1.4 var(--her-mono);border-right:1px solid var(--sig-line);align-self:stretch;display:flex;align-items:center;}
+[data-signature="joseon-archive"] .sig-rank-name {font:400 calc(34px * var(--sig-scale) * var(--native-fit-scale,1))/1.5 var(--her-serif);}
+[data-signature="joseon-archive"] .sig-rank-amount {font:400 calc(36px * var(--sig-scale) * var(--native-fit-scale,1))/1.4 var(--her-serif);}
+[data-signature="joseon-archive"] .sig-order-columns {gap:40px;}
+[data-signature="joseon-archive"] .sig-order-columns>section+section {border-left:1px solid var(--sig-line);padding-left:30px;}
+
+/* SALEROOM — a real auction catalogue. Official logo remains a small anchor;
+   wide serif lot numerals and prices, a restrained navy column title. */
+.sig-scene[data-signature="jjun-saleroom"] {--sig-surface:#fbfaf6;--sig-ink:#102d3d;--sig-muted:#586975;--sig-line:#cbd1d3;--sig-accent:#102d3d;--her-soft:#edf0ef;}
+[data-signature="jjun-saleroom"] .sig-program {padding:22px 30px;gap:25px;border-bottom:1px solid var(--sig-line);}
+[data-signature="jjun-saleroom"] .sig-program-logo {width:60px;height:73px;}
+[data-signature="jjun-saleroom"] .sig-program-copy {padding-left:25px;border-left:1px solid var(--sig-line);}
+[data-signature="jjun-saleroom"] .sig-program-copy p {font-size:15px;letter-spacing:.14em;font-weight:450;}
+[data-signature="jjun-saleroom"] .sig-program-copy h1 {font:400 39px/1.4 var(--her-serif);letter-spacing:-.045em;}
+[data-signature="jjun-saleroom"] .sig-live {font-size:12px;letter-spacing:.18em;}
+[data-signature="jjun-saleroom"] .sig-host {border-top:1px solid var(--sig-ink);}
+[data-signature="jjun-saleroom"] .sig-host-copy {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:22px;padding:12px 27px;}
+[data-signature="jjun-saleroom"] .sig-host-name {font:400 calc(43px * var(--sig-scale))/1.5 var(--her-serif);letter-spacing:-.05em;}
+[data-signature="jjun-saleroom"] .sig-host-role {font-size:calc(23px * var(--sig-scale));font-weight:400;}
+[data-signature="jjun-saleroom"] .sig-progress {border-top:1px solid var(--sig-ink);padding:20px 26px;}
+[data-signature="jjun-saleroom"] .sig-progress-head strong {font:400 calc(40px * var(--sig-scale))/1.1 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-progress progress {height:2px;}
+[data-signature="jjun-saleroom"] .sig-ticker {border-top:1px solid var(--sig-line);gap:26px;}
+[data-signature="jjun-saleroom"] .sig-ticker-label {font-size:calc(17px * var(--sig-scale));font-weight:450;letter-spacing:.08em;}
+[data-signature="jjun-saleroom"] .sig-ticker-copy {font-weight:450;font-size:calc(33px * var(--sig-scale) * var(--native-fit-scale,1));}
+[data-signature="jjun-saleroom"] .sig-count {gap:18px;border-bottom:1px solid var(--sig-line);}
+[data-signature="jjun-saleroom"] .sig-count-logo {width:39px;height:48px;object-fit:contain;flex:none;}
+[data-signature="jjun-saleroom"] .sig-count strong {font:400 calc(42px * var(--sig-scale))/1.2 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-info-head {border-top:1px solid var(--sig-ink);border-bottom:1px solid var(--sig-line);}
+[data-signature="jjun-saleroom"] .sig-lot {flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:7px 23px 9px;}
+[data-signature="jjun-saleroom"] .sig-lot small {font-size:calc(11px * var(--sig-scale));letter-spacing:.15em;font-weight:450;}
+[data-signature="jjun-saleroom"] .sig-lot strong {font:400 calc(50px * var(--sig-scale))/1.35 var(--her-serif);letter-spacing:-.04em;}
+[data-signature="jjun-saleroom"] .sig-identity {border-left:1px solid var(--sig-line);padding:10px 23px;}
+[data-signature="jjun-saleroom"] .sig-vendor {font:400 calc(32px * var(--sig-scale))/1.5 var(--her-serif);letter-spacing:-.04em;}
+[data-signature="jjun-saleroom"] .sig-traits {font-size:calc(24px * var(--sig-scale));padding:10px 20px;font-weight:400;}
+[data-signature="jjun-saleroom"] .sig-note {font-size:calc(25px * var(--sig-scale));font-weight:400;line-height:1.7;}
+[data-signature="jjun-saleroom"] .sig-bids {padding:12px 26px 7px;border-top:1px solid var(--sig-ink);}
+[data-signature="jjun-saleroom"] .sig-bids-header {font-size:calc(18px * var(--sig-scale));font-weight:450;letter-spacing:.01em;}
+[data-signature="jjun-saleroom"] .sig-bid-row {grid-template-columns:26px minmax(0,1fr) minmax(75px,max-content);gap:20px;}
+[data-signature="jjun-saleroom"] .sig-bid-rank {font:400 calc(22px * var(--sig-scale))/1.4 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-bid-value {font:400 calc(48px * var(--sig-scale) * var(--native-fit-scale,1))/1.5 var(--her-serif);}
+[data-signature="jjun-saleroom"] :is(.sig-price,.sig-sold) {border-top:1px solid var(--sig-ink);}
+[data-signature="jjun-saleroom"] .sig-price>strong {font-family:var(--her-serif);font-weight:400;}
+[data-signature="jjun-saleroom"] .sig-sold {align-items:flex-start;gap:10px;padding:22px 34px;}
+[data-signature="jjun-saleroom"] .sig-sold-kicker {font-size:calc(25px * var(--sig-scale));letter-spacing:.12em;}
+[data-signature="jjun-saleroom"] .sig-sold-value {font:400 calc(65px * var(--sig-scale))/1.35 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-sold>p {text-align:left;}
+[data-signature="jjun-saleroom"] .sig-board {padding:26px 44px 20px;border-top:1px solid var(--sig-ink);}
+[data-signature="jjun-saleroom"] .sig-board-brandimg {width:52px;height:63px;}
+[data-signature="jjun-saleroom"] .sig-board-heading {gap:18px 28px;}
+[data-signature="jjun-saleroom"] .sig-board-title h1 {font:400 calc(42px * var(--sig-scale))/1.45 var(--her-serif);letter-spacing:-.045em;}
+[data-signature="jjun-saleroom"] .sig-board-title p {font-size:calc(17px * var(--sig-scale));font-weight:400;}
+[data-signature="jjun-saleroom"] .sig-rank-row {grid-template-columns:50px minmax(0,1fr) minmax(0,36%);gap:25px;}
+[data-signature="jjun-saleroom"] .sig-rank-row:first-child {background:var(--her-soft);}
+[data-signature="jjun-saleroom"] .sig-rank-number {font:400 calc(29px * var(--sig-scale))/1.4 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-rank-name {font:400 calc(34px * var(--sig-scale) * var(--native-fit-scale,1))/1.5 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-rank-amount {font:400 calc(43px * var(--sig-scale) * var(--native-fit-scale,1))/1.5 var(--her-serif);}
+[data-signature="jjun-saleroom"] .sig-board-footer {font-size:calc(13px * var(--sig-scale));letter-spacing:.12em;}
+
+/* OPTIC — instruments and editorial science. Rounded isolated index tab,
+   monospaced measurements, independent rectangular record cells. */
+.sig-scene[data-signature="rtb-optic"] {--sig-surface:#f3f7f7;--sig-ink:#123c43;--sig-muted:#4f6970;--sig-line:#b5cccf;--sig-accent:#087783;--her-soft:#e2eef0;}
+[data-signature="rtb-optic"] .sig-program {gap:24px;padding:21px 27px;border-left:4px solid var(--sig-accent);border-radius:0 16px 16px 0;}
+[data-signature="rtb-optic"] .sig-program-monogram {font:650 57px/1 var(--her-mono);letter-spacing:-.09em;color:var(--sig-ink);padding-right:24px;border-right:1px solid var(--sig-line);}
+[data-signature="rtb-optic"] .sig-program-copy p {font:400 14px/1.4 var(--her-mono);letter-spacing:.02em;}
+[data-signature="rtb-optic"] .sig-program-copy h1 {font-size:35px;font-weight:550;letter-spacing:-.04em;margin-top:7px;}
+[data-signature="rtb-optic"] .sig-live {font:500 12px/1.3 var(--her-mono);padding:5px 8px;border:1px solid var(--sig-line);border-radius:4px;}
+[data-signature="rtb-optic"] .sig-host {border-left:5px solid var(--sig-accent);border-radius:0 12px 12px 0;}
+[data-signature="rtb-optic"] .sig-host-copy {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.7fr) minmax(0,1fr);padding:9px 25px;gap:0;}
+[data-signature="rtb-optic"] .sig-host-name {font-size:calc(44px * var(--sig-scale));font-weight:600;letter-spacing:-.055em;}
+[data-signature="rtb-optic"] .sig-host-role {font-size:calc(21px * var(--sig-scale));font-weight:400;text-align:left;letter-spacing:.015em;}
+[data-signature="rtb-optic"] .sig-host-role [data-native-fit] {justify-content:flex-start;}
+[data-signature="rtb-optic"] .sig-progress {border:1px solid var(--sig-line);border-radius:12px;padding:18px 24px;}
+[data-signature="rtb-optic"] .sig-progress-head strong {font:500 calc(38px * var(--sig-scale))/1.15 var(--her-mono);letter-spacing:-.08em;}
+[data-signature="rtb-optic"] .sig-progress progress {height:3px;}
+[data-signature="rtb-optic"] .sig-ticker {border-top:1px solid var(--sig-line);gap:20px;}
+[data-signature="rtb-optic"] .sig-ticker-label {font:500 calc(17px * var(--sig-scale))/1.3 var(--her-mono);color:var(--sig-ink);background:var(--her-soft);border:0;}
+[data-signature="rtb-optic"] .sig-count {border:1px solid var(--sig-line);border-radius:10px;gap:17px;}
+[data-signature="rtb-optic"] .sig-count-label {font:500 calc(13px * var(--sig-scale))/1.3 var(--her-mono);letter-spacing:.08em;}
+[data-signature="rtb-optic"] .sig-count strong {font:500 calc(38px * var(--sig-scale))/1.2 var(--her-mono);letter-spacing:-.08em;}
+[data-signature="rtb-optic"] .sig-info {gap:6px;}
+[data-signature="rtb-optic"] .sig-info-head {background:transparent;gap:6px;}
+[data-signature="rtb-optic"] .sig-lot {flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:11px 19px;background:var(--sig-ink);color:var(--sig-surface);border-radius:10px 0 0 10px;}
+[data-signature="rtb-optic"] .sig-lot small {font:400 calc(10px * var(--sig-scale))/1.2 var(--her-mono);letter-spacing:.15em;}
+[data-signature="rtb-optic"] .sig-lot strong {font:500 calc(39px * var(--sig-scale))/1.2 var(--her-mono);letter-spacing:-.08em;}
+[data-signature="rtb-optic"] .sig-identity {padding:10px 22px;background:var(--sig-surface);border:1px solid var(--sig-line);border-radius:0 10px 10px 0;}
+[data-signature="rtb-optic"] .sig-vendor {font-size:calc(29px * var(--sig-scale));font-weight:550;letter-spacing:-.04em;}
+[data-signature="rtb-optic"] .sig-traits {font-size:calc(23px * var(--sig-scale));padding:9px 16px;border:1px solid var(--sig-line);border-radius:4px;font-weight:450;}
+[data-signature="rtb-optic"] .sig-note {font-size:calc(24px * var(--sig-scale));line-height:1.7;}
+[data-signature="rtb-optic"] .sig-note>span {padding-inline:13px;border-right:2px solid var(--sig-accent);}
+[data-signature="rtb-optic"] .sig-bids {padding:13px 20px 8px;border:1px solid var(--sig-line);border-radius:10px;}
+[data-signature="rtb-optic"] .sig-bids-header {font-size:calc(18px * var(--sig-scale));font-weight:500;border-bottom:1px solid var(--sig-line);}
+[data-signature="rtb-optic"] .sig-bid-row {grid-template-columns:25px minmax(0,1fr) minmax(78px,max-content);gap:16px;}
+[data-signature="rtb-optic"] .sig-bid-rank {font:400 calc(20px * var(--sig-scale))/1.2 var(--her-mono);}
+[data-signature="rtb-optic"] .sig-bid-value {font:500 calc(39px * var(--sig-scale) * var(--native-fit-scale,1))/1.3 var(--her-mono);letter-spacing:-.075em;}
+[data-signature="rtb-optic"] .sig-price {border-left:5px solid var(--sig-accent);border-radius:0 10px 10px 0;}
+[data-signature="rtb-optic"] .sig-sold {border:1px solid var(--sig-line);border-top:5px solid var(--sig-accent);border-radius:12px;align-items:flex-start;gap:10px;}
+[data-signature="rtb-optic"] .sig-sold-value {font-family:var(--her-mono);font-size:calc(58px * var(--sig-scale));font-weight:500;letter-spacing:-.075em;}
+[data-signature="rtb-optic"] .sig-parent {border:1px solid var(--sig-line);border-radius:10px;}
+[data-signature="rtb-optic"] .sig-board {padding:25px 34px 20px;border:1px solid var(--sig-line);border-radius:14px;}
+[data-signature="rtb-optic"] .sig-board-heading {gap:8px 24px;padding-bottom:20px;}
+[data-signature="rtb-optic"] .sig-board-index {font:400 calc(14px * var(--sig-scale))/1.3 var(--her-mono);letter-spacing:.08em;}
+[data-signature="rtb-optic"] .sig-board-title h1 {font-size:calc(42px * var(--sig-scale));font-weight:550;letter-spacing:-.05em;}
+[data-signature="rtb-optic"] .sig-board-columns {background:var(--her-soft);padding:9px 16px;border:0;font-size:calc(15px * var(--sig-scale));}
+[data-signature="rtb-optic"] .sig-rank-row {grid-template-columns:44px minmax(0,1fr) minmax(0,33%);gap:20px;padding-inline:16px;}
+[data-signature="rtb-optic"] .sig-rank-number {font:400 calc(23px * var(--sig-scale))/1.3 var(--her-mono);}
+[data-signature="rtb-optic"] .sig-rank-name {font-size:calc(33px * var(--sig-scale) * var(--native-fit-scale,1));font-weight:500;}
+[data-signature="rtb-optic"] .sig-rank-amount {font:500 calc(35px * var(--sig-scale) * var(--native-fit-scale,1))/1.4 var(--her-mono);letter-spacing:-.075em;}
+[data-signature="rtb-optic"] .sig-matches>article {border-radius:8px;}
+
+/* ARENA — live sports graphics. A solid score column and condensed numerals;
+   panels remain flat, with no polygon masks that can clip saved text. */
+.sig-scene[data-signature="superleague-arena"] {--sig-surface:#f5f7fa;--sig-ink:#132337;--sig-muted:#566579;--sig-line:#c8d0db;--sig-accent:#163f8b;--her-soft:#e6edf6;--arena-score:#163f8b;}
+[data-signature="superleague-arena"] .sig-program {padding:20px 24px;border-left:8px solid var(--sig-accent);gap:24px;}
+[data-signature="superleague-arena"] .sig-program-monogram {font-family:'Signature Display',sans-serif;font-size:54px;line-height:.95;letter-spacing:.015em;max-width:180px;color:var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-program-copy {padding-left:23px;border-left:1px solid var(--sig-line);}
+[data-signature="superleague-arena"] .sig-program-copy p {font-size:15px;font-weight:650;letter-spacing:.11em;}
+[data-signature="superleague-arena"] .sig-program-copy h1 {font-size:38px;font-weight:800;letter-spacing:-.055em;}
+[data-signature="superleague-arena"] .sig-live {background:var(--sig-accent);color:#fff;padding:5px 9px;font-size:13px;letter-spacing:.1em;}
+[data-signature="superleague-arena"] .sig-host {background:var(--sig-ink);color:#fff;border-left:7px solid var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-host-copy {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);padding:12px 24px;gap:20px;}
+[data-signature="superleague-arena"] .sig-host-name {font-size:calc(47px * var(--sig-scale));font-weight:750;letter-spacing:-.055em;}
+[data-signature="superleague-arena"] .sig-host-role {font-size:calc(24px * var(--sig-scale));color:#cbd5e5;font-weight:450;}
+[data-signature="superleague-arena"] .sig-progress {background:var(--sig-ink);color:#fff;padding:18px 24px;}
+[data-signature="superleague-arena"] .sig-progress-head strong {font:400 calc(54px * var(--sig-scale))/1 'Signature Display',sans-serif;letter-spacing:.015em;}
+[data-signature="superleague-arena"] .sig-progress-head small {color:#ccd6e7;font:450 .4em 'Atelier Sans',sans-serif;}
+[data-signature="superleague-arena"] .sig-progress-foot {color:#cbd5e5;font-size:calc(18px * var(--sig-scale));}
+[data-signature="superleague-arena"] .sig-progress progress {height:5px;background:#465571;}
+[data-signature="superleague-arena"] .sig-progress progress::-webkit-progress-bar {background:#465571;}
+[data-signature="superleague-arena"] .sig-progress progress::-webkit-progress-value {background:#cedfff;}
+[data-signature="superleague-arena"] .sig-progress progress::-moz-progress-bar {background:#cedfff;}
+[data-signature="superleague-arena"] .sig-ticker {border-top:4px solid var(--sig-accent);gap:24px;}
+[data-signature="superleague-arena"] .sig-ticker-label {background:var(--sig-accent);color:#fff;border:0;font-size:calc(19px * var(--sig-scale));font-weight:700;}
+[data-signature="superleague-arena"] .sig-ticker-copy {font-weight:600;}
+[data-signature="superleague-arena"] .sig-count {background:var(--sig-ink);color:#fff;padding:12px 20px;gap:16px;}
+[data-signature="superleague-arena"] .sig-count-label {color:#cbd5e5;font-size:calc(14px * var(--sig-scale));}
+[data-signature="superleague-arena"] .sig-count strong {font:400 calc(49px * var(--sig-scale))/1.1 'Signature Display',sans-serif;letter-spacing:.02em;}
+[data-signature="superleague-arena"] .sig-count small {font:450 .4em 'Atelier Sans',sans-serif;color:#cbd5e5;}
+[data-signature="superleague-arena"] .sig-info {gap:0;}
+[data-signature="superleague-arena"] .sig-info-head {border-bottom:3px solid var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-lot {flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;background:var(--sig-accent);color:#fff;padding:8px 20px;}
+[data-signature="superleague-arena"] .sig-lot small {font-size:calc(10px * var(--sig-scale));letter-spacing:.16em;}
+[data-signature="superleague-arena"] .sig-lot strong {font:400 calc(50px * var(--sig-scale))/1.15 'Signature Display',sans-serif;letter-spacing:.01em;}
+[data-signature="superleague-arena"] .sig-identity {padding:12px 22px;}
+[data-signature="superleague-arena"] .sig-vendor {font-size:calc(31px * var(--sig-scale));font-weight:750;letter-spacing:-.05em;}
+[data-signature="superleague-arena"] .sig-traits {background:var(--her-soft);font-size:calc(24px * var(--sig-scale));font-weight:500;padding:10px 18px;}
+[data-signature="superleague-arena"] .sig-note {font-size:calc(25px * var(--sig-scale));line-height:1.7;padding-top:7px;}
+[data-signature="superleague-arena"] .sig-note>span {background:var(--sig-ink);color:#fff;}
+[data-signature="superleague-arena"] .sig-bids {padding:0;border-top:4px solid var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-bids-header {padding:11px 20px;color:var(--sig-muted);font-size:calc(18px * var(--sig-scale));}
+[data-signature="superleague-arena"] .sig-bid-row {grid-template-columns:22px minmax(0,1fr) minmax(84px,max-content);gap:14px;padding:5px 0 5px 18px;}
+[data-signature="superleague-arena"] .sig-bid-rank {font-size:calc(28px * var(--sig-scale));}
+[data-signature="superleague-arena"] .sig-bid-name {font-weight:650;font-size:calc(34px * var(--sig-scale) * var(--native-fit-scale,1));}
+[data-signature="superleague-arena"] .sig-bid-value {background:var(--arena-score);color:#fff;padding:0 17px;font:400 calc(52px * var(--sig-scale) * var(--native-fit-scale,1))/1.35 'Signature Display',sans-serif;letter-spacing:.02em;}
+[data-signature="superleague-arena"] .sig-bid-value small {color:#e5edfa;font:450 .38em 'Atelier Sans',sans-serif;}
+[data-signature="superleague-arena"] .sig-price {background:var(--sig-ink);color:#fff;border-left:6px solid var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-price>span {color:#cbd5e5;}
+[data-signature="superleague-arena"] .sig-price>strong {font-family:'Signature Display',sans-serif;font-size:calc(62px * var(--sig-scale));font-weight:400;letter-spacing:.01em;}
+[data-signature="superleague-arena"] .sig-sold {background:var(--sig-ink);color:#fff;border-top:6px solid var(--sig-accent);gap:8px;}
+[data-signature="superleague-arena"] .sig-sold-value {font:400 calc(84px * var(--sig-scale))/1.2 'Signature Display',sans-serif;letter-spacing:.02em;}
+[data-signature="superleague-arena"] .sig-sold>p {color:#cbd5e5;}
+[data-signature="superleague-arena"] .sig-parent figcaption {background:var(--sig-ink);color:#fff;border-top:4px solid var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-parent figcaption :is(span,small) {color:#cbd5e5;}
+[data-signature="superleague-arena"] .sig-board {padding:0 28px 18px;border-top:6px solid var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-board-heading {background:var(--sig-ink);color:#fff;margin:0 -28px;padding:21px 28px;gap:6px 20px;}
+[data-signature="superleague-arena"] .sig-board-index {color:#cbd5e5;font:400 calc(22px * var(--sig-scale))/1.1 'Signature Display',sans-serif;letter-spacing:.12em;}
+[data-signature="superleague-arena"] .sig-board-title h1 {font-size:calc(44px * var(--sig-scale));font-weight:800;letter-spacing:-.05em;}
+[data-signature="superleague-arena"] .sig-board-title p,[data-signature="superleague-arena"] .sig-board-page {color:#cbd5e5;}
+[data-signature="superleague-arena"] .sig-board-columns {padding:11px 0;border:0;font-weight:600;}
+[data-signature="superleague-arena"] .sig-rank-row {grid-template-columns:50px minmax(0,1fr) minmax(0,32%);gap:18px;padding:4px 0;}
+[data-signature="superleague-arena"] .sig-rank-number {font:400 calc(50px * var(--sig-scale))/1.2 'Signature Display',sans-serif;color:var(--sig-accent);}
+[data-signature="superleague-arena"] .sig-rank-name {font-weight:700;font-size:calc(34px * var(--sig-scale) * var(--native-fit-scale,1));}
+[data-signature="superleague-arena"] .sig-rank-amount {background:var(--her-soft);padding:0 20px;font:400 calc(47px * var(--sig-scale) * var(--native-fit-scale,1))/1.35 'Signature Display',sans-serif;letter-spacing:.01em;}
+[data-signature="superleague-arena"] .sig-rank-row:first-child .sig-rank-amount {background:var(--sig-accent);color:#fff;}
+[data-signature="superleague-arena"] .sig-rank-row:first-child .sig-rank-amount small {color:#e5edfa;}
+[data-signature="superleague-arena"] .sig-order-columns h2 {background:var(--sig-ink);color:#fff;padding:12px 16px;}
+[data-signature="superleague-arena"] .sig-matches>article {border:0;border-left:5px solid var(--sig-accent);}
+
+/* GALLERY — contemporary museum caption. Thin vertical separators, smaller
+   indexes and large open white space, no framed/cast object metaphor. */
+.sig-scene[data-signature="gallery-white"] {--sig-surface:#ffffff;--sig-ink:#202322;--sig-muted:#646b68;--sig-line:#daddda;--sig-accent:#254a3e;--her-soft:#eff3f0;}
+[data-signature="gallery-white"] .sig-program {padding:24px 32px;gap:29px;border-left:1px solid var(--sig-ink);}
+[data-signature="gallery-white"] .sig-program-monogram {font:400 34px/1.15 'Atelier Sans',sans-serif;max-width:135px;letter-spacing:-.05em;color:var(--sig-muted);}
+[data-signature="gallery-white"] .sig-program-copy p {font-size:14px;letter-spacing:.12em;font-weight:400;}
+[data-signature="gallery-white"] .sig-program-copy h1 {font-size:38px;font-weight:500;letter-spacing:-.05em;margin-top:9px;}
+[data-signature="gallery-white"] .sig-live {font-size:11px;font-weight:450;letter-spacing:.13em;}
+[data-signature="gallery-white"] .sig-host {border-left:1px solid var(--sig-ink);}
+[data-signature="gallery-white"] .sig-host-copy {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.6fr) minmax(0,1fr);padding:9px 27px;gap:0;}
+[data-signature="gallery-white"] .sig-host-name {font-size:calc(44px * var(--sig-scale));font-weight:500;letter-spacing:-.055em;}
+[data-signature="gallery-white"] .sig-host-role {font-size:calc(22px * var(--sig-scale));font-weight:400;text-align:left;}
+[data-signature="gallery-white"] .sig-host-role [data-native-fit] {justify-content:flex-start;}
+[data-signature="gallery-white"] .sig-progress {border-left:1px solid var(--sig-line);padding:20px 27px;}
+[data-signature="gallery-white"] .sig-progress-head {font-size:calc(19px * var(--sig-scale));font-weight:450;}
+[data-signature="gallery-white"] .sig-progress-head strong {font-size:calc(38px * var(--sig-scale));font-weight:450;letter-spacing:-.055em;}
+[data-signature="gallery-white"] .sig-progress progress {height:2px;margin-top:20px;}
+[data-signature="gallery-white"] .sig-progress-foot {font-size:calc(17px * var(--sig-scale));}
+[data-signature="gallery-white"] .sig-ticker {border-top:1px solid var(--sig-line);padding-left:6px;gap:26px;}
+[data-signature="gallery-white"] .sig-ticker-label {font-size:calc(18px * var(--sig-scale));font-weight:450;color:var(--sig-muted);}
+[data-signature="gallery-white"] .sig-ticker-copy {font-weight:450;font-size:calc(33px * var(--sig-scale) * var(--native-fit-scale,1));}
+[data-signature="gallery-white"] .sig-count {border-left:1px solid var(--sig-line);padding:16px 23px;gap:20px;}
+[data-signature="gallery-white"] .sig-count-label {font-size:calc(13px * var(--sig-scale));font-weight:450;letter-spacing:.12em;}
+[data-signature="gallery-white"] .sig-count strong {font-size:calc(39px * var(--sig-scale));font-weight:450;letter-spacing:-.055em;}
+[data-signature="gallery-white"] .sig-info {gap:5px;}
+[data-signature="gallery-white"] .sig-info-head {border-left:1px solid var(--sig-ink);padding:3px 0;}
+[data-signature="gallery-white"] .sig-lot {flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:9px 23px;border-right:1px solid var(--sig-line);}
+[data-signature="gallery-white"] .sig-lot small {font-size:calc(10px * var(--sig-scale));font-weight:450;letter-spacing:.15em;color:var(--sig-muted);}
+[data-signature="gallery-white"] .sig-lot strong {font-size:calc(40px * var(--sig-scale));font-weight:450;letter-spacing:-.055em;}
+[data-signature="gallery-white"] .sig-identity {padding:10px 24px;}
+[data-signature="gallery-white"] .sig-vendor {font-size:calc(29px * var(--sig-scale));font-weight:500;letter-spacing:-.045em;}
+[data-signature="gallery-white"] .sig-traits {padding:10px 20px;font-size:calc(24px * var(--sig-scale));font-weight:400;}
+[data-signature="gallery-white"] .sig-traits>span+span {border:0;margin-left:12px;padding-left:12px;}
+[data-signature="gallery-white"] .sig-note {font-size:calc(24px * var(--sig-scale));font-weight:400;line-height:1.7;}
+[data-signature="gallery-white"] .sig-bids {border-left:1px solid var(--sig-line);padding:14px 26px 8px;}
+[data-signature="gallery-white"] .sig-bids-header {font-size:calc(17px * var(--sig-scale));font-weight:450;color:var(--sig-muted);}
+[data-signature="gallery-white"] .sig-bid-rank {font:400 calc(20px * var(--sig-scale))/1.3 'Atelier Sans',sans-serif;}
+[data-signature="gallery-white"] .sig-bid-name {font-weight:450;font-size:calc(33px * var(--sig-scale) * var(--native-fit-scale,1));}
+[data-signature="gallery-white"] .sig-bid-value {font-size:calc(41px * var(--sig-scale) * var(--native-fit-scale,1));font-weight:450;letter-spacing:-.055em;line-height:1.3;}
+[data-signature="gallery-white"] :is(.sig-price,.sig-sold,.sig-waiting) {border-left:1px solid var(--sig-ink);align-items:flex-start;padding-left:30px;}
+[data-signature="gallery-white"] .sig-sold-kicker {font:450 calc(23px * var(--sig-scale))/1.3 'Atelier Sans',sans-serif;letter-spacing:.1em;}
+[data-signature="gallery-white"] .sig-sold-value {font-size:calc(65px * var(--sig-scale));font-weight:450;letter-spacing:-.06em;}
+[data-signature="gallery-white"] .sig-board {padding:32px 46px 20px;border-left:1px solid var(--sig-ink);}
+[data-signature="gallery-white"] .sig-board-heading {padding-bottom:28px;gap:8px 24px;}
+[data-signature="gallery-white"] .sig-board-index {font-size:calc(12px * var(--sig-scale));font-weight:450;letter-spacing:.18em;color:var(--sig-muted);}
+[data-signature="gallery-white"] .sig-board-title h1 {font-size:calc(42px * var(--sig-scale));font-weight:500;letter-spacing:-.055em;}
+[data-signature="gallery-white"] .sig-board-title p {font-size:calc(17px * var(--sig-scale));font-weight:400;}
+[data-signature="gallery-white"] .sig-board-columns {font-size:calc(14px * var(--sig-scale));border-top:0;border-bottom:1px solid var(--sig-line);padding:0 0 12px;}
+[data-signature="gallery-white"] .sig-rank-row {grid-template-columns:40px minmax(0,1fr) minmax(0,33%);gap:28px;}
+[data-signature="gallery-white"] .sig-rank-number {font:400 calc(23px * var(--sig-scale))/1.3 'Atelier Sans',sans-serif;}
+[data-signature="gallery-white"] .sig-rank-name {font-size:calc(34px * var(--sig-scale) * var(--native-fit-scale,1));font-weight:450;}
+[data-signature="gallery-white"] .sig-rank-amount {font-size:calc(38px * var(--sig-scale) * var(--native-fit-scale,1));font-weight:450;line-height:1.3;letter-spacing:-.045em;}
+[data-signature="gallery-white"] .sig-order-columns h2 {font-size:calc(25px * var(--sig-scale));font-weight:500;border-bottom:1px solid var(--sig-line);}

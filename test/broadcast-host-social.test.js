@@ -17,6 +17,15 @@ test('Jjunine renders each host identity with its own Instagram handle; renamed 
  assert.doesNotMatch(context.pageOne(channel,{...state,page1HostsOn:false},[]),/host-card|host-instagram/);
 });
 
+test('legacy P1 preserves colors while showing only entered names and information',()=>{
+ for(const theme of ['national-stage','jjun-boutique','base']){
+  const markup=context.pageOne({broadcastTheme:theme},{hostName1:'김동욱',hostName2:'곽동휘',hostRole2:'오늘도마뱀'},[]);
+  assert.match(markup,/김동욱/);assert.match(markup,/곽동휘/);assert.match(markup,/오늘도마뱀/);
+  assert.doesNotMatch(markup,/national-caption-number|MAIN HOST|CO-HOST|진행자/);
+  assert.equal((markup.match(/class="host-role"/g)||[]).length,1);
+  assert.doesNotMatch(context.pageOne({broadcastTheme:theme},{},[]),/host-card/);
+ }
+});
 test('handles stay escaped display text and unrelated themes retain their existing role markup',()=>{
  for(const invalid of ['@bad"><img src=x>','@','@'+ 'a'.repeat(31)]){
   const markup=context.hostCaptionRole(invalid,'jjun-boutique');

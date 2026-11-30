@@ -29,7 +29,7 @@ test('native scene uses independent components and preserves the shared placemen
  }
  const doc={body:{dataset:{broadcastAtelier:'1',broadcastProfile:'standard'}}};Themes.apply(doc,'native-studio');
  assert.equal(doc.body.dataset.broadcastTheme,'native-studio');assert.equal(doc.body.dataset.broadcastNative,'1');assert.equal(doc.body.dataset.broadcastAtelier,undefined);assert.equal(Themes.frame({broadcastTheme:'native-studio'}),'');
- Themes.apply(doc,'royal-lacquer');assert.equal(doc.body.dataset.broadcastNative,undefined);assert.equal(doc.body.dataset.broadcastAtelier,'1');
+ Themes.apply(doc,'royal-lacquer');assert.equal(doc.body.dataset.broadcastNative,'1');assert.equal(doc.body.dataset.broadcastAtelier,undefined);
 });
 
 test('channel, host, item, bidder, note, photo captions and summaries render untrusted text literally',()=>{

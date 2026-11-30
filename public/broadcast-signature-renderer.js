@@ -1,13 +1,17 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./broadcast-native-renderer'):root.CreoBroadcastNative);if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastSignature=api;})(typeof globalThis!=='undefined'?globalThis:this,function(Native){
  'use strict';
  const {esc,url,dateLabel}=Native;
- const kinds=new Set(['cinema','jjun','rtb','league','national']);
+ const kinds=new Set(['cinema','jjun','rtb','league','national','royal-lacquer','joseon-archive','jjun-saleroom','rtb-optic','superleague-arena','gallery-white','noir-premiere','editorial-live','collector-walnut','signal-studio','sapphire-desk','carbon-grid']);
+ const jjun=m=>['jjun','jjun-saleroom'].includes(m.signature);
+ const league=m=>['league','superleague-arena'].includes(m.signature);
+ const rtb=m=>['rtb','rtb-optic'].includes(m.signature);
  const money=v=>Math.max(0,Number(v)||0).toLocaleString('ko-KR',{maximumFractionDigits:4});
  const logo='/assets/jjunine/official-logo-alpha.png';
  const slot=(id,classes,body,extra='')=>`<div class="sig-slot ${classes}" data-layout-slot="${id}" ${extra}>${body}</div>`;
  const fit=t=>`<span data-native-fit="box">${esc(t)}</span>`;
  const labels={cinema:{name:'CREO',series:'LIVE AUCTION',index:'LOT',board:'THE COLLECTION'},jjun:{name:'쭌이네',series:'LIVE AUCTION',index:'LOT',board:'AUCTION RESULTS'},rtb:{name:'RTB',series:'RECESSIVE TRAIT BROADCAST',index:'NO.',board:'COLLECTION INDEX'},league:{name:'SUPER LEAGUE',series:'전국크레자랑',index:'LOT',board:'LEADERBOARD'},national:{name:'전국\n크레자랑',series:'전국크레자랑',index:'번호',board:'오늘의 경매'}};
- function mark(m,board=false){return m.signature==='jjun'?`<img class="${board?'sig-board-brandimg':'sig-program-logo'}" src="${logo}" alt="쭌이네">`:`<span class="sig-program-monogram" aria-hidden="true">${labels[m.signature].name}</span>`;}
+ for(const [id,name,series,board]of [['royal-lacquer','전국\n크레자랑','全國 CRE AUCTION','경매 기록'],['joseon-archive','전국\n크레자랑','전국크레자랑','경매 장부'],['jjun-saleroom','쭌이네','PRIVATE AUCTION','AUCTION RESULTS'],['rtb-optic','RTB','RECESSIVE TRAIT BROADCAST','SPECIMEN INDEX'],['superleague-arena','SUPER LEAGUE','전국크레자랑','LEAGUE STANDINGS'],['gallery-white','CREO','PRIVATE COLLECTION','COLLECTION INDEX'],['noir-premiere','CREO','LIVE PREMIERE','THE COLLECTION'],['editorial-live','CREO','AUCTION JOURNAL','THE RESULTS'],['collector-walnut','CREO','COLLECTORS AUCTION','AUCTION RECORD'],['signal-studio','CREO','LIVE AUCTION','경매 현황'],['sapphire-desk','CREO','AUCTION LIVE','AUCTION RESULTS'],['carbon-grid','CREO','COLLECTION / LIVE','RESULT INDEX']])labels[id]={name,series,index:id==='rtb-optic'?'NO.':'LOT',board};
+ function mark(m,board=false){return jjun(m)?`<img class="${board?'sig-board-brandimg':'sig-program-logo'}" src="${logo}" alt="쭌이네">`:`<span class="sig-program-monogram" aria-hidden="true">${labels[m.signature].name}</span>`;}
  function program(m){
   const c=m.channel,d=dateLabel(c),title=c.shortName||c.name||'';
   return `<header class="sig-program">${mark(m)}<div class="sig-program-copy"><p>${esc(labels[m.signature].series)}${d?`<span>${esc(d)}</span>`:''}</p><h1>${esc(title)}</h1></div><span class="sig-live">LIVE</span></header>`;
@@ -15,14 +19,14 @@
  function progress(m,page){
   const p=m.progress||{},s=m.state,total=Math.max(0,+p.total||0),current=Math.max(0,+p.current||0),completed=Math.max(0,+p.completed||0),remaining=Math.max(0,+p.remaining||0);
   if(s[`page${page}ProgressOn`]===false)return '';
-  if(page===2)return slot('p2-progress','sig-count',`${m.signature==='jjun'?`<img class="sig-count-logo" src="${logo}" alt="쭌이네">`:''}<span class="sig-count-label">${m.signature==='league'?'LIVE':'LOT'}</span><strong>${current}<small>/ ${total}</small></strong>`);
+  if(page===2)return slot('p2-progress','sig-count',`${jjun(m)?`<img class="sig-count-logo" src="${logo}" alt="쭌이네">`:''}<span class="sig-count-label">${league(m)?'LIVE':'LOT'}</span><strong>${current}<small>/ ${total}</small></strong>`);
   return slot('p1-progress','sig-progress',`<div class="sig-progress-head"><span>오늘의 경매</span><strong>${current}<small> / ${total}</small></strong></div><progress max="${total||1}" value="${completed}" aria-label="총 ${total}개 중 ${completed}개 완료"></progress><div class="sig-progress-foot"><span>${completed}개 완료</span><span>${remaining}개 남음</span></div>`);
  }
  function ticker(m,page){
   if(m.state[`page${page}TickerOn`]===false)return '';
   const lines=String(m.state[`page${page}Ticker`]||m.channel.description||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(!lines.length)return '';
   const seconds=Math.max(1,Math.min(30,+m.state[`page${page}TickerInterval`]||5)),text=lines[Math.floor(m.now/(seconds*1000))%lines.length];
-  return slot(`p${page}-ticker`,'sig-ticker',`<span class="sig-ticker-label">${m.signature==='league'?'LIVE':'안내'}</span><span class="sig-ticker-copy" data-native-fit="box">${esc(text)}</span>`);
+  return slot(`p${page}-ticker`,'sig-ticker',`<span class="sig-ticker-label">${league(m)?'LIVE':'안내'}</span><span class="sig-ticker-copy" data-native-fit="box">${esc(text)}</span>`);
  }
  function banner(m,page){
   if(m.state[`page${page}BannerOn`]===false)return '';
@@ -31,14 +35,14 @@
   return slot(`p${page}-banner`,'sig-banner',/\.(mp4|webm)(?:[?#]|$)/i.test(src)?`<video src="${esc(src)}" autoplay muted playsinline loop></video>`:`<img src="${esc(src)}" alt="방송 배너">`);
  }
  function hosts(m){return m.state.page1HostsOn===false?'':[1,2,3].map(i=>{
-  const name=String(m.state[`hostName${i}`]||'').trim();if(!name)return '';const role=m.state[`hostRole${i}`]||['진행','함께','초대'][i-1];
-  return slot(`p1-host-${i}`,'sig-host',`<small class="sig-host-mark">${m.signature==='cinema'?'LIVE':String(i).padStart(2,'0')}</small><div class="sig-host-copy" data-native-fit-bounds><strong class="sig-host-name">${fit(name)}</strong><span class="sig-host-role${/^\s*@/.test(role)?' sig-handle':''}">${fit(role)}</span></div>`);
+  const name=String(m.state[`hostName${i}`]||'').trim();if(!name)return '';const role=String(m.state[`hostRole${i}`]||'').trim();
+  return slot(`p1-host-${i}`,'sig-host',`<div class="sig-host-copy" data-native-fit-bounds><strong class="sig-host-name">${fit(name)}</strong>${role?`<span class="sig-host-role${/^\s*@/.test(role)?' sig-handle':''}">${fit(role)}</span>`:''}</div>`);
  }).join('');}
  function info(m){
   if(m.state.page2InfoOn===false)return '';const i=m.item,vendor=m.state.page2VendorTagOn!==false?i.vendorName||'':'';
   const lot=`<div class="sig-lot"><small>${labels[m.signature].index}</small><strong>${esc(i.name)}</strong></div>`;
-  const identity=vendor?`<div class="sig-identity"><small class="sig-kicker">${m.signature==='rtb'?'BREEDER':m.signature==='league'?'PARTICIPANT':'COLLECTION'}</small><strong class="sig-vendor">${esc(vendor)}</strong></div>`:'';
-  const traits=(m.traits||[]).map((r,n)=>`<span${r.accent?' class="is-accent"':''}>${m.signature==='rtb'?`<small class="sig-field-index">${String(n+1).padStart(2,'0')}</small>`:''}${esc(r.text)}</span>`).join('');
+  const identity=vendor?`<div class="sig-identity"><small class="sig-kicker">${rtb(m)?'BREEDER':league(m)?'PARTICIPANT':'COLLECTION'}</small><strong class="sig-vendor">${esc(vendor)}</strong></div>`:'';
+  const traits=(m.traits||[]).map((r,n)=>`<span${r.accent?' class="is-accent"':''}>${rtb(m)?`<small class="sig-field-index">${String(n+1).padStart(2,'0')}</small>`:''}${esc(r.text)}</span>`).join('');
   const note=m.state.page2NoteOn!==false&&m.note?`<p class="sig-note"><span>${esc(m.note)}</span></p>`:'';
   return slot('p2-info','sig-info',`<div class="sig-info-head">${lot}${identity}</div>${traits?`<div class="sig-traits">${traits}</div>`:''}${note}`,`data-signature-key="${esc(i.id||i.name)}"`);
  }
@@ -59,12 +63,12 @@
   if(!i)return common+slot('p2-waiting','sig-waiting',`<span class="sig-waiting-mark">${labels[m.signature].series}</span><h1>다음 개체를<br>준비하고 있어요</h1><p>잠시만 기다려 주세요</p>`);
   const sold=s.mode==='sold';
   const price=m.priceEnabled&&s.page2PriceOn!==false?slot('p2-price','sig-price',`<span>${sold?'낙찰가':'시작가'}</span><strong>${money(sold?i.soldPrice:i.startPrice)}<small>원</small></strong>`):'';
-  const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','sig-sold',`<span class="sig-sold-kicker">${m.signature==='league'?'RESULT':'SOLD'}<span>낙찰 완료</span></span><h1>${esc(i.name)}</h1><strong class="sig-sold-value">${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`,`data-signature-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
+  const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','sig-sold',`<span class="sig-sold-kicker">${league(m)?'RESULT':'SOLD'}<span>낙찰 완료</span></span><h1>${esc(i.name)}</h1><strong class="sig-sold-value">${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`,`data-signature-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','sig-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
   return common+info(m)+bids(m)+parents(m)+price+result+photo;
  }
  function heading(m,title,pages=''){
-  return `<header class="sig-board-heading">${m.signature==='jjun'?mark(m,true):`<span class="sig-board-index">${labels[m.signature].board}</span>`}<div class="sig-board-title"><p>${esc(m.channel.shortName||m.channel.name||'')}</p><h1>${esc(title)}</h1></div>${pages?`<span class="sig-board-page">${esc(pages)}</span>`:''}</header>`;
+  return `<header class="sig-board-heading">${jjun(m)?mark(m,true):`<span class="sig-board-index">${labels[m.signature].board}</span>`}<div class="sig-board-title"><p>${esc(m.channel.shortName||m.channel.name||'')}</p><h1>${esc(title)}</h1></div>${pages?`<span class="sig-board-page">${esc(pages)}</span>`:''}</header>`;
  }
  function ranking(m,rows,title,offset=0,unit='원',pagination=''){
   const content=rows.map((r,n)=>`<li class="sig-rank-row" data-native-fit-bounds><span class="sig-rank-number">${String(offset+n+1).padStart(2,'0')}</span><span class="sig-rank-name" data-native-fit="box">${esc(r.name)}</span><strong class="sig-rank-amount" data-native-fit="box">${money(r.total)}<small>${esc(unit)}</small></strong></li>`).join('');

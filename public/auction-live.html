@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
     <meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate">
     <title>CREO 공용 송출</title>
-    <script src="broadcast-output-route.js?v=20261130-signature"></script>
+    <script src="broadcast-output-route.js?v=20261130-rebuilt"></script>
     <script src="auction-contract.js?v=20260819-contract-v1"></script>
     <script src="broadcast-palette.js?v=20260915-retro-console"></script>
     <script src="broadcast-summary.js?v=20261116-sibling-order"></script>
-    <script src="broadcast-atelier-presets.js?v=20261130-signature"></script>
-    <script src="broadcast-themes.js?v=20261130-signature"></script>
-    <script src="broadcast-atelier-preview.js?v=20261130-signature"></script>
+    <script src="broadcast-atelier-presets.js?v=20261130-rebuilt"></script>
+    <script src="broadcast-themes.js?v=20261130-rebuilt"></script>
+    <script src="broadcast-atelier-preview.js?v=20261130-rebuilt"></script>
     <script src="broadcast-standby.js?v=20260915-reveal-tv"></script>
     <script src="broadcast-parent-photos.js?v=20261123-natural-frame"></script>
     <script src="basic-dice-core.js?v=20260830-balance-v2"></script>
@@ -169,16 +169,18 @@
     <link rel="stylesheet" href="broadcast-atelier-modern.css?v=20261130-atelier">
     <link rel="stylesheet" href="broadcast-atelier-boards.css?v=20261130-atelier">
     <script src="broadcast-atelier-layout.js?v=20261130-atelier"></script>
-    <link rel="stylesheet" href="broadcast-native.css?v=20261130-signature">
-    <script src="broadcast-native-renderer.js?v=20261130-signature"></script>
-    <script src="broadcast-native-layout.js?v=20261130-signature"></script>
-    <link rel="stylesheet" href="broadcast-signature.css?v=20261130-signature">
-    <link rel="stylesheet" href="broadcast-signature-cinema.css?v=20261130-signature">
-    <link rel="stylesheet" href="broadcast-signature-jjun.css?v=20261130-signature">
-    <link rel="stylesheet" href="broadcast-signature-specials.css?v=20261130-signature">
-    <link rel="stylesheet" href="broadcast-signature-national.css?v=20261130-signature">
-    <script src="broadcast-signature-renderer.js?v=20261130-signature"></script>
-    <script type="module" src="broadcast-signature-motion.js?v=20261130-signature"></script>
+    <link rel="stylesheet" href="broadcast-native.css?v=20261130-rebuilt">
+    <script src="broadcast-native-renderer.js?v=20261130-rebuilt"></script>
+    <script src="broadcast-native-layout.js?v=20261130-rebuilt"></script>
+    <link rel="stylesheet" href="broadcast-signature.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature-cinema.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature-jjun.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature-specials.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature-national.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature-heritage.css?v=20261130-rebuilt">
+    <link rel="stylesheet" href="broadcast-signature-editorial.css?v=20261130-rebuilt">
+    <script src="broadcast-signature-renderer.js?v=20261130-rebuilt"></script>
+    <script type="module" src="broadcast-signature-motion.js?v=20261130-rebuilt"></script>
 </head>
 <body><main class="stage" id="stage"></main><div class="error" id="error" hidden></div>
 <script src="ranking-engine.js"></script><script src="contribution-result.js?v=20260908-expiry"></script>
@@ -186,7 +188,7 @@
 <script>
 const params=new URLSearchParams(location.search),channelId=params.has('previewTheme')?'atelier-preview':(params.get('channel')||'').replace(/[^a-z0-9-]/g,''),page=Math.max(1,Math.min(3,Number(params.get('page'))||1)),editorMode=params.get('editor')==='1',stage=document.getElementById('stage'),error=document.getElementById('error');let lastRevision='',lastPulseRevision=null,latestData=null,lastFullRefreshAt=0,fullRefreshInFlight=false,pulseInFlight=false;const odometerHistory=new Map,scoreCounterValues=new Map,scoreCounterAnimations=new Map;document.body.dataset.layoutEditor=editorMode?'1':'0';document.body.dataset.page=String(page);
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const atelierPreviewRequested=params.has('previewTheme'),atelierPreviewTheme=CreoBroadcastThemes.presets.find(p=>p.atelier&&p.id===params.get('previewTheme'));
+const atelierPreviewRequested=params.has('previewTheme'),atelierPreviewTheme=CreoBroadcastThemes.presets.find(p=>(p.atelier||p.id==='national-stage')&&p.id===params.get('previewTheme'));
 if(atelierPreviewRequested)document.body.dataset.atelierPreview='1';
 let lastP2View=null,editorP2Scene=params.get('scene')==='waiting'?'waiting':'item';
 window.addEventListener('message',event=>{if(!editorMode||event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='creo-preview-p2-scene')return;editorP2Scene=event.data.scene==='waiting'?'waiting':'item';if(latestData){lastRevision='';renderIfChanged(latestData)}});
@@ -209,6 +211,7 @@ function banner(on,url,assets,pageNo,className=''){if(pageNo===3||(!on&&!editorM
 function showBanner(c,value){return Boolean(value)}
 function hostCaptionRole(role,theme){
  const text=String(role||'').trim(),social=theme==='jjun-boutique'&&/^@[A-Za-z0-9_.]{1,30}$/.test(text);
+ if(!text)return '';
  if(!social)return `<small class="host-role">${esc(role)}</small>`;
  return `<small class="host-role host-social" title="${esc(text)}" aria-label="Instagram ${esc(text)}"><svg class="host-instagram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle></svg><span class="host-handle">${esc(text)}</span></small>`;
 }
@@ -223,7 +226,7 @@ function pageOneProgress(progress,state={}){
  const counter=total?`<strong aria-label="현재 ${current}번째, 전체 ${total}개체">${current}<small> / ${total}</small></strong>`:'<strong>대기</strong>';
  return `<aside class="auction-progress" aria-label="오늘의 경매 진행 상황"><div class="auction-progress-heading"><span>${label}</span>${counter}</div><progress max="${total||1}" value="${completed}" aria-label="${accessible}"></progress><div class="auction-progress-detail">${detail}</div></aside>`;
 }
-function pageOne(c,s,assets,progress){const national=c.broadcastTheme==='national-stage',hostRows=[{slot:1,name:s.hostName1||'진행자',role:s.hostRole1||(national?'진행':'MAIN HOST')},{slot:2,name:s.hostName2,role:s.hostRole2||(national?'함께':'CO-HOST')},{slot:3,name:s.hostName3,role:s.hostRole3||(national?'초대':'GUEST')}].filter(row=>String(row.name||'').trim());const hosts=s.page1HostsOn!==false?hostRows.map(row=>`<div class="host-card host-slot glass" data-host-index="${row.slot}" style="--host-name-units:${Math.max(8,[...String(row.name)].length)}"><strong><span class="host-name" title="${esc(row.name)}">${esc(row.name)}${national?`<i class="national-caption-number" aria-hidden="true">${row.slot}</i>`:''}</span>${hostCaptionRole(row.role,c.broadcastTheme)}</strong></div>`).join(''):'';return`<section class="layer enter">${national&&progress?pageOneProgress(progress,s):''}${hosts}${banner(showBanner(c,s.page1BannerOn),s.page1BannerUrl,assets,1,'is-page1')}${s.page1TickerOn!==false?pageTicker(c,s,1):''}</section>`}
+function pageOne(c,s,assets,progress){const national=c.broadcastTheme==='national-stage',hostRows=[{slot:1,name:s.hostName1,role:s.hostRole1},{slot:2,name:s.hostName2,role:s.hostRole2},{slot:3,name:s.hostName3,role:s.hostRole3}].filter(row=>String(row.name||'').trim());const hosts=s.page1HostsOn!==false?hostRows.map(row=>`<div class="host-card host-slot glass" data-host-index="${row.slot}" style="--host-name-units:${Math.max(8,[...String(row.name)].length)}"><strong><span class="host-name" title="${esc(row.name)}">${esc(row.name)}</span>${hostCaptionRole(row.role,c.broadcastTheme)}</strong></div>`).join(''):'';return`<section class="layer enter">${national&&progress?pageOneProgress(progress,s):''}${hosts}${banner(showBanner(c,s.page1BannerOn),s.page1BannerUrl,assets,1,'is-page1')}${s.page1TickerOn!==false?pageTicker(c,s,1):''}</section>`}
 function activeItem(s,items){return s.activeItemId?items.find(i=>i.id===s.activeItemId)||null:s.mode==='live'?items.find(i=>String(i.status).toLowerCase()==='live')||null:null}
 function vendorLogo(item,assets){if(item.vendorLogoUrl)return item.vendorLogoUrl;const target=String(item.vendorName||'').trim().toLocaleLowerCase('ko');if(!target)return'';const exact=(assets||[]).find(asset=>asset.kind==='vendor'&&String(asset.targetName||'').trim().toLocaleLowerCase('ko')===target);if(exact)return exact.imageUrl;const partial=(assets||[]).find(asset=>asset.kind==='vendor'&&(target.includes(String(asset.targetName||'').trim().toLocaleLowerCase('ko'))||String(asset.targetName||'').trim().toLocaleLowerCase('ko').includes(target)));return partial?.imageUrl||''}
 function bidSortValue(bid,index){for(const value of [bid?.timestamp,bid?.created_at,bid?.time]){const parsed=Date.parse(String(value||''));if(Number.isFinite(parsed))return parsed}return index}

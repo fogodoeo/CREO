@@ -7,7 +7,7 @@
 [data-signature="cinema"] .sig-live{font-size:13px;padding:5px 7px;border:1px solid #777;line-height:1;color:#fff;letter-spacing:.08em}
 [data-signature="cinema"] .sig-host{background:#141414f5;border-bottom:4px solid var(--sig-accent)}
 [data-signature="cinema"] .sig-host-mark{width:34px;font-size:14px;letter-spacing:.12em;writing-mode:vertical-rl;border:0;color:#aaa}
-[data-signature="cinema"] .sig-host-copy{padding-left:10px}
+[data-signature="cinema"] .sig-host-copy{padding-left:24px}
 [data-signature="cinema"] .sig-host-name{font-weight:750;letter-spacing:-.04em}
 [data-signature="cinema"] .sig-host-role{font-weight:450;color:#cacaca}
 [data-signature="cinema"] .sig-progress{padding:21px 24px 17px;background:#141414f5}

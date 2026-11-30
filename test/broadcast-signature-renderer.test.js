@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{parseHTML}=require('linkedom');
 const Signature=require('../public/broadcast-signature-renderer'),Themes=require('../public/broadcast-themes'),Route=require('../public/broadcast-output-route'),Regions=require('../public/broadcast-regions'),Profiles=require('../public/broadcast-profiles');
 const types={'cinema-premiere':'cinema','jjun-signature':'jjun','rtb-research':'rtb','superleague-live':'league','national-show':'national'};
+for(const id of ['royal-lacquer','joseon-archive','jjun-saleroom','rtb-optic','superleague-arena','gallery-white','noir-premiere','editorial-live','collector-walnut','signal-studio','sapphire-desk','carbon-grid'])types[id]=id;
 const base={page:2,now:0,channel:{id:'sample',name:'전국크레자랑 · 11/30 경기',nationalRound:{date:'2026-11-30'}},state:{mode:'live'},item:{id:'a',name:'A01',vendorName:'크레용 대구본점',startPrice:100000,soldPrice:235000},traits:[{text:'암컷'},{text:'20g'}],bids:[{name:'첫 손님',amount:23.5},{name:'둘째 손님',amount:22}],parents:[{label:'부',name:'아칸',url:'/father.jpg'},{label:'모',name:'다음',url:'/mother.jpg'},{label:'동배',url:'/sibling.jpg'}],note:'먹이 반응 좋음',terms:['1만원 단위'],progress:{current:2,total:34,completed:1,remaining:33},priceEnabled:true,soldEnabled:true,summary:{kind:'vendor',offset:5,page:2,pages:2,rows:[{name:'첫 업체',total:180000},{name:'다음 업체',total:150000}]},assets:[]};
 const view=patch=>parseHTML(Signature.render({...base,...patch})).document;
 for(const [id,signature]of Object.entries(types)){
@@ -15,6 +16,15 @@ for(const [id,signature]of Object.entries(types)){
   const board=view({signature,page:3});assert.deepEqual([...board.querySelectorAll('.sig-rank-number')].map(e=>e.textContent),['06','07']);assert.deepEqual([...board.querySelectorAll('.sig-rank-amount')].map(e=>e.textContent),['180,000원','150,000원']);
  });
 }
+test('P1 shows only entered panel names and display information without numbered badges or invented roles',()=>{
+ for(const signature of Object.values(types)){
+  const d=view({page:1,signature,state:{hostName1:'김동욱',hostName2:'곽동휘',hostRole2:'오늘도마뱀'}});
+  assert.deepEqual([...d.querySelectorAll('.sig-host')].map(e=>e.textContent),['김동욱','곽동휘오늘도마뱀']);
+  assert.equal(d.querySelector('.sig-host-mark'),null);
+  assert.equal(d.querySelectorAll('.sig-host-role').length,1);
+  assert.equal(view({page:1,signature,state:{hostRole1:'소속만 입력'}}).querySelector('.sig-host'),null);
+ }
+});
 test('parent rotation includes named father mother and sibling while preserving media safety',()=>{
  for(const [now,label,src]of [[0,'부','/father.jpg'],[5000,'모','/mother.jpg'],[10000,'동배','/sibling.jpg']]){const d=view({now,signature:'jjun'});assert.equal(d.querySelector('.sig-parent img').getAttribute('src'),src);assert.equal(d.querySelector('.sig-parent figcaption>span').textContent,label);}
  assert.equal(view({parents:[{label:'부',url:'javascript:bad'}]}).querySelector('.sig-parent'),null);

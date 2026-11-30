@@ -8,23 +8,23 @@ test('all themes preserve legacy IDs and native layout is independent without ch
  assert.deepEqual(Themes.presets.slice(0,8).map(t=>t.id),legacy);assert.equal(Themes.presets.length,26);assert.equal(Atelier.presets.length,18);assert.equal(new Set(Themes.presets.map(t=>t.id)).size,26);
  const source={id:'fixture',name:'테스트',broadcastProfile:'cdcup-tournament',theme:Palette.presets[3].theme,broadcastDefaults:{notice:'유지',layoutPreset:'standard-v1'}},before=normalizeChannel(source),doc={body:{dataset:{broadcastProfile:'cdcup-tournament'}}};
  for(const preset of Atelier.presets){
-  const native=['native-studio','cinema-premiere','jjun-signature','rtb-research','superleague-live','national-show'].includes(preset.id);assert.equal(preset.atelier,true);assert.equal(Themes.layoutTheme(preset.id),native?'native-studio':'national-stage');assert.ok(Object.isFrozen(preset));
-  assert.equal(preset.native,native?true:undefined);assert.equal(preset.frame,native?'':`/assets/broadcast-atelier/${preset.id}-frame.webp`);assert.equal(preset.studio,preset.signature?`/assets/broadcast-signature/${preset.id}-studio.webp`:`/assets/broadcast-atelier/${native?'gallery-white':preset.id}-studio.webp`);assert.equal(preset.prompt,undefined);
+  assert.equal(preset.atelier,true);assert.equal(Themes.layoutTheme(preset.id),'native-studio');assert.ok(Object.isFrozen(preset));
+  assert.equal(preset.native,true);assert.equal(preset.frame,'');assert.equal(preset.studio,Preview.resolve(preset.id).background);assert.equal(preset.prompt,undefined);assert.equal(Themes.frame({broadcastTheme:preset.id}),'','native collections must not mount old decorative frames');
   const channel=normalizeChannel({...source,broadcastTheme:preset.id});assert.equal(channel.broadcastTheme,preset.id);assert.deepEqual({...channel,broadcastTheme:'base'},before);
-  Themes.apply(doc,preset.id);assert.deepEqual(doc.body.dataset,{broadcastProfile:'cdcup-tournament',broadcastTheme:native?'native-studio':'national-stage',broadcastVariant:preset.id,...(native?{broadcastNative:'1'}:{broadcastAtelier:'1'})});
+  Themes.apply(doc,preset.id);assert.deepEqual(doc.body.dataset,{broadcastProfile:'cdcup-tournament',broadcastTheme:'native-studio',broadcastVariant:preset.id,broadcastNative:'1'});
  }
  for(const id of legacy){Themes.apply(doc,'native-studio');Themes.apply(doc,id);assert.equal(doc.body.dataset.broadcastAtelier,undefined);assert.equal(doc.body.dataset.broadcastNative,undefined);assert.equal(doc.body.dataset.broadcastVariant,id);}
  assert.equal(Themes.frame({broadcastTheme:'native-studio',name:'Native fixture'}),'','native rendering never inherits console, atelier or studio markup');
  Themes.apply(doc,'not-a-theme');assert.equal(doc.body.dataset.broadcastTheme,'base');
 });
 
-test('atelier mastheads use escaped live DOM text, validated auction dates and no baked auction content',()=>{
- const channel={broadcastTheme:'royal-lacquer',shortName:'경매 <img src=x>',broadcastDefaults:{notice:'함께 & "즐겨요"'},nationalRound:{date:'2026-11-30'},shippingDefaults:{deliverySchedule:{auctionDate:'2026-12-01'}}},before=structuredClone(channel);
- const html=Themes.frame(channel),{document}=parseHTML(html);
- assert.equal(document.querySelector('.atelier-title strong').textContent,channel.shortName);assert.equal(document.querySelector('.atelier-title span').textContent,channel.broadcastDefaults.notice);
- assert.equal(document.querySelector('time').getAttribute('datetime'),'2026-11-30');assert.equal(document.querySelector('time').textContent,'11.30월요일');assert.equal(document.querySelector('.atelier-stage-frame').getAttribute('aria-hidden'),'true');assert.equal(document.querySelector('img'),null);assert.deepEqual(channel,before);
- for(const date of ['2026-02-30','<img>','not-a-date',''])assert.equal(parseHTML(Themes.frame({...channel,nationalRound:{date},shippingDefaults:{}})).document.querySelector('time'),null);
- assert.match(Themes.frame({...channel,nationalRound:null}),/12\.01/);assert.doesNotMatch(Themes.frame({...channel,broadcastTheme:'base'}),/atelier-stage-frame|atelier-masthead/);
+test('all collection headers use escaped live DOM text and validated auction dates without legacy frames',()=>{
+ const Signature=require('../public/broadcast-signature-renderer'),Native=require('../public/broadcast-native-renderer');
+ for(const preset of Atelier.presets){const channel={broadcastTheme:preset.id,shortName:'경매 <img src=x>',nationalRound:{date:'2026-11-30'},shippingDefaults:{deliverySchedule:{auctionDate:'2026-12-01'}}},before=structuredClone(channel),model={page:1,signature:preset.signature,channel,state:{page1HostsOn:false,page1ProgressOn:false,page1BannerOn:false,page1TickerOn:false},assets:[]},render=next=>(preset.signature?Signature:Native).render({...model,channel:next});const html=render(channel),{document}=parseHTML('<html><body>'+html+'</body></html>');
+  assert.ok(document.body.textContent.includes(channel.shortName));assert.ok(document.body.textContent.includes('11.30 월요일'));assert.equal(document.querySelector('img[src=x],.atelier-stage-frame,.atelier-masthead,.broadcast-console'),null);assert.deepEqual(channel,before);
+  for(const date of ['2026-02-30','<img>','not-a-date',''])assert.equal(Native.dateLabel({...channel,nationalRound:{date},shippingDefaults:{}}),'');
+  assert.match(render({...channel,nationalRound:null}),/12\.1 화요일/);
+ }
 });
 
 function picker(){
@@ -37,7 +37,7 @@ function picker(){
 }
 
 test('theme picker exposes every choice and isolated scene previews with no save on preview',()=>{
- const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,Themes.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,Atelier.presets.length*3);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,Atelier.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles img').length,Atelier.presets.length);assert.match(f.document.querySelector('.theme-gallery-link').textContent,/18개/);
+ const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,Themes.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,Atelier.presets.length*3);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,Atelier.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles img').length,Atelier.presets.length);assert.match(f.document.querySelector('.theme-gallery-link').textContent,/19개/);
  for(const link of f.document.querySelectorAll('.theme-preview-links a')){const url=new URL(link.href,'http://test.invalid');assert.equal(url.searchParams.has('channel'),false);if(url.pathname==='/auction-live.html'){assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('previewTheme')));assert.match(url.searchParams.get('page'),/^[123]$/);}else{assert.ok(['/broadcast-theme-gallery.html','/broadcast-background.html'].includes(url.pathname));assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('theme')));}assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener');link.click();}
  assert.deepEqual(f.calls,[]);
  const image=f.document.querySelector('#theme-styles img');image.dispatchEvent(new f.window.Event('error'));assert.equal(image.isConnected,false,'a missing thumbnail does not replace the theme label or action');
@@ -71,19 +71,19 @@ test('a channel switch or CAS failure never applies the selected theme to a diff
 test('preview rendering cannot fetch production, including invalid IDs, explicit production channels or pulse callbacks',async()=>{
  const declarations=live.slice(live.indexOf('const params=new URLSearchParams(location.search)'),live.indexOf('let lastP2View='));
  const refresh=live.slice(live.indexOf('async function refreshFull('),live.indexOf('let pulseTimer'));
- for(const id of ['native-studio','royal-lacquer','rtb-optic','unknown','']){
+ for(const id of ['native-studio','royal-lacquer','rtb-optic','national-stage','unknown','']){
   let calls=0,rendered=null;const {document}=parseHTML('<html><body><div id="stage"></div><div id="error" hidden></div></body></html>');
   const context=vm.createContext({document,location:{search:'?previewTheme='+id+'&channel=production&page=2'},URLSearchParams,CreoBroadcastThemes:Themes,CreoBroadcastAtelierPreview:Preview,window:{CreoBroadcastAtelierPreview:Preview},fetch:()=>{calls++;throw Error('forbidden')},renderIfChanged:data=>{rendered=data;}});
   vm.runInContext(declarations,context);vm.runInContext(refresh,context);await context.refreshFull();await context.pollPulse();await context.refreshFull();assert.equal(calls,0);
   assert.equal(vm.runInContext('channelId',context),'atelier-preview');
-  if(Themes.resolve(id).atelier){assert.equal(rendered.channel.id,'atelier-preview');assert.ok(require('../public/broadcast-standby').view(rendered.state,rendered.items,'atelier-preview').item);}else{assert.equal(rendered,null);assert.equal(document.getElementById('error').hidden,false);}
+  if(Preview.supported(id)){assert.equal(rendered.channel.id,'atelier-preview');assert.ok(require('../public/broadcast-standby').view(rendered.state,rendered.items,'atelier-preview').item);}else{assert.equal(rendered,null);assert.equal(document.getElementById('error').hidden,false);}
  }
  assert.match(live,/if\(editorMode\|\|atelierPreviewRequested\)void refreshFull\(\)/);assert.match(live,/if\(!atelierPreviewRequested&&!document.hidden\)/);
 });
 
-test('renderer theme switch refreshes native masthead while preserving saved geometry and items',()=>{
+test('renderer theme switch refreshes native components while preserving saved geometry and items',()=>{
  const assignment=live.split(/\r?\n/).find(line=>line.startsWith('window.CreoApplyBroadcastTheme=')),data={channel:{id:'alpha',broadcastTheme:'base',broadcastProfile:'standard'},state:{layoutPlacements:{'p2-info':{x:64,width:34,height:12,autoWidth:false,rightEdge:98}}},items:[{id:'original',soldPrice:500000}]};let rendered;
- let renders=0;const context=vm.createContext({window:{},document:{body:{dataset:{broadcastTheme:'national-stage',broadcastVariant:'royal-lacquer'}}},latestData:data,lastRevision:'old',theme(){},renderIfChanged:value=>{renders++;rendered=value}});vm.runInContext(assignment,context);context.window.CreoApplyBroadcastTheme(Palette.presets[3].theme,'royal-lacquer');assert.equal(rendered.channel.broadcastTheme,'royal-lacquer');assert.equal(rendered.state,data.state);assert.equal(rendered.items,data.items);assert.equal(rendered.channel.broadcastProfile,'standard');
+ let renders=0;const context=vm.createContext({window:{},document:{body:{dataset:{broadcastTheme:'native-studio',broadcastVariant:'royal-lacquer'}}},latestData:data,lastRevision:'old',theme(){},renderIfChanged:value=>{renders++;rendered=value}});vm.runInContext(assignment,context);context.window.CreoApplyBroadcastTheme(Palette.presets[3].theme,'royal-lacquer');assert.equal(rendered.channel.broadcastTheme,'royal-lacquer');assert.equal(rendered.state,data.state);assert.equal(rendered.items,data.items);assert.equal(rendered.channel.broadcastProfile,'standard');
  context.window.CreoApplyBroadcastTheme({...Palette.presets[3].theme},'royal-lacquer');assert.equal(renders,1,'layout-ready -> install -> pendingTheme must not become a render loop or reset pending placements');
  assert.match(live,/CreoBroadcastThemes\.frame\(visualChannel\)/);
 });

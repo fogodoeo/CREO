@@ -5,7 +5,7 @@
   Object.freeze({id:'base',name:'기본',description:'단정한 기본 박스',frame:''}),
   Object.freeze({id:'clab-boxing',name:'씨랩 · 복싱 아레나',description:'실버 명판 · 레드/블루 코너 · 지마켓 산스',frame:'',layoutTheme:'national-stage'}),
   Object.freeze({id:'pixel',name:'픽셀',description:'레트로 게임기',frame:''}),
-  Object.freeze({id:'national-stage',name:'전국크레자랑',description:'흰색 이름칸 · 번호 원 · 청록·자주 방송 자막',frame:''}),
+  Object.freeze({id:'national-stage',name:'전크자 · 기존 컬러',description:'기존 청록·자주 컬러와 흰색 이름칸의 방송 자막',frame:''}),
   Object.freeze({id:'recessive-special',name:'열성모프 특집',description:'아이보리 · 차콜 · 세이지 포인트',frame:''}),
   Object.freeze({id:'jjun-boutique',name:'쭌이네 모노크롬',description:'화이트 명판 · 블랙 캐릭터 · 실버 엣지',frame:''}),
   Object.freeze({id:'clab-gallery',name:'씨랩 메탈',description:'건메탈 플레이트 · 실버 엣지 · 스틸 포인트',frame:''}),

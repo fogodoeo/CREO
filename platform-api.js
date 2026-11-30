@@ -201,7 +201,7 @@ function sessionKey(token) {
     return crypto.createHash('sha256').update(String(token || '')).digest('base64url');
 }
 
-const P4_SETTING_KEYS = ['page4BackgroundOn', 'page4BrandOn', 'page4RegionOn', 'page4GuestsOn', 'page4GuestNames', 'page4CenterX', 'page4CenterY', 'page4CenterWidth', 'page4FontScale'];
+const P4_SETTING_KEYS = ['page4BackgroundOn', 'page4BrandOn', 'page4RegionOn', 'page4GuestsOn', 'page4GuestNames', 'page4CenterX', 'page4CenterY', 'page4CenterWidth', 'page4FontScale', 'page4Placements'];
 function broadcastBackgroundSettings(input = {}) {
     const state = sanitizeBroadcastState(input);
     return { settings: Object.fromEntries(P4_SETTING_KEYS.map(key => [key, state[key]])), version: state.page4Version };
@@ -288,6 +288,7 @@ function sanitizeBroadcastState(input = {}) {
         page4CenterY: clampLayoutNumber(input.page4CenterY, 10, 90, 42),
         page4CenterWidth: clampLayoutNumber(input.page4CenterWidth, 12, 60, 24),
         page4FontScale: clampLayoutNumber(input.page4FontScale, 0.5, 2, 1),
+        page4Placements: require('./public/broadcast-p4-layout').fromState(input),
         page4Version: Math.max(0, Number.parseInt(input.page4Version, 10) || 0),
         page2InfoOn: booleanValue(input.page2InfoOn),
         page2NoteOn: booleanValue(input.page2NoteOn),
