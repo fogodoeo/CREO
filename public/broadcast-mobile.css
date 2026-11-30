@@ -58,8 +58,6 @@ body[data-layout-editor="1"] .mob-scene [data-layout-slot]{pointer-events:auto}
 .mob-traits>span+span{border-left:1px solid var(--mob-line);padding-left:14px;margin-left:14px}
 .mob-note{max-width:100%;padding:4px 0 6px;text-align:right;font-size:calc(27px * var(--mob-scale));font-weight:530;line-height:1.65;color:var(--mob-ink);overflow-wrap:anywhere;word-break:keep-all}
 .mob-note>span{display:inline;white-space:normal;padding:.18em 14px;border-radius:9px;background:var(--mob-surface);box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.mob-scene .p2-vendor-copy{gap:0}
-.mob-scene .p2-vendor-mark{border-radius:24px;border-color:var(--mob-line)}
 .mob-bids{left:4%;top:63%;width:32%;height:auto;display:flex;flex-direction:column;padding:0 16px 8px;border-radius:28px;background:color-mix(in srgb,var(--mob-surface) calc(var(--mob-bids-opacity,1) * 100%),transparent);color:var(--mob-ink);overflow:visible}
 .mob-bids-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:17px 10px 14px;font-size:calc(23px * var(--mob-scale));line-height:1.35;font-weight:640}
 .mob-bids-head small{max-width:70%;font-size:calc(19px * var(--mob-scale));line-height:1.35;font-weight:530;text-align:right;color:var(--mob-secondary);overflow-wrap:anywhere}

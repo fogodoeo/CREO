@@ -64,7 +64,6 @@ body[data-layout-editor="1"] .sig-scene [data-layout-slot]{pointer-events:auto}
 .sig-count strong{font-size:calc(42px * var(--sig-scale));line-height:1.1;white-space:nowrap}
 .sig-count small{font-size:.55em;font-weight:450;color:var(--sig-muted);margin-left:9px}
 .sig-info{top:4%;right:4%;width:46%;height:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;background:none;border:0}
-.sig-scene .p2-vendor-copy{gap:4px}
 .sig-info-head{display:flex;justify-content:flex-end;align-items:stretch;max-width:100%;width:fit-content;background:var(--sig-surface)}
 .sig-lot{display:flex;align-items:baseline;gap:9px;padding:14px 20px;flex:none;color:var(--sig-accent)}
 .sig-lot small{font-size:calc(14px * var(--sig-scale));line-height:1;font-weight:650;letter-spacing:.08em}

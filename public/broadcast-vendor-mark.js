@@ -17,47 +17,30 @@
   const exact=vendorName?rows.filter(a=>name(a.targetName)===vendorName&&(!vendorId||!a.vendorId||String(a.vendorId).trim()===vendorId)):[];
   return exact.length===1?safeUrl(exact[0].imageUrl):'';
  }
- function markup(item,assets=[]){
+ function markup(item,assets=[],state={}){
   const source=resolve(item,assets);
-  return source&&!failed.has(source)?`<span class="p2-vendor-mark"><img src="${esc(source)}" alt="${esc(item?.vendorName||'업체')} 로고" decoding="async"></span>`:'';
+  const raw=state.page2VendorLogoOpacity,value=raw==null||String(raw).trim()===''?100:Number(raw),opacity=(Number.isFinite(value)?Math.max(0,Math.min(100,value)):100)/100;
+  return source&&!failed.has(source)?`<span class="p2-vendor-mark"><img src="${esc(source)}" alt="${esc(item?.vendorName||'업체')} 로고" decoding="async" style="opacity:${opacity}"></span>`:'';
  }
- function sizeFor(height,scale=1){return Math.round(Math.max(0,Math.min(Number(height)||0,180*Math.max(.5,Math.min(2.5,Number(scale)||1))))*100)/100;}
- function measure(identity){
-  const copy=identity.querySelector(':scope > .p2-vendor-copy'),mark=identity.querySelector(':scope > .p2-vendor-mark');
-  if(!copy||!mark)return;
-  const view=identity.ownerDocument.defaultView,style=view.getComputedStyle(identity),slot=identity.closest('[data-layout-slot]');
-  const scale=parseFloat(style.getPropertyValue('--layout-font-scale'))||1;
-  // offsetHeight is in canvas pixels even when the preview canvas is scaled.
-  const size=sizeFor(copy.offsetHeight,scale);
-  if(size>0&&Math.abs((parseFloat(identity.style.getPropertyValue('--p2-vendor-mark-size'))||0)-size)>.25)identity.style.setProperty('--p2-vendor-mark-size',size+'px');
-  if(slot)slot.dataset.vendorMark='1';
+ function slot(item,assets=[],state={},wrapperClass=''){
+  if(!item||state.page2VendorLogoOn===false)return '';
+  const mark=markup(item,assets,state);
+  return mark?`<div class="p2-vendor-logo${wrapperClass?' '+esc(wrapperClass):''}" data-layout-slot="p2-vendor-logo">${mark}</div>`:'';
  }
  function removeFailed(img){
-  const mark=img.closest('.p2-vendor-mark');if(!mark)return;
-  const identity=mark.parentElement,source=img.getAttribute('src');if(source)failed.add(source);
-  mark.remove();identity?.style.removeProperty('--p2-vendor-mark-size');
-  const slot=identity?.closest('[data-layout-slot]');if(slot)delete slot.dataset.vendorMark;
+  const logo=img.closest('[data-layout-slot="p2-vendor-logo"]');if(!logo)return;
+  const source=img.getAttribute('src');if(source)failed.add(source);
+  logo.remove();
  }
  function hydrate(stage){
   if(!stage?.querySelectorAll)return;
-  const view=stage.ownerDocument.defaultView;
   let watch=watches.get(stage);
   if(!watch){
-   watch={copies:new Set(),pending:0};
-   const schedule=()=>{if(watch.pending)return;watch.pending=view.requestAnimationFrame(()=>{watch.pending=0;for(const copy of watch.copies)if(copy.isConnected)measure(copy.parentElement);});};
-   watch.schedule=schedule;
-   watch.error=event=>{if(event.target.matches?.('.p2-vendor-mark img')){removeFailed(event.target);schedule();}};
-   watch.load=event=>{if(event.target.matches?.('.p2-vendor-mark img'))schedule();};
-   stage.addEventListener('error',watch.error,true);stage.addEventListener('load',watch.load,true);
-   if(view.ResizeObserver)watch.observer=new view.ResizeObserver(schedule);
-   stage.ownerDocument.fonts?.ready.then(schedule);watches.set(stage,watch);
+   watch={error:event=>{if(event.target.matches?.('.p2-vendor-logo .p2-vendor-mark img'))removeFailed(event.target);}};
+   stage.addEventListener('error',watch.error,true);watches.set(stage,watch);
   }
-  const copies=[...stage.querySelectorAll('.p2-vendor-identity > .p2-vendor-copy')];
-  for(const old of watch.copies)if(!copies.includes(old)){watch.observer?.unobserve(old);watch.copies.delete(old);}
-  for(const copy of copies){if(!watch.copies.has(copy)){watch.copies.add(copy);watch.observer?.observe(copy);}measure(copy.parentElement);}
-  for(const img of stage.querySelectorAll('.p2-vendor-mark img'))if(img.complete&&!img.naturalWidth)removeFailed(img);
-  watch.schedule();
+  for(const img of stage.querySelectorAll('.p2-vendor-logo .p2-vendor-mark img'))if(img.complete&&!img.naturalWidth)removeFailed(img);
  }
- function release(stage){const watch=watches.get(stage);if(!watch)return;watch.observer?.disconnect();if(watch.pending)stage.ownerDocument.defaultView.cancelAnimationFrame(watch.pending);stage.removeEventListener('error',watch.error,true);stage.removeEventListener('load',watch.load,true);watches.delete(stage);}
- return Object.freeze({safeUrl,resolve,markup,sizeFor,hydrate,release});
+ function release(stage){const watch=watches.get(stage);if(!watch)return;stage.removeEventListener('error',watch.error,true);watches.delete(stage);}
+ return Object.freeze({safeUrl,resolve,markup,slot,hydrate,release});
 });

@@ -40,8 +40,8 @@
   const i=m.item,s=m.state;if(s.page2InfoOn===false)return '';
   const vendor=s.page2VendorTagOn!==false?String(i.vendorName||''):'';
   const traits=(m.traits||[]).map(r=>`<span>${esc(r.text)}</span>`).join('');
-  const mark=s.page2VendorTagOn!==false?vendorMark.markup(i,m.assets):'',copy=`<div class="native-info-identity"><h1>${esc(i.name)}</h1>${vendor?`<span class="native-vendor-name">${esc(vendor)}</span>`:''}</div>${traits?`<div class="native-info-traits">${traits}</div>`:''}`;
-  return slot('p2-info','native-info',`${mark?`<div class="p2-vendor-identity">${mark}<div class="p2-vendor-copy">${copy}</div></div>`:copy}${s.page2NoteOn!==false&&m.note?`<p class="native-note"><span>${esc(m.note)}</span></p>`:''}`);
+  const copy=`<div class="native-info-identity"><h1>${esc(i.name)}</h1>${vendor?`<span class="native-vendor-name">${esc(vendor)}</span>`:''}</div>${traits?`<div class="native-info-traits">${traits}</div>`:''}`;
+  return slot('p2-info','native-info',`${copy}${s.page2NoteOn!==false&&m.note?`<p class="native-note"><span>${esc(m.note)}</span></p>`:''}`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
@@ -62,7 +62,7 @@
   const sold=s.mode==='sold',price=m.priceEnabled&&s.page2PriceOn!==false?slot('p2-price','native-price',`<span>${sold?'낙찰가':'시작가'}</span><strong>${money(sold?i.soldPrice:i.startPrice)}<small>원</small></strong>`):'';
   const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','native-sold',`<span class="native-sold-label"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>낙찰 완료</span><h1>${esc(i.name)}</h1><strong>${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','native-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
-  return common+info(m)+bids(m)+parents(m)+price+result+photo;
+  return common+info(m)+vendorMark.slot(i,m.assets,s,'native-slot')+bids(m)+parents(m)+price+result+photo;
  }
  const boardHeader=(title,subtitle,page='')=>`<header class="native-board-heading"><div>${subtitle?`<p>${esc(subtitle)}</p>`:''}<h1>${esc(title)}</h1></div>${page?`<span class="native-board-page">${esc(page)}</span>`:''}</header>`;
  function ranking(m){

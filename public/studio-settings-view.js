@@ -20,7 +20,7 @@
   // Keep host order after moving the optional rows out of the shared field grid.
   const primary=form.querySelector('[name="hostName1"]')?.closest('.fields');if(primary)for(const host of hosts.slice().reverse())primary.after(host.details);
   const extra=document.getElementById('shared-page2-controls');
-  if(extra){const group=disclosure('비고·업체 이름·입찰 배경', 'settings-disclosure');extra.querySelector('.section-head')?.remove();extra.classList.remove('section');extra.before(group.details);group.details.append(extra);form.querySelector('[name="page2InfoOn"]')?.closest('.section')?.after(group.details);}
+  if(extra){const group=disclosure('업체 로고·비고·입찰 배경', 'settings-disclosure');extra.querySelector('.section-head')?.remove();extra.classList.remove('section');extra.before(group.details);group.details.append(extra);form.querySelector('[name="page2InfoOn"]')?.closest('.section')?.after(group.details);}
   for(const field of form.querySelectorAll('.field')){
    const input=field.querySelector('input[name],select[name],textarea[name]'),label=field.querySelector('label');
    if(input&&label){if(!input.id)input.id=`setting-${input.name}`;label.htmlFor=input.id;}

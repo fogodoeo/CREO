@@ -73,6 +73,23 @@ test('native P2 editor changes exact size, keeps right edge and resets without l
  assert.equal(el.dataset.layoutCustom,undefined);assert.equal(el.dataset.textAutoWidth,'1');assert.equal(el.style.getPropertyValue('--layout-width'),undefined);
 });
 
+test('P2 vendor logo is an independent movable image layer with exact dimensions and no font control',async()=>{
+ for(const theme of ['national-stage','clab-gallery','native-studio']){
+  const f=setup({page:2,slot:'p2-vendor-logo',theme,initial:{x:90,y:42,width:9,height:16,fontScale:1,opacity:100,visible:true}});
+  assert.equal(f.document.getElementById('slot').querySelector('[value="p2-vendor-logo"]').textContent,'업체 로고');
+  assert.equal(f.document.getElementById('font').disabled,true);assert.equal(f.document.getElementById('auto-width-field').hidden,true);
+  assert.equal(f.document.getElementById('x-label').textContent,'가로 X');
+  for(const [name,value] of [['x',81],['y',38],['width',12],['height',20],['opacity',60]]){
+   const input=f.document.getElementById(name);assert.equal(input.disabled,false);input.value=String(value);input.oninput();
+  }
+  await f.document.getElementById('save').onclick();
+  const saved=f.writes[0][1].layoutPlacements['p2-vendor-logo'];
+  assert.deepEqual(saved,{x:81,y:38,width:12,height:20,fontScale:1,opacity:60,visible:true});
+  f.ready({'p2-vendor-logo':saved});assert.equal(f.document.getElementById('x').value,'81.0');assert.equal(f.document.getElementById('width').value,'12.0');
+  f.document.getElementById('reset').onclick();assert.equal(f.preview.querySelector('[data-layout-slot]').dataset.layoutCustom,undefined);
+ }
+});
+
 test('typing a decimal right anchor keeps the focused field intact in native and legacy editors',async()=>{
  for(const theme of ['native-studio','national-stage']){
   const f=setup({page:2,slot:'p2-info',theme,initial:{...placements,rightEdge:95,autoWidth:false}}),field=f.document.getElementById('x');

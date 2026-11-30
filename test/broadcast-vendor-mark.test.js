@@ -16,21 +16,38 @@ test('vendor mark rejects executable and protocol-relative URLs and escapes labe
  const doc=parseHTML(Mark.markup({vendorLogoUrl:'/logo.webp?q="test"',vendorName:'<script>"'})).document;
  assert.equal(doc.querySelector('img').getAttribute('src'),'/logo.webp?q="test"');assert.equal(doc.querySelector('img').getAttribute('alt'),'<script>" 로고');assert.equal(doc.querySelector('script'),null);
 });
-test('square size is driven by primary content and capped independently from long notes',()=>{
- assert.equal(Mark.sizeFor(118),118);assert.equal(Mark.sizeFor(900),180);assert.equal(Mark.sizeFor(900,1.9),342);assert.equal(Mark.sizeFor(300,.5),90);assert.equal(Mark.sizeFor(0),0);
+test('independent logo has its own slot, on switch and image opacity including zero',()=>{
+ const item={vendorName:'현재 업체',vendorLogoUrl:'/logo.webp'};
+ for(const [value,expected]of [[undefined,'1'],['','1'],['  ','1'],[0,'0'],[45,'0.45'],[100,'1'],[-20,'0'],[150,'1'],['invalid','1']]){
+  const state={page2InfoOn:false,page2VendorTagOn:false,page2VendorLogoOpacity:value},before=JSON.stringify(state);
+  const doc=parseHTML(Mark.slot(item,[],state,'native-slot')).document,slot=doc.querySelector('[data-layout-slot="p2-vendor-logo"]');
+  assert.ok(slot.classList.contains('native-slot'));assert.equal(slot.querySelector('img').style.opacity,expected);assert.equal(slot.style.opacity,undefined);assert.equal(JSON.stringify(state),before);
+ }
+ assert.equal(Mark.slot(item,[],{page2VendorLogoOn:false}),'');assert.equal(Mark.slot(null,assets),'');assert.equal(Mark.slot({vendorName:'미등록'},assets),'');
 });
-test('native P2 logo follows current item and excludes the note from its sizing reference',()=>{
+test('native P2 logo follows the current item in a separate slot and leaves information markup unchanged',()=>{
  const state={mode:'live'},item={name:'A01',vendorName:'크레용 대구본점',vendorLogoUrl:'/logos/daegu.webp'},model={page:2,state,item,assets,traits:[{text:'암컷'},{text:'23g'}],note:'긴 비고 '.repeat(50)};
- const doc=parseHTML(Native.render(model)).document,copy=doc.querySelector('.p2-vendor-copy');
- assert.ok(copy);assert.match(copy.textContent,/A01.*크레용 대구본점.*암컷.*23g/);assert.equal(copy.querySelector('.native-note'),null);assert.equal(doc.querySelector('.p2-vendor-mark img').getAttribute('src'),'/logos/daegu.webp');
+ const doc=parseHTML(Native.render(model)).document,info=doc.querySelector('.native-info'),logo=doc.querySelector('[data-layout-slot="p2-vendor-logo"]');
+ assert.match(info.textContent,/A01.*크레용 대구본점.*암컷.*23g/);assert.equal(info.querySelector('.p2-vendor-mark'),null);assert.equal(logo.querySelector('img').getAttribute('src'),'/logos/daegu.webp');assert.equal(logo.parentElement,info.parentElement);assert.equal(doc.querySelector('.p2-vendor-identity'),null);
+ assert.equal(info.outerHTML,parseHTML(Native.render({...model,state:{page2VendorLogoOn:false}})).document.querySelector('.native-info').outerHTML);
  const next=parseHTML(Native.render({...model,item:{name:'B01',vendorName:'다른 업체',vendorLogoUrl:'/logos/next.webp'}})).document;assert.equal(next.querySelector('.p2-vendor-mark img').getAttribute('src'),'/logos/next.webp');assert.doesNotMatch(next.querySelector('.native-info').textContent,/크레용/);
- for(const patch of [{state:{page2VendorTagOn:false}},{item:{name:'B01',vendorName:'미등록'}},{state:{page2InfoOn:false}}])assert.equal(parseHTML(Native.render({...model,...patch})).document.querySelector('.p2-vendor-mark'),null);
+ for(const state of [{page2VendorTagOn:false},{page2InfoOn:false},{page2InfoOn:false,page2VendorTagOn:false}])assert.ok(parseHTML(Native.render({...model,state})).document.querySelector('[data-layout-slot="p2-vendor-logo"]'));
+ for(const patch of [{state:{page2VendorLogoOn:false}},{item:{name:'B01',vendorName:'미등록'}},{item:null,editor:true}])assert.equal(parseHTML(Native.render({...model,...patch})).document.querySelector('[data-layout-slot="p2-vendor-logo"]'),null);
 });
-test('national P2 primary two rows share the mark while notes keep their own right-aligned surface',()=>{
+test('national P2 keeps its text and right-aligned note independent from the logo layer',()=>{
  const source=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8'),functions=source.slice(source.indexOf('function pageTwoInfoTraits('),source.indexOf('function pageTwoParents('));
  const context=vm.createContext({CreoBroadcastItemNotes:require('../public/broadcast-item-notes'),CreoAuctionContract:require('../public/auction-contract'),esc:String});vm.runInContext(functions,context);
- const item={name:'E02',vendorName:'현재 업체',attributes:{checklist:'gender:F|weight:40'},note:'긴 비고 '.repeat(20)},mark=Mark.markup({...item,vendorLogoUrl:'/logo.webp'});
- const doc=parseHTML(context.pageTwoInlineInfo(item,'<span class="vendor-tag">현재 업체</span>',true,true,false,{},true,mark)).document;
- assert.match(doc.querySelector('.p2-vendor-copy').textContent,/E02.*현재 업체.*암컷.*40g/);assert.equal(doc.querySelector('.p2-vendor-copy .broadcast-item-note'),null);assert.ok(doc.querySelector('.national-item-detail .broadcast-item-note'));
- assert.equal(parseHTML(context.pageTwoInlineInfo(item,'',true,true)).document.querySelector('.p2-vendor-identity'),null,'missing mark preserves existing markup');
+ const item={name:'E02',vendorName:'현재 업체',vendorLogoUrl:'/logo.webp',attributes:{checklist:'gender:F|weight:40'},note:'긴 비고 '.repeat(20)};
+ const doc=parseHTML(context.pageTwoInlineInfo(item,'<span class="vendor-tag">현재 업체</span>',true,true,false,{},true)+Mark.slot(item)).document;
+ assert.match(doc.querySelector('.item-copy').textContent,/E02.*현재 업체.*암컷.*40g/);assert.equal(doc.querySelector('.item-copy .p2-vendor-mark'),null);assert.ok(doc.querySelector('.national-item-detail .broadcast-item-note'));assert.ok(doc.querySelector('[data-layout-slot="p2-vendor-logo"]'));
+ assert.equal(doc.querySelector('.p2-vendor-identity'),null);
+});
+test('failed logo removes only its independent slot and repeated hydration preserves loaded DOM',()=>{
+ const {document,window}=parseHTML('<div id="stage"><div data-layout-slot="p2-info">현재 정보</div>'+Mark.slot({vendorLogoUrl:'/failed-slot-test.webp'})+'</div>'),stage=document.getElementById('stage'),img=stage.querySelector('img'),info=stage.firstElementChild;
+ Mark.hydrate(stage);Mark.hydrate(stage);assert.equal(stage.querySelector('img'),img);assert.equal(stage.firstElementChild,info);
+ img.dispatchEvent(new window.Event('error',{bubbles:true}));assert.equal(stage.querySelector('[data-layout-slot="p2-vendor-logo"]'),null);assert.equal(stage.firstElementChild,info);assert.equal(info.textContent,'현재 정보');assert.equal(Mark.slot({vendorLogoUrl:'/failed-slot-test.webp'}),'');Mark.release(stage);
+});
+test('an image that failed before hydration leaves no stale editor slot',()=>{
+ const {document}=parseHTML('<div id="stage">'+Mark.slot({vendorLogoUrl:'/already-failed-slot-test.webp'})+'</div>'),stage=document.getElementById('stage'),img=stage.querySelector('img');
+ Object.defineProperties(img,{complete:{value:true},naturalWidth:{value:0}});Mark.hydrate(stage);assert.equal(stage.children.length,0);Mark.release(stage);
 });

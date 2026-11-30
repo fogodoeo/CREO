@@ -113,10 +113,10 @@ for(const id of ['cinema-premiere','jjun-signature','rtb-research','superleague-
 
 for(const id of ['mobile-live','mobile-collection','mobile-focus','mobile-score'])test(id+' preserves independent media and layout nodes during live updates',()=>{
  const h=harness(),data=fixture();data.channel.broadcastTheme=id;data.items[0].vendorLogoUrl='/fixtures/vendor.webp';frozen(data);const before=JSON.stringify(data);
- h.context.renderIfChanged(data);const scene=h.stage.querySelector('.mob-scene'),video=h.stage.querySelector('.mob-banner video'),info=h.stage.querySelector('.mob-info'),logo=info.querySelector('.p2-vendor-mark img');
+ h.context.renderIfChanged(data);const scene=h.stage.querySelector('.mob-scene'),video=h.stage.querySelector('.mob-banner video'),info=h.stage.querySelector('.mob-info'),logoSlot=h.stage.querySelector('[data-layout-slot="p2-vendor-logo"]'),logo=logoSlot.querySelector('.p2-vendor-mark img');
  assert.ok(scene);assert.equal(info.querySelector('.mob-lot').textContent,'A01');assert.equal(h.stage.querySelector('.mob-bid-value').textContent,'25만');
  video.currentTime=2.25;video.pause=()=>assert.fail('unchanged video paused');video.load=()=>assert.fail('unchanged video reloaded');
  h.clock(5000);h.context.renderIfChanged(data);
- assert.equal(h.stage.querySelector('.mob-scene'),scene);assert.equal(h.stage.querySelector('.mob-banner video'),video);assert.equal(video.currentTime,2.25);assert.equal(h.stage.querySelector('.mob-info'),info);assert.equal(info.querySelector('.p2-vendor-mark img'),logo);assert.equal(h.stage.querySelector('.mob-parent img').getAttribute('src'),'/fixtures/dam.webp');
+ assert.equal(h.stage.querySelector('.mob-scene'),scene);assert.equal(h.stage.querySelector('.mob-banner video'),video);assert.equal(video.currentTime,2.25);assert.equal(h.stage.querySelector('.mob-info'),info);assert.equal(h.stage.querySelector('[data-layout-slot="p2-vendor-logo"]'),logoSlot);assert.equal(logoSlot.querySelector('.p2-vendor-mark img'),logo);assert.equal(info.querySelector('.p2-vendor-mark'),null);assert.equal(h.stage.querySelector('.mob-parent img').getAttribute('src'),'/fixtures/dam.webp');
  assert.equal(h.calls.native,2);assert.equal(h.calls.legacy,0);assert.equal(JSON.stringify(data),before);
 });

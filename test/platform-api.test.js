@@ -285,6 +285,40 @@ test('broadcast summary options and parent placement survive partial saves and r
  assert.equal(await repository.getRecord('beta','broadcast','state'),null);
  await call(api,'PUT',path,{page3RankingInterval:999});assert.equal((await repository.getRecord('alpha','broadcast','state')).page3RankingInterval,60);
 });
+test('independent P2 vendor logo settings normalize defaults, blank values and zero without changing identity visibility',async()=>{
+ const repository=new MemoryRepository(),api=createPlatformApi({repository}),path='/api/platform/channels/alpha/broadcast-state';
+ const original=(await call(api,'PUT',path,{})).json().state;
+ assert.equal(original.page2VendorLogoOn,true);assert.equal(original.page2VendorLogoOpacity,100);
+ assert.equal((await call(api,'PUT',path,{page2VendorLogoOn:false,page2VendorLogoOpacity:0},'')).status,401);
+ const hidden=(await call(api,'PUT',path,{page2InfoOn:false,page2VendorTagOn:false,page2VendorLogoOn:false,page2VendorLogoOpacity:0})).json().state;
+ assert.equal(hidden.page2VendorLogoOn,false);assert.equal(hidden.page2VendorLogoOpacity,0);
+ for(const [input,expected] of [[0,0],['0',0],[17,17],[100,100],[-5,0],[150,100],['',100],[null,100],['invalid',100]]){
+  const response=await call(api,'PUT',path,{page2VendorLogoOpacity:input});assert.equal(response.status,200);const state=response.json().state;
+  assert.equal(state.page2VendorLogoOpacity,expected);assert.equal(state.page2VendorLogoOn,false);assert.equal(state.page2InfoOn,false);assert.equal(state.page2VendorTagOn,false);
+ }
+ const visible=(await call(api,'PUT',path,{page2VendorLogoOn:true,page2VendorLogoOpacity:0})).json().state;
+ assert.equal(visible.page2VendorLogoOn,true);assert.equal(visible.page2VendorLogoOpacity,0);assert.equal(visible.page2InfoOn,false);assert.equal(visible.page2VendorTagOn,false);
+ for(const [input,expected] of [[false,false],['false',false],[0,false],['0',false],[true,true],['true',true],['',true],[null,true]]){const next=(await call(api,'PUT',path,{page2VendorLogoOn:input})).json().state;assert.equal(next.page2VendorLogoOn,expected);assert.equal(next.page2VendorLogoOpacity,0);}
+ assert.equal(await repository.getRecord('beta','broadcast','state'),null);
+});
+
+test('P2 logo settings preserve live state and layer opacity through concurrent patches, failed saves and restart',async()=>{
+ const repository=new MemoryRepository();let api=createPlatformApi({repository});const path='/api/platform/channels/alpha/broadcast-state';
+ const item={id:'logo-live',name:'A01',status:'live',attributes:{bid_log:[{name:'가상입찰자',amount:10}]}};await repository.upsertRecord('alpha','item',item);
+ const placement={x:84,y:40,width:12,height:20,fontScale:1,opacity:35,visible:true};
+ await call(api,'PUT',path,{mode:'live',page:2,activeItemId:item.id,page2InfoOn:false,page2VendorTagOn:false,page2VendorLogoOn:true,layoutPlacements:{'p2-vendor-logo':placement}});
+ const responses=await Promise.all([call(api,'PUT',path,{page2VendorLogoOn:false,page2VendorLogoOpacity:0}),call(api,'PUT',path,{page2Ticker:'별도 자막'}),call(api,'PUT',path,{page2VendorLogoOn:false,page2VendorLogoOpacity:0})]);
+ assert.ok(responses.every(r=>r.status===200));const saved=await repository.getRecord('alpha','broadcast','state');
+ assert.equal(saved.page2VendorLogoOn,false);assert.equal(saved.page2VendorLogoOpacity,0);assert.equal(saved.page2Ticker,'별도 자막');assert.deepEqual(saved.layoutPlacements['p2-vendor-logo'],placement);
+ const write=repository.upsertRecord.bind(repository);repository.upsertRecord=async(channel,type,record)=>{if(channel==='alpha'&&type==='broadcast')throw Error('isolated logo save failure');return write(channel,type,record);};
+ assert.equal((await call(api,'PUT',path,{page2VendorLogoOn:true,page2VendorLogoOpacity:90})).status,500);assert.deepEqual(await repository.getRecord('alpha','broadcast','state'),saved);repository.upsertRecord=write;
+ api=createPlatformApi({repository});const reloaded=(await call(api,'GET','/api/platform/channels/alpha/broadcast?page=2',null,'')).json().state;
+ assert.equal(reloaded.page2VendorLogoOn,false);assert.equal(reloaded.page2VendorLogoOpacity,0);assert.equal(reloaded.mode,'live');assert.equal(reloaded.page,2);assert.equal(reloaded.activeItemId,item.id);assert.deepEqual(reloaded.layoutPlacements['p2-vendor-logo'],placement);
+ const p4='/api/platform/channels/alpha/broadcast-background-settings';assert.equal((await call(api,'PUT',p4,{expectedVersion:0,settings:{page4BrandOn:false}})).status,200);assert.equal((await call(api,'PUT',p4,{expectedVersion:0,settings:{page4BrandOn:true}})).status,409);
+ const after=await repository.getRecord('alpha','broadcast','state');assert.equal(after.page2VendorLogoOn,false);assert.equal(after.page2VendorLogoOpacity,0);assert.deepEqual(after.layoutPlacements['p2-vendor-logo'],placement);
+ assert.deepEqual(await repository.getRecord('alpha','item',item.id),{...item,channelId:'alpha'});assert.equal((await repository.listRecords('alpha','notification')).length,0);assert.equal(await repository.getRecord('beta','broadcast','state'),null);
+});
+
 test('note visibility saves are isolated, idempotent, and never advance or rewrite a live auction',async()=>{
  const repository=new MemoryRepository();let api=createPlatformApi({repository});
  const item={id:'running-note',status:'live',name:'A01',note:'원본 비고',attributes:{bid_log:[{name:'입찰자',amount:10}]}};

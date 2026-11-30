@@ -214,13 +214,15 @@ function sanitizeBroadcastState(input = {}) {
     const position = (value, fallback = 'auto') => positions.includes(value) ? value : fallback;
     const bidderOpacityRaw = Number.parseInt(input.page2BiddersOpacity, 10);
     const bidderOpacity = Number.isFinite(bidderOpacityRaw) ? Math.max(0, Math.min(100, bidderOpacityRaw)) : 94;
+    const vendorLogoOpacityRaw = Number.parseInt(input.page2VendorLogoOpacity, 10);
+    const vendorLogoOpacity = Number.isFinite(vendorLogoOpacityRaw) ? Math.max(0, Math.min(100, vendorLogoOpacityRaw)) : 100;
     const bidderFontSizeRaw = Number.parseInt(input.page2BiddersFontSize, 10);
     const bidderFontSize = Number.isFinite(bidderFontSizeRaw) ? Math.max(10, Math.min(64, bidderFontSizeRaw)) : 20;
     const itemFontSizeRaw = Number.parseInt(input.page2ItemFontSize, 10);
     const itemFontSize = Number.isFinite(itemFontSizeRaw) ? Math.max(16, Math.min(96, itemFontSizeRaw)) : 33;
     const allowedLayoutSlots = new Set([
         'p1-progress', 'p1-hosts', 'p1-host-1', 'p1-host-2', 'p1-host-3', 'p1-banner', 'p1-ticker', 'p1-brand',
-        'p2-progress', 'p2-info', 'p2-bidders', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
+        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
         'p3-board', 'p3-effect', 'p1-frame', 'p2-frame', 'p3-frame', 'p2-waiting'
     ]);
     const clampLayoutNumber = (value, min, max, fallback) => {
@@ -295,6 +297,8 @@ function sanitizeBroadcastState(input = {}) {
         page2NoteOn: booleanValue(input.page2NoteOn),
         page2ProgressOn: booleanValue(input.page2ProgressOn),
         page2VendorTagOn: booleanValue(input.page2VendorTagOn),
+        page2VendorLogoOn: booleanValue(input.page2VendorLogoOn),
+        page2VendorLogoOpacity: vendorLogoOpacity,
         page2BiddersOn: booleanValue(input.page2BiddersOn),
         page2BiddersOpacity: bidderOpacity,
         page2BiddersFontSize: bidderFontSize,

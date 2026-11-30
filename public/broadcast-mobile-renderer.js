@@ -41,10 +41,8 @@
   const i=m.item,showVendor=m.state.page2VendorTagOn!==false;
   const traits=(m.traits||[]).map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('');
   const copy=`<div class="mob-info-main"><div class="mob-info-head"><strong class="mob-lot">${esc(i.name)}</strong>${showVendor&&i.vendorName?`<span class="mob-vendor">${esc(i.vendorName)}</span>`:''}</div>${traits?`<div class="mob-traits">${traits}</div>`:''}</div>`;
-  const mark=showVendor?VendorMark.markup(i,m.assets):'';
-  const core=mark?`<div class="p2-vendor-identity">${mark}<div class="p2-vendor-copy">${copy}</div></div>`:copy;
   const note=m.state.page2NoteOn!==false&&m.note?`<p class="mob-note"><span>${esc(m.note)}</span></p>`:'';
-  return slot('p2-info','mob-info',core+note,`data-mobile-key="${esc(i.id||i.name)}"`);
+  return slot('p2-info','mob-info',copy+note,`data-mobile-key="${esc(i.id||i.name)}"`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
@@ -65,7 +63,7 @@
   const price=m.priceEnabled&&s.page2PriceOn!==false?slot('p2-price','mob-price',`<span>${sold?'낙찰가':'시작가'}</span><strong>${money(sold?i.soldPrice:i.startPrice)}<small>원</small></strong>`):'';
   const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','mob-sold',`<div class="mob-sold-state">${check}<span>낙찰 완료</span></div><h1>${esc(i.name)}</h1><strong class="mob-sold-amount">${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`,`data-mobile-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','mob-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
-  return common+info(m)+bids(m)+parents(m)+price+result+photo;
+  return common+info(m)+VendorMark.slot(i,m.assets,s,'mob-slot')+bids(m)+parents(m)+price+result+photo;
  }
  function boardHead(m,title,pagination=''){return `<header class="mob-board-head"><div><h1>${esc(title)}</h1><p class="mob-board-context">${esc(detail(m.channel)||brand(m.channel))}</p></div>${pagination?`<span class="mob-board-page">${esc(pagination)}</span>`:''}</header>`;}
  function rankName(m,row,buyer){

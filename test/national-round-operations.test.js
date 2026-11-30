@@ -90,6 +90,15 @@ test('new round inherits complete presentation and pricing without replaying the
  assert.deepEqual((await f.repository.getRecord(TARGET,'setting','broadcast-config')).values,{auction_animation_enabled:'1',auction_bid_unit_manwon:'5',font_size:'27'});
  await f.repository.upsertRecord(TARGET,'broadcast',{...b,page2ItemFontSize:31});assert.equal((await f.command()).json().duplicate,true);assert.equal((await f.repository.getRecord(TARGET,'broadcast','state')).page2ItemFontSize,31);
 });
+test('round presentation copies independent logo off and zero opacity, then preserves dated edits on prepare retry',async t=>{
+ const f=await setup(t);await f.repository.upsertRecord(ROOT,'broadcast',{id:'state',page2VendorTagOn:true,page2InfoOn:true,page2VendorLogoOn:false,page2VendorLogoOpacity:0});
+ assert.equal((await f.command()).status,200);const first=await f.repository.getRecord(TARGET,'broadcast','state');
+ assert.equal(first.page2VendorLogoOn,false);assert.equal(first.page2VendorLogoOpacity,0);assert.equal(first.page2VendorTagOn,true);assert.equal(first.page2InfoOn,true);
+ await f.repository.upsertRecord(TARGET,'broadcast',{...first,page2VendorLogoOn:true,page2VendorLogoOpacity:42});f.restart();assert.equal((await f.command()).json().duplicate,true);
+ const retry=await f.repository.getRecord(TARGET,'broadcast','state');assert.equal(retry.page2VendorLogoOn,true);assert.equal(retry.page2VendorLogoOpacity,42);
+ const source=await f.repository.getRecord(ROOT,'broadcast','state');assert.equal(source.page2VendorLogoOn,false);assert.equal(source.page2VendorLogoOpacity,0);
+});
+
 test('new round delivery calendar uses its own auction date without inheriting old dispatch overrides',async t=>{
  const f=await setup(t);
  assert.equal((await f.command()).status,200);

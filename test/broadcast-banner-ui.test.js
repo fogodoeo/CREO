@@ -10,9 +10,9 @@ test('unchecked banners stay hidden and P3 never renders even editor placeholder
  for(const editor of [false,true]){context.editorMode=editor;assert.equal(context.banner(true,'',assets,3),'');assert.equal(context.banner(true,'',[],3),'')}
  assert.doesNotMatch(fs.readFileSync(require.resolve('../public/auction-control.html'),'utf8'),/page3-banner-section|3P 배너/);
 });
-test('P2 vendor toggle removes bracketed identity and logo in both layouts',()=>{
+test('P2 vendor name and independent logo toggles do not hide one another in either legacy layout',()=>{
  let inline=false;
- const context=vm.createContext({activeItem:(_,items)=>items[0],CreoBroadcastProfiles:{resolve:()=>({settings:{page2InfoLayout:inline?'inline-traits':'standard'}})},CreoBroadcastVendorMark:require('../public/broadcast-vendor-mark'),esc:String,money:String,pageTwoProgress:()=>'',pageTwoInlineInfo:(item,tag,show,national,lower,pricing,byBidders,mark)=>tag+item.name+mark,pageTwoBidders:()=>'',banner:()=>'',showBanner:()=>false,pageTicker:()=>''});
+ const context=vm.createContext({activeItem:(_,items)=>items[0],CreoBroadcastProfiles:{resolve:()=>({settings:{page2InfoLayout:inline?'inline-traits':'standard'}})},CreoBroadcastVendorMark:require('../public/broadcast-vendor-mark'),esc:String,money:String,pageTwoProgress:()=>'',pageTwoInlineInfo:(item,tag)=>tag+item.name,pageTwoBidders:()=>'',banner:()=>'',showBanner:()=>false,pageTicker:()=>''});
  context.editorMode=false;context.CreoBroadcastSummary=require('../public/broadcast-summary');
  context.CreoBroadcastItemNotes=require('../public/broadcast-item-notes');
  context.CreoBroadcastTextLayout=require('../public/broadcast-text-layout');
@@ -22,6 +22,11 @@ test('P2 vendor toggle removes bracketed identity and logo in both layouts',()=>
  for(inline of [false,true]){
   assert.match(context.pageTwo({}, {mode:'live',activeItemId:'live',page2VendorTagOn:true},[item],[]),/\[비송\]/);
   assert.match(context.pageTwo({}, {mode:'live',activeItemId:'live',page2VendorTagOn:true},[item],[]),/vendor.png/);
-  assert.doesNotMatch(context.pageTwo({}, {mode:'live',activeItemId:'live',page2VendorTagOn:false},[item],[]),/비송|vendor.png|vendor-tag/);
+  const hiddenName=context.pageTwo({}, {mode:'live',activeItemId:'live',page2VendorTagOn:false},[item],[]);
+  assert.doesNotMatch(hiddenName,/\[비송\]|vendor-tag/);assert.match(hiddenName,/vendor.png/);
+  const hiddenLogo=context.pageTwo({}, {mode:'live',activeItemId:'live',page2VendorLogoOn:false},[item],[]);
+  assert.match(hiddenLogo,/\[비송\]/);assert.doesNotMatch(hiddenLogo,/vendor.png|p2-vendor-logo/);
+  const onlyLogo=context.pageTwo({}, {mode:'live',activeItemId:'live',page2InfoOn:false,page2VendorLogoOpacity:0},[item],[]);
+  assert.match(onlyLogo,/data-layout-slot="p2-vendor-logo"/);assert.match(onlyLogo,/opacity:0/);assert.doesNotMatch(onlyLogo,/item-copy|vendor-tag/);
  }
 });

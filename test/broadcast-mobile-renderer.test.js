@@ -7,7 +7,7 @@ for(const mobile of Mobile.kinds){
  test(`${mobile}: item, bids, prices, identity and notes preserve source data`,()=>{
   const input=structuredClone({...base,mobile}),before=JSON.stringify(input),d=view(input);
   assert.equal(d.querySelector('.mob-lot').textContent,'A01');assert.equal(d.querySelector('.mob-vendor').textContent,'오케이게코');
-  assert.equal(d.querySelector('.p2-vendor-mark img').getAttribute('src'),'/okay.webp');assert.equal(d.querySelector('.p2-vendor-copy .mob-note'),null);
+  assert.equal(d.querySelector('[data-layout-slot="p2-vendor-logo"] img').getAttribute('src'),'/okay.webp');assert.equal(d.querySelector('.mob-info .p2-vendor-mark,.p2-vendor-identity'),null);
   assert.equal(d.querySelector('.mob-bid-value').textContent,'23.5만');assert.equal(d.querySelector('.mob-price strong').textContent,'10,000원');
   const sold=view({mobile,state:{mode:'sold'}});assert.equal(sold.querySelector('.mob-sold-amount').textContent,'235,000원');
   const slots=[...d.querySelectorAll('[data-layout-slot]')].map(e=>e.dataset.layoutSlot);assert.equal(new Set(slots).size,slots.length);assert.equal(JSON.stringify(input),before);
@@ -16,7 +16,9 @@ for(const mobile of Mobile.kinds){
   const d=view({mobile,item:null});assert.ok(d.querySelector('.mob-waiting'));assert.equal(d.querySelector('.mob-info,.mob-bids,.mob-price,.mob-sold,.mob-parent,.mob-item-photo'),null);
   const state={mode:'sold',page2InfoOn:false,page2ProgressOn:false,page2BiddersOn:false,page2ParentsOn:false,page2PriceOn:false,page2SoldOn:false};
   assert.equal(view({mobile,state}).querySelector('.mob-info,.mob-bids,.mob-price,.mob-sold,.mob-parent,.mob-count'),null);
-  const hidden=view({mobile,state:{page2VendorTagOn:false,page2NoteOn:false}});assert.equal(hidden.querySelector('.mob-vendor,.p2-vendor-mark,.mob-note'),null);assert.equal(hidden.querySelector('.mob-lot').textContent,'A01');
+  const hidden=view({mobile,state:{page2VendorTagOn:false,page2NoteOn:false}});assert.equal(hidden.querySelector('.mob-vendor,.mob-note'),null);assert.equal(hidden.querySelector('.mob-lot').textContent,'A01');assert.ok(hidden.querySelector('[data-layout-slot="p2-vendor-logo"]'));
+  const logoOnly=view({mobile,state:{page2InfoOn:false,page2VendorTagOn:false,page2VendorLogoOpacity:45}});assert.equal(logoOnly.querySelector('.mob-info'),null);assert.equal(logoOnly.querySelector('[data-layout-slot="p2-vendor-logo"] img').style.opacity,'0.45');
+  const logoOff=view({mobile,state:{page2VendorLogoOn:false}});assert.equal(logoOff.querySelector('[data-layout-slot="p2-vendor-logo"]'),null);assert.equal(logoOff.querySelector('.mob-info').outerHTML,view({mobile}).querySelector('.mob-info').outerHTML);
   const forbidden=view({mobile,priceEnabled:false,soldEnabled:false,state:{mode:'sold'}});assert.equal(forbidden.querySelector('.mob-price,.mob-sold'),null);
  });
  test(`${mobile}: current item and references switch without stale media`,()=>{

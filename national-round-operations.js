@@ -9,7 +9,7 @@ const dateOf=i=>i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadca
 function presentationState(source,date,region){
  const keys=('hostName1 hostRole1 hostName2 hostRole2 hostName3 hostRole3 '+
   'page1NoticeOn page1HostsOn page1TickerOn page1BannerOn page1Ticker page1TickerInterval page1BannerUrl page1HostsPosition page1NoticePosition page1BannerPosition page1TickerPosition '+
-  'page2InfoOn page2NoteOn page2ProgressOn page2VendorTagOn page2BiddersOn page2BiddersOpacity page2BiddersFontSize page2BiddersPosition page2ItemFontSize page2PhotoOn page2PriceOn page2SoldOn page2TickerOn page2BannerOn page2Ticker page2TickerInterval page2BannerUrl page2HeaderPosition page2InfoPosition page2ParentsOn page2PhotoPosition page2PricePosition page2SoldPosition page2BannerPosition page2TickerPosition '+
+  'page2InfoOn page2NoteOn page2ProgressOn page2VendorTagOn page2VendorLogoOn page2VendorLogoOpacity page2BiddersOn page2BiddersOpacity page2BiddersFontSize page2BiddersPosition page2ItemFontSize page2PhotoOn page2PriceOn page2SoldOn page2TickerOn page2BannerOn page2Ticker page2TickerInterval page2BannerUrl page2HeaderPosition page2InfoPosition page2ParentsOn page2PhotoPosition page2PricePosition page2SoldPosition page2BannerPosition page2TickerPosition '+
   'page3On page3VendorRankingOn page3BuyerRankingOn page3RankingInterval page3ResultBackgroundOpacity page3BoardPosition page3QuizPosition '+
   'bannerSelectionConfigured selectedBannerIds extraMode layoutPlacements layoutPreset textLayouts visibleFields page1Style page2Style').split(' ');
  const state=Object.fromEntries(keys.filter(k=>source?.[k]!==undefined).map(k=>[k,structuredClone(source[k])]));

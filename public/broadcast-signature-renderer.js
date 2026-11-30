@@ -55,9 +55,7 @@
   const traits=(m.traits||[]).map(r=>`<span${r.accent?' class="is-accent"':''}>${esc(r.text)}</span>`).join('');
   const note=m.state.page2NoteOn!==false&&m.note?`<p class="sig-note"><span>${esc(m.note)}</span></p>`:'';
   const copy=`<div class="sig-info-head">${lot}${identity}</div>${traits?`<div class="sig-traits">${traits}</div>`:''}`;
-  const vendorMark=m.state.page2VendorTagOn!==false?VendorMark?.markup(i,m.assets):'';
-  const main=vendorMark?`<div class="p2-vendor-identity">${vendorMark}<div class="p2-vendor-copy">${copy}</div></div>`:copy;
-  return slot('p2-info','sig-info',`${main}${note}`,`data-signature-key="${esc(i.id||i.name)}"`);
+  return slot('p2-info','sig-info',`${copy}${note}`,`data-signature-key="${esc(i.id||i.name)}"`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
@@ -78,7 +76,7 @@
   const price=m.priceEnabled&&s.page2PriceOn!==false?slot('p2-price','sig-price',`<span>${sold?'낙찰가':'시작가'}</span><strong>${money(sold?i.soldPrice:i.startPrice)}<small>원</small></strong>`):'';
   const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','sig-sold',`<span class="sig-sold-kicker">${league(m)?'RESULT':'SOLD'}<span>낙찰 완료</span></span><h1>${esc(i.name)}</h1><strong class="sig-sold-value">${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`,`data-signature-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','sig-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
-  return common+info(m)+bids(m)+parents(m)+price+result+photo;
+  return common+info(m)+VendorMark.slot(i,m.assets,s,'sig-slot')+bids(m)+parents(m)+price+result+photo;
  }
  function heading(m,title,pages=''){
   return `<header class="sig-board-heading">${jjun(m)&&brand(m)==='쭌이네'?mark(m,true):''}<div class="sig-board-title"><p>${esc(m.channel.shortName||m.channel.name||brand(m))}</p><h1>${esc(title)}</h1></div>${pages?`<span class="sig-board-page">${esc(pages)}</span>`:''}</header>`;

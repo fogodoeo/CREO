@@ -5,15 +5,16 @@ const between=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end
 const tick=()=>new Promise(setImmediate);
 function setup({compact=false,page=1,basic=false}={}){
  const {document,window}=parseHTML(source),form=document.getElementById('control-form'),writes=[],messages=[];
- const tag=document.createElement('input');tag.name='page2VendorTagOn';tag.type='checkbox';form.append(tag);
  for(const name of ['page3Content','page3VendorOrder','page3VendorOrderSecond']){const el=document.createElement('textarea');el.name=name;form.append(el)}
  Object.defineProperty(form,'elements',{get(){const elements=[...form.querySelectorAll('input[name],select[name],textarea[name]')];for(const el of elements)elements[el.name]=el;return elements;}});
- for(const el of form.elements){if(el.localName==='select')Object.defineProperty(el,'value',{writable:true,value:''});if(el.type==='checkbox')el.checked=true;else el.value=el.name==='hostName1'?'진행자':el.name.endsWith('Interval')?'5':'';}
+ vm.runInNewContext(between('function ensureSharedPage2Controls(){','function ensureUnifiedLayoutSettings'),{document,form,$:id=>document.getElementById(id)});
+ for(const el of form.elements){if(el.localName==='select')Object.defineProperty(el,'value',{writable:true,value:''});if(el.type==='checkbox')el.checked=true;else el.value=el.name==='hostName1'?'진행자':el.name==='page2VendorLogoOpacity'?'100':el.name.endsWith('Interval')?'5':'';}
  let failure=null,held=null,server={mode:'sold',page:3,activeItemId:'new-winner',layoutPlacements:{slot:{x:40}},...Object.fromEntries(form.elements.map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))};
  window.parent={postMessage:data=>messages.push(JSON.parse(JSON.stringify(data)))};
  window.frameElement=null;
  const settingsView=require('../public/studio-settings-view').create({document,compact,initialPage:page});
  const context=vm.createContext({document,window,location:{origin:'http://test.invalid'},channelId:'national-cre-20261021',workspaceLoadSequence:0,state:{mode:'live',activeItemId:'old-item'},page,compactMode:compact,$:id=>document.getElementById(id),form,isBasicDice:()=>basic,CreoStudioSettings:settings,syncBidderOpacityValue(){},toast(){},confirm:()=>false,CreoPlatform:{api:async(path,options)=>{const patch=JSON.parse(options.body);writes.push([path,patch]);if(held)await held;if(failure)throw failure;server={...server,...patch};return {state:{...server}}}}});
+ vm.runInContext(between('function ensureSharedPage2Controls(){','function ensureUnifiedLayoutSettings'),context);
  vm.runInContext(between('function read(){','function updatePositionWarnings'),context);
  context.settingsView=settingsView;
  context.syncOrderSettings=()=>{}; // presentation is covered in the real browser preview
@@ -29,6 +30,17 @@ test('whole settings save only changed config, preserving a newer auction and la
  assert.deepEqual(f.writes,[['channels/national-cre-20261021/broadcast-state',{hostName1:'새 진행자'}]]);
  assert.equal(f.server().mode,'sold');assert.equal(f.server().activeItemId,'new-winner');assert.equal(f.server().page,3);assert.equal(f.server().layoutPlacements.slot.x,40);
  await f.save();f.reload({});await f.save();assert.equal(f.writes.length,1);assert.equal(f.value('hostName1'),'새 진행자');assert.equal(f.status().dirty,false);
+});
+
+test('P2 logo draft has independent show and zero opacity, survives failed save and refresh, and submits only changed settings',async()=>{
+ const f=setup({compact:true,page:2});assert.equal(f.document.querySelector('[name="page2VendorLogoOn"]').checked,true);assert.equal(f.value('page2VendorLogoOpacity'),'100');
+ const slider=f.document.getElementById('page2-vendor-logo-opacity');assert.equal(f.document.querySelector('label[for="page2-vendor-logo-opacity"]').textContent.includes('로고 진하기'),true);
+ f.edit('page2VendorLogoOn',false);f.edit('page2VendorLogoOpacity','0');f.context.syncBidderOpacityValue();assert.equal(slider.getAttribute('aria-valuetext'),'0%');assert.equal(f.document.getElementById('page2-vendor-logo-opacity-value').textContent,'0%');
+ f.fail(Object.assign(Error('다른 설정이 변경됨'),{status:409}));await f.save();assert.equal(f.status().dirty,true);assert.equal(f.value('page2VendorLogoOpacity'),'0');assert.equal(f.server().page2VendorLogoOn,true);
+ f.reload({page2Ticker:'별도 자막',page2VendorLogoOpacity:100});assert.equal(f.value('page2VendorLogoOpacity'),'0');assert.equal(f.document.querySelector('[name="page2VendorLogoOn"]').checked,false);
+ f.fail(null);await f.save();assert.deepEqual(f.writes.at(-1)[1],{page2VendorLogoOn:false,page2VendorLogoOpacity:'0'});assert.equal(f.server().page2VendorTagOn,true);assert.equal(f.server().page2InfoOn,true);assert.equal(f.server().mode,'sold');assert.equal(f.server().activeItemId,'new-winner');assert.equal(f.server().layoutPlacements.slot.x,40);
+ f.reload({page2VendorLogoOpacity:0});assert.equal(String(f.value('page2VendorLogoOpacity')),'0');const count=f.writes.length;await f.save();assert.equal(f.writes.length,count);
+ f.edit('page2VendorLogoOn',true);await f.save();assert.deepEqual(f.writes.at(-1)[1],{page2VendorLogoOn:true});assert.equal(Number(f.server().page2VendorLogoOpacity),0);
 });
 
 test('P3 roster drafts save with the selected content mode and survive unrelated fresh settings',async()=>{
