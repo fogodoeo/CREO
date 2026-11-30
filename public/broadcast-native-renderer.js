@@ -1,4 +1,4 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastNative=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./broadcast-vendor-mark'):root.CreoBroadcastVendorMark);if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastNative=api;})(typeof globalThis!=='undefined'?globalThis:this,function(vendorMark){
  'use strict';
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=value=>Math.max(0,Number(value)||0).toLocaleString('ko-KR',{maximumFractionDigits:4});
@@ -40,7 +40,8 @@
   const i=m.item,s=m.state;if(s.page2InfoOn===false)return '';
   const vendor=s.page2VendorTagOn!==false?String(i.vendorName||''):'';
   const traits=(m.traits||[]).map(r=>`<span>${esc(r.text)}</span>`).join('');
-  return slot('p2-info','native-info',`<div class="native-info-identity"><h1>${esc(i.name)}</h1>${vendor?`<span class="native-vendor-name">${esc(vendor)}</span>`:''}</div>${traits?`<div class="native-info-traits">${traits}</div>`:''}${s.page2NoteOn!==false&&m.note?`<p class="native-note"><span>${esc(m.note)}</span></p>`:''}`);
+  const mark=s.page2VendorTagOn!==false?vendorMark.markup(i,m.assets):'',copy=`<div class="native-info-identity"><h1>${esc(i.name)}</h1>${vendor?`<span class="native-vendor-name">${esc(vendor)}</span>`:''}</div>${traits?`<div class="native-info-traits">${traits}</div>`:''}`;
+  return slot('p2-info','native-info',`${mark?`<div class="p2-vendor-identity">${mark}<div class="p2-vendor-copy">${copy}</div></div>`:copy}${s.page2NoteOn!==false&&m.note?`<p class="native-note"><span>${esc(m.note)}</span></p>`:''}`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';

@@ -1,4 +1,4 @@
-(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./broadcast-native-renderer'):root.CreoBroadcastNative);if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastSignature=api;})(typeof globalThis!=='undefined'?globalThis:this,function(Native){
+(function(root,factory){const common=typeof module==='object'&&module.exports;const api=factory(common?require('./broadcast-native-renderer'):root.CreoBroadcastNative,common?require('./broadcast-vendor-mark'):root.CreoBroadcastVendorMark);if(common)module.exports=api;else root.CreoBroadcastSignature=api;})(typeof globalThis!=='undefined'?globalThis:this,function(Native,VendorMark){
  'use strict';
  const {esc,url,dateLabel}=Native;
  const kinds=new Set(['cinema','jjun','rtb','league','national','royal-lacquer','joseon-archive','jjun-saleroom','rtb-optic','superleague-arena','gallery-white','noir-premiere','editorial-live','collector-walnut','signal-studio','sapphire-desk','carbon-grid']);
@@ -54,7 +54,10 @@
   const identity=vendor?`<div class="sig-identity"><strong class="sig-vendor">${esc(vendor)}</strong></div>`:'';
   const traits=(m.traits||[]).map(r=>`<span${r.accent?' class="is-accent"':''}>${esc(r.text)}</span>`).join('');
   const note=m.state.page2NoteOn!==false&&m.note?`<p class="sig-note"><span>${esc(m.note)}</span></p>`:'';
-  return slot('p2-info','sig-info',`<div class="sig-info-head">${lot}${identity}</div>${traits?`<div class="sig-traits">${traits}</div>`:''}${note}`,`data-signature-key="${esc(i.id||i.name)}"`);
+  const copy=`<div class="sig-info-head">${lot}${identity}</div>${traits?`<div class="sig-traits">${traits}</div>`:''}`;
+  const vendorMark=m.state.page2VendorTagOn!==false?VendorMark?.markup(i,m.assets):'';
+  const main=vendorMark?`<div class="p2-vendor-identity">${vendorMark}<div class="p2-vendor-copy">${copy}</div></div>`:copy;
+  return slot('p2-info','sig-info',`${main}${note}`,`data-signature-key="${esc(i.id||i.name)}"`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
@@ -81,7 +84,7 @@
   return `<header class="sig-board-heading">${jjun(m)&&brand(m)==='쭌이네'?mark(m,true):''}<div class="sig-board-title"><p>${esc(m.channel.shortName||m.channel.name||brand(m))}</p><h1>${esc(title)}</h1></div>${pages?`<span class="sig-board-page">${esc(pages)}</span>`:''}</header>`;
  }
  function rankingName(m,row){
-  const marks=m.vendorMarks||[],exact=row.key&&marks.find(v=>v.id===row.key),names=marks.filter(v=>v.name===row.name),match=exact||(names.length===1?names[0]:null);
+  const marks=m.vendorMarks||[],exact=row.key&&marks.find(v=>v.id===row.key),names=marks.filter(v=>v.name===row.name&&(!row.key||row.key===row.name||!v.id||v.id===row.key)),match=exact||(names.length===1?names[0]:null);
   const image=m.summary?.kind==='buyer'?'':url(row.logoUrl||row.logo||match?.logoUrl);
   return `<span class="sig-rank-identity">${image?`<img class="sig-rank-logo" src="${esc(image)}" alt="" loading="eager" decoding="async">`:''}<span class="sig-rank-name" data-native-fit="box">${esc(row.name)}</span></span>`;
  }

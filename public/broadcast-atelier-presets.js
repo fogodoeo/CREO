@@ -2,6 +2,10 @@
  'use strict';
  // Public design metadata only. Generated artwork contains no live auction text.
  const rows=[
+  ['mobile-live','모바일 · 라이브','진행 상황과 현재 입찰을 한눈에 보는 라이브 카드','mobile-live'],
+  ['mobile-collection','모바일 · 컬렉션','네이비 패스와 아이보리 개체 정보의 경매 컬렉션','mobile-collection'],
+  ['mobile-focus','모바일 · 포커스','짙은 차콜과 선명한 시안으로 집중하는 개체 화면','mobile-focus'],
+  ['mobile-score','모바일 · 스코어','큰 점수와 코랄 포인트가 선명한 실시간 순위','mobile-score'],
   ['national-show','전크자 · 전국 무대','실사 공개방송 무대와 회차별 지역 판넬','national'],
   ['cinema-premiere','시네마 · 프리미어','대담한 타이틀과 레드 라인의 스트리밍 방송','cinema'],
   ['jjun-signature','쭌이네 · 시그니처','공식 로고와 명조 활자의 고급 경매 방송','jjun'],
@@ -23,7 +27,17 @@
  ];
  const signatureKinds={'national-show':'national','cinema-premiere':'cinema','jjun-signature':'jjun','rtb-research':'rtb','superleague-live':'league'};
  const signatureArtwork=new Set(Object.keys(signatureKinds));
- for(const [id]of rows)if(id!=='native-studio'&&!signatureKinds[id])signatureKinds[id]=id;
- const presets=Object.freeze(rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id];return Object.freeze({id,name,description,shape,atelier:true,native:true,...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`});}));
- return Object.freeze({presets});
+ const mobileIds=Object.freeze(['mobile-live','mobile-collection','mobile-focus','mobile-score']);
+ const maintainedIds=Object.freeze(['pixel','national-stage','clab-gallery','national-show','cinema-premiere','superleague-live','native-studio','superleague-arena','editorial-live']);
+ const mobileBackgrounds={'mobile-live':'/assets/broadcast-signature/national-show-studio.webp','mobile-collection':'/assets/broadcast-signature/jjun-signature-studio.webp','mobile-focus':'/assets/broadcast-signature/rtb-research-studio.webp','mobile-score':'/assets/broadcast-signature/superleague-live-studio.webp'};
+ for(const [id]of rows)if(id!=='native-studio'&&!mobileIds.includes(id)&&!signatureKinds[id])signatureKinds[id]=id;
+ const presets=Object.freeze(rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id],mobile=mobileIds.includes(id);return Object.freeze({id,name,description,shape,atelier:true,native:true,...(mobile?{mobile:true,mobileStyle:id.slice(7)}:{}),...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:mobileBackgrounds[id]||(signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`)});}));
+ function selectionGroup(id){return mobileIds.includes(id)?'recommended':maintainedIds.includes(id)?'maintained':'previous';}
+ function selectionGroups(themes){
+  const list=Array.isArray(themes)?themes:presets,byId=new Map(list.map(t=>[t.id,t]));
+  return [{id:'recommended',label:'새 모바일 디자인',description:'정보 구조부터 새로 구성한 4가지 화면',themes:mobileIds.map(id=>byId.get(id)).filter(Boolean)},
+   {id:'maintained',label:'기존 디자인',description:'유지한 9가지 방송 디자인',themes:maintainedIds.map(id=>byId.get(id)).filter(Boolean)},
+   {id:'previous',label:'이전 테마',description:'기존에 저장한 디자인도 계속 사용할 수 있어요',themes:list.filter(t=>selectionGroup(t.id)==='previous')}];
+ }
+ return Object.freeze({presets,mobileIds,maintainedIds,selectionGroup,selectionGroups});
 });

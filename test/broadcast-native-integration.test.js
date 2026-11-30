@@ -19,7 +19,9 @@ function harness(options={}){
  const legacy=()=>{calls.legacy++;};
  class Clock extends Date{static now(){return now;}}
  window.parent={postMessage:(message,origin)=>calls.messages.push({message,origin})};window.CreoBannerPlayer={release:node=>calls.releases.push(node),hydrate:legacy};window.CreoParentPhotos={release(){},hydrate:legacy};window.CreoBroadcastTextLayout={apply:legacy};window.CreoBroadcastItemNotes={hydrate:legacy};window.CreoAirportLayout={schedule:legacy};window.CreoClabCompat={schedule:legacy};window.CreoBroadcastAtelierLayout={schedule:legacy};
- const context=vm.createContext({document,window,stage,Date:Clock,channelId:'unrelated-preview-channel',page:options.page||2,editorMode:!!options.editor,editorP2Scene:'item',previewExamples:false,summaryStartedAt:0,lastP2View:null,lastRevision:null,location:{origin:'http://test.invalid'},CreoBroadcastProfiles:Profiles,CreoBroadcastStandby:Standby,CreoBroadcastItemNotes:Notes,CreoBroadcastSummary:Summary,CreoAuctionContract:Contract,CreoVendorOrder:Order,CreoBroadcastNative:Native,CreoBroadcastSignature:Signature,CreoBroadcastThemes:Themes,CreoBroadcastNativeLayout:{apply:(_stage,state)=>{calls.native++;return state.layoutPlacements||{};},release:legacy},CreoContributionResult:{visible:()=>false},theme:channel=>Themes.apply(document,channel.broadcastTheme),applyLayoutPlacements:()=>{calls.legacy++;return {};},syncParentCaptionFont:legacy,hydrateOdometers:legacy,hydrateContributionCounters:legacy,matchMedia:()=>({matches:true}),pageOne:()=>{calls.legacy++;return '<section class="layer"></section>';},pageTwo:()=>{calls.legacy++;return '<section class="layer"><div class="item-copy">Legacy</div></section>';},profilePageThree:()=>{calls.legacy++;return '<section class="layer"></section>';},CREWART_DEFAULT_ASSETS:[]});
+ const context=vm.createContext({document,window,stage,Date:Clock,channelId:'unrelated-preview-channel',page:options.page||2,editorMode:!!options.editor,editorP2Scene:'item',previewExamples:false,summaryStartedAt:0,lastP2View:null,lastRevision:null,location:{origin:'http://test.invalid'},CreoBroadcastProfiles:Profiles,CreoBroadcastStandby:Standby,CreoBroadcastItemNotes:Notes,CreoBroadcastSummary:Summary,CreoAuctionContract:Contract,CreoVendorOrder:Order,CreoBroadcastNative:Native,CreoBroadcastVendorMark:{hydrate(){}},CreoBroadcastSignature:Signature,CreoBroadcastThemes:Themes,CreoBroadcastNativeLayout:{apply:(_stage,state)=>{calls.native++;return state.layoutPlacements||{};},release:legacy},CreoContributionResult:{visible:()=>false},theme:channel=>Themes.apply(document,channel.broadcastTheme),applyLayoutPlacements:()=>{calls.legacy++;return {};},syncParentCaptionFont:legacy,hydrateOdometers:legacy,hydrateContributionCounters:legacy,matchMedia:()=>({matches:true}),pageOne:()=>{calls.legacy++;return '<section class="layer"></section>';},pageTwo:()=>{calls.legacy++;return '<section class="layer"><div class="item-copy">Legacy</div></section>';},profilePageThree:()=>{calls.legacy++;return '<section class="layer"></section>';},CREWART_DEFAULT_ASSETS:[]});
+ context.CreoBroadcastMobile=require('../public/broadcast-mobile-renderer');
+ context.CreoBroadcastVendorMark={...require('../public/broadcast-vendor-mark'),hydrate(){}};
  for(const name of ['activeItem','bidSortValue','pageTwoBidRows','pageTwoInfoTraits','scoreboardRows','summaryScene','pageAssets']){assert.ok(single(name),name);vm.runInContext(single(name),context);}
  vm.runInContext(adapterSource+reconcileSource+renderSource+revisionSource,context);
  return {context,document,window,stage,calls,clock(value){now=value;},model(data,state=data.state,items=data.items,profile=Profiles.resolve(data.channel)){return context.nativeBroadcastModel(data,state,items,data.assets,data.itemProgress,profile);}};
@@ -41,6 +43,38 @@ test('standby adapter excludes every stale item detail and honors profile price/
 test('P3 native adapter preserves channel-scoped summaries and the existing vendor-order contract',()=>{
  const h=harness({page:3}),data=fixture();data.state.page3Content='vendor-order';data.state.page3VendorOrder='테스트 업체\n두 번째 업체';data.items.push({id:'sold-one',channelId:'alpha',status:'sold',vendorId:'vendor-one',vendorName:'테스트 업체',soldPrice:170000,winnerAlias:'손님'},{id:'foreign-sale',channelId:'foreign',status:'sold',vendorName:'숨길 업체',soldPrice:999999});frozen(data);const before=JSON.stringify(data),model=h.model(data);
  assert.equal(model.contract,'vendor-order');assert.deepEqual(plain(model.summary.rows).map(row=>[row.name,row.total]),[['테스트 업체',170000]]);assert.equal(model.order[0].rows[0].current,true);assert.deepEqual(plain(model.order[1].rows).map(row=>row.name),['두 번째 업체','테스트 업체']);assert.equal(JSON.stringify(data),before);
+});
+
+test('P3 vendor marks reject a same-name asset with a different vendor ID and retain exact matches',()=>{
+ const h=harness({page:3}),data=fixture();
+ data.items=[{...data.items[0],status:'sold',soldPrice:170000}];
+ data.assets=[{kind:'vendor',vendorId:'another-vendor',targetName:'테스트 업체',imageUrl:'/wrong-company.webp'}];
+ frozen(data);const before=JSON.stringify(data),missing=h.model(data);
+ assert.deepEqual(plain(missing.vendorMarks),[]);
+ for(const markup of [h.context.CreoBroadcastMobile.render({...missing,mobile:'live'}),Signature.render({...missing,signature:'cinema'})]){
+  const doc=parseHTML(markup).document;assert.equal(doc.querySelector('.mob-rank-logo,.sig-rank-logo'),null);assert.ok(doc.querySelector('.mob-rank-name,.sig-rank-name').textContent.includes('테스트 업체'));
+ }
+ assert.equal(JSON.stringify(data),before);
+ const exact={...data,assets:[{...data.assets[0],vendorId:'vendor-one',imageUrl:'/correct-company.webp'}]},matched=h.model(exact);
+ assert.deepEqual(plain(matched.vendorMarks),[{id:'vendor-one',name:'테스트 업체',logoUrl:'/correct-company.webp'}]);
+ assert.equal(parseHTML(h.context.CreoBroadcastMobile.render({...matched,mobile:'live'})).document.querySelector('.mob-rank-logo').getAttribute('src'),'/correct-company.webp');
+ const direct=h.model({...data,items:[{...data.items[0],vendorLogoUrl:'/explicit-company.webp'}]});
+ assert.equal(direct.vendorMarks[0].logoUrl,'/explicit-company.webp');
+});
+
+test('P3 renderers never borrow a same-name logo from another identified ranking row',()=>{
+ const h=harness({page:3}),data=fixture();
+ data.items=[{...data.items[0],status:'sold',soldPrice:170000,vendorLogoUrl:'/vendor-one.webp'},{...data.items[0],id:'lot-two',vendorId:'vendor-two',status:'sold',soldPrice:90000}];
+ frozen(data);const before=JSON.stringify(data),model=h.model(data);
+ assert.deepEqual(plain(model.vendorMarks),[{id:'vendor-one',name:'테스트 업체',logoUrl:'/vendor-one.webp'}]);
+ for(const render of [m=>h.context.CreoBroadcastMobile.render({...m,mobile:'live'}),m=>Signature.render({...m,signature:'cinema'})]){
+  const doc=parseHTML(render(model)).document,rows=[...doc.querySelectorAll('.mob-rank-row,.sig-rank-row')];
+  assert.equal(rows.length,2);assert.equal(rows[0].querySelector('img').getAttribute('src'),'/vendor-one.webp');assert.equal(rows[1].querySelector('img'),null);assert.match(rows[1].textContent,/90,000/);
+  // Legacy summary keys use the name when no vendor ID was recorded.
+  const legacy={...model,summary:{...model.summary,rows:[{key:'테스트 업체',name:'테스트 업체',total:90000}]}};
+  assert.equal(parseHTML(render(legacy)).document.querySelector('img').getAttribute('src'),'/vendor-one.webp');
+ }
+ assert.equal(JSON.stringify(data),before);
 });
 
 test('competition native adapters select the profile group board even when another scoreboard is selected',()=>{
@@ -75,4 +109,14 @@ for(const id of ['cinema-premiere','jjun-signature','rtb-research','superleague-
  h.context.renderIfChanged(data);const scene=h.stage.querySelector('.sig-scene'),banner=h.stage.querySelector('.sig-banner video'),info=h.stage.querySelector('.sig-info');assert.ok(scene);assert.ok(banner);banner.currentTime=2.25;banner.pause=()=>assert.fail('unchanged banner paused');banner.load=()=>assert.fail('unchanged banner reloaded');
  assert.equal(info.querySelector('.sig-lot strong').textContent,'A01');assert.equal(info.querySelector('.sig-vendor').textContent,'테스트 업체');assert.equal(h.stage.querySelector('.sig-bid-value').textContent,'25만');
  h.clock(5000);h.context.renderIfChanged(data);assert.equal(h.stage.querySelector('.sig-scene'),scene);assert.equal(h.stage.querySelector('.sig-banner video'),banner);assert.equal(banner.currentTime,2.25);assert.equal(h.stage.querySelector('.sig-info'),info);assert.equal(h.stage.querySelector('.sig-parent img').getAttribute('src'),'/fixtures/dam.webp');assert.equal(h.calls.native,2);assert.equal(h.calls.legacy,0);assert.equal(JSON.stringify(data),before);
+});
+
+for(const id of ['mobile-live','mobile-collection','mobile-focus','mobile-score'])test(id+' preserves independent media and layout nodes during live updates',()=>{
+ const h=harness(),data=fixture();data.channel.broadcastTheme=id;data.items[0].vendorLogoUrl='/fixtures/vendor.webp';frozen(data);const before=JSON.stringify(data);
+ h.context.renderIfChanged(data);const scene=h.stage.querySelector('.mob-scene'),video=h.stage.querySelector('.mob-banner video'),info=h.stage.querySelector('.mob-info'),logo=info.querySelector('.p2-vendor-mark img');
+ assert.ok(scene);assert.equal(info.querySelector('.mob-lot').textContent,'A01');assert.equal(h.stage.querySelector('.mob-bid-value').textContent,'25만');
+ video.currentTime=2.25;video.pause=()=>assert.fail('unchanged video paused');video.load=()=>assert.fail('unchanged video reloaded');
+ h.clock(5000);h.context.renderIfChanged(data);
+ assert.equal(h.stage.querySelector('.mob-scene'),scene);assert.equal(h.stage.querySelector('.mob-banner video'),video);assert.equal(video.currentTime,2.25);assert.equal(h.stage.querySelector('.mob-info'),info);assert.equal(info.querySelector('.p2-vendor-mark img'),logo);assert.equal(h.stage.querySelector('.mob-parent img').getAttribute('src'),'/fixtures/dam.webp');
+ assert.equal(h.calls.native,2);assert.equal(h.calls.legacy,0);assert.equal(JSON.stringify(data),before);
 });

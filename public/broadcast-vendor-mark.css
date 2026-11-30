@@ -1,0 +1,8 @@
+/* A vendor mark follows the primary two rows, never the note or saved slot height. */
+.p2-vendor-identity{position:relative;display:flex;align-items:flex-start;justify-content:flex-end;width:fit-content;min-width:0;max-width:100%;gap:0;background:none}
+.p2-vendor-identity:has(>.p2-vendor-mark){padding-left:calc(var(--p2-vendor-mark-size,96px) + 12px)}
+.p2-vendor-copy{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;max-width:100%}
+.p2-vendor-mark{position:absolute;left:0;top:0;display:block;width:var(--p2-vendor-mark-size,96px);height:var(--p2-vendor-mark-size,96px);flex:none;overflow:hidden;box-sizing:border-box;border-radius:16px;background:#fff;border:1px solid #00000014}
+.p2-vendor-mark img{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;object-position:center;padding:8px;box-sizing:border-box}
+.native-scene .p2-vendor-copy{gap:7px}
+.native-scene .p2-vendor-mark{border-radius:22px;box-shadow:var(--native-shadow)}

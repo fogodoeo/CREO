@@ -2,21 +2,24 @@
  'use strict';
  const $=id=>document.getElementById(id),menu=$('studio-theme'),options=$('theme-options');
  let current=null,busy=false;
- menu.querySelector('.theme-gallery-link').textContent='디자인 '+CreoBroadcastThemes.presets.filter(p=>p.atelier||p.id==='national-stage').length+'개 비교 ↗';
+ const paletteNote=document.createElement('p');paletteNote.id='theme-palette-note';paletteNote.className='theme-palette-note';paletteNote.textContent='이 디자인은 전용 색상을 사용해요.';paletteNote.hidden=true;options.before(paletteNote);
+ const groups=CreoBroadcastAtelierPresets.selectionGroups(CreoBroadcastThemes.presets),containers=new Map();
+ menu.querySelector('.theme-gallery-link').textContent='추천·기존 디자인 13개 비교 ↗';
+ for(const group of groups){const section=document.createElement(group.id==='previous'?'details':'section');section.className='theme-picker-group';section.dataset.themeGroup=group.id;const heading=document.createElement(group.id==='previous'?'summary':'h3');heading.textContent=group.label+' '+group.themes.length+'개';section.append(heading);const grid=document.createElement('div');grid.className='theme-picker-grid';section.append(grid);$('theme-styles').append(section);containers.set(group.id,grid);}
  for(const preset of CreoBroadcastPalette.presets){const button=document.createElement('button');button.type='button';button.dataset.palette=preset.id;button.setAttribute('aria-pressed','false');const dot=document.createElement('i');dot.style.background=preset.theme.secondary;dot.setAttribute('aria-hidden','true');button.append(dot,document.createTextNode(preset.name));button.onclick=()=>save({theme:preset.theme});options.append(button);}
  for(const preset of CreoBroadcastThemes.presets){
   const card=document.createElement('article');card.className='theme-choice';
   const button=document.createElement('button');button.type='button';button.dataset.style=preset.id;button.setAttribute('aria-pressed','false');
   const sample=document.createElement('span');sample.className='theme-style-sample';sample.dataset.style=preset.id;sample.setAttribute('aria-hidden','true');
-  if(preset.atelier){const image=document.createElement('img');image.src=preset.studio;image.alt='';image.loading='lazy';image.width=320;image.height=180;image.addEventListener('error',()=>image.remove());sample.append(image);}
+  if(preset.atelier){const image=document.createElement('img');image.src=preset.mobile?'/assets/broadcast-mobile/'+preset.id+'-preview.webp':preset.studio;image.alt='';image.loading='lazy';image.width=320;image.height=180;image.addEventListener('error',()=>image.remove());sample.append(image);}
   const sampleText=document.createElement('span');sampleText.textContent='A01 · 업체명';sample.append(sampleText);
   const title=document.createElement('strong');title.textContent=preset.name;button.append(sample,title);
   const description=document.createElement('small');description.textContent=preset.description;button.append(description);
   button.onclick=()=>save(preset.id==='pixel'&&current?.broadcastTheme!=='pixel'?{broadcastTheme:preset.id,theme:CreoBroadcastPalette.presets.find(p=>p.id==='retro').theme}:{broadcastTheme:preset.id});card.append(button);
   if(preset.atelier){const links=document.createElement('nav');links.className='theme-preview-links';links.setAttribute('aria-label',preset.name+' 미리보기');for(const page of [1,2,3,4]){const link=document.createElement('a');link.href=page===4?'/broadcast-background.html?'+new URLSearchParams({theme:preset.id}):'/auction-live.html?'+new URLSearchParams({previewTheme:preset.id,page:String(page)});link.target='_blank';link.rel='noopener';link.textContent='P'+page;link.setAttribute('aria-label',preset.name+' P'+page+(page===4?' 배경':'')+' 미리보기 · 새 창');links.append(link);}const gallery=document.createElement('a');gallery.href='/broadcast-theme-gallery.html?'+new URLSearchParams({theme:preset.id});gallery.target='_blank';gallery.rel='noopener';gallery.textContent='비교';gallery.setAttribute('aria-label',preset.name+' 디자인 비교 · 새 창');links.append(gallery);card.append(links);}
-  $('theme-styles').append(card);
+  containers.get(CreoBroadcastAtelierPresets.selectionGroup(preset.id)).append(card);
  }
- function sync(){const found=CreoBroadcastPalette.match(current?.theme),style=CreoBroadcastThemes.resolve(current?.broadcastTheme);$('theme-name').textContent=style.name+' · '+(found?.name||'직접 지정');$('theme-color').value=current?.theme?.primary||'#315fbb';options.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(found?.id===b.dataset.palette));b.disabled=busy||!current});$('theme-styles').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(style.id===b.dataset.style));b.disabled=busy||!current});$('theme-custom-apply').disabled=busy||!current;menu.dataset.busy=String(busy);}
+ function sync(){const found=CreoBroadcastPalette.match(current?.theme),style=CreoBroadcastThemes.resolve(current?.broadcastTheme);$('theme-name').textContent=style.name+' · '+(style.mobile?'전용 색상':found?.name||'직접 지정');$('theme-color').value=current?.theme?.primary||'#315fbb';options.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(found?.id===b.dataset.palette));b.disabled=busy||!current||!!style.mobile});$('theme-styles').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(style.id===b.dataset.style));b.disabled=busy||!current});paletteNote.hidden=!style.mobile;$('theme-color').disabled=busy||!current||!!style.mobile;$('theme-custom-apply').disabled=busy||!current||!!style.mobile;menu.dataset.busy=String(busy);}
  async function save(patch){
   if(busy||!current)return;const channelId=current.id;busy=true;$('theme-message').textContent='적용 중…';sync();
   try{
@@ -33,7 +36,7 @@
  }
  $('theme-custom-apply').onclick=()=>save({theme:CreoBroadcastPalette.custom($('theme-color').value)});
  $('theme-dismiss').onclick=()=>{menu.open=false;menu.querySelector('summary').focus()};
- window.CreoStudioTheme={setChannel(channel){current=channel;$('theme-message').textContent='선택하면 모든 송출 화면에 반영돼요';sync();}};
+ window.CreoStudioTheme={setChannel(channel){current=channel;$('theme-message').textContent='선택하면 모든 송출 화면에 반영돼요';const previous=$('theme-styles').querySelector('[data-theme-group="previous"]');if(previous)previous.open=CreoBroadcastAtelierPresets.selectionGroup(channel?.broadcastTheme)==='previous';sync();}};
  document.addEventListener('pointerdown',event=>{if(menu.open&&!menu.contains(event.target))menu.open=false});
  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary').focus()}});
 })();

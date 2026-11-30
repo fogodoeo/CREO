@@ -14,7 +14,7 @@ async function manager(mode='invite-only'){
   assert.equal(body.expectedVersion,version);version++;
   channels=[...channels.filter(c=>c.id!==body.channel.id),structuredClone(body.channel)];return{version};
  }};
- const context={document,window,location:{search:'?channel=rtb-1215'},history:{replaceState(){}},URLSearchParams,structuredClone,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},CreoPlatform:platform,CreoBroadcastThemes:require('../public/broadcast-themes'),CreoBroadcastPalette:require('../public/broadcast-palette')};
+ const context={document,window,location:{search:'?channel=rtb-1215'},history:{replaceState(){}},URLSearchParams,structuredClone,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},CreoPlatform:platform,CreoBroadcastThemes:require('../public/broadcast-themes'),CreoBroadcastAtelierPresets:require('../public/broadcast-atelier-presets'),CreoBroadcastPalette:require('../public/broadcast-palette')};
  vm.createContext(context);vm.runInContext(fs.readFileSync(require.resolve('../public/delivery-schedule-settings.js'),'utf8'),context);vm.runInContext(script,context);
  const channel=context.blankChannel();Object.assign(channel,{id:'rtb-1215',name:'RTB 특집',shortName:'RTB',vendorAccessMode:mode});if(mode===null)delete channel.vendorAccessMode;
  channel.broadcastDefaults.notice='기존 방송 안내';channel.broadcastDefaults.layoutPlacements={keep:{x:10,y:20}};

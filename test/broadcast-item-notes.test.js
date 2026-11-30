@@ -81,7 +81,7 @@ test('P2 content sizing overrides saved height and separates the note from the i
 });
 test('P2 notes can be hidden in both layouts without removing identity or traits; undefined keeps existing visibility',()=>{
  const source=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');let inline=true;
- const c=vm.createContext({CreoBroadcastTextLayout:textLayout,CreoBroadcastItemNotes:notes,CreoAuctionContract:contract,esc:String,money:String,
+ const c=vm.createContext({CreoBroadcastVendorMark:require('../public/broadcast-vendor-mark'),CreoBroadcastTextLayout:textLayout,CreoBroadcastItemNotes:notes,CreoAuctionContract:contract,esc:String,money:String,
   CreoBroadcastStandby:require('../public/broadcast-standby'),channelId:'alpha',editorMode:false,
   CreoBroadcastProfiles:{resolve:()=>({settings:{page2InfoLayout:inline?'inline-traits':'standard'}})},
   vendorLogo:()=>'',pageTwoProgress:()=>'',pageTwoBidders:()=>'',pageTwoParents:()=>'',banner:()=>'',showBanner:()=>false,pageTicker:()=>''});
@@ -107,7 +107,7 @@ test('embedded P2 settings submit the note toggle without submitting auction sta
 
 test('P2 pricing follows live settings, item changes and note visibility in both layouts',()=>{
  const source=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');let inline=true;
- const c=vm.createContext({CreoBroadcastTextLayout:textLayout,CreoBroadcastItemNotes:notes,CreoAuctionContract:contract,esc:String,money:String,
+ const c=vm.createContext({CreoBroadcastVendorMark:require('../public/broadcast-vendor-mark'),CreoBroadcastTextLayout:textLayout,CreoBroadcastItemNotes:notes,CreoAuctionContract:contract,esc:String,money:String,
   CreoBroadcastStandby:require('../public/broadcast-standby'),channelId:'alpha',editorMode:false,
   CreoBroadcastProfiles:{resolve:()=>({settings:{page2InfoLayout:inline?'inline-traits':'standard'}})},
   vendorLogo:()=>'',pageTwoProgress:()=>'',pageTwoBidders:()=>'',pageTwoParents:()=>'',banner:()=>'',showBanner:()=>false,pageTicker:()=>''});

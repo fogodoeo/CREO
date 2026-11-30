@@ -41,6 +41,22 @@ test('ranking logos prefer exact vendor identity and never attach vendor logos t
  assert.equal(view({...patch,summary:{kind:'buyer',rows}}).querySelector('.sig-rank-logo'),null);
  assert.equal(view({...patch,vendorMarks:[{id:'b',name:'같은 이름',logoUrl:'javascript:bad'}]}).querySelector('.sig-rank-logo'),null);
 });
+
+test('P2 vendor marks follow the current item without putting notes in the logo sizing group',()=>{
+ for(const signature of Object.values(types)){
+  const first={...base.item,vendorId:'first',vendorLogoUrl:'/first.png'},second={...base.item,id:'b',vendorId:'second',vendorName:'다음 업체',vendorLogoUrl:'/second.png'};
+  const a=view({signature,item:first}),b=view({signature,item:second,note:'긴 비고 '.repeat(70)});
+  assert.equal(a.querySelector('.p2-vendor-mark img').getAttribute('src'),'/first.png');
+  assert.equal(b.querySelector('.p2-vendor-mark img').getAttribute('src'),'/second.png');
+  assert.equal(b.querySelector('.p2-vendor-copy .sig-vendor').textContent,'다음 업체');
+  assert.equal(b.querySelector('.p2-vendor-copy .sig-note'),null);
+  assert.equal(b.querySelector('.sig-note').parentElement.dataset.layoutSlot,'p2-info');
+  assert.equal(view({signature,item:base.item}).querySelector('.p2-vendor-identity'),null);
+  assert.equal(view({signature,item:first,state:{page2VendorTagOn:false}}).querySelector('.p2-vendor-mark,.sig-vendor'),null);
+  assert.equal(view({signature,item:first,state:{page2InfoOn:false}}).querySelector('.p2-vendor-mark'),null);
+  assert.equal(view({signature,item:null}).querySelector('.p2-vendor-mark'),null);
+ }
+});
 test('parent rotation includes named father mother and sibling while preserving media safety',()=>{
  for(const [now,label,src]of [[0,'부','/father.jpg'],[5000,'모','/mother.jpg'],[10000,'동배','/sibling.jpg']]){const d=view({now,signature:'jjun'});assert.equal(d.querySelector('.sig-parent img').getAttribute('src'),src);assert.equal(d.querySelector('.sig-parent figcaption>span').textContent,label);}
  assert.equal(view({parents:[{label:'부',url:'javascript:bad'}]}).querySelector('.sig-parent'),null);

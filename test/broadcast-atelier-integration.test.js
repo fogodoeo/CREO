@@ -5,7 +5,7 @@ const live=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8'
 const legacy=['base','clab-boxing','pixel','national-stage','recessive-special','jjun-boutique','clab-gallery','departure-blue'];
 
 test('all themes preserve legacy IDs and native layout is independent without changing channel data',()=>{
- assert.deepEqual(Themes.presets.slice(0,8).map(t=>t.id),legacy);assert.equal(Themes.presets.length,26);assert.equal(Atelier.presets.length,18);assert.equal(new Set(Themes.presets.map(t=>t.id)).size,26);
+ assert.deepEqual(Themes.presets.slice(0,8).map(t=>t.id),legacy);assert.equal(Themes.presets.length,30);assert.equal(Atelier.presets.length,22);assert.equal(new Set(Themes.presets.map(t=>t.id)).size,30);
  const source={id:'fixture',name:'테스트',broadcastProfile:'cdcup-tournament',theme:Palette.presets[3].theme,broadcastDefaults:{notice:'유지',layoutPreset:'standard-v1'}},before=normalizeChannel(source),doc={body:{dataset:{broadcastProfile:'cdcup-tournament'}}};
  for(const preset of Atelier.presets){
   assert.equal(preset.atelier,true);assert.equal(Themes.layoutTheme(preset.id),'native-studio');assert.ok(Object.isFrozen(preset));
@@ -18,9 +18,16 @@ test('all themes preserve legacy IDs and native layout is independent without ch
  Themes.apply(doc,'not-a-theme');assert.equal(doc.body.dataset.broadcastTheme,'base');
 });
 
+test('mobile recommendations are independent renderers and grouping loses no saved theme IDs',()=>{
+ const groups=Atelier.selectionGroups(Themes.presets);assert.deepEqual(groups.map(g=>[g.id,g.themes.length]),[['recommended',4],['maintained',9],['previous',17]]);
+ const ids=groups.flatMap(g=>g.themes.map(p=>p.id));assert.equal(new Set(ids).size,Themes.presets.length);assert.deepEqual([...ids].sort(),Themes.presets.map(p=>p.id).sort());
+ for(const [n,id]of Atelier.mobileIds.entries()){const p=Themes.resolve(id);assert.equal(p.native,true);assert.equal(p.mobile,true);assert.equal(p.mobileStyle,['live','collection','focus','score'][n]);assert.equal(p.signature,undefined);assert.equal(p.layoutTheme,'native-studio');assert.ok(fs.existsSync(require('node:path').join(__dirname,'../public',p.studio)));}
+ assert.equal(Atelier.selectionGroup('carbon-grid'),'previous');for(const id of Atelier.maintainedIds)assert.equal(Atelier.selectionGroup(id),'maintained');
+});
+
 test('all collection headers use escaped live DOM text and validated auction dates without legacy frames',()=>{
- const Signature=require('../public/broadcast-signature-renderer'),Native=require('../public/broadcast-native-renderer');
- for(const preset of Atelier.presets){const channel={broadcastTheme:preset.id,shortName:'경매 <img src=x>',nationalRound:{date:'2026-11-30'},shippingDefaults:{deliverySchedule:{auctionDate:'2026-12-01'}}},before=structuredClone(channel),model={page:1,signature:preset.signature,channel,state:{page1HostsOn:false,page1ProgressOn:false,page1BannerOn:false,page1TickerOn:false},assets:[]},render=next=>(preset.signature?Signature:Native).render({...model,channel:next});const html=render(channel),{document}=parseHTML('<html><body>'+html+'</body></html>');
+ const Signature=require('../public/broadcast-signature-renderer'),Native=require('../public/broadcast-native-renderer'),Mobile=require('../public/broadcast-mobile-renderer');
+ for(const preset of Atelier.presets){const channel={broadcastTheme:preset.id,shortName:'경매 <img src=x>',nationalRound:{date:'2026-11-30'},shippingDefaults:{deliverySchedule:{auctionDate:'2026-12-01'}}},before=structuredClone(channel),model={page:1,signature:preset.signature,mobile:preset.mobileStyle,channel,state:{page1HostsOn:false,page1ProgressOn:false,page1BannerOn:false,page1TickerOn:false},assets:[]},render=next=>(preset.mobile?Mobile:preset.signature?Signature:Native).render({...model,channel:next});const html=render(channel),{document}=parseHTML('<html><body>'+html+'</body></html>');
   assert.ok(document.body.textContent.includes(channel.shortName));assert.ok(document.body.textContent.includes('11.30 월요일'));assert.equal(document.querySelector('img[src=x],.atelier-stage-frame,.atelier-masthead,.broadcast-console'),null);assert.deepEqual(channel,before);
   for(const date of ['2026-02-30','<img>','not-a-date',''])assert.equal(Native.dateLabel({...channel,nationalRound:{date},shippingDefaults:{}}),'');
   assert.match(render({...channel,nationalRound:null}),/12\.1 화요일/);
@@ -30,17 +37,25 @@ test('all collection headers use escaped live DOM text and validated auction dat
 function picker(){
  const {document,window}=parseHTML(studio),calls=[],messages=[];let hold=null,failure=null;
  document.getElementById('control-frame').contentWindow={postMessage:(message,origin)=>messages.push({message,origin})};
- vm.runInNewContext(fs.readFileSync(require.resolve('../public/studio-theme.js'),'utf8'),{document,window,location:{origin:'http://test.invalid'},URLSearchParams,CreoBroadcastThemes:Themes,CreoBroadcastPalette:Palette,CreoPlatform:{api:async(path,options)=>{calls.push({path,options});if(!options){if(hold)await hold;return {version:72};}if(failure)throw failure;const patch=JSON.parse(options.body).channel;return {channel:{theme:Palette.presets[3].theme,broadcastTheme:patch.broadcastTheme||'base'}};}}});
+ vm.runInNewContext(fs.readFileSync(require.resolve('../public/studio-theme.js'),'utf8'),{document,window,location:{origin:'http://test.invalid'},URLSearchParams,CreoBroadcastThemes:Themes,CreoBroadcastAtelierPresets:Atelier,CreoBroadcastPalette:Palette,CreoPlatform:{api:async(path,options)=>{calls.push({path,options});if(!options){if(hold)await hold;return {version:72};}if(failure)throw failure;const patch=JSON.parse(options.body).channel;return {channel:{theme:Palette.presets[3].theme,broadcastTheme:patch.broadcastTheme||'base'}};}}});
  const channel={id:'alpha',broadcastTheme:'base',theme:Palette.presets[3].theme,broadcastProfile:'standard',broadcastDefaults:{notice:'기존 문구'},state:{layoutPlacements:{'p2-info':{x:70,width:28,height:19,rightEdge:98,autoWidth:false}}}};
  window.CreoStudioTheme.setChannel(channel);
  return {document,window,calls,messages,channel,select:id=>document.querySelector(`[data-style="${id}"]`),hold(value){hold=value},fail(error){failure=error}};
 }
 
 test('theme picker exposes every choice and isolated scene previews with no save on preview',()=>{
- const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,Themes.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,Atelier.presets.length*3);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,Atelier.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles img').length,Atelier.presets.length);assert.match(f.document.querySelector('.theme-gallery-link').textContent,/19개/);
+ const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,Themes.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,Atelier.presets.length*3);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,Atelier.presets.length);assert.equal(f.document.querySelectorAll('#theme-styles img').length,Atelier.presets.length);assert.match(f.document.querySelector('.theme-gallery-link').textContent,/13개/);
  for(const link of f.document.querySelectorAll('.theme-preview-links a')){const url=new URL(link.href,'http://test.invalid');assert.equal(url.searchParams.has('channel'),false);if(url.pathname==='/auction-live.html'){assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('previewTheme')));assert.match(url.searchParams.get('page'),/^[123]$/);}else{assert.ok(['/broadcast-theme-gallery.html','/broadcast-background.html'].includes(url.pathname));assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('theme')));}assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener');link.click();}
  assert.deepEqual(f.calls,[]);
  const image=f.document.querySelector('#theme-styles img');image.dispatchEvent(new f.window.Event('error'));assert.equal(image.isConnected,false,'a missing thumbnail does not replace the theme label or action');
+});
+
+test('studio preserves the selected previous theme without writes while revealing its group',()=>{
+ const f=picker();f.window.CreoStudioTheme.setChannel({...f.channel,broadcastTheme:'carbon-grid'});
+ assert.equal(f.document.querySelector('[data-theme-group="previous"]').open,true);assert.equal(f.select('carbon-grid').getAttribute('aria-pressed'),'true');assert.deepEqual(f.calls,[]);assert.deepEqual(f.messages,[]);
+ f.window.CreoStudioTheme.setChannel({...f.channel,broadcastTheme:'mobile-live'});assert.equal(f.document.querySelector('[data-theme-group="previous"]').open,false);assert.equal(f.select('mobile-live').getAttribute('aria-pressed'),'true');assert.deepEqual(f.calls,[]);
+ assert.equal(f.document.getElementById('theme-palette-note').hidden,false);assert.match(f.document.getElementById('theme-name').textContent,/전용 색상$/);assert.equal(f.document.getElementById('theme-color').disabled,true);assert.equal(f.document.getElementById('theme-custom-apply').disabled,true);assert.ok([...f.document.querySelectorAll('#theme-options button')].every(b=>b.disabled));
+ f.window.CreoStudioTheme.setChannel({...f.channel,broadcastTheme:'native-studio'});assert.equal(f.document.getElementById('theme-palette-note').hidden,true);assert.equal(f.document.getElementById('theme-color').disabled,false);assert.ok([...f.document.querySelectorAll('#theme-options button')].every(b=>!b.disabled));assert.deepEqual(f.calls,[]);
 });
 
 test('studio visual changes use catalog CAS, suppress double saves and preserve palette, layout and profile',async()=>{
@@ -52,7 +67,7 @@ test('studio visual changes use catalog CAS, suppress double saves and preserve 
 
 test('channel manager builds every theme and its matching gallery link before making a selection',()=>{
  const html=fs.readFileSync(require.resolve('../public/channel-manager.html'),'utf8'),{document}=parseHTML(html);let dirty=false,updates=0;
- const context=vm.createContext({document,URLSearchParams,$:id=>document.getElementById(id),CreoBroadcastThemes:Themes,CreoBroadcastPalette:Palette,setDirty:value=>{dirty=value},updatePreview:()=>{updates++}});
+ const context=vm.createContext({document,URLSearchParams,$:id=>document.getElementById(id),CreoBroadcastThemes:Themes,CreoBroadcastAtelierPresets:Atelier,CreoBroadcastPalette:Palette,setDirty:value=>{dirty=value},updatePreview:()=>{updates++}});
  vm.runInContext(html.slice(html.indexOf('function setupThemePicker(){'),html.indexOf('function renderList(){')),context);context.setupThemePicker();
  assert.equal(document.querySelectorAll('[data-channel-theme]').length,Themes.presets.length);assert.equal(dirty,false);assert.equal(updates,0);
  for(const card of document.querySelectorAll('#channel-theme-options .theme-choice')){const id=card.querySelector('button').dataset.channelTheme,link=card.querySelector('a[href^="/broadcast-theme-gallery.html"]');if(Themes.resolve(id).atelier){assert.ok(link);assert.equal(new URL(link.href,'http://test.invalid').searchParams.get('theme'),id);}else assert.equal(link,null);}
