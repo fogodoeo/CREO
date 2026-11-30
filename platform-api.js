@@ -25,6 +25,7 @@ const ShippingHistory = require('./shipping-destination-history');
 const { collectionInquiries } = require('./vendor-inquiry');
 const { registeredVendorBuyerPhone } = require('./vendor-buyer-contact');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
+const MATERIAL_LAYOUT_THEME_IDS = new Set(require('./public/broadcast-atelier-presets').materialIds);
 
 const {
     DEFAULT_CHANNELS,
@@ -237,9 +238,10 @@ function sanitizeBroadcastState(input = {}) {
         .filter(Boolean)
         .join('\n')
         .slice(0, maxLength);
-    const layoutPlacements = {};
-    if (input.layoutPlacements && typeof input.layoutPlacements === 'object' && !Array.isArray(input.layoutPlacements)) {
-        for (const [slot, raw] of Object.entries(input.layoutPlacements)) {
+    const sanitizePlacements = (value) => {
+        const layoutPlacements = {};
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return layoutPlacements;
+        for (const [slot, raw] of Object.entries(value)) {
             if (!allowedLayoutSlots.has(slot) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
             layoutPlacements[slot] = {
                 x: clampLayoutNumber(raw.x, 0, 96, 4),
@@ -255,6 +257,16 @@ function sanitizeBroadcastState(input = {}) {
             }
             if (slot === 'p2-info' && raw.rightEdge !== undefined && raw.rightEdge !== null && Number.isFinite(Number(raw.rightEdge))) {
                 layoutPlacements[slot].rightEdge = clampLayoutNumber(raw.rightEdge, 4, 120, 98);
+            }
+        }
+        return layoutPlacements;
+    };
+    const layoutPlacements = sanitizePlacements(input.layoutPlacements);
+    const themeLayoutPlacements = {};
+    if (input.themeLayoutPlacements && typeof input.themeLayoutPlacements === 'object' && !Array.isArray(input.themeLayoutPlacements)) {
+        for (const [id, placements] of Object.entries(input.themeLayoutPlacements)) {
+            if (MATERIAL_LAYOUT_THEME_IDS.has(id) && placements && typeof placements === 'object' && !Array.isArray(placements)) {
+                themeLayoutPlacements[id] = sanitizePlacements(placements);
             }
         }
     }
@@ -346,7 +358,8 @@ function sanitizeBroadcastState(input = {}) {
         audienceSessionStatus: ['active', 'closed'].includes(input.audienceSessionStatus) ? input.audienceSessionStatus : '',
         audienceSessionLockedAt: cleanText(input.audienceSessionLockedAt, 80),
         audienceSessionEndedAt: cleanText(input.audienceSessionEndedAt, 80),
-        layoutPlacements
+        layoutPlacements,
+        themeLayoutPlacements
     };
 }
 
@@ -750,6 +763,9 @@ function phoneParityCompetitionEnabled(channel) {
 function mergeChannelBroadcastState(channel, current = {}, patch = {}) {
     const defaults = require('./public/broadcast-profiles').defaultState(channel);
     const next = { ...defaults, ...(current || {}), ...(patch || {}) };
+    // Theme geometry has an explicit scoped save below. Generic settings and
+    // auction transitions can carry stale state and must not replace its map.
+    next.themeLayoutPlacements = current?.themeLayoutPlacements || {};
     if (defaults.layoutPlacements) {
         const placements = Object.prototype.hasOwnProperty.call(patch, 'layoutPlacements') ? patch.layoutPlacements : current.layoutPlacements;
         next.layoutPlacements = { ...defaults.layoutPlacements, ...(placements || {}) };
@@ -5408,6 +5424,7 @@ function createPlatformApi({
                     pricing: { bidUnitManwon: Number.isFinite(bidUnit) && bidUnit >= 0 && bidUnit <= 999999 ? bidUnit : 0 },
                     state: data.broadcast ? {
                         ...data.broadcast,
+                        themeLayoutPlacements: sanitizeBroadcastState(data.broadcast).themeLayoutPlacements,
                         countdownDisplay: null,
                         quizAnswer: data.broadcast.quizStatus === 'closed' ? data.broadcast.quizAnswer : ''
                     } : data.broadcast,
@@ -6124,6 +6141,16 @@ function createPlatformApi({
             if (segments.length === 3 && segments[2] === 'broadcast-state' && method === 'PUT') {
                 if (!await requireAdmin(req, res)) return true;
                 const body = await readJson(req);
+                const scopedLayout = Object.prototype.hasOwnProperty.call(body, 'layoutThemeId');
+                const layoutThemeId = body.layoutThemeId;
+                if (scopedLayout && (!MATERIAL_LAYOUT_THEME_IDS.has(layoutThemeId)
+                    || !body.layoutPlacements || typeof body.layoutPlacements !== 'object' || Array.isArray(body.layoutPlacements))) {
+                    throw buyerInputError('디자인과 배치 정보를 다시 불러온 뒤 저장해 주세요.', 400);
+                }
+                const requestedPlacements = body.layoutPlacements;
+                delete body.layoutThemeId;
+                delete body.themeLayoutPlacements;
+                if (scopedLayout) delete body.layoutPlacements;
                 // P4 has its own revision. A stale auction editor must not overwrite it.
                 for (const key of [...P4_SETTING_KEYS, 'page4Version']) delete body[key];
                 await withMutationLock(`channel:${channelId}`, async () => {
@@ -6137,8 +6164,13 @@ function createPlatformApi({
                         if((body.activeItemId||body.mode==='live'||body.mode==='sold')&&scoped.items.find(i=>i.id===selectedId)?.participationHold)throw buyerInputError('업체 참여가 보류된 개체입니다. 참여 설정을 확인해 주세요.',409);
                         if(selected&&!scoped.items.some(i=>i.id===selected.id))throw buyerInputError('다른 회차의 개체를 방송에 선택할 수 없습니다.',409);
                     }
+                    const nextState = mergeChannelBroadcastState(channel, current || {}, body);
+                    if (scopedLayout) nextState.themeLayoutPlacements = {
+                        ...(current?.themeLayoutPlacements || {}),
+                        [layoutThemeId]: requestedPlacements
+                    };
                     const record = await repository.upsertRecord(channelId, 'broadcast', {
-                        ...sanitizeBroadcastState(mergeChannelBroadcastState(channel, current || {}, body)),
+                        ...sanitizeBroadcastState(nextState),
                         revision: Date.now()
                     });
                     touchChannel(channelId);

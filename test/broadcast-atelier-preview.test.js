@@ -1,9 +1,11 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom'),Preview=require('../public/broadcast-atelier-preview');
+const materialIds=['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live'].map(id=>'material-'+id),visibleIds=[...materialIds,'national-stage','clab-gallery'];
 test('collection previews allow only registered themes and never inherit caller channel data',()=>{
- assert.equal(Preview.themes.length,30);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,30);
- assert.equal(Preview.defaultTheme,'mobile-live');assert.equal(Preview.supported(Preview.defaultTheme),true);
+ assert.equal(Preview.themes.length,37);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,37);
+ assert.equal(Preview.defaultTheme,'material-porcelain-native');assert.equal(Preview.supported(Preview.defaultTheme),true);
  assert.deepEqual(Preview.themes.map(t=>t.id),require('../public/broadcast-themes').presets.map(t=>t.id));
+ assert.deepEqual(Preview.groups().flatMap(group=>group.themes.map(theme=>theme.id)),visibleIds);
  assert.equal(Preview.data('../bad',new URLSearchParams()),null);assert.equal(Preview.supported('base'),true);
  for(const theme of Preview.themes)for(const variant of ['normal','long','empty']){
   const preset=require('../public/broadcast-themes').resolve(theme.id);assert.equal(theme.name,preset.name);assert.equal(theme.description,preset.description);
@@ -13,13 +15,19 @@ test('collection previews allow only registered themes and never inherit caller 
   if(variant==='empty'){assert.equal(data.items.length,0);assert.equal(data.state.mode,'standby');assert.equal(data.state.activeItemId,'');}else assert.equal(data.state.mode,'live');
  }
 });
-test('each sample returns fresh state and wide/tall placements remain on the stage',()=>{
- const first=Preview.data('royal-lacquer',new URLSearchParams());first.state.layoutPlacements['p2-info'].x=200;first.items[0].name='changed';
- const next=Preview.data('royal-lacquer',new URLSearchParams());assert.notEqual(next.items[0].name,'changed');assert.notEqual(next.state.layoutPlacements['p2-info'].x,200);
+
+test('selected material previews use their own clean P4 and comparison artwork',()=>{
+ for(const id of materialIds){const theme=Preview.resolve(id),slug=id.slice('material-'.length);assert.equal(theme.background,'/assets/broadcast-materials/'+slug+'.webp');assert.equal(theme.backgroundDownload,theme.background);assert.equal(theme.thumbnail,'/assets/broadcast-materials/'+slug+'-preview.webp');assert.equal(theme.frame,'');for(const asset of [theme.background,theme.thumbnail])assert.ok(fs.existsSync(require('node:path').join(__dirname,'../public',asset)),asset);}
+});
+test('each material and legacy sample returns fresh state and wide/tall placements remain on the stage',()=>{
+ for(const id of [...materialIds,'royal-lacquer']){
+ const first=Preview.data(id,new URLSearchParams());first.state.layoutPlacements['p2-info'].x=200;first.items[0].name='changed';
+ const next=Preview.data(id,new URLSearchParams());assert.notEqual(next.items[0].name,'changed');assert.notEqual(next.state.layoutPlacements['p2-info'].x,200);
  for(const size of ['normal','compact','wide','tall']){
-  const placements=Preview.data('royal-lacquer',new URLSearchParams({previewSize:size})).state.layoutPlacements;
+  const placements=Preview.data(id,new URLSearchParams({previewSize:size})).state.layoutPlacements;
   for(const b of Object.values(placements)){assert.ok(b.x>=0&&b.y>=0);assert.ok(b.x+b.width<=100&&b.y+b.height<=100);}
   if(size!=='normal'){for(const slot of ['p2-info','p2-progress','p2-bidders'])assert.equal(placements[slot].autoWidth,false);assert.equal(placements['p2-info'].rightEdge,placements['p2-info'].x+placements['p2-info'].width);}
+ }
  }
 });
 async function background(search,reply){
@@ -59,30 +67,29 @@ function gallery(search){
  return {document,window,history,calls};
 }
 
-test('gallery defaults to mobile without writes and preserves explicit existing theme selection',()=>{
- for(const query of ['', '?theme=unknown', '?theme=royal-lacquer&page=2']){
-  const f=gallery(query),id=query.includes('royal-lacquer')?'royal-lacquer':'mobile-live',theme=Preview.resolve(id),page=id==='royal-lacquer'?'2':'1';
-  assert.equal(f.document.getElementById('theme').value,id);assert.equal(f.document.getElementById('collection-title').textContent,'추천·기존 디자인 13개');
-  assert.equal(f.document.querySelectorAll('#theme-grid button').length,30);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
-  for(const image of f.document.querySelectorAll('#theme-grid img'))assert.match(image.getAttribute('src'),/\?v=20261130-mobile$/);
+test('gallery defaults to the selected porcelain material without writes and preserves explicit visible selection',()=>{
+ for(const query of ['', '?theme=unknown', '?theme=material-graphite-glass&page=2']){
+  const f=gallery(query),id=query.includes('material-graphite-glass')?'material-graphite-glass':'material-porcelain-native',theme=Preview.resolve(id),page=id==='material-graphite-glass'?'2':'1';
+  assert.equal(f.document.getElementById('theme').value,id);assert.match(f.document.getElementById('collection-title').textContent,/9개$/);
+  assert.equal(f.document.querySelectorAll('#theme-grid button').length,9);assert.deepEqual([...f.document.querySelectorAll('#theme-grid button')].map(button=>button.dataset.theme),visibleIds);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
+  for(const image of f.document.querySelectorAll('#theme-grid img'))assert.ok(new URL(image.getAttribute('src'),'https://test.invalid').searchParams.get('v'));
   assert.equal(f.document.getElementById('studio').getAttribute('src'),theme.background);assert.equal(f.document.getElementById('download-background').getAttribute('href'),theme.backgroundDownload);
   const preview=new URL(f.document.getElementById('broadcast-preview').getAttribute('src'),'https://test.invalid');assert.equal(preview.searchParams.get('previewTheme'),id);assert.equal(preview.searchParams.get('page'),page);assert.equal(preview.searchParams.has('channel'),false);assert.deepEqual(f.calls,[]);
   const img=f.document.getElementById('studio');img.dispatchEvent(new f.window.Event('load'));assert.doesNotMatch(f.document.getElementById('preview-status').textContent,/배경 이미지를 불러오지/);
  }
 });
 
-test('gallery keeps previous themes collapsed until an explicitly selected previous theme needs to be shown',()=>{
- const initial=gallery(''),previous=initial.document.querySelector('details[data-theme-group="previous"]');
- assert.equal(!!previous.open,false);assert.equal(initial.document.querySelectorAll('[data-theme-group="recommended"] button').length,4);assert.equal(initial.document.querySelectorAll('[data-theme-group="maintained"] button').length,9);assert.equal(previous.querySelectorAll('button').length,17);
- previous.open=true;previous.dispatchEvent(new initial.window.Event('toggle'));assert.deepEqual(initial.calls,[]);
- const selected=gallery('?theme=carbon-grid&page=2');assert.equal(selected.document.querySelector('details[data-theme-group="previous"]').open,true);assert.equal(selected.document.querySelector('[data-theme="carbon-grid"]').getAttribute('aria-pressed'),'true');assert.equal(selected.document.getElementById('theme').value,'carbon-grid');assert.deepEqual(selected.calls,[]);
+test('gallery hides retired choices and redirects retired gallery queries to a visible material without writes',()=>{
+ const initial=gallery('');
+ assert.equal(initial.document.querySelector('[data-theme-group="previous"]'),null);assert.equal(initial.document.querySelectorAll('[data-theme-group="materials"] button').length,7);assert.equal(initial.document.querySelectorAll('[data-theme-group="national"] button').length,2);assert.deepEqual(initial.calls,[]);
+ const selected=gallery('?theme=carbon-grid&page=2');assert.equal(selected.document.querySelector('[data-theme="carbon-grid"]'),null);assert.equal(selected.document.querySelector('option[value="carbon-grid"]'),null);assert.equal(selected.document.getElementById('theme').value,Preview.defaultTheme);assert.equal(new URL(selected.document.getElementById('broadcast-preview').getAttribute('src'),'https://test.invalid').searchParams.get('previewTheme'),Preview.defaultTheme);assert.equal(Preview.data('carbon-grid').channel.broadcastTheme,'carbon-grid','retired IDs remain compatible for saved channels and direct outputs');assert.deepEqual(selected.calls,[]);
 });
 
-test('gallery uses a white camera backdrop for mobile and preserves explicit comparison backdrops',()=>{
- for(const id of ['mobile-live','mobile-collection','mobile-focus','mobile-score']){const f=gallery('?theme='+id);assert.equal(f.document.getElementById('key-color').value,'white');assert.equal(f.document.getElementById('preview-wrap').dataset.key,'white');assert.equal(f.document.getElementById('background-on').checked,false);assert.deepEqual(f.calls,[]);}
- assert.equal(gallery('?theme=carbon-grid').document.getElementById('key-color').value,'transparent');
- for(const key of ['white','dark','transparent','green','blue']){const f=gallery('?theme=mobile-live&key='+key);assert.equal(f.document.getElementById('key-color').value,key);assert.equal(f.document.getElementById('preview-wrap').dataset.key,key);assert.equal(new URL(f.history.at(-1),'https://test.invalid').searchParams.get('key'),key);assert.deepEqual(f.calls,[]);}
- const f=gallery('?theme=mobile-live&key=dark'),choice=f.document.getElementById('theme');choice.value='mobile-score';choice.dispatchEvent(new f.window.Event('change'));assert.equal(f.document.getElementById('key-color').value,'dark');assert.equal(f.document.getElementById('preview-wrap').dataset.key,'dark');assert.deepEqual(f.calls,[]);
+test('gallery uses a white camera backdrop for material themes and preserves explicit comparison backdrops',()=>{
+ for(const id of materialIds){const f=gallery('?theme='+id);assert.equal(f.document.getElementById('key-color').value,'white');assert.equal(f.document.getElementById('preview-wrap').dataset.key,'white');assert.equal(f.document.getElementById('background-on').checked,true);assert.deepEqual(f.calls,[]);}
+ assert.equal(gallery('?theme=national-stage').document.getElementById('key-color').value,'transparent');
+ for(const key of ['white','dark','transparent','green','blue']){const f=gallery('?theme=material-porcelain-native&key='+key);assert.equal(f.document.getElementById('key-color').value,key);assert.equal(f.document.getElementById('preview-wrap').dataset.key,key);assert.equal(new URL(f.history.at(-1),'https://test.invalid').searchParams.get('key'),key);assert.deepEqual(f.calls,[]);}
+ const f=gallery('?theme=material-porcelain-native&key=dark'),choice=f.document.getElementById('theme');choice.value='material-graphite-glass';choice.dispatchEvent(new f.window.Event('change'));assert.equal(f.document.getElementById('key-color').value,'dark');assert.equal(f.document.getElementById('preview-wrap').dataset.key,'dark');assert.deepEqual(f.calls,[]);
 });
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -113,13 +120,14 @@ test('P4 stays transparent while images load and on errors, then retries the cha
  offline=true;f.poll();await flush();assert.equal(f.image.hidden,true);assert.equal(f.image.getAttribute('src'),null);assert.equal(f.document.body.dataset.backgroundState,'error');
  offline=false;f.poll();await flush();assert.ok(f.calls.at(-1).url.endsWith('/broadcast?page=1'));assert.equal(f.image.getAttribute('src'),Preview.resolve('rtb-research').background);
 });
-test('gallery starts with a transparent P1 and P2/P3 cannot display the background layer',()=>{
- const normal=gallery('');assert.equal(normal.document.getElementById('background-on').checked,false);const studio=normal.document.getElementById('studio');studio.dispatchEvent(new normal.window.Event('load'));assert.equal(studio.hidden,true);
- for(const page of ['2','3']){const f=gallery('?theme=rtb-research&page='+page+'&background=on');f.document.getElementById('studio').dispatchEvent(new f.window.Event('load'));assert.equal(f.document.getElementById('studio').hidden,true);assert.equal(f.document.getElementById('background-on').disabled,true);}
+test('material gallery shows its P1 background by default, respects an explicit off switch and keeps P2/P3 transparent',()=>{
+ const normal=gallery('');assert.equal(normal.document.getElementById('background-on').checked,true);const studio=normal.document.getElementById('studio');studio.dispatchEvent(new normal.window.Event('load'));assert.equal(studio.hidden,false);
+ const off=gallery('?theme=material-porcelain-native&background=off');assert.equal(off.document.getElementById('background-on').checked,false);off.document.getElementById('studio').dispatchEvent(new off.window.Event('load'));assert.equal(off.document.getElementById('studio').hidden,true);
+ for(const page of ['2','3']){const f=gallery('?theme=material-porcelain-native&page='+page+'&background=on');f.document.getElementById('studio').dispatchEvent(new f.window.Event('load'));assert.equal(f.document.getElementById('studio').hidden,true);assert.equal(f.document.getElementById('background-on').disabled,true);}
 });
 test('gallery P4 uses only the static background source and preserves the optional preview region',()=>{
- const f=gallery('?theme=national-show&page=4&region=경기'),frame=f.document.getElementById('broadcast-preview'),url=new URL(frame.getAttribute('src'),'https://test.invalid');
- assert.equal(url.pathname,'/broadcast-background.html');assert.equal(url.searchParams.get('theme'),'national-show');assert.equal(url.searchParams.get('region'),'경기');assert.equal(url.searchParams.has('channel'),false);
+ const f=gallery('?theme=national-stage&page=4&region=경기'),frame=f.document.getElementById('broadcast-preview'),url=new URL(frame.getAttribute('src'),'https://test.invalid');
+ assert.equal(url.pathname,'/broadcast-background.html');assert.equal(url.searchParams.get('theme'),'national-stage');assert.equal(url.searchParams.get('region'),'경기');assert.equal(url.searchParams.has('channel'),false);
  assert.equal(f.document.getElementById('studio').hidden,true);assert.equal(f.document.getElementById('background-on').disabled,true);assert.equal(f.document.getElementById('sample-case').disabled,true);assert.equal(f.document.getElementById('sample-size').disabled,true);assert.deepEqual(f.calls,[]);
  const {document}=parseHTML('<html><body data-background-state="ready"><img id="background"></body></html>');Object.defineProperty(frame,'contentDocument',{value:document,configurable:true});frame.dispatchEvent(new f.window.Event('load'));assert.match(f.document.getElementById('preview-status').textContent,/P4 배경·정보 레이어/);assert.equal(new URL(f.document.getElementById('open-output').getAttribute('href'),'https://test.invalid').href,url.href);
 });

@@ -22,15 +22,21 @@
   if(!element?.style)return 1;
   set(element,'--native-fit-scale',1);
   const bounds=element.closest?.('[data-native-fit-bounds]')||element.closest?.('[data-layout-slot]');
-  const computed=bounds&&bounds!==element?element.ownerDocument?.defaultView?.getComputedStyle?.(bounds):null;
-  const space=(size,start,end)=>Math.max(0,size-(parseFloat(computed?.[start])||0)-(parseFloat(computed?.[end])||0));
-  const boundWidth=bounds?space(bounds.clientWidth,'paddingLeft','paddingRight'):0;
-  const boundHeight=bounds?space(bounds.clientHeight,'paddingTop','paddingBottom'):0;
-  const width=boundWidth?Math.min(element.clientWidth,boundWidth):element.clientWidth;
-  // An auto-height span can be taller than its caption; its own box is not a useful limit.
-  const height=boundHeight?Math.min(element.clientHeight,boundHeight):element.clientHeight;
+  const limits=()=>{
+   const computed=bounds&&bounds!==element?element.ownerDocument?.defaultView?.getComputedStyle?.(bounds):null;
+   const space=(size,start,end)=>Math.max(0,size-(parseFloat(computed?.[start])||0)-(parseFloat(computed?.[end])||0));
+   const boundWidth=bounds?space(bounds.clientWidth,'paddingLeft','paddingRight'):0;
+   const boundHeight=bounds?space(bounds.clientHeight,'paddingTop','paddingBottom'):0;
+   return{width:boundWidth?Math.min(element.clientWidth,boundWidth):element.clientWidth,height:boundHeight?Math.min(element.clientHeight,boundHeight):element.clientHeight};
+  };
+  const {width,height}=limits();
   if(!width||element.dataset?.nativeFit==='box'&&!height)return 1;
-  const fits=()=>element.scrollWidth<=width+1&&(element.dataset?.nativeFit!=='box'||element.scrollHeight<=height+1);
+  // Right-aligned nowrap text can overflow on the left without increasing scrollWidth.
+  const glyphs=()=>{const range=element.ownerDocument?.createRange?.();if(!range)return null;range.selectNodeContents(element);return range.getBoundingClientRect?.()||null;};
+  // Font changes can resize flex/grid tracks. Reusing the initial width would
+  // approve glyphs that no longer fit the final, narrower content box. Keep the
+  // original height ceiling so intrinsic line-height cannot recursively shrink.
+  const fits=()=>{const {width}=limits(),text=glyphs();return element.scrollWidth<=width+1&&(!text||text.width<=width+1)&&(element.dataset?.nativeFit!=='box'||element.scrollHeight<=height+1&&(!text||text.height<=height+1));};
   if(fits())return 1;
   let low=clamp(finite(element.dataset?.nativeFitMin,.25),.1,1),high=1;
   for(let n=0;n<12;n++){
@@ -41,7 +47,22 @@
   set(element,'--native-fit-scale',scale);
   return scale;
  }
+ function fitInfo(element){
+  if(element?.dataset?.nativeInfoFit!=='1')return 1;
+  set(element,'--mat-info-fit',1);
+  if(element.dataset?.contentFlow==='auto')return 1;
+  if(element.dataset?.textAutoWidth!=='0'||element.dataset?.layoutCustom!=='1')return 1;
+  const box=element.getBoundingClientRect(),children=[...element.children];
+  if(!box.width||!box.height||!children.length)return 1;
+  const fits=()=>children.every(child=>{const b=child.getBoundingClientRect();return b.right<=box.right+1&&b.left>=box.left-1&&b.bottom<=box.bottom+1&&child.scrollWidth<=child.clientWidth+1;});
+  if(fits())return 1;
+  let low=.18,high=1;
+  for(let n=0;n<12;n++){const scale=(low+high)/2;set(element,'--mat-info-fit',scale);if(fits())low=scale;else high=scale;}
+  const scale=Math.floor(low*1000)/1000;set(element,'--mat-info-fit',scale);return scale;
+ }
  function fitAll(container){
+  for(const element of container?.querySelectorAll?.('[data-native-info-fit]')||[])fitInfo(element);
+  if(container?.matches?.('[data-native-info-fit]'))fitInfo(container);
   if(container?.matches?.('[data-native-fit]'))fit(container);
   for(const element of container?.querySelectorAll?.('[data-native-fit]')||[])fit(element);
  }
@@ -59,6 +80,16 @@
   if(slot==='p2-info'){
    set(element,'--text-anchor-right',rightEdge(value)+'%');
    element.dataset.nativeLower=finite(value?.y,0)>=50?'1':'0';
+   if(element.dataset.contentFlow!==undefined){
+    const defaultWidth=finite(element.dataset.contentDefaultWidth,NaN),defaultHeight=finite(element.dataset.contentDefaultHeight,NaN);
+    if(!value||value.autoWidth===true)element.dataset.contentFlow='auto';
+    else if(Number.isFinite(defaultWidth)&&Number.isFinite(defaultHeight))element.dataset.contentFlow=Math.abs(finite(value.width,defaultWidth)-defaultWidth)<=.01&&Math.abs(finite(value.height,defaultHeight)-defaultHeight)<=.01?'auto':'manual';
+   }
+  }
+  if(slot==='p2-vendor-logo'&&element.dataset.contentDock!==undefined){
+   const defaults=Object.fromEntries(['x','y','width','height'].map(key=>[key,finite(element.dataset['contentDefault'+key[0].toUpperCase()+key.slice(1)],NaN)]));
+   if(!value)element.dataset.contentDock='auto';
+   else if(Object.values(defaults).every(Number.isFinite))element.dataset.contentDock=Object.keys(defaults).every(key=>Math.abs(finite(value[key],defaults[key])-defaults[key])<=.01)?'auto':'manual';
   }
   set(element,'--text-anchor-y',clamp(finite(value?.y,0),0,96)+'vh');
   if(!value){

@@ -7,6 +7,7 @@ const { normalizePhone } = require('./band-membership');
 const { imageUrl } = require('./public/checkout-item-view');
 const { privatePhotoReference } = require('./entry-photo-storage');
 const Numbering = require('./public/entry-numbering');
+const EntryNote = require('./public/entry-note-policy');
 const locks = new WeakMap();
 const KEY = 'vendor_entries_v1::';
 const uuid = value => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(value || ''));
@@ -23,11 +24,19 @@ function normalizeEntry(input = {}) {
     return {
         auctionKind:input.auctionKind==='event'?'event':'regular',
         morph:cleanText(input.morph,60), sex:['male','female','unknown'].includes(input.sex)?input.sex:'unknown',
-        weight, hatchDate, size:['베이비','아성체','준성체','성체'].includes(input.size)?input.size:'', note:cleanText(input.note,600),
+        weight, hatchDate, size:['베이비','아성체','준성체','성체'].includes(input.size)?input.size:'', note:EntryNote.normalize(input.note),
         photoIds:[...new Set(Array.isArray(input.photoIds)?input.photoIds:[])].slice(0,3).map(id=>cleanText(id,80)),
         sireId:cleanText(input.sireId,80), damId:cleanText(input.damId,80), siblingId:cleanText(input.siblingId,80), hatchlingId:cleanText(input.hatchlingId,80),
         sourceId, sourceUrl:sourceId?`https://www.feedle.me/pet/${sourceId}`:''
     };
+}
+
+function validateEntryNote(input, current) {
+    const value = current && !Object.hasOwn(input || {}, 'note') ? current.note : input?.note;
+    const result = EntryNote.validate(value, current ? current.note ?? '' : undefined);
+    if (!result.valid) throw fail(result.message, 400);
+    // A legacy note is preserved byte-for-byte when another field is edited.
+    return current && result.text === EntryNote.normalize(current.note) ? current.note ?? '' : result.text;
 }
 
 function createVendorEntries(repository, { resolveMediaUrl = async value => value, maxMediaBytes = 100000000, now = Date.now } = {}) {
@@ -165,10 +174,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             if(auctionChannel&&(context.channel.id!=='national-cre'||target.nationalRound?.parentId!==context.channel.id||!['active','draft'].includes(target.status)||owner(auctionContext)!==ownerId))throw fail('방송 회차와 업체 연결을 다시 확인해 주세요.',403);
             if(type==='import'){
                 const normalized=normalizeEntry(input.entry),id=cleanText(input.entry?.id,80);
-                if(normalized.morph&&!normalized.note.startsWith('모프: '+normalized.morph))normalized.note=['모프: '+normalized.morph,normalized.note].filter(Boolean).join('\n').slice(0,600);
                 if(!uuid(id)||!normalized.sourceId)throw fail('피들 링크를 다시 불러와 주세요.',422);
                 const duplicate=state.entries.find(entry=>entry.status!=='deleted'&&entry.channelId===context.channel.id&&entry.sourceId===normalized.sourceId);
                 if(duplicate)return {state:await read(context),result:duplicate.id,duplicate:true};
+                normalized.note=validateEntryNote(input.entry);
                 if(state.entries.some(entry=>entry.id===id))throw fail('이미 사용한 출품 번호예요. 다시 불러와 주세요.');
                 for(const role of ['sire','dam']){
                     const raw=input.parents?.[role];normalized[role+'Id']='';if(!raw)continue;
@@ -218,6 +227,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                     }else if(items.some(row=>row.id==='entry-'+id||row.attributes?.vendor_entry?.entryId===id))throw fail('이미 편성된 개체예요. 목록에서 다시 확인해 주세요.');
                 }
                 const normalized=normalizeEntry(input.entry);
+                normalized.note=validateEntryNote(input.entry,current);
                 const broadcast=context.nationalBroadcast;
                 normalized.auctionKind=current?(current.auctionKind==='event'?'event':'regular'):((broadcast?broadcast.panel===true:input.entry.auctionKind==='event')?'event':'regular');
                 if(broadcast&&current&&((current.auctionKind==='event')!==(broadcast.panel===true)))throw fail('일반 출품과 패널개체 등록 구분을 확인해 주세요.',403);

@@ -6,12 +6,21 @@
   }
   const escape=value=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function markup(...values){const note=text(...values);return note?`<div class="broadcast-item-note"><span>${escape(note)}</span></div>`:'';}
-  function itemText(item={},checklist={}){
-    const description=text(checklist.memo,item.note);
+  function itemText(item={},checklist={},options={}){
+    // Display-only pagination may keep authored line breaks. Existing callers
+    // retain the single-line normalization used by the legacy overlays.
+    const combine=options.preserveLines===true?(...values)=>{
+      const unique=new Map();for(const raw of values){
+        const value=String(raw??'').replace(/\r\n?/g,'\n').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).join('\n').trim(),key=text(value);
+        if(key&&(!unique.has(key)||!unique.get(key).includes('\n')&&value.includes('\n')))unique.set(key,value);
+      }
+      return [...unique.values()].join(' · ');
+    }:text;
+    const description=combine(checklist.memo,item.note);
     const morph=text(checklist.morph)||text(item.attributes?.entry_traits?.morph)||text(item.category);
     // Treat spacing and the two common probability spellings as the same text.
     const key=value=>value.normalize('NFKC').toLowerCase().replace(/헷\s*(\d+(?:\.\d+)?)\s*%?/g,'$1헷').replace(/[\s%]+/g,'');
-    return text(morph&&!key(description).includes(key(morph))?morph:'',description);
+    return combine(morph&&!key(description).includes(key(morph))?morph:'',description);
   }
   function pricingTerms(item={},pricing={}){
     const checklist=String(item.attributes?.checklist||item.checklist||'');

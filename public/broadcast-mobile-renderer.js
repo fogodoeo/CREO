@@ -1,8 +1,8 @@
 (function(root,factory){
  'use strict';const common=typeof module==='object'&&module.exports;
- const api=factory(common?require('./broadcast-native-renderer'):root.CreoBroadcastNative,common?require('./broadcast-vendor-mark'):root.CreoBroadcastVendorMark);
+ const api=factory(common?require('./broadcast-native-renderer'):root.CreoBroadcastNative,common?require('./broadcast-vendor-mark'):root.CreoBroadcastVendorMark,common?require('./broadcast-material-content'):root.CreoBroadcastMaterialContent);
  if(common)module.exports=api;else root.CreoBroadcastMobile=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(Native,VendorMark){
+})(typeof globalThis!=='undefined'?globalThis:this,function(Native,VendorMark,Content){
  'use strict';
  const {esc,dateLabel}=Native,url=VendorMark.safeUrl;
  const kinds=new Set(['live','collection','focus','score']);
@@ -10,6 +10,14 @@
  const slot=(id,classes,body,extra='')=>`<div class="mob-slot ${classes}" data-layout-slot="${id}" ${extra}>${body}</div>`;
  const fit=text=>`<span data-native-fit="box">${esc(text)}</span>`;
  const check='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const materials=new Set(['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live']);
+ const skin=m=>materials.has(m.material)?'<i class="mat-skin" aria-hidden="true"><i class="mat-skin-body"></i><i class="mat-skin-rim"></i><i class="mat-skin-light"></i></i>':'';
+ function materialProgram(m){
+  let logos=(m.vendorMarks||[]).filter(v=>url(v.logoUrl)).slice(0,4);
+  if(!logos.length&&String(m.channel.name||'').includes('쭌이네')&&String(m.channel.name||'').includes('크레마인'))logos=[{name:'쭌이네',logoUrl:'/assets/jjunine/official-logo-alpha.png'},{name:'크레마인',logoUrl:'/assets/broadcast-materials/cremine-logo.webp'}];
+  const pair=logos.map(v=>`<img class="mat-program-logo" src="${esc(url(v.logoUrl))}" alt="${esc(v.name)}">`).join('<span aria-hidden="true">×</span>');
+  return `<header class="mob-program mat-program">${pair?`<div class="mat-program-brand-logos" data-count="${logos.length}">${pair}</div>`:''}<div class="mob-program-brand"><strong>${esc(m.channel.shortName||m.channel.name||brand(m.channel))}</strong></div></header>`;
+ }
  function brand(c){const id=String(c.id||'');return c.nationalRound||/^national-cre(?:-|$)/.test(id)?'전국크레자랑':/^clab(?:-|$)/.test(id)?'씨랩':/^jjunine(?:-|$)/.test(id)?'쭌이네':/^rtb(?:-|$)/.test(id)?'RTB':c.name||'경매 방송';}
  function detail(c){const title=c.shortName||c.name||'',name=brand(c),date=dateLabel(c),parts=date.match(/^(\d+)\.(\d+)/),dated=parts&&new RegExp('(?:^|\\D)0?'+parts[1]+'(?:[./-]|월\\s*)0?'+parts[2]+'(?:\\D|$)').test(title);return [title!==name?title:'',dated?'':date].filter(Boolean).join(' · ');}
  function program(m){const name=brand(m.channel),sub=detail(m.channel);return `<header class="mob-program"><div class="mob-program-brand">${name==='쭌이네'?'<img src="/assets/jjunine/official-logo-alpha.png" alt="" class="mob-brand-logo">':''}<strong>${esc(name)}</strong></div>${sub?`<p class="mob-program-detail">${esc(sub)}</p>`:''}</header>`;}
@@ -23,7 +31,7 @@
   if(m.state[`page${page}TickerOn`]===false)return '';
   const rows=String(m.state[`page${page}Ticker`]||m.channel.description||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean);if(!rows.length)return '';
   const interval=Math.max(1,Math.min(30,+m.state[`page${page}TickerInterval`]||5));
-  return slot(`p${page}-ticker`,'mob-ticker',`<span class="mob-ticker-label">안내</span><span class="mob-ticker-copy" data-native-fit="box">${esc(rows[Math.floor(m.now/(interval*1000))%rows.length])}</span>`);
+  return slot(`p${page}-ticker`,'mob-ticker',`${skin(m)}<span class="mob-ticker-label">안내</span><span class="mob-ticker-copy" data-native-fit="box">${esc(rows[Math.floor(m.now/(interval*1000))%rows.length])}</span>`);
  }
  function banner(m,page){
   if(m.state[`page${page}BannerOn`]===false)return '';
@@ -34,36 +42,43 @@
  }
  function hosts(m){return m.state.page1HostsOn===false?'':[1,2,3].map(n=>{
   const name=String(m.state[`hostName${n}`]||'').trim(),role=String(m.state[`hostRole${n}`]||'').trim();
-  return name?slot(`p1-host-${n}`,'mob-host',`<div class="mob-host-copy" data-native-fit-bounds><strong class="mob-host-name">${fit(name)}</strong>${role?`<span class="mob-host-role${/^@/.test(role)?' is-handle':''}">${fit(role)}</span>`:''}</div>`):'';
+  return name?slot(`p1-host-${n}`,'mob-host',`${skin(m)}<div class="mob-host-copy" data-native-fit-bounds><strong class="mob-host-name">${fit(name)}</strong>${role?`<span class="mob-host-role${/^@/.test(role)?' is-handle':''}">${fit(role)}</span>`:''}</div>`):'';
  }).join('');}
  function info(m){
   if(m.state.page2InfoOn===false)return '';
-  const i=m.item,showVendor=m.state.page2VendorTagOn!==false;
-  const traits=(m.traits||[]).map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('');
-  const copy=`<div class="mob-info-main"><div class="mob-info-head"><strong class="mob-lot">${esc(i.name)}</strong>${showVendor&&i.vendorName?`<span class="mob-vendor">${esc(i.vendorName)}</span>`:''}</div>${traits?`<div class="mob-traits">${traits}</div>`:''}</div>`;
-  const note=m.state.page2NoteOn!==false&&m.note?`<p class="mob-note"><span>${esc(m.note)}</span></p>`:'';
-  return slot('p2-info','mob-info',copy+note,`data-mobile-key="${esc(i.id||i.name)}"`);
+  const i=m.item,showVendor=m.state.page2VendorTagOn!==false&&String(i.vendorName||'').trim();
+  const traits=(m.traits||[]).filter(t=>String(t.text||'').trim()).map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('');
+  const copy=`<div class="mob-info-main"><div class="mob-info-head">${skin(m)}<strong class="mob-lot">${esc(i.name)}</strong>${showVendor&&i.vendorName?`<span class="mob-vendor">${esc(i.vendorName)}</span>`:''}</div>${traits?`<div class="mob-traits">${skin(m)}${traits}</div>`:''}</div>`;
+  const pages=m.material?Content.notePages(m.note):String(m.note||'').trim()?[m.note]:[],index=pages.length?Math.floor(m.now/(Content.PAGE_MS||6000))%pages.length:0;
+  const note=m.state.page2NoteOn!==false&&pages.length?`<p class="mob-note"${pages.length>1?` title="${esc(m.note)}"`:''}><span>${esc(pages[index])}</span>${pages.length>1?`<small class="mat-note-page">${index+1}/${pages.length}</small>`:''}</p>`:'';
+  const flow=m.material?Content.flow(m.material,m.state):null;
+  return slot('p2-info','mob-info',copy+note,`data-mobile-key="${esc(i.id||i.name)}"${flow?` data-native-info-fit="1" data-content-flow="${flow.mode}" data-content-default-width="${flow.base.width}" data-content-default-height="${flow.base.height}"`:''}`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
-  const rows=(m.bids||[]).map((b,n)=>`<li class="mob-bid-row" data-rank="${n+1}" data-native-fit-bounds><span class="mob-bid-rank">${n+1}</span><span class="mob-bid-name" data-native-fit="box">${esc(b.name)}</span><strong class="mob-bid-value" data-native-fit="box">${b.isQuiz?'정답':`${money(b.amount)}<small>만</small>`}</strong></li>`).join('');
+  const rows=(m.bids||[]).map((b,n)=>`<li class="mob-bid-row" data-rank="${n+1}" data-native-fit-bounds><span class="mob-bid-rank">${n+1}</span><span class="mob-bid-name" data-native-fit="box">${esc(b.name)}</span><strong class="mob-bid-value" data-native-fit="box">${b.isQuiz?'정답':`${money(Number(b.amount)*(m.material?10000:1))}<small>${m.material?'원':'만'}</small>`}</strong></li>`).join('');
   const terms=(m.terms||[]).filter(Boolean).join(' · '),opacity=m.state.page2BiddersOpacity==null?1:Math.max(0,Math.min(100,+m.state.page2BiddersOpacity||0))/100;
-  return slot('p2-bidders','mob-bids',`<header class="mob-bids-head"><span>현재 입찰</span>${terms?`<small>${esc(terms)}</small>`:''}</header><ol class="mob-bid-list">${rows||'<li class="mob-empty">첫 입찰을 기다리고 있어요</li>'}</ol>`,`style="--mob-bids-opacity:${opacity}"`);
+  return slot('p2-bidders','mob-bids',`${skin(m)}<header class="mob-bids-head"><span>현재 입찰</span>${terms?`<small>${esc(terms)}</small>`:''}</header><ol class="mob-bid-list">${rows||'<li class="mob-empty">첫 입찰을 기다리고 있어요</li>'}</ol>`,`style="--mob-bids-opacity:${opacity}"`);
  }
  function parents(m){
   if(m.state.page2ParentsOn===false&&!m.editor)return '';
   const rows=(m.parents||[]).filter(p=>url(p.url)),p=rows[Math.floor(m.now/5000)%Math.max(1,rows.length)];
   if(!p)return m.editor?slot('p2-parents','mob-parent mob-placeholder','부 · 모 · 동배 사진'):'';
-  return slot('p2-parents','mob-parent',`<figure><img src="${esc(url(p.url))}" alt="${esc([p.label,p.name].filter(Boolean).join(' '))}"><figcaption><span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${rows.indexOf(p)+1} / ${rows.length}</small></figcaption></figure>`);
+  const picture=`<img src="${esc(url(p.url))}" alt="${esc([p.label,p.name].filter(Boolean).join(' '))}">`;
+  return slot('p2-parents','mob-parent',`<figure>${m.material?`<div class="mat-parent-media">${picture}</div>`:picture}<figcaption><span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${rows.indexOf(p)+1} / ${rows.length}</small></figcaption></figure>`);
  }
  function two(m){
   const common=progress(m,2)+ticker(m,2)+banner(m,2),i=m.item,s=m.state;
   if(!i)return common+slot('p2-waiting','mob-waiting',`<span class="mob-state-dot" aria-hidden="true"></span><h1>다음 개체를 준비하고 있어요</h1><p>잠시만 기다려 주세요</p>`);
   const sold=s.mode==='sold';
-  const price=m.priceEnabled&&s.page2PriceOn!==false?slot('p2-price','mob-price',`<span>${sold?'낙찰가':'시작가'}</span><strong>${money(sold?i.soldPrice:i.startPrice)}<small>원</small></strong>`):'';
+  const highest=m.material?Math.max(0,...(m.bids||[]).filter(b=>!b.isQuiz).map(b=>Number(b.amount)*10000||0)):0;
+  const price=m.priceEnabled&&s.page2PriceOn!==false?slot('p2-price','mob-price'+(m.material?' mat-current':''),`${skin(m)}<span class="mat-current-label">${sold?'낙찰가':highest?'현재가':'시작가'}</span><strong data-native-fit="box">${money(sold?i.soldPrice:highest||i.startPrice)}<small>원</small></strong>`):'';
   const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','mob-sold',`<div class="mob-sold-state">${check}<span>낙찰 완료</span></div><h1>${esc(i.name)}</h1><strong class="mob-sold-amount">${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`,`data-mobile-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','mob-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
-  return common+info(m)+VendorMark.slot(i,m.assets,s,'mob-slot')+bids(m)+parents(m)+price+result+photo;
+  let vendor=VendorMark.slot(i,m.assets,s,'mob-slot');
+  const dock=m.material?Content.flow(m.material,s,'p2-vendor-logo'):null;
+  if(dock?.base)vendor=vendor.replace('data-layout-slot="p2-vendor-logo"',`data-layout-slot="p2-vendor-logo" data-content-dock="${dock.dock?'auto':'manual'}" data-content-default-x="${dock.base.x}" data-content-default-y="${dock.base.y}" data-content-default-width="${dock.base.width}" data-content-default-height="${dock.base.height}"`);
+  return common+info(m)+vendor+bids(m)+parents(m)+price+result+photo;
  }
  function boardHead(m,title,pagination=''){return `<header class="mob-board-head"><div><h1>${esc(title)}</h1><p class="mob-board-context">${esc(detail(m.channel)||brand(m.channel))}</p></div>${pagination?`<span class="mob-board-page">${esc(pagination)}</span>`:''}</header>`;}
  function rankName(m,row,buyer){
@@ -71,8 +86,20 @@
   return `<span class="mob-rank-identity">${source?`<img class="mob-rank-logo" src="${esc(source)}" alt="">`:''}<span class="mob-rank-name" data-native-fit="box">${esc(row.name)}</span></span>`;
  }
  function rank(m,rows,title,offset=0,unit='원',pagination='',buyer=false){
+  if(m.material&&unit==='원')return materialSummary(m,rows,title,offset,pagination,buyer);
   const list=rows.map((r,n)=>`<li class="mob-rank-row" data-rank="${offset+n+1}" data-native-fit-bounds><span class="mob-rank-number">${offset+n+1}</span>${rankName(m,r,buyer)}<strong class="mob-rank-amount" data-native-fit="box">${money(r.total)}<small>${esc(unit)}</small></strong></li>`).join('');
   return slot('p3-board','mob-board',boardHead(m,title,pagination)+`<ol class="mob-ranking" start="${offset+1}">${list||'<li class="mob-empty">집계 내역을 기다리고 있어요</li>'}</ol><footer class="mob-board-foot"><span>${esc(brand(m.channel))}</span><span>${dateLabel(m.channel)}</span></footer>`,'data-mobile-board="ranking"');
+ }
+ function materialSummary(m,rows,title,offset,pagination,buyer){
+  const cards=rows.map((r,n)=>{
+   const mark=(m.vendorMarks||[]).find(v=>r.key?v.id===r.key:v.name===r.name),logo=buyer?'':url(r.logoUrl||r.logo||mark?.logoUrl);
+   return `<article class="mat-summary-vendor" data-rank="${offset+n+1}" data-native-fit-bounds>${skin(m)}<div class="mat-summary-identity">${logo?`<img class="mat-summary-logo" src="${esc(logo)}" alt="">`:''}<strong class="mat-summary-name" data-native-fit="box" data-native-fit-bounds data-native-fit-min=".15">${esc(r.name)}</strong></div><strong class="mat-summary-amount" data-native-fit="box">${money(r.total)}<small>원</small></strong></article>`;
+  }).join('');
+  const currentSold=m.item?.status==='sold',result=currentSold?m.item:m.featuredSold,valid=result&&Number(result.soldPrice)>0;
+  const p=m.progress||{},total=Math.max(0,Number(p.total)||0),completed=Math.min(total,Math.max(0,Number(p.completed)||0));
+  const featured=valid?`<section class="mat-featured-result" data-native-fit-bounds>${skin(m)}<span class="mat-featured-label">${currentSold?'낙찰 결과':'최고 낙찰'}</span><strong class="mat-featured-lot"><span data-native-fit="box" data-native-fit-min=".1">${esc(result.name)}</span></strong><strong class="mat-featured-amount" data-native-fit="box">${money(result.soldPrice)}<small>원</small></strong>${m.material==='oled-live'&&total?`<span class="mat-complete-ring" style="--mat-completed:${completed/total*100}%" aria-label="${total}개 중 ${completed}개 완료"><b>${Math.round(completed/total*100)}<small>%</small></b></span>`:''}</section>`:'';
+  const heading=`<header class="mob-board-head"><h1><span data-native-fit="box">${esc(title==='업체별 낙찰금액'?'경매 현황':title)}</span></h1>${pagination?`<span class="mob-board-page">${esc(pagination)}</span>`:''}</header>`;
+  return slot('p3-board','mob-board mat-board',heading+`<div class="mat-summary" data-count="${rows.length}">${cards||'<p class="mob-empty">집계 내역을 기다리고 있어요</p>'}</div>`+featured+`<footer class="mob-board-foot"><span>${esc(brand(m.channel))}</span><span>${dateLabel(m.channel)}</span></footer>`,`data-mobile-board="material-summary" data-vendor-count="${rows.length}" data-featured="${valid?'1':'0'}"`);
  }
  function three(m){
   const s=m.state;if(s.page3On===false)return '';
@@ -82,6 +109,6 @@
   if(m.contract==='academy')return rank(m,m.scoreRows||[],s.page3Title||'순위',0,m.scoreUnit||'점');
   const scene=m.summary;return scene?rank(m,scene.rows,scene.kind==='buyer'?'낙찰자별 낙찰금액':'업체별 낙찰금액',scene.offset||0,'원',scene.pages>1?`${scene.page} / ${scene.pages}`:'',scene.kind==='buyer'):'';
  }
- function render(model){const m={now:Date.now(),state:{},channel:{},...model};m.mobile=kinds.has(m.mobile)?m.mobile:'live';return `<section class="mob-scene" data-mobile="${m.mobile}" data-mobile-page="${m.page}">${m.page===1?program(m)+progress(m,1)+hosts(m)+banner(m,1)+ticker(m,1):m.page===2?two(m):three(m)}</section>`;}
+ function render(model){const m={now:Date.now(),state:{},channel:{},...model};m.mobile=kinds.has(m.mobile)?m.mobile:'live';m.material=materials.has(m.material)?m.material:'';return `<section class="mob-scene" data-mobile="${m.mobile}" data-mobile-page="${m.page}">${m.page===1?(m.material?materialProgram(m):program(m))+progress(m,1)+hosts(m)+banner(m,1)+ticker(m,1):m.page===2?two(m):three(m)}</section>`;}
  return Object.freeze({render,kinds:Object.freeze([...kinds])});
 });

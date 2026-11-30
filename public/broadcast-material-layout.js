@@ -1,0 +1,20 @@
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoBroadcastMaterialLayout=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const box=(x,y,width,height,fontScale=1,visible=true)=>({x,y,width,height,fontScale,opacity:100,visible,autoWidth:false});
+ const common=()=>({'p1-host-1':box(12,76,22,9),'p1-host-2':box(66,76,22,9),'p1-host-3':box(39,76,22,9),'p1-ticker':box(3,89,94,9),'p1-progress':box(3,5,20,12,1,false),'p2-progress':box(3,3,12,7,1,false),'p2-info':{...box(72,4,26,19),rightEdge:98},'p2-bidders':box(3,15,23,49),'p2-price':box(3,72,27,23),'p2-parents':box(82,70,16,27),'p2-vendor-logo':box(87,35,11,20),'p2-ticker':box(3,91,94,7,1,false),'p2-waiting':box(34,35,32,25),'p3-board':box(4,5,92,90)});
+ const rows={
+  'porcelain-native':{'p1-host-1':box(12,76,19,9),'p1-host-2':box(69,76,19,9),'p2-info':{...box(75,4,23,25),rightEdge:98},'p2-bidders':box(2.5,12,23,51),'p2-price':box(2.5,72,28,23)},
+  'graphite-glass':{'p1-host-1':box(14,76,19,10),'p1-host-2':box(67,76,19,10),'p2-info':{...box(72,4,26,18),rightEdge:98},'p2-bidders':box(2.5,12,24,57),'p2-price':box(2.5,69,24,26),'p3-board':box(4,6,92,88)},
+  'cinema-scarlet':{'p1-host-1':box(13,75,20,10),'p1-host-2':box(67,75,20,10),'p1-ticker':box(2,89,96,9),'p2-info':{...box(71,4,27,18),rightEdge:98},'p2-bidders':box(2,15,23,48),'p2-price':box(2,72,33,24),'p3-board':box(4,5,92,90)},
+  'signal-modern':{'p1-host-1':box(15,77,22,10),'p1-host-2':box(65,77,22,10),'p1-ticker':box(0,91,100,9),'p2-info':{...box(70,4,28,20),rightEdge:98},'p2-price':box(0,0,24,36),'p2-bidders':box(0,36,24,64),'p2-parents':box(81,69,17,28),'p3-board':box(4,5,92,91)},
+  'daylight-air':{'p1-host-1':box(13,75,21,9),'p1-host-2':box(66,75,21,9),'p1-ticker':box(3,89,94,10),'p2-info':{...box(72,4,26,19),rightEdge:98},'p2-price':box(3,13,27,22),'p2-bidders':box(3,42,24,52),'p2-parents':box(83,69,15,28)},
+  'bronze-vault':{'p1-host-1':box(16,77,22,9),'p1-host-2':box(62,77,22,9),'p1-ticker':box(0,90,100,10),'p2-info':{...box(71,4,27,19),rightEdge:98},'p2-bidders':box(2,15,24,53),'p2-price':box(2,71,28,24),'p3-board':box(5,5,90,91)},
+  'oled-live':{'p1-host-1':box(12,75,19,10),'p1-host-2':box(69,75,19,10),'p1-ticker':box(1.5,90,97,9),'p2-info':{...box(72,4,26,19),rightEdge:98},'p2-bidders':box(3,13,24,57),'p2-price':box(3,70,24,25),'p3-board':box(3,4,94,92)}
+ };
+ const supported=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(rows,id.replace(/^material-/,''))&&id.startsWith('material-');
+ const copy=value=>JSON.parse(JSON.stringify(value));
+ function defaults(id){return supported(id)?copy({...common(),...rows[id.slice(9)]}):null;}
+ function resolve(id,state={}){const base=defaults(id);return copy(base?{...base,...(state.themeLayoutPlacements?.[id]||{})}:{...(state.layoutPlacements||{})});}
+ function stateFor(id,state={}){return supported(id)?{...state,layoutPlacements:resolve(id,state)}:state;}
+ return Object.freeze({supported,defaults,resolve,stateFor});
+});

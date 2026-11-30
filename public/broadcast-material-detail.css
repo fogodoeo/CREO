@@ -1,0 +1,158 @@
+/* Material finishing, independent of text, camera photos and saved geometry.
+   All reflections are local, fixed-size features of a physical edge. Resizing a
+   panel extends its quiet middle; it never stretches a crack, corner or glint.
+   There are no repeating noise textures, moving shines or full-frame filters. */
+body[data-broadcast-material] .mob-scene{
+ --detail-nw:none;--detail-se:none;--detail-nw-width:126px;--detail-nw-height:54px;
+ --detail-se-width:112px;--detail-se-height:48px;--detail-opacity:1;
+}
+body[data-broadcast-material] .mob-scene .mat-skin::before,
+body[data-broadcast-material] .mob-scene .mat-skin::after{
+ content:"";position:absolute;display:block;z-index:4;pointer-events:none;user-select:none;
+ border:0;padding:0;margin:0;box-sizing:border-box;max-width:48%;max-height:72%;
+ background-repeat:no-repeat;opacity:var(--detail-opacity);filter:none;transform:none;
+}
+body[data-broadcast-material] .mob-scene .mat-skin::before{
+ inset:0 auto auto 0;width:var(--detail-nw-width);height:var(--detail-nw-height);
+ border-top-left-radius:inherit;background:var(--detail-nw);
+}
+body[data-broadcast-material] .mob-scene .mat-skin::after{
+ inset:auto 0 0 auto;width:var(--detail-se-width);height:var(--detail-se-height);
+ border-bottom-right-radius:inherit;background:var(--detail-se);
+}
+/* P3 retains its existing backing. Its extra skin is only the finishing layer. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="3"] .mat-skin{
+ position:absolute;display:block;inset:0;z-index:0;border-radius:inherit;
+ margin:0;padding:0;border:0;pointer-events:none;user-select:none;
+ width:auto;height:auto;font-size:0;line-height:0;background:none;filter:none;
+ opacity:var(--mat-alpha,1);
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="3"] .mat-skin>i{display:none}
+
+/* 02 — fired porcelain: a round polished lip, cool lower edge, tiny cobalt
+   reflection at the joint. The surface stays opaque white, not glass. */
+body[data-broadcast-material="porcelain-native"] .mob-scene{
+ --detail-nw:
+  radial-gradient(ellipse at center,#ffffff 0 6%,#ffffffcf 24%,#ffffff00 71%) 36px 0/76px 4px no-repeat,
+  radial-gradient(circle at 28px 28px,transparent 25px,#ffffffeb 25.5px 27px,transparent 27.5px) 0 0/30px 30px no-repeat,
+  linear-gradient(90deg,#ffffff00,#97acf32b,#ffffff00) 29px 3px/83px 1px no-repeat;
+ --detail-se:
+  radial-gradient(circle at calc(100% - 28px) calc(100% - 28px),transparent 25px,#8194c33d 25.5px 26.5px,transparent 27px) 100% 100%/30px 30px no-repeat,
+  linear-gradient(90deg,transparent,#4863bc36,#cbd7ff8c,transparent) right 28px bottom 1px/72px 1px no-repeat,
+  linear-gradient(0deg,transparent,#c9d7ffb3,transparent) right 1px bottom 28px/1px 16px no-repeat;
+}
+body[data-broadcast-material="porcelain-native"] .mob-scene .mat-current>.mat-skin{
+ --detail-nw:radial-gradient(ellipse at center,#ecf6ff 0 8%,#c8daffd9 23%,transparent 72%) 33px 0/90px 4px no-repeat,linear-gradient(180deg,#ccdcffb3,transparent) 1px 21px/1px 30px no-repeat;
+ --detail-se:linear-gradient(90deg,transparent,#7d94efb3,transparent) right 26px bottom 1px/80px 1px no-repeat;
+}
+
+/* 05 — smoked optical glass: the edge refracts twice, with a small bevel joint
+   where the blue insert meets the charcoal pane. No diffuse neon aura. */
+body[data-broadcast-material="graphite-glass"] .mob-scene{
+ --detail-nw:
+  linear-gradient(119deg,transparent 20px,#070e17a6 20.5px 22px,#b4dcff8c 22.5px 23px,transparent 23.5px) 0 0/36px 48px no-repeat,
+  linear-gradient(90deg,transparent,#e2f3ffd9 25%,#a9d0eb66 65%,transparent) 31px 0/91px 1px no-repeat,
+  linear-gradient(90deg,transparent,#678baf52,transparent) 38px 3px/66px 1px no-repeat;
+ --detail-se:
+  linear-gradient(135deg,transparent 15px,#b1c7d77a 15.5px 16.5px,#070d14b3 17px 18px,transparent 18.5px) right 0 bottom 0/26px 26px no-repeat,
+  linear-gradient(90deg,transparent,#b6cadd73,transparent) right 16px bottom 1px/92px 1px no-repeat,
+  linear-gradient(180deg,transparent,#c7e6ff8c,transparent) right 1px bottom 16px/1px 28px no-repeat;
+}
+body[data-broadcast-material="graphite-glass"] .mob-scene .mob-bids>.mat-skin{
+ --skin-shape:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
+}
+body[data-broadcast-material="graphite-glass"] .mob-scene[data-mobile-page="3"] .mat-featured-result>.mat-skin{
+ inset-inline:16px;transform:skewX(-13deg);
+ --detail-nw:linear-gradient(90deg,transparent,#c9effff2,#63b8ffbf,transparent) 24px 0/106px 2px no-repeat,linear-gradient(180deg,#76caffd9,transparent) 0 8px/2px 42px no-repeat;
+}
+
+/* 09 — lacquered scarlet on a dark structural plate: a short hot reflection
+   and a cut return edge. The joint is clean, not distressed or scratched. */
+body[data-broadcast-material="cinema-scarlet"] .mob-scene{
+ --detail-nw:
+  linear-gradient(111deg,transparent 15px,#080609b3 15.5px 17px,#ffc5b361 17.5px 18px,transparent 18.5px) 0 0/29px 43px no-repeat,
+  linear-gradient(90deg,transparent,#ffe3d9cf 23%,#e77f8b73 62%,transparent) 24px 0/101px 1px no-repeat,
+  radial-gradient(ellipse at center,#ffbab159,transparent 72%) 31px 0/39px 4px no-repeat;
+ --detail-se:
+  linear-gradient(135deg,transparent 12px,#d38f9866 12.5px 13.5px,#09050ab3 14px 16px,transparent 16.5px) right 0 bottom 0/24px 24px no-repeat,
+  linear-gradient(90deg,transparent,#b56b7866,transparent) right 15px bottom 1px/78px 1px no-repeat;
+}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene[data-mobile-page="2"] .mob-bids>.mat-skin{
+ --cin-shape:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
+}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-current>.mat-skin{
+ --detail-nw:radial-gradient(ellipse at center,#fff0de 0 4%,#ffbda5c9 22%,transparent 72%) 22px 0/102px 4px no-repeat,linear-gradient(180deg,#ff7a838c,transparent) 0 4px/1px 44px no-repeat;
+ --detail-se:linear-gradient(90deg,transparent,#ef6d7b66,transparent) right 31px bottom 1px/80px 1px no-repeat;
+}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene[data-mobile-page="3"] .mat-featured-result>.mat-skin{
+ inset-inline:18px;transform:skewX(-16deg);--detail-nw-width:190px;
+ --detail-nw:radial-gradient(ellipse at center,#ffe7d7 0 5%,#ff827bc9 23%,transparent 72%) 44px 0/140px 3px no-repeat,linear-gradient(180deg,#ffb6a38c,transparent) 0 10px/1px 42px no-repeat;
+}
+
+/* 14 — screenprinted signal plate. Only two precise registration cuts, no
+   simulated glass, noise, reflected flare or shadow added to this flat system. */
+body[data-broadcast-material="signal-modern"] .mob-scene{
+ --detail-nw:none;--detail-se-width:23px;--detail-se-height:18px;
+ --detail-se:linear-gradient(135deg,transparent 10px,#92929273 10.5px 11px,transparent 11.5px) right 0 bottom 0/18px 18px no-repeat;
+}
+body[data-broadcast-material="signal-modern"] .mob-scene .mob-host>.mat-skin{
+ --skin-shape:polygon(0 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%);
+ --detail-se:linear-gradient(135deg,transparent 10px,#12121280 10.5px 11.5px,transparent 12px) right 0 bottom 0/18px 18px no-repeat;
+}
+
+/* 16 — cool enamel and laminated light-blue return: two concentric arcs at
+   the rounded end stay fixed, while the white center remains undisturbed. */
+body[data-broadcast-material="daylight-air"] .mob-scene{
+ --detail-nw-width:146px;--detail-se-width:122px;--detail-se-height:58px;
+ --detail-nw:
+  radial-gradient(circle at 33px 33px,transparent 29px,#ffffffeb 29.5px 31px,transparent 31.5px) 0 0/35px 35px no-repeat,
+  linear-gradient(90deg,transparent,#ffffffed,transparent) 29px 1px/111px 2px no-repeat;
+ --detail-se:
+  radial-gradient(circle at calc(100% - 33px) calc(100% - 33px),transparent 27px,#d7effcd9 27.5px 29px,transparent 29.5px 31px,#5baedc40 31.5px 32.5px,transparent 33px) 100% 100%/36px 36px no-repeat,
+  linear-gradient(90deg,transparent,#8ac5e147,transparent) right 32px bottom 1px/82px 1px no-repeat;
+}
+body[data-broadcast-material="daylight-air"] .mob-scene[data-mobile-page="3"] .mat-featured-result>.mat-skin{
+ --detail-nw:radial-gradient(circle at 45px 45px,transparent 41px,#bceeffcf 41.5px 43px,transparent 43.5px) 0 0/47px 47px no-repeat,linear-gradient(90deg,transparent,#d9f9ffc9,transparent) 42px 1px/100px 2px no-repeat;
+ --detail-se:radial-gradient(circle at calc(100% - 45px) calc(100% - 45px),transparent 40px,#69c5f0a6 40.5px 42px,transparent 42.5px) 100% 100%/47px 47px no-repeat;
+}
+
+/* 17 — a machined bronze seam: alternating warm and dark bevel faces at the
+   two ends. The reflected strip is narrow enough to read as metal, not gold UI. */
+body[data-broadcast-material="bronze-vault"] .mob-scene{
+ --detail-nw-width:146px;--detail-se-width:118px;
+ --detail-nw:
+  linear-gradient(123deg,transparent 15px,#80542b73 15.5px 17px,#fff3cbdb 17.5px 18.5px,#b889506b 19px 20px,transparent 20.5px) 0 0/35px 48px no-repeat,
+  linear-gradient(90deg,transparent,#fff8d7e6 23%,#edbc6f99 54%,transparent) 24px 0/117px 2px no-repeat,
+  linear-gradient(90deg,transparent,#5237143d,transparent) 29px 3px/61px 1px no-repeat;
+ --detail-se:
+  linear-gradient(135deg,transparent 14px,#65401b66 14.5px 16px,#ffe3a98c 16.5px 17.5px,transparent 18px) right 0 bottom 0/28px 28px no-repeat,
+  linear-gradient(90deg,transparent,#7f572d59,#f8d39894,transparent) right 19px bottom 1px/94px 1px no-repeat;
+}
+body[data-broadcast-material="bronze-vault"] .mob-scene[data-mobile-page="3"] .mat-featured-result>.mat-skin{
+ --detail-nw-width:174px;--detail-nw-height:60px;
+ --detail-nw:linear-gradient(132deg,transparent 18px,#fff7c4e6 19px 20px,#80502199 21px 22px,transparent 23px) 0 0/39px 39px no-repeat,linear-gradient(90deg,transparent,#fff8d7,#eeb4658c,transparent) 29px 0/138px 2px no-repeat;
+}
+
+/* 18 — bonded black glass. Quiet gray inner lip, one lime status reflection
+   confined to the lower return; no fluorescent border around the whole panel. */
+body[data-broadcast-material="oled-live"] .mob-scene{
+ --detail-nw-width:124px;--detail-se-width:94px;
+ --detail-nw:
+  radial-gradient(circle at 17px 17px,transparent 14px,#e7edea45 14.5px 15.5px,transparent 16px) 0 0/19px 19px no-repeat,
+  linear-gradient(90deg,transparent,#ecf4e84d,transparent) 17px 1px/102px 1px no-repeat,
+  linear-gradient(90deg,transparent,#00000047,transparent) 23px 3px/61px 1px no-repeat;
+ --detail-se:
+  radial-gradient(circle at calc(100% - 17px) calc(100% - 17px),transparent 14px,#bfd99e33 14.5px 15.5px,transparent 16px) 100% 100%/19px 19px no-repeat,
+  linear-gradient(90deg,transparent,#bcd86b52,transparent) right 18px bottom 1px/61px 1px no-repeat;
+}
+/* Smaller P1 nameplates need only the return edge, not a full-size joint. */
+body:is([data-broadcast-material="graphite-glass"],[data-broadcast-material="cinema-scarlet"],[data-broadcast-material="bronze-vault"])
+ .mob-scene[data-mobile-page="1"] .mob-host>.mat-skin{
+ --detail-opacity:.68;--detail-nw-height:24px;--detail-se-width:28px;--detail-se-height:18px;
+}
+/* Joined P3 summary planes receive only their outside corners, never repeated
+   bright seams behind each logo in the center of an uninterrupted panel. */
+body:is([data-broadcast-material="graphite-glass"],[data-broadcast-material="bronze-vault"],[data-broadcast-material="oled-live"])
+ .mob-scene[data-mobile-page="3"] .mat-summary-vendor:nth-child(even)>.mat-skin::before{content:none}
+body:is([data-broadcast-material="graphite-glass"],[data-broadcast-material="bronze-vault"],[data-broadcast-material="oled-live"])
+ .mob-scene[data-mobile-page="3"] .mat-summary-vendor:nth-child(odd):not(:last-child)>.mat-skin::after{content:none}

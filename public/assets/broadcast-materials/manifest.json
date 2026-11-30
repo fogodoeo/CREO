@@ -1,0 +1,86 @@
+[
+  {
+    "id": 2,
+    "slug": "porcelain-native",
+    "name": "포슬린 네이티브",
+    "url": "/assets/broadcast-materials/porcelain-native.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 113476,
+    "cleanPlate": true
+  },
+  {
+    "id": 5,
+    "slug": "graphite-glass",
+    "name": "그래파이트 글래스",
+    "url": "/assets/broadcast-materials/graphite-glass.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 217258,
+    "cleanPlate": true
+  },
+  {
+    "id": 9,
+    "slug": "cinema-scarlet",
+    "name": "시네마 스칼렛",
+    "url": "/assets/broadcast-materials/cinema-scarlet.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 210292,
+    "cleanPlate": true
+  },
+  {
+    "id": 14,
+    "slug": "signal-modern",
+    "name": "시그널 모던",
+    "url": "/assets/broadcast-materials/signal-modern.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 205788,
+    "cleanPlate": true
+  },
+  {
+    "id": 16,
+    "slug": "daylight-air",
+    "name": "데이라이트 에어",
+    "url": "/assets/broadcast-materials/daylight-air.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 198780,
+    "cleanPlate": true
+  },
+  {
+    "id": 17,
+    "slug": "bronze-vault",
+    "name": "브론즈 볼트",
+    "url": "/assets/broadcast-materials/bronze-vault.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 285642,
+    "cleanPlate": true
+  },
+  {
+    "id": 18,
+    "slug": "oled-live",
+    "name": "OLED 라이브",
+    "url": "/assets/broadcast-materials/oled-live.webp",
+    "width": 1920,
+    "height": 1080,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "bytes": 145730,
+    "cleanPlate": true
+  }
+]

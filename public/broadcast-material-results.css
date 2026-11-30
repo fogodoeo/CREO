@@ -1,0 +1,147 @@
+/* P3 composition follows each selected broadcast board, at a 1920 × 1080 stage.
+   Type scales against its movable board; row density follows actual participants.
+   Surface decoration remains in broadcast-material.css, separate from this layout. */
+body[data-broadcast-material] .mob-scene .mat-board{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.21fr) minmax(0,.42fr) minmax(0,.31fr) auto;
+ gap:clamp(8px,2.3cqh,28px);padding:0 clamp(10px,1.5cqw,28px) 8px;align-content:stretch;justify-content:stretch;align-items:stretch;
+ --result-title:104px;--result-value:128px;--result-featured:178px;--result-name:58px;
+}
+body[data-broadcast-material] .mob-scene .mat-board[data-featured="0"]{grid-template-rows:minmax(0,.22fr) minmax(0,.78fr) auto}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head{position:relative;display:flex;align-items:center;justify-content:center;padding:0;margin:0;border:0;min-height:0;gap:30px}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head::after{content:none}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head h1{
+ position:relative;width:max-content;max-width:70%;margin:0;font-size:min(calc(var(--result-title) * var(--mob-scale)),8cqw,14cqh);
+ line-height:1.25;letter-spacing:-.05em;font-weight:800;text-align:center;white-space:nowrap;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head h1>span{font-size:calc(1em * var(--native-fit-scale,1));width:100%;line-height:1.25}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head h1::before,
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head h1::after{
+ content:"";position:absolute;top:52%;width:clamp(24px,8cqw,155px);height:3px;pointer-events:none;
+ background:var(--mat-accent-paint);opacity:.9;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head h1::before{right:calc(100% + 3cqw)}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-head h1::after{left:calc(100% + 3cqw)}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-page{position:absolute;right:0;top:12%;font-size:clamp(14px,2cqh,26px)}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);min-width:0;min-height:0;max-height:none;flex:none;gap:clamp(8px,1.8cqw,32px)}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary[data-count="0"]{grid-template-columns:minmax(0,1fr)}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-vendor{
+ display:grid;grid-template-rows:minmax(0,.5fr) minmax(0,.5fr);grid-template-columns:minmax(0,1fr);
+ padding:clamp(8px,2cqh,24px) clamp(10px,2cqw,38px);gap:clamp(3px,.8cqh,10px);align-items:center;align-content:stretch;justify-content:stretch;
+ min-width:0;min-height:0;overflow:visible;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-identity{display:flex;align-items:center;justify-content:center;flex:none;width:100%;height:100%;min-height:0;gap:clamp(8px,1.5cqw,28px)}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-logo{width:clamp(38px,14cqh,154px);height:100%;max-height:154px;max-width:28%;object-fit:contain;flex:none}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-name{
+ min-width:0;max-width:72%;font-size:calc(min(var(--result-name) * var(--mob-scale),5.3cqw,8cqh) * var(--native-fit-scale,1));line-height:1.25;
+ font-weight:760;letter-spacing:-.045em;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:center;max-height:100%;height:100%;align-content:center;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-amount{
+ display:block;flex:none;align-self:stretch;align-content:center;width:100%;min-width:0;min-height:0;margin:0;padding:0;
+ font-size:calc(min(var(--result-value) * var(--mob-scale),10cqw,14cqh) * var(--native-fit-scale,1));
+ line-height:1.25;letter-spacing:-.045em;font-weight:800;white-space:nowrap;text-align:center;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-amount small{font-size:.51em;margin-left:3px;letter-spacing:-.04em}
+body[data-broadcast-material] .mob-scene .mat-board .mat-featured-result{
+ display:grid;grid-template-columns:max-content max-content minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ align-items:center;align-content:center;justify-content:stretch;min-height:0;min-width:0;
+ padding:clamp(10px,2.2cqh,28px) clamp(16px,4cqw,74px);gap:clamp(10px,1.7cqw,32px);
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-featured-label{
+ font-size:calc(min(44px * var(--mob-scale),3.5cqw,5cqh));font-weight:700;line-height:1.2;white-space:nowrap;
+ padding:clamp(7px,1.3cqh,16px) clamp(10px,1.5cqw,28px);max-width:100%;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-featured-lot{
+ min-width:0;max-width:25cqw;font-size:calc(min(122px * var(--mob-scale),10cqw,16cqh) * var(--native-fit-scale,1));
+ line-height:1.25;white-space:nowrap;letter-spacing:-.035em;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-featured-lot>span{font-size:calc(1em * var(--native-fit-scale,1));width:100%;line-height:1.25}
+body[data-broadcast-material] .mob-scene .mat-board .mat-featured-amount{
+ min-width:0;width:100%;text-align:center;font-size:calc(min(var(--result-featured) * var(--mob-scale),15cqw,23cqh) * var(--native-fit-scale,1));
+ line-height:1.25;letter-spacing:-.045em;font-weight:800;white-space:nowrap;
+}
+body[data-broadcast-material] .mob-scene .mat-board .mat-featured-amount small{font-size:.50em;margin-left:5px}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-foot{font-size:clamp(13px,2.1cqh,24px);line-height:1.2;align-items:center;padding:0 4px;min-height:0;gap:20px;opacity:.84}
+body[data-broadcast-material] .mob-scene .mat-board .mob-board-foot>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 3–6 participants share the same scene with denser rows, not smaller blank cards. */
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]){grid-template-rows:minmax(0,.16fr) minmax(0,.58fr) minmax(0,.22fr) auto;--result-title:82px;--result-value:79px;--result-featured:126px;--result-name:39px}
+body[data-broadcast-material] .mob-scene .mat-board[data-featured="0"]:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]){grid-template-rows:minmax(0,.18fr) minmax(0,.82fr) auto}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-vendor{grid-template-columns:minmax(0,.42fr) minmax(0,.58fr);grid-template-rows:minmax(0,1fr);padding:clamp(7px,1.2cqh,16px) clamp(12px,1.6cqw,26px);gap:clamp(8px,1.4cqw,22px)}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-identity{flex-direction:column;gap:5px}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-logo{max-width:70%;width:86px;height:48%;max-height:86px}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-name{max-width:100%;width:100%;font-size:calc(min(var(--result-name) * var(--mob-scale),3.3cqw,5cqh) * var(--native-fit-scale,1))}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-amount{border:0;font-size:calc(min(var(--result-value) * var(--mob-scale),6cqw,9cqh) * var(--native-fit-scale,1));padding:0}
+
+/* 02: porcelain cards with cobalt value, framed horizontal result capsule. */
+body[data-broadcast-material="porcelain-native"] .mob-scene .mat-board{--result-featured:166px}
+body[data-broadcast-material="porcelain-native"] .mob-scene .mat-board .mat-featured-lot{padding-right:14px}
+
+/* 05: shared smoked-glass tally and a larger italic lot on the blue result rail. */
+body[data-broadcast-material="graphite-glass"] .mob-scene .mat-board .mat-summary{gap:0}
+body[data-broadcast-material="graphite-glass"] .mob-scene .mat-board .mat-featured-result{grid-template-columns:minmax(0,.24fr) minmax(0,.76fr);gap:32px}
+body[data-broadcast-material="graphite-glass"] .mob-scene .mat-board .mat-featured-label{position:absolute;top:10px;left:5cqw;padding:0;font-size:clamp(15px,2.2cqh,26px)}
+body[data-broadcast-material="graphite-glass"] .mob-scene .mat-board .mat-featured-lot{text-align:center;padding:8px 20px;margin-top:9px}
+
+/* 09: identity to the left of each value, dramatic oversized hero result. */
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board{grid-template-rows:minmax(0,.21fr) minmax(0,.37fr) minmax(0,.36fr) auto;--result-title:112px;--result-value:113px;--result-featured:190px}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary{gap:0}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary-vendor{grid-template-columns:minmax(0,.24fr) minmax(0,.76fr);grid-template-rows:minmax(0,1fr);padding:20px 20px;gap:15px}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary-identity{flex-direction:column;gap:7px}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary-logo{max-width:94%;height:48%;width:155px}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary-name{max-width:100%;width:100%;font-size:calc(min(44px * var(--mob-scale),3.6cqw,7cqh) * var(--native-fit-scale,1))}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary-amount{text-align:center}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-featured-result{grid-template-columns:minmax(0,.23fr) minmax(0,.77fr);gap:20px;padding-block:4cqh}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-featured-label{position:absolute;left:5cqw;top:1.5cqh;padding:0;font-size:clamp(15px,2.5cqh,28px);opacity:.82}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-featured-lot{max-width:none;width:100%;text-align:center;padding:0 2cqw 0 0;font-size:calc(min(151px * var(--mob-scale),12cqw,20cqh) * var(--native-fit-scale,1))}
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-featured-amount{text-align:center}
+
+/* 14: asymmetrical title/rule and extra-large flat signal value. */
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board{--result-title:112px;--result-value:132px;--result-featured:200px}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mob-board-head{justify-content:flex-start;border:0}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mob-board-head h1{max-width:72%;text-align:left}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mob-board-head h1::before{content:none}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mob-board-head h1::after{width:25cqw;background:#111;height:3px}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mat-summary{gap:0}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mat-featured-result{grid-template-columns:minmax(0,.24fr) minmax(0,.76fr);padding-block:20px}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mat-featured-label{position:absolute;left:2cqw;top:1cqh;background:none;padding:0;font-size:clamp(14px,2.3cqh,26px);color:#111}
+body[data-broadcast-material="signal-modern"] .mob-scene .mat-board .mat-featured-lot{max-width:none;text-align:center}
+
+/* 16: two airy cards; result hierarchy stays strong inside its blue sweep. */
+body[data-broadcast-material="daylight-air"] .mob-scene .mat-board{--result-value:126px;--result-featured:159px;--result-title:100px}
+body[data-broadcast-material="daylight-air"] .mob-scene .mat-board .mat-featured-lot{border:0;padding:0}
+
+/* 17: unified catalogue plaque with large ink figures and warm rule. */
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board{--result-title:106px;--result-value:128px;--result-featured:188px}
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board .mat-summary{gap:0}
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board .mob-board-head h1::before,
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board .mob-board-head h1::after{background:linear-gradient(90deg,transparent,#e7c28e,transparent);height:2px}
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board .mat-featured-result{grid-template-columns:minmax(0,.25fr) minmax(0,.75fr);padding-inline:5cqw 3cqw}
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board .mat-featured-label{position:absolute;top:1.1cqh;left:5cqw;font-size:clamp(15px,2.3cqh,26px);padding:0}
+body[data-broadcast-material="bronze-vault"] .mob-scene .mat-board .mat-featured-lot{max-width:100%;text-align:center;font-size:calc(min(118px * var(--mob-scale),10cqw,16cqh) * var(--native-fit-scale,1));margin-top:8px}
+
+/* 18: real progress, separate quiet label and luminous amount. */
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board{--result-title:96px;--result-value:128px;--result-featured:160px}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-summary{gap:0}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mob-board-head h1::before{content:none}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mob-board-head h1::after{left:22%;top:calc(100% + 12px);width:56%;height:7px;border-radius:10px}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-featured-result{grid-template-columns:minmax(0,.19fr) minmax(0,1fr) minmax(0,.16fr);gap:20px;padding-inline:3cqw}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-featured-label{position:absolute;top:1.6cqh;left:3cqw;padding:0;background:none;color:#e9f3cd;font-size:clamp(15px,2.5cqh,28px)}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-featured-lot{max-width:none;padding:0;font-size:calc(min(91px * var(--mob-scale),8cqw,15cqh) * var(--native-fit-scale,1));white-space:nowrap}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-complete-ring{width:min(200px,13cqw,22cqh);height:min(200px,13cqw,22cqh);font-size:clamp(22px,4cqh,42px);line-height:1;padding:16px;justify-self:center;border:0;box-shadow:none}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-complete-ring small{font-size:.52em}
+body[data-broadcast-material="oled-live"] .mob-scene .mat-board .mat-featured-result:not(:has(.mat-complete-ring)){grid-template-columns:minmax(0,.22fr) minmax(0,1fr)}
+
+/* Compact board overrides come last so each art direction remains inside custom geometry. */
+body[data-broadcast-material="cinema-scarlet"] .mob-scene .mat-board .mat-summary-name,
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-name{height:43%;max-height:43%;flex:none}
+body[data-broadcast-material] .mob-scene .mat-board .mat-summary-identity:not(:has(img)) .mat-summary-name{height:100%;max-height:100%}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="3"],[data-vendor-count="4"],[data-vendor-count="5"],[data-vendor-count="6"]){--result-featured:126px;--result-value:79px;--result-title:82px}
+body[data-broadcast-material] .mob-scene .mat-board:is([data-vendor-count="5"],[data-vendor-count="6"]) .mat-summary-vendor{padding-block:5px}
+@container (max-height: 520px){
+ body[data-broadcast-material] .mob-scene .mat-board .mat-summary-vendor{padding-block:4px}
+ body[data-broadcast-material] .mob-scene .mat-board .mat-summary-identity{gap:4px}
+ body[data-broadcast-material] .mob-scene .mat-board .mat-featured-result{padding-block:8px;gap:10px}
+ body[data-broadcast-material] .mob-scene .mat-board .mat-featured-label{font-size:clamp(11px,3cqh,20px);padding:4px 8px}
+ body[data-broadcast-material] .mob-scene .mat-board .mob-board-foot{font-size:12px}
+}

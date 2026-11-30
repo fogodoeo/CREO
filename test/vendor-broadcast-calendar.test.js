@@ -12,7 +12,7 @@ async function fixture(initial=payload(),savedRecovery={}){
   const {document,window:dom}=parseHTML(html);let data=initial,recovery=savedRecovery;const requests=[];
   const sheet=document.querySelector('#sheet');sheet.showModal=()=>{sheet.open=true};sheet.close=()=>{sheet.open=false;sheet.dispatchEvent(new dom.Event('close'))};
   const Store={token:'isolated',read:async()=>{},getState:()=>data.entryState,recovery:{read:()=>recovery,save:async value=>{recovery=structuredClone(value)}},pageUrl:()=>'/vendor-checkout.html'};
- const window={EntryPreviewStore:Store,CreoVendorShell:{mount(){}},addEventListener(){}};
+ const window={EntryPreviewStore:Store,EntryNotePolicy:require('../public/entry-note-policy'),CreoVendorShell:{mount(){}},addEventListener(){}};
   const storage=new Map();
   vm.runInNewContext(source,{document,window,location:{search:'',pathname:'/vendor-broadcast.html'},URLSearchParams,structuredClone,setTimeout:()=>0,crypto:require('node:crypto'),sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},CreoVendorTasks:Tasks,AbortSignal,fetch:async(_url,options)=>{if(options.method==='POST')requests.push(JSON.parse(options.body));return {ok:true,json:async()=>structuredClone(data)}}});
  await tick();assert.equal(document.querySelector('#load-error').textContent,'');
@@ -37,6 +37,14 @@ test('cross-region panel assignment is visible separately, with a one-entry limi
  assert.ok(f.$('[data-start-registration="true"]'));
 });
 function submitted(){const data=payload(),date=data.dates[2],entries=Array.from({length:4},(_,i)=>({id:'entry-'+i,version:1,status:'submitted',sex:'unknown',weight:'3',hatchDate:'2026-09-01'}));data.reservations=[{id:'reservation',date:date.date,status:'confirmed',session:date,completed:4,entryLimit:4,entryIds:entries.map(e=>e.id),entries}];data.entryState.entries=entries;return data;}
+
+test('national bulk note input counts emoji and rejects new overflow before any submission',async()=>{
+ const data=submitted();data.reservations[0].entries[0].status='draft';const f=await fixture(data);
+ f.$('.vendor-round-card [data-date]').click();await tick();const input=f.$('[name="note-0"]');input.value='🦎'.repeat(41);input.dispatchEvent(f.event('input'));
+ assert.equal(input.hasAttribute('maxlength'),false);assert.equal(input.getAttribute('aria-invalid'),'true');assert.match(f.$('#note-count-0').textContent,/41\/40자/);
+ f.$('[data-action="bulk-save"]').click();await tick();assert.equal(f.requests.length,0);assert.match(f.$('#step-error').textContent,/40자/);assert.equal(input.closest('details').open,true);
+ input.value='정상\n비고';input.dispatchEvent(f.event('input'));assert.equal(f.$('#step-error').textContent,'');f.$('[data-action="bulk-save"]').click();await tick();assert.equal(f.requests.length,1);assert.equal(f.requests[0].entries[0].entry.note,'정상\n비고');
+});
 
 test('participation hold preserves submitted records but exposes no edit, photo, pickup or submit action',async()=>{
  const data=submitted();data.dates[2].participationBlocked=true;data.dates[2].paused=true;data.dates[2].panelLimit=0;data.reservations[0].participationBlocked=true;

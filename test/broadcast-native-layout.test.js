@@ -82,6 +82,47 @@ test('measured native names refit on wider boxes without mutating notes or origi
  width=0;native.fit(name);assert.equal(scale,1);
 });
 
+test('right-aligned glyphs fit even when left overflow does not increase scrollWidth',()=>{
+ let scale=1,width=127;
+ const text={dataset:{nativeFit:'box'},clientHeight:40,get clientWidth(){return width;},get scrollWidth(){return width;},get scrollHeight(){return 36;},style:{setProperty(key,value){scale=Number(value);}},ownerDocument:{createRange(){return{selectNodeContents(){},getBoundingClientRect(){return{width:154*scale,height:36*scale}}}}}};
+ native.fit(text);assert.ok(scale<.84&&scale>.8);assert.ok(154*scale<=width+1);
+ width=200;native.fit(text);assert.equal(scale,1);
+});
+
+test('font fitting remeasures a grid track that shrinks while its text scales',()=>{
+ let scale=1;
+ const text={dataset:{nativeFit:'box'},clientHeight:100,get clientWidth(){return Math.round(Math.max(347,455*scale));},get scrollWidth(){return Math.max(this.clientWidth,Math.ceil(599*scale));},get scrollHeight(){return 90;},style:{setProperty(key,value){scale=Number(value);}},ownerDocument:{createRange(){return{selectNodeContents(){},getBoundingClientRect(){return{width:599*scale,height:90*scale}}}}}};
+ native.fit(text);
+ assert.ok(scale>.57&&scale<.59,'uses final 347px track, not initial 455px track');
+ assert.ok(text.scrollWidth<=text.clientWidth+1);assert.ok(599*scale<=text.clientWidth+1);
+});
+
+test('automatic item information keeps readable type, while explicit manual height still fits',()=>{
+ let scale=1;
+ const child={clientWidth:500,scrollWidth:500,getBoundingClientRect:()=>({left:0,right:500,bottom:200*scale})};
+ const info={dataset:{nativeInfoFit:'1',contentFlow:'manual',textAutoWidth:'0',layoutCustom:'1'},style:{setProperty(key,value){if(key==='--mat-info-fit')scale=Number(value);}},children:[child],getBoundingClientRect:()=>({left:0,right:500,width:500,height:100,bottom:100}),matches:s=>s==='[data-native-info-fit]',querySelectorAll:()=>[]};
+ native.fitAll(info);assert.ok(scale>.49&&scale<.51);
+ info.dataset.contentFlow='auto';native.fitAll(info);assert.equal(scale,1,'moving the default box must not shrink all its content');
+});
+
+test('editor paint switches information flow on resize and restores it on size reset without rerendering',()=>{
+ const info=element('p2-info');Object.assign(info.dataset,{contentFlow:'auto',contentDefaultWidth:'27',contentDefaultHeight:'18'});
+ native.paint(info,{...box,width:27,height:18,x:66,y:35});assert.equal(info.dataset.contentFlow,'auto');
+ native.paint(info,{...box,width:30,height:18});assert.equal(info.dataset.contentFlow,'manual');
+ native.paint(info,{...box,width:27,height:24});assert.equal(info.dataset.contentFlow,'manual');
+ native.paint(info,{...box,width:27.005,height:18.005});assert.equal(info.dataset.contentFlow,'auto');
+ native.paint(info,{...box,width:30,height:24,autoWidth:true});assert.equal(info.dataset.contentFlow,'auto');
+ native.paint(info,{...box,width:30,height:24});native.paint(info,null);assert.equal(info.dataset.contentFlow,'auto');
+});
+
+test('editor logo moves and resizes suspend automatic docking until the full default rectangle is restored',()=>{
+ const logo=element('p2-vendor-logo'),defaults={x:87,y:35,width:11,height:20};Object.assign(logo.dataset,{contentDock:'auto',contentDefaultX:'87',contentDefaultY:'35',contentDefaultWidth:'11',contentDefaultHeight:'20'});
+ native.paint(logo,{...box,...defaults,opacity:40});assert.equal(logo.dataset.contentDock,'auto','opacity alone does not undock');
+ for(const key of ['x','y','width','height']){native.paint(logo,{...box,...defaults,[key]:defaults[key]+2});assert.equal(logo.dataset.contentDock,'manual',key);}
+ native.paint(logo,{...box,...defaults,x:87.005});assert.equal(logo.dataset.contentDock,'auto');
+ native.paint(logo,{...box,...defaults,x:50});native.paint(logo,null);assert.equal(logo.dataset.contentDock,'auto');
+});
+
 test('two-line native caption fitting also respects the saved height and resets after expansion',()=>{
  let height=45,scale=1;
  const role={dataset:{nativeFit:'box'},clientWidth:250,get clientHeight(){return height;},get scrollWidth(){return 240;},get scrollHeight(){return Math.ceil(120*scale);},style:{setProperty(k,v){scale=Number(v);}}};

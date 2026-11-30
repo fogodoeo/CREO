@@ -13,6 +13,17 @@ test('national descriptions include saved morphs without inventing genetics or r
  assert.equal(notes.itemText({}), '');assert.deepEqual(item,before);
 });
 
+test('paginated overlays may preserve authored line breaks without changing legacy notes or morph deduplication',()=>{
+ const item={category:'100%헷 아잔틱',note:' 첫 줄  설명\r\n  둘째\t줄\n마지막 안내 '},before=structuredClone(item);
+ assert.equal(notes.itemText(item), '100%헷 아잔틱 · 첫 줄 설명 둘째 줄 마지막 안내');
+ assert.equal(notes.itemText(item,{}, {preserveLines:true}), '100%헷 아잔틱 · 첫 줄 설명\n둘째 줄\n마지막 안내');
+ assert.equal(notes.itemText({...item,note:'헷100아잔틱\n부모 확인'}, {}, {preserveLines:true}), '헷100아잔틱\n부모 확인');
+ assert.equal(notes.itemText({note:'첫 줄\n둘째 줄'},{memo:'첫 줄\n둘째 줄'}, {preserveLines:true}), '첫 줄\n둘째 줄');
+ assert.equal(notes.itemText({note:'첫 줄\n둘째 줄'},{memo:'첫 줄 둘째 줄'}, {preserveLines:true}), '첫 줄\n둘째 줄');
+ assert.equal(notes.itemText({note:'null'},{memo:' \r\n '}, {preserveLines:true}), '');
+ assert.deepEqual(item,before);
+});
+
 test('national P2 renders a morph even with an empty note and clears it on the next specimen',()=>{
  const source=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');
  const functions=source.slice(source.indexOf('function pageTwoInfoTraits('),source.indexOf('function pageTwoParents('));

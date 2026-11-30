@@ -193,3 +193,7 @@ textarea{font:inherit;resize:vertical;line-height:1.7}.field textarea{display:bl
 .panel-registration p{margin:0 0 12px;line-height:1.6}
 .panel-actions{display:flex;gap:12px;flex-wrap:wrap;margin-block:16px}
 .bulk-row [data-action="panel-delete"]{grid-column:1/-1;justify-self:start;width:auto;white-space:nowrap;min-height:44px}
+.entry-note-counter,.entry-note-hint{display:block;margin-top:6px;font-size:12px;line-height:1.5;font-weight:400;color:var(--muted,#596579);font-variant-numeric:tabular-nums}
+.entry-note-hint[hidden]{display:none}
+textarea[aria-invalid="true"]{border-color:#b12727}
+textarea[aria-invalid="true"]~.entry-note-hint{color:#b12727}

@@ -7,6 +7,7 @@ function setup(entry=blank){
  const {document,window}=parseHTML('<main id="content"></main>'),calls=[];let stored=[],fail=false,recovery;
  class FormData{constructor(form){this.form=form}get(key){return this.form.querySelector('[name="'+key+'"]'+(key==='sex'?':checked':''))?.value}}
  const ctx=vm.createContext({document,window:{scrollTo(){}},FormData,structuredClone,Date,draft:null,dirty:false,busy:false,uploading:false,profileSequence:0,profile:null,profileEventId:'',eventId:'clab',state:{},$:id=>document.getElementById(id),esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),editorNavigation(){},canDeleteEntry:()=>false,renderEntryPhotos(){},renderParents(){},leave(){},openImport(){},addEntryPhotos(){},renderList(){},toast(){},profileApi:async()=>({phone:'synthetic'}),profileReady:()=>true,entries:()=>stored,Store:{recovery:{clear:async()=>{recovery=null}}},errorAt:(id,text)=>{document.getElementById(id).textContent=text},keepDraft:()=>{recovery=structuredClone(ctx.readDraft())},send:async command=>{calls.push(structuredClone(command));if(fail)throw Error('저장 실패. 다시 시도해 주세요.');stored=[{...structuredClone(command.entry),version:command.entry.version+1}];return command.entry.id}});
+ ctx.window.EntryNotePolicy=require('../public/entry-note-policy');
  const programStates=[];ctx.eventControls=()=>programStates.push(ctx.busy||ctx.uploading);ctx.Store.live=true;ctx.Store.recovery.save=async value=>{recovery=structuredClone(value)};ctx.Store.recovery.read=()=>structuredClone(recovery);
  vm.runInContext(editor,ctx);ctx.editEntry(entry);return {ctx,document,window,calls,programStates,fail:v=>fail=v,recovery:()=>recovery};
 }
@@ -22,6 +23,18 @@ test('imported morph can be corrected without changing parent or photo identitie
 });
 test('morph remains optional and blanking it is kept deliberately instead of restoring stale imported text',async()=>{
  const f=setup({...blank,morph:'기존 모프'});f.document.getElementById('entry-morph').value='';await f.ctx.saveEntry(true,false);assert.equal(f.calls[0].entry.morph,'');
+});
+test('entry editor blocks new overlong notes before requests and reports code-point counter',async()=>{
+ const f=setup(),input=f.document.getElementById('entry-note');input.value='🦎'.repeat(41);input.dispatchEvent(new f.window.Event('input'));
+ assert.equal(input.getAttribute('maxlength'),null);assert.match(f.document.getElementById('entry-note-count').textContent,/41\/40자/);
+ assert.equal(await f.ctx.saveEntry(false,false),false);assert.equal(f.calls.length,0);assert.equal(input.value,'🦎'.repeat(41));
+ input.value='한\n두\n세';input.dispatchEvent(new f.window.Event('input'));assert.equal(f.document.getElementById('entry-error').textContent,'');assert.equal(await f.ctx.saveEntry(false,false),true);assert.equal(f.calls[0].entry.note,input.value);
+});
+test('entry editor preserves untouched legacy text but blocks changes until within policy',async()=>{
+ const old='기존 비고'.repeat(25),f=setup({...blank,version:2,note:old});
+ f.document.getElementById('entry-weight').value='24';assert.equal(await f.ctx.saveEntry(false,false),true);assert.equal(f.calls[0].entry.note,old);
+ f.document.getElementById('entry-note').value=old+'변경';assert.equal(await f.ctx.saveEntry(true,false),false);assert.equal(f.calls.length,1);
+ f.document.getElementById('entry-note').value='';assert.equal(await f.ctx.saveEntry(true,false),true);assert.equal(f.calls[1].entry.note,'');
 });
 test('editing a submitted entry does not withdraw it; cancel and explicit save have separate actions',async()=>{
  const f=setup({...blank,status:'submitted',version:4,code:'출품 02'});assert.equal(f.calls.length,0);assert.equal(f.document.querySelector('h1').textContent,'개체 수정');assert.equal(f.document.getElementById('submit-entry').textContent,'수정 저장');

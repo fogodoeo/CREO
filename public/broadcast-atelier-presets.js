@@ -29,15 +29,42 @@
  const signatureArtwork=new Set(Object.keys(signatureKinds));
  const mobileIds=Object.freeze(['mobile-live','mobile-collection','mobile-focus','mobile-score']);
  const maintainedIds=Object.freeze(['pixel','national-stage','clab-gallery','national-show','cinema-premiere','superleague-live','native-studio','superleague-arena','editorial-live']);
+ // Material surfaces scale independently of live text and saved placement geometry.
+ const materialRows=[
+  ['private-saleroom','프라이빗 살롱','상아색 명판 · 브라스 엣지 · 월넛 스튜디오'],
+  ['porcelain-native','포슬린 네이티브','화이트 캡슐 · 코발트 포인트 · 부드러운 깊이'],
+  ['botanical-noir','보태니컬 누아르','그린 블랙 표면 · 잎맥 포인트 · 은은한 조명'],
+  ['deco-burgundy','버건디 데코','버건디 · 샴페인 라인 · 단차 있는 모서리'],
+  ['graphite-glass','그래파이트 글래스','스모크 표면 · 실버 빛 · 분리된 정보 캡슐'],
+  ['editorial-catalog','에디토리얼 카탈로그','경매 도록의 규칙선 · 큰 번호 · 얇은 포인트'],
+  ['evergreen-members','에버그린 멤버스','포레스트 그린 · 크림 패스 · 브라스 디테일'],
+  ['cobalt-museum','코발트 뮤지엄','코발트 면 · 화이트 정보 · 건축적인 정렬'],
+  ['cinema-scarlet','시네마 스칼렛','차콜 표면 · 레드 라인 · 선명한 숫자'],
+  ['platinum-studio','플래티넘 스튜디오','새틴 실버 · 다층 엣지 · 또렷한 대비'],
+  ['amber-evening','앰버 이브닝','에스프레소 · 앰버 조명 · 따뜻한 깊이'],
+  ['twilight-orchid','트와일라이트 오키드','플럼 · 라벤더 빛 · 둥근 모바일 패널'],
+  ['sumi-atelier','수미 아틀리에','크림 벽 · 먹색 활자 · 주홍 포인트'],
+  ['signal-modern','시그널 모던','흑백 대비 · 옐로 포인트 · 각진 정보 구조'],
+  ['navy-reserve','네이비 리저브','네이비 · 아이보리 · 코퍼 엣지'],
+  ['daylight-air','데이라이트 에어','밝은 스카이블루 · 가벼운 캡슐 · 부드러운 빛'],
+  ['bronze-vault','브론즈 볼트','브론즈 라인 · 오프화이트 명판 · 깊은 그림자'],
+  ['oled-live','OLED 라이브','블랙 · 라임 상태 표시 · 선명한 숫자'],
+  ['coral-collective','코랄 컬렉티브','차콜 · 코랄 포인트 · 비대칭 엣지'],
+  ['signature-duet','시그니처 듀엣','블랙과 그린 · 두 브랜드 · 크림 명판']
+ ];
+ const selectedNumbers=new Set([2,5,9,14,16,17,18]);
+ const selectedMaterials=materialRows.map((row,index)=>[...row,index+1]).filter(row=>selectedNumbers.has(row[3]));
+ const materialIds=Object.freeze(selectedMaterials.map(([slug])=>'material-'+slug));
+ const nationalIds=Object.freeze(['national-stage','clab-gallery']);
  const mobileBackgrounds={'mobile-live':'/assets/broadcast-signature/national-show-studio.webp','mobile-collection':'/assets/broadcast-signature/jjun-signature-studio.webp','mobile-focus':'/assets/broadcast-signature/rtb-research-studio.webp','mobile-score':'/assets/broadcast-signature/superleague-live-studio.webp'};
  for(const [id]of rows)if(id!=='native-studio'&&!mobileIds.includes(id)&&!signatureKinds[id])signatureKinds[id]=id;
- const presets=Object.freeze(rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id],mobile=mobileIds.includes(id);return Object.freeze({id,name,description,shape,atelier:true,native:true,...(mobile?{mobile:true,mobileStyle:id.slice(7)}:{}),...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:mobileBackgrounds[id]||(signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`)});}));
- function selectionGroup(id){return mobileIds.includes(id)?'recommended':maintainedIds.includes(id)?'maintained':'previous';}
+ const presets=Object.freeze([...rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id],mobile=mobileIds.includes(id);return Object.freeze({id,name,description,shape,atelier:true,native:true,...(mobile?{mobile:true,mobileStyle:id.slice(7)}:{}),...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:mobileBackgrounds[id]||(signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`)});}),...selectedMaterials.map(([slug,name,description,conceptNumber])=>Object.freeze({id:'material-'+slug,name:String(conceptNumber).padStart(2,'0')+' · '+name,description,shape:slug,material:slug,conceptNumber,atelier:true,native:true,mobile:true,mobileStyle:'live',layoutTheme:'native-studio',frame:'',studio:'/assets/broadcast-materials/'+slug+'.webp',thumbnail:'/assets/broadcast-materials/'+slug+'-preview.webp'}))]);
+ // Retired IDs remain resolvable for old rounds, but are not offered as choices.
+ function selectionGroup(id){return materialIds.includes(id)?'materials':nationalIds.includes(id)?'national':'compatibility';}
  function selectionGroups(themes){
   const list=Array.isArray(themes)?themes:presets,byId=new Map(list.map(t=>[t.id,t]));
-  return [{id:'recommended',label:'새 모바일 디자인',description:'정보 구조부터 새로 구성한 4가지 화면',themes:mobileIds.map(id=>byId.get(id)).filter(Boolean)},
-   {id:'maintained',label:'기존 디자인',description:'유지한 9가지 방송 디자인',themes:maintainedIds.map(id=>byId.get(id)).filter(Boolean)},
-   {id:'previous',label:'이전 테마',description:'기존에 저장한 디자인도 계속 사용할 수 있어요',themes:list.filter(t=>selectionGroup(t.id)==='previous')}];
+  return [{id:'materials',label:'새 방송 디자인',description:'표면·엣지·빛·그림자까지 실제 송출에 적용',themes:materialIds.map(id=>byId.get(id)).filter(Boolean)},
+   {id:'national',label:'기존 방송 디자인',description:'전크자 기존 컬러 · 씨랩 메탈',themes:nationalIds.map(id=>byId.get(id)).filter(Boolean)}];
  }
- return Object.freeze({presets,mobileIds,maintainedIds,selectionGroup,selectionGroups});
+ return Object.freeze({presets,mobileIds,maintainedIds,materialIds,nationalIds,selectionGroup,selectionGroups});
 });

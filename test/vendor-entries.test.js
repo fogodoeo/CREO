@@ -14,6 +14,29 @@ function fixture(){
 const draft=()=>({id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'28',photoIds:[]});
 const command=(type,fields={})=>({type,requestId:randomUUID(),...fields});
 
+test('new note validation returns 400 without durable changes, including imports and Unicode limits',async()=>{
+ const {repository,context,service}=fixture();
+ for(const type of ['save','submit','import'])for(const note of ['가'.repeat(41),'🦎'.repeat(41),'일\n이\n삼\n사']){
+  const before=JSON.stringify([...repository.rows]);
+  await assert.rejects(service.command(context,command(type,{entry:{...draft(),sourceId:randomUUID(),note}})),error=>error.status===400&&/40자/.test(error.message));
+  assert.equal(JSON.stringify([...repository.rows]),before);
+ }
+ const entry={...draft(),note:'🦎'.repeat(38)+'\n끝'};
+ const saved=await service.command(context,command('submit',{entry}));assert.equal(saved.state.entries[0].note,entry.note);
+ await service.command(context,command('approve',{id:entry.id,expectedVersion:1,lot:'A01',order:1}),{operator:true});
+ const item=(await repository.listRecords('alpha','item'))[0];assert.equal(item.note,entry.note);assert.doesNotMatch(item.attributes.checklist,/note|memo/);
+});
+test('legacy long notes survive another-field edit and approval; new note changes must satisfy the limit',async()=>{
+ const {repository,context,service}=fixture(),entry=draft();await service.command(context,command('save',{entry}));
+ const key='vendor_entries_v1::'+context.profile.id,row=repository.rows.get(key),data=JSON.parse(row.value),old='기존 비고\n'.repeat(120);
+ data.entries[0].note=old;row.value=JSON.stringify(data);
+ let saved=await service.command(context,command('save',{entry:{...entry,note:old,weight:'29'},expectedVersion:1}));assert.equal(saved.state.entries[0].note,old);
+ saved=await service.command(context,command('submit',{entry:{...entry,weight:'30'},expectedVersion:2}));assert.equal(saved.state.entries[0].note,old);assert.equal(saved.state.entries[0].submission.note,old);
+ await service.command(context,command('approve',{id:entry.id,expectedVersion:3,lot:'A01',order:1}),{operator:true});assert.equal((await repository.listRecords('alpha','item'))[0].note,old);
+ const before=JSON.stringify([...repository.rows]);await assert.rejects(service.command(context,command('submit',{entry:{...entry,note:old+'변경'},expectedVersion:4,reviewEdit:true})),error=>error.status===400);assert.equal(JSON.stringify([...repository.rows]),before);
+ saved=await service.command(context,command('submit',{entry:{...entry,note:'수정\n완료'},expectedVersion:4,reviewEdit:true}));assert.equal(saved.state.entries[0].note,'수정\n완료');
+});
+
 test('non-national vendor panel registration preserves exemption through draft, submit, review and restart',async()=>{
  const {repository,context,service}=fixture(),entry={...draft(),auctionKind:'event'};
  await service.command(context,command('save',{entry}));
@@ -188,12 +211,13 @@ test('minimal entry submits without a morph and approval preserves notes and hat
     assert.equal(items[0].name,'C01');assert.equal(items[0].status,'waiting');
 });
 
-test('Feedle morph is included once in editable notes and retry keeps the original draft',async()=>{
+test('Feedle morph stays separate from editable notes and retry keeps the original draft',async()=>{
     const {repository,context,service}=fixture();
     const entry={...draft(),sourceId:randomUUID(),note:'건강하게 자라는 개체'};
     const request=command('import',{entry});
     const result=await service.command(context,request);
-    assert.equal(result.state.entries[0].note,'모프: 릴리화이트\n건강하게 자라는 개체');
+    assert.equal(result.state.entries[0].note,'건강하게 자라는 개체');
+    assert.equal(result.state.entries[0].morph,'릴리화이트');
     const again=await createVendorEntries(repository).command(context,request);
     assert.equal(again.state.entries.length,1);assert.equal(again.state.entries[0].note,result.state.entries[0].note);
     const edit={...again.state.entries[0],note:'업체가 확인 후 수정한 비고'};

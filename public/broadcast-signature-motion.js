@@ -10,6 +10,7 @@ function refresh(){
  queued=false;
  const scene=stage?.querySelector('.sig-scene,.mob-scene');
  if(!scene){family='';identities.clear();return;}
+ if(document.body.dataset.broadcastCueMotion==='1')return;
  const nextFamily=scene.dataset.signature||'mobile-'+scene.dataset.mobile;
  if(nextFamily!==family){family=nextFamily;identities.clear();}
  const disabled=media.matches||document.body.dataset.layoutEditor==='1';

@@ -82,3 +82,7 @@ body:has(.form-actions) .notice{bottom:calc(96px + env(safe-area-inset-bottom))}
 @media(max-width:540px){.sheet{margin:0 auto;inset:auto 0 0;width:100%;max-width:520px;max-height:92dvh;border-radius:20px 20px 0 0}.entry-page #content{padding-top:24px}}
 @media(max-width:359px){.entry-header{padding-inline:20px}.entry-nav{margin-inline:20px}.entry-page #content{padding-inline:20px}.entry-footer{margin-inline:20px}.sheet-content{padding-inline:20px}.sheet-actions{padding-inline:20px}.two-fields{gap:12px}.parent-tools .text-button{padding-inline:4px}.form-actions button{padding-inline:12px}.segments{gap:6px}.segment span{font-size:14px}}
 @media(forced-colors:active){button,a,input,textarea,select,summary{forced-color-adjust:auto}.segment input:checked+span{outline:2px solid Highlight}.segment input:focus-visible+span{outline-color:Highlight}}
+.entry-note-counter,.entry-note-hint{display:block;margin-top:6px;font-size:12px;line-height:1.5;font-weight:400;color:var(--muted,#596579);font-variant-numeric:tabular-nums}
+.entry-note-hint[hidden]{display:none}
+textarea[aria-invalid="true"]{border-color:#b12727}
+textarea[aria-invalid="true"]~.entry-note-hint{color:#b12727}

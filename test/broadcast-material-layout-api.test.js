@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createFixture}=require('../tools/vendor-portal-preview.cjs');
+const ids=require('../public/broadcast-atelier-presets').materialIds;
+const url='/api/platform/channels/national-cre';
+const box=(x=4)=>({x,y:5,width:36,height:20,fontScale:1.2,opacity:82,visible:true,autoWidth:false,rightEdge:96});
+async function fixture(t){const f=await createFixture();t.after(()=>f.close());const c=f.client();return{...f,request:(method,route,body,admin=true)=>f.call(c,method,url+route,body,admin?{'x-creo-admin':f.secret}:{})};}
+
+test('material geometry persists independently per theme, channel and legacy layout',async t=>{
+ const f=await fixture(t);const legacy=(await f.request('PUT','/broadcast-state',{hostName1:'기존 진행자',layoutPlacements:{'p2-info':box(58)}})).json().state.layoutPlacements;
+ for(const [n,id]of ids.entries()){const response=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:{'p2-info':box(n+10)}});assert.equal(response.status,200,response.body);assert.deepEqual(response.json().state.layoutPlacements,legacy);}
+ f.restart();const publicState=(await f.request('GET','/broadcast?page=2',null,false)).json().state;
+ assert.deepEqual(publicState.layoutPlacements,legacy);assert.equal(publicState.hostName1,'기존 진행자');
+ for(const [n,id]of ids.entries())assert.deepEqual(publicState.themeLayoutPlacements[id],{'p2-info':box(n+10)});
+ assert.equal(f.sms.length,0);
+ await f.repository.saveCatalog([...(await f.repository.getCatalog()).channels,{id:'other',name:'Other',status:'active',dataAdapter:'platform'}]);
+ const other=await f.call(f.client(),'GET','/api/platform/channels/other/broadcast?page=2');assert.equal(other.status,200);assert.equal(other.json().state?.themeLayoutPlacements?.[ids[0]],undefined);
+});
+
+test('generic settings and stale whole-map payloads cannot erase scoped layouts',async t=>{
+ const f=await fixture(t),placements={'p2-info':box(30)};await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:placements});
+ const stale=await f.request('PUT','/broadcast-state',{page2NoteOn:false,themeLayoutPlacements:{[ids[0]]:{},[ids[1]]:placements}});
+ assert.equal(stale.status,200,stale.body);assert.deepEqual(stale.json().state.themeLayoutPlacements,{[ids[0]]:placements});assert.equal(stale.json().state.page2NoteOn,false);
+ const reset=await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:{}});assert.equal(reset.status,200);assert.deepEqual(reset.json().state.themeLayoutPlacements[ids[0]],{});
+});
+
+test('scoped layout save rejects invalid IDs and requires administrator without changing state',async t=>{
+ const f=await fixture(t);await f.request('PUT','/broadcast-state',{hostName1:'보존'});const before=await f.repository.getRecord('national-cre','broadcast','state');
+ for(const id of ['national-stage','base','material-private-saleroom','__proto__',null,'']){const r=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:{'p2-info':box()}});assert.equal(r.status,400,r.body);}
+ for(const value of [undefined,null,[],'wrong']){const r=await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:value});assert.equal(r.status,400,r.body);}
+ assert.equal((await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:{}},false)).status,401);
+ assert.deepEqual(await f.repository.getRecord('national-cre','broadcast','state'),before);
+});
+
+test('public themed layout maps only contain supported numeric geometry and whitelisted slots',async t=>{
+ const f=await fixture(t),r=await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:{'p2-info':{...box(),x:1000,y:-30,width:1,height:200,fontScale:10,opacity:300,rightEdge:500,phone:'private'},'p2-photo':{...box(),autoWidth:true,rightEdge:99},unknown:{phone:'private'}}});
+ assert.equal(r.status,200,r.body);const map=r.json().state.themeLayoutPlacements[ids[0]];
+ assert.deepEqual(map['p2-info'],{x:96,y:0,width:4,height:100,fontScale:2.5,opacity:100,visible:true,autoWidth:false,rightEdge:120});assert.equal(map.unknown,undefined);assert.equal(map['p2-photo'].autoWidth,undefined);assert.equal(map['p2-photo'].rightEdge,undefined);
+ const stored=await f.repository.getRecord('national-cre','broadcast','state');await f.repository.upsertRecord('national-cre','broadcast',{...stored,themeLayoutPlacements:{...stored.themeLayoutPlacements,garbage:{secret:'must not publish'},[ids[1]]:{'p1-host-1':{...box(),bank:'not public'}}}});
+ const read=(await f.request('GET','/broadcast?page=1',null,false)).json();assert.equal(read.state.themeLayoutPlacements.garbage,undefined);assert.equal(read.state.themeLayoutPlacements[ids[1]]['p1-host-1'].bank,undefined);assert.doesNotMatch(JSON.stringify(read.state.themeLayoutPlacements),/private|must not publish|not public/);
+});

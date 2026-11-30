@@ -306,7 +306,7 @@
         <div class="two-fields"><label class="field" for="entry-weight"><span>체중 <span class="optional">g · 선택</span></span><input id="entry-weight" name="weight" inputmode="decimal" maxlength="6" placeholder="예: 28" value="${esc(entry.weight)}"></label><label class="field" for="entry-hatch"><span>해칭일 <span class="optional">선택</span></span><input id="entry-hatch" name="hatchDate" type="date" value="${esc(entry.hatchDate)}" max="${new Date().toLocaleDateString('en-CA')}"></label></div>
         <section class="entry-section"><div class="section-head"><h2>개체 혈통·참고 정보 <span class="optional">선택</span></h2></div><div id="entry-parents" class="parents"></div></section>
 
-        <label class="field" for="entry-note"><span>비고 <span class="optional">선택</span></span><textarea id="entry-note" name="note" maxlength="600" placeholder="개체 특징 등 추가로 알릴 내용">${esc(entry.note)}</textarea></label>
+        <label class="field" for="entry-note"><span>비고 <span class="optional">선택 · 40자, 최대 3줄</span></span><textarea id="entry-note" name="note" rows="3" aria-describedby="entry-note-count entry-note-hint" placeholder="개체 특징 등 추가로 알릴 내용">${esc(entry.note)}</textarea><small id="entry-note-count" class="entry-note-counter" aria-live="polite"></small><small id="entry-note-hint" class="entry-note-hint" role="status" hidden></small></label>
         <p id="entry-error" class="inline-error" role="alert" tabindex="-1" hidden></p>
         <div class="form-actions"><button class="secondary" type="button" id="save-draft">${draft.reviewEdit?'수정 취소':'임시 저장'}</button><button class="primary" type="submit" id="submit-entry">${draft.reviewEdit?(entry.approved?'변경안 보내기':'수정 저장'):'검토 요청'}</button></div>
       </form>`;
@@ -318,6 +318,8 @@
     $('entry-back').onclick = () => leave(backToList);
     $('delete-entry')?.addEventListener('click', () => openDelete(entry));
     $('open-import')?.addEventListener('click', () => leave(openImport));
+    const savedEntry = entries().find(row => row.id === entry.id);
+    $('entry-note').entryNoteField = window.EntryNotePolicy.bind($('entry-note'), { previous: savedEntry ? savedEntry.note ?? '' : entry.version > 0 ? entry.note ?? '' : undefined, counter: $('entry-note-count'), error: $('entry-note-hint'), onChange: result => { if (result.valid && $('entry-error').textContent === window.EntryNotePolicy.MESSAGE) errorAt('entry-error', ''); } });
     $('entry-form').addEventListener('input', () => { dirty = true; keepDraft(); });
     $('entry-form').onsubmit = event => { event.preventDefault(); saveEntry(true); };
     $('save-draft').onclick = () => draft.reviewEdit ? leave(backToList) : saveEntry(false);
@@ -334,6 +336,8 @@
     if (busy || uploading) return false;
     if (draft?.reviewEdit && !submit) return false;
     readDraft();
+    const noteValidation = $('entry-note').entryNoteField.validate();
+    if (!noteValidation.valid) { errorAt('entry-error', noteValidation.message); $('entry-note').focus(); return false; }
     busy = true; eventControls(); $('save-draft').disabled = $('submit-entry').disabled = true; errorAt('entry-error', '');
     try {
       if (submit) {
@@ -404,22 +408,45 @@
   }
   function openImport() {
     if (busy || uploading || !currentEvent()?.entriesOpen) return;
+    resetImportedNote();
     errorAt('import-error', ''); $('import-progress').textContent = ''; $('import-dialog').showModal();
+  }
+  function resetImportedNote() {
+    const review = $('import-note-review');
+    if (review && review.dataset.source !== $('feedle-url').value.trim()) { review.remove(); $('import-submit').textContent = '가져오기'; errorAt('import-error', ''); }
+  }
+  function importedNote(note, url) {
+    let review = $('import-note-review');
+    if (review && review.dataset.source !== url) { review.remove(); review = null; $('import-submit').textContent = '가져오기'; }
+    if (!review && window.EntryNotePolicy.inspect(note).valid) return note ?? '';
+    if (!review) {
+      $('import-form').insertAdjacentHTML('beforeend', `<div id="import-note-review"><label class="field" for="import-note"><span>가져온 비고 <span class="optional">40자, 최대 3줄</span></span><textarea id="import-note" rows="3" aria-describedby="import-note-count import-note-hint"></textarea><small id="import-note-count" class="entry-note-counter" aria-live="polite"></small><small id="import-note-hint" class="entry-note-hint" role="status" hidden></small></label><p class="muted">사진·혈통 정보는 그대로 가져옵니다.</p></div>`);
+      review = $('import-note-review'); review.dataset.source = url;
+      $('import-note').value = String(note ?? '');
+      $('import-note').entryNoteField = window.EntryNotePolicy.bind($('import-note'), { counter: $('import-note-count'), error: $('import-note-hint'), onChange: result => { if (result.valid && $('import-error').textContent === window.EntryNotePolicy.MESSAGE) errorAt('import-error', ''); } });
+      $('import-submit').textContent = '수정하고 가져오기';
+    }
+    const input = $('import-note'), validation = input.entryNoteField.validate();
+    if (!validation.valid) { errorAt('import-error', ''); input.focus(); return null; }
+    return validation.text;
   }
   async function importFeedle(event) {
     event.preventDefault(); if (busy || uploading) return;
     busy = true; $('import-submit').disabled = $('import-close').disabled = true; errorAt('import-error', '');
     $('import-progress').textContent = '개체 정보를 불러오고 있어요…';
     try {
-      const pending = await Store.pendingImport?.($('feedle-url').value.trim());
+      const url = $('feedle-url').value.trim(), pending = await Store.pendingImport?.(url);
+      if (url !== $('feedle-url').value.trim()) return;
       if (pending) {
-        const id = await send(pending);
+        const note = importedNote(pending.entry?.note, url); if (note === null) return;
+        const id = await send({ ...pending, entry: { ...pending.entry, note } });
         dirty = false; $('import-dialog').close(); editEntry(entries().find(e => e.id === id)); toast('피들 정보를 가져왔어요'); return;
       }
       let info;
       if (Store.live) info = await Store.metadata($('feedle-url').value.trim());
       else { const response = await fetch('/api/preview/feedle?url=' + encodeURIComponent($('feedle-url').value.trim())); info = await response.json(); if (!response.ok) throw new Error(info.error || '피들 링크를 다시 확인해 주세요.'); }
       state = await Store.read();
+      if (url !== $('feedle-url').value.trim()) return;
       const existing = entries().find(e => e.sourceId === info.sourceId);
       if (existing) {
         $('import-dialog').close();
@@ -427,6 +454,8 @@
         toast('이 경매에 이미 가져온 개체예요'); return;
       }
       if (info.species !== '크레스티드 게코') throw new Error('크레스티드 게코 링크를 선택해 주세요.');
+      const note = importedNote(info.note, url); if (note === null) return;
+      info = { ...info, note };
       const media = [], mappedParents = {}, photoIds = [], warnings = [];
       const loadPhoto = async url => {
         $('import-progress').textContent = `사진 ${media.length + 1}장째를 준비하고 있어요…`;
@@ -720,6 +749,8 @@
   $('photo-prev').onclick = () => { if (photoIndex > 0) { photoIndex--; renderLargePhoto(); } };
   $('photo-next').onclick = () => { if (photoIndex < photoSet.length - 1) { photoIndex++; renderLargePhoto(); } };
   $('import-form').onsubmit = importFeedle;
+  $('feedle-url').addEventListener('input', resetImportedNote);
+  $('feedle-url').addEventListener('change', resetImportedNote);
   $('import-close').onclick = () => { if (!busy) $('import-dialog').close(); };
   $('import-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   $('photo-dialog').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('photo-prev').click(); if (e.key === 'ArrowRight') $('photo-next').click(); });

@@ -1,0 +1,87 @@
+/*
+ * Broadcast content geometry: readable live type before ornamental dimensions.
+ * Loaded after the seven material skins. This sheet deliberately changes no
+ * material, shadow, brand colour, photo silhouette or broadcast placement.
+ * Automatic information cards grow downward; only explicitly resized cards fit.
+ */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info[data-content-flow="auto"]{
+ height:auto!important;min-height:0;max-height:none!important;
+ --mat-info-fit:1!important;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info[data-native-info-fit]{
+ --mob-scale:calc(var(--layout-font-scale,1) * var(--native-item-scale,1) * var(--mat-info-fit,1));
+ align-items:flex-end;justify-content:flex-start;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info-main{
+ width:max-content;max-width:100%;min-width:0;flex:none;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info-head{
+ align-items:center;min-width:0;max-width:100%;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-lot{
+ flex:0 0 auto;font-size:calc(58px * var(--mob-scale));line-height:1.12;white-space:nowrap;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-vendor{
+ flex:0 1 auto;min-width:0;max-width:100%;font-size:calc(36px * var(--mob-scale));
+ line-height:1.2;text-align:right;white-space:normal;word-break:keep-all;
+ overflow-wrap:anywhere;text-wrap:pretty;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-traits{
+ display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;
+ font-size:calc(32px * var(--mob-scale));line-height:1.22;
+}
+/* A birthday is one atomic field, never broken into a misleading date fragment. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-traits>span{
+ flex:0 0 auto;white-space:nowrap;word-break:normal;overflow-wrap:normal;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-note{
+ flex:none;width:fit-content;max-width:100%;margin:0;min-width:0;padding-inline:13px;
+ font-size:calc(30px * var(--mob-scale));line-height:1.55;
+ text-align:right;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;
+}
+/* Inline backgrounds clone on each line, leaving camera space beside short lines. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-note>span{
+ display:inline;white-space:pre-line;-webkit-box-decoration-break:clone;box-decoration-break:clone;
+}
+
+/* A name gets a readable column of its own. Longer names may occupy two lines;
+ * the full monetary value keeps its own column and is never ellipsized. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-list{
+ flex:1 1 auto;min-height:0;justify-content:flex-start;gap:2px;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row{
+ flex:0 1 96px;min-height:72px;max-height:100px;
+ grid-template-columns:18px minmax(0,1fr) minmax(0,1.25fr);
+ grid-template-rows:minmax(0,1fr);align-items:center;column-gap:7px;
+ padding-block:2px;overflow:visible;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-name{
+ display:flex;align-items:center;min-width:0;min-height:0;height:100%;
+ font-size:max(28px,calc(36px * var(--mob-scale) * var(--native-fit-scale,1)));
+ line-height:1.03;white-space:normal;word-break:normal;overflow-wrap:anywhere;
+ text-overflow:clip;overflow:visible;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-value{
+ display:flex;align-items:center;justify-content:flex-end;min-width:0;min-height:0;
+ font-size:max(28px,calc(35px * var(--mob-scale) * var(--native-fit-scale,1)));
+ line-height:1.12;white-space:nowrap;word-break:normal;overflow-wrap:normal;
+ text-overflow:clip;overflow:visible;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-value small{
+ flex:0 0 auto;font-size:.64em;margin-left:3px;line-height:1;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-rank{
+ font-size:calc(17px * var(--mob-scale));line-height:1.1;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head{
+ flex:none;align-items:center;
+}
+body[data-broadcast-material] .mob-scene .mat-note-page{
+ display:block;margin-top:6px;color:var(--mat-ink);font-size:18px;line-height:1.2;
+ width:fit-content;margin-left:auto;padding:3px 8px;border-radius:6px;
+ background:var(--mat-surface);border:1px solid var(--mat-edge);
+}
+body[data-broadcast-material] .mob-scene [data-content-dock="auto"]{
+ top:var(--content-logo-y,var(--layout-y))!important;
+ height:var(--content-logo-height,var(--layout-height))!important;
+}

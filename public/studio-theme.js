@@ -4,14 +4,15 @@
  let current=null,busy=false;
  const paletteNote=document.createElement('p');paletteNote.id='theme-palette-note';paletteNote.className='theme-palette-note';paletteNote.textContent='이 디자인은 전용 색상을 사용해요.';paletteNote.hidden=true;options.before(paletteNote);
  const groups=CreoBroadcastAtelierPresets.selectionGroups(CreoBroadcastThemes.presets),containers=new Map();
- menu.querySelector('.theme-gallery-link').textContent='추천·기존 디자인 13개 비교 ↗';
+ menu.querySelector('.theme-gallery-link').textContent='방송 디자인 '+groups.reduce((n,g)=>n+g.themes.length,0)+'개 비교 ↗';
  for(const group of groups){const section=document.createElement(group.id==='previous'?'details':'section');section.className='theme-picker-group';section.dataset.themeGroup=group.id;const heading=document.createElement(group.id==='previous'?'summary':'h3');heading.textContent=group.label+' '+group.themes.length+'개';section.append(heading);const grid=document.createElement('div');grid.className='theme-picker-grid';section.append(grid);$('theme-styles').append(section);containers.set(group.id,grid);}
  for(const preset of CreoBroadcastPalette.presets){const button=document.createElement('button');button.type='button';button.dataset.palette=preset.id;button.setAttribute('aria-pressed','false');const dot=document.createElement('i');dot.style.background=preset.theme.secondary;dot.setAttribute('aria-hidden','true');button.append(dot,document.createTextNode(preset.name));button.onclick=()=>save({theme:preset.theme});options.append(button);}
  for(const preset of CreoBroadcastThemes.presets){
+  if(!containers.has(CreoBroadcastAtelierPresets.selectionGroup(preset.id)))continue;
   const card=document.createElement('article');card.className='theme-choice';
   const button=document.createElement('button');button.type='button';button.dataset.style=preset.id;button.setAttribute('aria-pressed','false');
   const sample=document.createElement('span');sample.className='theme-style-sample';sample.dataset.style=preset.id;sample.setAttribute('aria-hidden','true');
-  if(preset.atelier){const image=document.createElement('img');image.src=preset.mobile?'/assets/broadcast-mobile/'+preset.id+'-preview.webp':preset.studio;image.alt='';image.loading='lazy';image.width=320;image.height=180;image.addEventListener('error',()=>image.remove());sample.append(image);}
+  if(preset.atelier){const image=document.createElement('img');image.src=preset.thumbnail||(preset.mobile?'/assets/broadcast-mobile/'+preset.id+'-preview.webp':preset.studio);image.alt='';image.loading='lazy';image.width=320;image.height=180;image.addEventListener('error',()=>image.remove());sample.append(image);}
   const sampleText=document.createElement('span');sampleText.textContent='A01 · 업체명';sample.append(sampleText);
   const title=document.createElement('strong');title.textContent=preset.name;button.append(sample,title);
   const description=document.createElement('small');description.textContent=preset.description;button.append(description);

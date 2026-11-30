@@ -1,7 +1,9 @@
 (() => {
  'use strict';
  const params=new URLSearchParams(location.search),channelId=String(params.get('channel')||'').replace(/[^a-z0-9-]/g,''),page=Math.max(1,Math.min(3,Number(params.get('page'))||1));
- const $=id=>document.getElementById(id),frame=$('frame'),settingsFrame=$('settings-frame'),model=CreoLayoutDraft.create();
+ const $=id=>document.getElementById(id),frame=$('frame'),settingsFrame=$('settings-frame'),drafts=new Map();let model=CreoLayoutDraft.create(),layoutThemeId='';
+ function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);}
+ const anyLayoutDirty=()=>model.dirty()||[...drafts.values()].some(draft=>draft.dirty());
  const labels={'p1-host-1':'네임택 1','p1-host-2':'네임택 2','p1-host-3':'네임택 3','p1-banner':'배너','p1-ticker':'자막','p2-progress':'경매 진행률','p2-info':'개체 정보','p2-waiting':'개체 대기 화면','p2-bidders':'실시간 입찰자','p2-photo':'개체 사진','p2-parents':'부모 사진','p2-price':'가격','p2-sold':'낙찰 알림','p2-banner':'배너','p2-ticker':'자막','p3-board':'집계판','p3-effect':'낙찰·결과 연출'};
  labels['p1-progress']='경매 진행 상황';
  labels['p2-vendor-logo']='업체 로고';
@@ -16,7 +18,7 @@
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number(value)||0));
  const doc=()=>frame.contentDocument;
  const target=(slot=selected)=>doc()?.querySelector(`[data-layout-slot="${slot}"]`);
- function status(){const dirty=model.dirty();$('save-status').textContent=saving?'저장 중…':dirty?'배치 수정 · 아직 저장 전':ready?'저장된 배치':'불러오는 중…';$('save-status').dataset.dirty=String(dirty);$('save').disabled=!ready||saving||!dirty;$('p2-scene').disabled=!ready;window.parent.postMessage({type:'creo-layout-draft',channelId,page,dirty:dirty||settingsDirty,saving:saving||settingsSaving},location.origin);}
+ function status(){const dirty=model.dirty();$('save-status').textContent=saving?'저장 중…':dirty?'배치 수정 · 아직 저장 전':anyLayoutDirty()?'다른 테마에 저장 전 배치가 있어요':ready?'저장된 배치':'불러오는 중…';$('save-status').dataset.dirty=String(anyLayoutDirty());$('save').disabled=!ready||saving||!dirty;$('p2-scene').disabled=!ready;window.parent.postMessage({type:'creo-layout-draft',channelId,page,dirty:anyLayoutDirty()||settingsDirty,saving:saving||settingsSaving},location.origin);}
  function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2400);}
  function currentBox(element){const rect=element.getBoundingClientRect(),view=doc().documentElement;return {x:rect.left/view.clientWidth*100,y:rect.top/view.clientHeight*100,width:rect.width/view.clientWidth*100,height:rect.height/view.clientHeight*100,...(textLayout.rightAnchored(theme(),element.dataset.layoutSlot)?{rightEdge:rect.right/view.clientWidth*100}:{}),fontScale:Number(element.style.getPropertyValue('--layout-font-scale'))||1,opacity:100,visible:true};}
  function box(slot=selected){return model.values()[slot]||(target(slot)?currentBox(target(slot)):null);}
@@ -88,16 +90,16 @@
  function resize(){const surface=$('canvas-surface'),width=surface.clientWidth,height=surface.clientHeight,mobile=matchMedia('(max-width:660px)').matches;const scale=Math.max(.05,Math.min(width/1920,mobile?width/1920:height/1080));$('preview').style.width=1920*scale+'px';$('preview').style.height=1080*scale+'px';frame.style.transform=`scale(${scale})`;$('preview-scale').textContent=Math.round(scale*100)+'%';}
  async function save(showToast=true){
   if(saving)return false;if(!model.dirty())return true;
-  const snapshot=model.snapshot();saving=true;$('save-error').hidden=true;status();
-  try{const result=await CreoPlatform.api(`channels/${encodeURIComponent(channelId)}/broadcast-state`,{method:'PUT',body:JSON.stringify({layoutPlacements:snapshot.values})});model.saved(result.state?.layoutPlacements,snapshot);loadPreview();if(showToast)toast('송출 배치를 저장했어요');return true;}
+  const snapshot=model.snapshot(),savedModel=model,savedTheme=layoutThemeId,scoped=savedTheme.startsWith('material-');saving=true;$('save-error').hidden=true;status();
+  try{const result=await CreoPlatform.api(`channels/${encodeURIComponent(channelId)}/broadcast-state`,{method:'PUT',body:JSON.stringify({layoutPlacements:snapshot.values,...(scoped?{layoutThemeId:savedTheme}:{})})});savedModel.saved(scoped?result.state?.themeLayoutPlacements?.[savedTheme]:result.state?.layoutPlacements,snapshot);if(model===savedModel)loadPreview();if(showToast)toast('송출 배치를 저장했어요');return true;}
   catch(error){if(error.status===401)window.parent.postMessage({type:'creo-admin-required'},location.origin);$('save-error').textContent=(error.message||'저장하지 못했어요.')+' 변경사항은 유지돼요. 배치 저장을 다시 눌러 주세요.';$('save-error').hidden=false;$('save-error').focus();return false;}
   finally{saving=false;status();}
  }
  function loadPreview(){clearTimeout(loadTimer);ready=false;status();$('preview-error').hidden=true;frame.src=`auction-live.html?channel=${encodeURIComponent(channelId)}&page=${page}&editor=1&scene=${$('p2-scene').value}&examples=${$('example-preview').checked?1:0}&refresh=${Date.now()}`;loadTimer=setTimeout(()=>{if(!ready)$('preview-error').hidden=false},15000);}
  window.addEventListener('message',async event=>{
   if(event.origin!==location.origin)return;
-  if(event.source===window.parent&&event.data?.type==='creo-broadcast-theme'&&event.data.channelId===channelId){pendingTheme=event.data.theme;pendingStyle=event.data.broadcastTheme;frame.contentWindow?.CreoApplyBroadcastTheme?.(pendingTheme,pendingStyle);settingsFrame.contentWindow?.postMessage(event.data,location.origin);requestAnimationFrame(install);return;}
-  if(event.source===frame.contentWindow&&event.data?.type==='creo-layout-ready'&&Number(event.data.page)===page){model.receive(event.data.placements);requestAnimationFrame(install);return;}
+  if(event.source===window.parent&&event.data?.type==='creo-broadcast-theme'&&event.data.channelId===channelId){pendingTheme=event.data.theme;pendingStyle=event.data.broadcastTheme;useTheme(pendingStyle);frame.contentWindow?.CreoApplyBroadcastTheme?.(pendingTheme,pendingStyle);settingsFrame.contentWindow?.postMessage(event.data,location.origin);requestAnimationFrame(install);return;}
+  if(event.source===frame.contentWindow&&event.data?.type==='creo-layout-ready'&&Number(event.data.page)===page){if(pendingStyle&&event.data.broadcastVariant!==pendingStyle)return;useTheme(event.data.broadcastVariant||doc()?.body.dataset.broadcastVariant);model.receive(event.data.placements);requestAnimationFrame(install);return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-settings-draft'&&event.data.channelId===channelId&&Number(event.data.page)===page){settingsDirty=event.data.dirty===true;settingsSaving=event.data.saving===true;status();return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-admin-required'){window.parent.postMessage({type:'creo-admin-required'},location.origin);return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-asset-manager'){const open=event.data.open===true;settingsFrame.classList.toggle('assets-open',open);document.querySelectorAll('.editor-head,.workspace,.settings-head').forEach(element=>{element.inert=open});window.parent.postMessage({type:'creo-asset-manager',channelId,page,open},location.origin);if(!open&&assetTrigger){assetTrigger.focus();assetTrigger=null}return;}
@@ -118,5 +120,5 @@
  $('example-preview').onchange=()=>frame.contentWindow?.postMessage({type:'creo-preview-examples',enabled:$('example-preview').checked},location.origin);
  $('page-chip').textContent=$('settings-page').textContent='P'+page;$('editor-title').textContent=({1:'진행 화면',2:'경매 화면',3:'집계 화면'})[page]+' 배치';if(page===3)$('banners').hidden=true;$('example-option').hidden=page!==3;
  new ResizeObserver(resize).observe($('canvas-surface'));resize();loadPreview();settingsFrame.src=`auction-control.html?channel=${encodeURIComponent(channelId)}&page=${page}&embedded=1&compact=1`;
- window.addEventListener('beforeunload',event=>{if((model.dirty()||saving||settingsDirty||settingsSaving)&&window.frameElement?.dataset.layoutDraftHost!=='1'){event.preventDefault();event.returnValue='';}});
+ window.addEventListener('beforeunload',event=>{if((anyLayoutDirty()||saving||settingsDirty||settingsSaving)&&window.frameElement?.dataset.layoutDraftHost!=='1'){event.preventDefault();event.returnValue='';}});
 })();

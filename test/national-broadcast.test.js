@@ -23,6 +23,19 @@ const novemberCycle=['2026-11-09','2026-11-11','2026-11-16','2026-11-18','2026-1
 const season3Cycle=['2026-11-25','2026-11-30','2026-12-02','2026-12-07','2026-12-09'];
 const announcedDates=[...firstCycle,...novemberCycle,...season3Cycle];
 
+test('national note limits return HTTP 400 for single, batch and panel entry paths without partial saves',async t=>{
+ const f=await fixture(t),reserved=await f.command({type:'reserve',date:firstCycle[0],quantity:4});
+ assert.equal(reserved.status,200,reserved.body);const r=reserved.json().reservations[0];
+ const single=await f.command({type:'save-entry',id:r.id,slot:0,expectedVersion:0,entry:{note:'🦎'.repeat(41)}});
+ assert.equal(single.status,400,single.body);assert.match(single.json().error,/40자/);
+ const batch=await f.command({type:'save-entries',id:r.id,entries:[{slot:0,expectedVersion:0,entry:{note:'정상'}},{slot:1,expectedVersion:0,entry:{note:'일\n이\n삼\n사'}}]});
+ assert.equal(batch.status,400,batch.body);assert.match(batch.json().error,/개체 2/);assert.equal((await f.get()).json().entryState.entries.length,0);
+ const panel=await f.command({type:'save-panels',date:firstCycle[0],entries:[{entry:{id:randomUUID(),note:'가'.repeat(41)},expectedVersion:0}]});
+ assert.equal(panel.status,400,panel.body);assert.equal((await f.get()).json().entryState.entries.length,0);
+ const valid=await f.command({type:'save-entry',id:r.id,slot:0,expectedVersion:0,entry:{note:'🦎'.repeat(38)+'\n끝'}});assert.equal(valid.status,200,valid.body);
+ assert.equal(valid.json().entryState.entries[0].note,'🦎'.repeat(38)+'\n끝');
+});
+
 test('operator guest assignment opens four regular slots for one date without changing region or sending a notice',async t=>{
  const f=await fixture(t,'경기 특별 참여','경기'),date=firstCycle[0],route='/api/platform/channels/national-cre/broadcast-bookings';
  const prepare=await f.call(f.client,'POST','/api/platform/national-rounds',{action:'prepare',date},f.admin);assert.equal(prepare.status,200,prepare.body);

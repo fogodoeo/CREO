@@ -121,6 +121,10 @@
  }
  function modal(title,body,editing=false){
   $('#sheet-title').textContent=title;$('#sheet-body').innerHTML=body;sheet.className='broadcast-sheet'+(editing?' entry-sheet':'');
+  sheet.querySelectorAll('textarea[data-entry-note]').forEach(input=>{
+   const index=Number(input.dataset.entryNote),previous=reservation()?.entries[index];
+   input.entryNoteField=window.EntryNotePolicy.bind(input,{previous:previous?previous.note??'':undefined,counter:$('#note-count-'+index),error:$('#note-hint-'+index),onChange:result=>{const error=$('#step-error');if(result.valid&&error&&[window.EntryNotePolicy.MESSAGE,`개체 ${index+1}: ${window.EntryNotePolicy.MESSAGE}`].includes(error.textContent))error.textContent='';}});
+  });
   if(!sheet.open){lastTrigger=document.activeElement;sheet.showModal()}
  }
  function renderCalendar(){
@@ -199,7 +203,7 @@
    ${e?.reason?`<p class="entry-reason">${esc(e.reason)}</p>`:''}${conflict?'<p class="entry-reason">다른 화면에서 변경됐어요. 작성 내용을 확인한 뒤 최신 자료를 불러와 주세요.</p><button type="button" class="text" data-action="discard">최신 자료 불러오기</button>':''}
    <fieldset class="sex-options" ${canEdit&&!conflict?'':'disabled'}><legend>성별</legend><div>${[['female','암컷'],['male','수컷'],['unknown','미구분']].map(([v,l])=>`<label><input type="radio" name="sex" required value="${v}" ${draft.sex===v?'checked':''}><span>${l}</span></label>`).join('')}</div></fieldset>
    <div class="step-basics"><label class="field">체중<span class="weight-input"><input name="weight" type="number" required min=".01" max="1000" step=".01" inputmode="decimal" value="${esc(draft.weight)}" ${canEdit&&!conflict?'':'readonly'}><span>g</span></span></label><label class="field">출생년월일<input name="hatchDate" type="date" required max="${koreanDay(state.now)}" value="${esc(draft.hatchDate)}" ${canEdit&&!conflict?'':'readonly'}></label></div>
-   <label class="field step-extra">추가 정보 <span class="muted">(선택)</span><textarea name="note" rows="2" maxlength="600" placeholder="모프, 특징 등" ${canEdit&&!conflict?'':'readonly'}>${esc(draft.note)}</textarea></label>${photoBlock(!canEdit||conflict)}
+   <label class="field step-extra">비고 <span class="muted">(선택 · 40자, 최대 3줄)</span><textarea name="note" data-entry-note="${slot}" aria-describedby="note-count-${slot} note-hint-${slot}" rows="3" placeholder="모프, 특징 등" ${canEdit&&!conflict?'':'readonly'}>${esc(draft.note)}</textarea><small id="note-count-${slot}" class="entry-note-counter" aria-live="polite"></small><small id="note-hint-${slot}" class="entry-note-hint" role="status" hidden></small></label>${photoBlock(!canEdit||conflict)}
    <p id="step-error" class="form-error" role="alert"></p>${!canEdit?`<p class="server-status">${labels[e?.status]||'개체 등록이 마감됐어요.'}</p>`:''}
     </div><div class="step-footer">${slot?'<button type="button" class="secondary" data-action="prev">이전</button>':''}${canEdit&&!conflict?`<button class="primary" type="submit">${r.completed>=3?'제출하기':'제출하고 다음'}</button>`:e?.status==='submitted'&&registrationOpen(r)?'<button class="primary" type="button" data-action="reopen">수정하기</button>':'<button class="primary" type="button" data-action="next">다음</button>'}</div></form>`,true);
   sheet.querySelector('[aria-current=step]')?.focus({preventScroll:true});
@@ -214,7 +218,7 @@
   function bulkDetails(row,i,readonly){
   const photos=(row.photoIds?.length||0)+['sire','dam','sibling'].filter(side=>row.parents?.[side]?.photoId).length;
   const extra=[photos?'사진 '+photos+'장':'',row.note||['sire','dam','sibling'].some(side=>row.parents?.[side]?.name)?'정보 있음':''].filter(Boolean).join(' · ');
-   return `<details class="bulk-details"><summary aria-label="개체 ${i+1} 개체·부·모·동배 사진${extra?', '+extra:''}"><span>개체·부·모·동배 사진</span><small>${photos?`사진 ${photos}장`:'사진 추가'}</small><span class="bulk-caret" aria-hidden="true">⌄</span></summary><div class="bulk-extra">${readonly&&reservation().entries[i]?.status==='submitted'&&registrationOpen(reservation())?`<button type="button" class="secondary parent-edit" data-action="bulk-reopen" data-index="${i}" data-photos="true">부·모·동배 사진·이름 수정</button>`:''}${bulkPhotos(row,i,readonly)}<label class="bulk-field bulk-note"><span>추가 정보 <small>선택</small></span><textarea name="note-${i}" aria-label="개체 ${i+1} 추가 정보" rows="2" maxlength="600" placeholder="모프, 특징 등" ${readonly?'readonly':''}>${esc(row.note)}</textarea></label></div></details>`;
+   return `<details class="bulk-details"><summary aria-label="개체 ${i+1} 개체·부·모·동배 사진${extra?', '+extra:''}"><span>개체·부·모·동배 사진</span><small>${photos?`사진 ${photos}장`:'사진 추가'}</small><span class="bulk-caret" aria-hidden="true">⌄</span></summary><div class="bulk-extra">${readonly&&reservation().entries[i]?.status==='submitted'&&registrationOpen(reservation())?`<button type="button" class="secondary parent-edit" data-action="bulk-reopen" data-index="${i}" data-photos="true">부·모·동배 사진·이름 수정</button>`:''}${bulkPhotos(row,i,readonly)}<label class="bulk-field bulk-note"><span>비고 <small>선택 · 40자, 최대 3줄</small></span><textarea name="note-${i}" data-entry-note="${i}" aria-label="개체 ${i+1} 비고" aria-describedby="note-count-${i} note-hint-${i}" rows="3" placeholder="모프, 특징 등" ${readonly?'readonly':''}>${esc(row.note)}</textarea><small id="note-count-${i}" class="entry-note-counter" aria-live="polite"></small><small id="note-hint-${i}" class="entry-note-hint" role="status" hidden></small></label></div></details>`;
  }
  function openBulk(){
   const r=reservation();draft=null;
@@ -275,6 +279,8 @@
   if(!rows.length){if(submit)throw Error('등록할 개체 정보를 입력해 주세요.');dirty=false;return true}
   for(const {row,i} of rows){
    if(row.version!==(reservation().entries[i]?.version||0))throw Error(`개체 ${i+1}: 최신 자료를 불러온 뒤 다시 저장해 주세요.`);
+   const noteInput=$(`[name="note-${i}"]`),noteValidation=noteInput.entryNoteField.validate();
+   if(!noteValidation.valid){noteInput.closest('details').open=true;noteInput.focus();throw Error(`개체 ${i+1}: ${noteValidation.message}`);}
    if(submit){for(const key of ['sex','weight','hatchDate']){const input=$(`[name="${key}-${i}"]`);input.required=true;if(!input.checkValidity()){input.setAttribute('aria-invalid','true');input.focus();input.reportValidity();throw Error(`개체 ${i+1}: 성별·체중·출생년월일을 확인해 주세요.`)}input.removeAttribute('aria-invalid')}}
    for(const id of [...(row.photoIds||[]),...Object.values(row.parents||{}).map(p=>p.photoId)].filter(Boolean)){if(Store.getState().media.find(m=>m.id===id)?.pending)await Store.send({type:'retry-photo',id})}
   }
@@ -289,6 +295,8 @@
   capture();await recoveryQueue;
    if(!submit&&entry()?.status==='submitted')return true;
   const r=reservation(),id=draft.id;
+  const noteInput=$('[name="note"]'),noteValidation=noteInput.entryNoteField.validate();
+  if(!noteValidation.valid){noteInput.focus();throw Error(noteValidation.message);}
   for(const parent of Object.values(draft.parents||{})){const media=parent.photoId&&Store.getState().media.find(m=>m.id===parent.photoId);if(media?.pending)await Store.send({type:'retry-photo',id:media.id})}
    state=await request({type:'save-entry',id:r.id,slot,expectedVersion:draft.version,submit,...(entry()?.status==='submitted'?{replaceSubmitted:true}:{}),entry:{sex:draft.sex,weight:draft.weight,hatchDate:draft.hatchDate,note:draft.note},parents:draft.parents});
    delete recovery[id];editingSubmitted.delete(id);removed.delete(id+'sire');removed.delete(id+'dam');removed.delete(id+'sibling');await persistRecovery();dirty=false;return true;
@@ -300,7 +308,7 @@
   const url=URL.createObjectURL(file),img=new Image();
   try{await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error('JPG 또는 PNG 사진을 선택해 주세요.'));img.src=url});const scale=Math.min(1,800/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.72));if(!blob||blob.size>350000)throw Error('사진 크기를 줄여 다시 선택해 주세요.');return blob}finally{URL.revokeObjectURL(url)}
  }
- document.addEventListener('input',e=>{if(e.target.dataset.auctionName){captureAuctionName(e.target);return}if(e.target.type!=='file'&&e.target.closest('#entry-step-form,#bulk-entry-form')){e.target.removeAttribute('aria-invalid');capture()}});
+ document.addEventListener('input',e=>{if(e.target.dataset.auctionName){captureAuctionName(e.target);return}if(e.target.type!=='file'&&e.target.closest('#entry-step-form,#bulk-entry-form')){if(!e.target.hasAttribute('data-entry-note'))e.target.removeAttribute('aria-invalid');capture()}});
  document.addEventListener('change',async e=>{
   if(e.target.dataset.auctionParent){
    if(busy||photoBusy)return;
