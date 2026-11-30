@@ -24,6 +24,7 @@ const Inquiry = require('./public/checkout-inquiry');
 const ShippingHistory = require('./shipping-destination-history');
 const { collectionInquiries } = require('./vendor-inquiry');
 const { registeredVendorBuyerPhone } = require('./vendor-buyer-contact');
+const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 
 const {
     DEFAULT_CHANNELS,
@@ -472,6 +473,7 @@ function sanitizeRecord(type, input = {}, current = {}) {
             bankName: cleanText(input.bankName, 40),
             bankAccount: cleanText(input.bankAccount, 80),
             bankHolder: cleanText(input.bankHolder, 60),
+            ...(input.businessRegistrationNumber !== undefined ? {businessRegistrationNumber: normalizeBusinessRegistrationNumber(input.businessRegistrationNumber)} : {}),
             paymentMethods,
             directoryRevision: Number(input.directoryRevision ?? current.directoryRevision) || 0,
             cardPaymentEnabled: paymentMethods.includes('card'),

@@ -3,8 +3,9 @@
 const crypto = require('node:crypto');
 const {inquiryPhone}=require('./public/checkout-inquiry');
 const National=require('./national-broadcast');
+const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const KEY = 'vendor_directory_v1';
-const FIELDS = ['name','manager','phone','inquiryPhone','inquiryPhoneMode','kakaoUrl','bankName','bankAccount','bankHolder','paymentMethods','cardPaymentEnabled','logoUrl','address'];
+const FIELDS = ['name','manager','phone','inquiryPhone','inquiryPhoneMode','kakaoUrl','bankName','bankAccount','bankHolder','paymentMethods','cardPaymentEnabled','logoUrl','address','businessRegistrationNumber'];
 const locks = new WeakMap();
 const fail = (message, status=409) => Object.assign(new Error(message), {status});
 
@@ -30,7 +31,7 @@ function createVendorDirectory(repository) {
         locks.set(repository,next);return next;
     }
     function member(profile,channelId,vendorId) { return profile.members.some(m=>m.channelId===channelId&&m.vendorId===vendorId); }
-    const pick = record => ({...Object.fromEntries(FIELDS.filter(key=>record[key]!==undefined).map(key=>[key,record[key]])),inquiryPhone:inquiryPhone(record),inquiryPhoneMode:record.inquiryPhoneMode==='shared'?'shared':'separate'});
+    const pick = record => ({...Object.fromEntries(FIELDS.filter(key=>record[key]!==undefined).map(key=>[key,key==='businessRegistrationNumber'?normalizeBusinessRegistrationNumber(record[key]):record[key]])),inquiryPhone:inquiryPhone(record),inquiryPhoneMode:record.inquiryPhoneMode==='shared'?'shared':'separate'});
     function enrollInDocument(directory,channelId,record,stamp=new Date().toISOString()) {
         const existing=directory.profiles.find(p=>member(p,channelId,record.id));if(existing)return existing;
         const membership={channelId,vendorId:record.id};
@@ -39,7 +40,7 @@ function createVendorDirectory(repository) {
     }
     // The shared profile is authoritative even when a legacy profile has no mode.
     // A channel-row write from a failed save must not change contact visibility.
-    function hydrate(record,profile) { return profile?{...record,...profile.info,...(profile.deletedAt?{active:false}:{}),inquiryPhoneMode:profile.info.inquiryPhoneMode==='shared'?'shared':'separate',directoryId:profile.id,directoryRevision:profile.revision}:record; }
+    function hydrate(record,profile) { return profile?{...record,...profile.info,...(profile.deletedAt?{active:false}:{}),businessRegistrationNumber:profile.info.businessRegistrationNumber||'',inquiryPhoneMode:profile.info.inquiryPhoneMode==='shared'?'shared':'separate',directoryId:profile.id,directoryRevision:profile.revision}:record; }
     async function list(channelId) {
         const [records,directory,cycle]=await Promise.all([
             repository.listRecords(channelId,'vendor'),read(),
@@ -118,9 +119,16 @@ function createVendorDirectory(repository) {
         });
     }
     async function update(channelId,record,expectedRevision,{firstBankOnly=false}={}) {
+        if(record.businessRegistrationNumber!==undefined)record={...record,businessRegistrationNumber:normalizeBusinessRegistrationNumber(record.businessRegistrationNumber)};
         return mutate(async directory=>{
             const profile=directory.profiles.find(p=>member(p,channelId,record.id));
             if(profile?.deletedAt)throw fail('삭제 승인된 업체는 변경할 수 없어요.',403);
+            // Older editor forms do not submit this field. Preserve the shared
+            // authoritative value, not a stale value from a channel-local row.
+            if(record.businessRegistrationNumber===undefined){
+                const previous=profile?.info||await repository.getRecord(channelId,'vendor',record.id);
+                if(previous?.businessRegistrationNumber!==undefined)record={...record,businessRegistrationNumber:previous.businessRegistrationNumber};
+            }
             if(record.inquiryPhone===undefined||record.inquiryPhoneMode===undefined){
                 const previous=profile?.info||await repository.getRecord(channelId,'vendor',record.id);
                 record={...record,inquiryPhone:record.inquiryPhone??inquiryPhone(previous),inquiryPhoneMode:record.inquiryPhoneMode??previous?.inquiryPhoneMode??'separate'};

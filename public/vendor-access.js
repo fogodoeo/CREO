@@ -2,6 +2,7 @@
  'use strict';
  const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=p=>String(p||'').replace(/^(\d{3})(\d{4})(\d{4})$/,'$1-$2-$3');
+ const businessFmt=value=>String(value||'').replace(/^(\d{3})(\d{2})(\d{5})$/,'$1-$2-$3');
  let state,screen='login',busy=false,company=q.get('company')||sessionStorage.getItem('vendor-setup-company')||'',profile,otp,registration={},joinCompany,setupCompany,setupRequestId,searchSequence=0,directoryRegion='',workRows=[],joinAuctions=[],joinAuction,joinVendors=[],joinVendor,auctionRequestId='';
  if(q.get('company'))sessionStorage.setItem('vendor-setup-company',company);
  const field=(label,id,attrs='')=>`<label class="field" for="${id}">${label}<input id="${id}" ${attrs}></label>`;
@@ -233,7 +234,7 @@
     <div class="profile-row"><div><dt>지역</dt><dd>${esc(profile.region)}</dd></div></div>
     <div class="profile-row"><div><dt>업체 연락처${owner&&required.includes('contact')?dot():''}</dt><dd>${esc(fmt(profile.phone))||'미등록'}</dd></div>${owner?action('edit-contact',profile.phone?'변경':'등록','text-button'):''}</div>
     <div class="profile-row"><div><dt>사업장 주소 <span class="optional">선택</span></dt><dd>${esc(profile.address)||'미등록'}</dd></div>${owner?action('edit-address',profile.address?'변경':'등록','text-button'):''}</div>
-    ${owner?`<div class="profile-row"><div><dt>정산 계좌${required.includes('bank')?dot():''}</dt><dd>${profile.bankAccount?`${esc(profile.bankName)} ${esc(profile.bankAccount)}<small>${esc(profile.bankHolder)}</small>`:'미등록'}</dd></div>${action('edit-bank',profile.bankAccount?'변경':'등록','text-button')}</div>`:''}
+    ${owner?`<div class="profile-row"><div><dt>사업자등록번호 <span class="optional">선택</span></dt><dd>${esc(businessFmt(profile.businessRegistrationNumber))||'미등록'}</dd></div>${action('edit-business-registration',profile.businessRegistrationNumber?'변경':'등록','text-button')}</div><div class="profile-row"><div><dt>정산 계좌${required.includes('bank')?dot():''}</dt><dd>${profile.bankAccount?`${esc(profile.bankName)} ${esc(profile.bankAccount)}<small>${esc(profile.bankHolder)}</small>`:'미등록'}</dd></div>${action('edit-bank',profile.bankAccount?'변경':'등록','text-button')}</div>`:''}
     <div class="profile-row"><div><dt>업체 로고</dt><dd>${profile.logoUrl?`<div class="logo-preview"><img src="${esc(profile.logoUrl)}" alt="${esc(profile.name)} 로고">${owner?'<button id="remove-logo" class="logo-remove" type="button" aria-label="로고 삭제">×</button>':''}</div>`:'미등록 <small>선택</small>'}</dd></div>${owner?`<label class="logo-upload text-button">${profile.logoUrl?'변경':'등록'}<input id="logo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="업체 로고 ${profile.logoUrl?'변경':'등록'}"></label>`:''}</div>
    </dl>${owner?`<div class="actions">${action('profile-next',profile.setupRequired?(required.includes('contact')?'연락처 등록':'정산 계좌 등록'):'방송 보기')}</div><details class="group profile-more"${profile.requests.length?' open':''}><summary>직원 관리${profile.requests.length?' · 승인 대기 '+profile.requests.length+'건':''}</summary>${profile.requests.map(r=>`<div class="request"><p>${esc(r.name)}</p><small>${esc(fmt(r.phone))} · 승인 필요</small><div class="request-actions"><button class="secondary" data-respond="reject" data-id="${esc(r.id)}">거절</button><button class="primary" data-respond="approve" data-id="${esc(r.id)}">승인</button></div></div>`).join('')}${profile.members.filter(m=>!m.owner).map(m=>`<div class="member"><span>${esc(m.name)}<small>직원</small></span><button type="button" class="text-button danger-text" data-remove-member="${esc(m.id)}" aria-label="${esc(m.name)} 직원 연결 해제">연결 해제</button></div>`).join('')}${!profile.members.some(m=>!m.owner)&&!profile.requests.length?'<p class="field-note">연결된 직원이 없어요.</p>':''}</details>`:''}
    <div class="account-actions">${action('choose-company','업체 선택','text-button')}${action('refresh-profile','새로고침','text-button')}${action('profile-logout','로그아웃','text-button')}</div>
@@ -241,7 +242,8 @@
  }
  function bindProfile(){
   window.CreoVendorShell?.showSeason(company,profile);
-  bind('edit-contact',()=>openEditor('contact'));bind('edit-bank',()=>openEditor('bank'));bind('edit-address',()=>openEditor('address'));bind('refresh-profile',loadProfile);bind('choose-company',async()=>{await refresh();go('companies');});
+  bind('edit-contact',()=>openEditor('contact'));bind('edit-bank',()=>openEditor('bank'));bind('edit-address',()=>openEditor('address'));bind('edit-business-registration',()=>openEditor('business-registration'));bind('refresh-profile',loadProfile);bind('choose-company',async()=>{await refresh();go('companies');});
+  $('edit-business-registration')?.setAttribute('aria-label','사업자등록번호 '+(profile.businessRegistrationNumber?'변경':'등록'));
   bind('profile-next',()=>profile.setupRequired?openEditor(profile.required.includes('contact')?'contact':'bank'):navigate('home'));
   form('setup-bank-form',async()=>{await request('profile',{companyId:company,action:'bank',revision:profile.revision,bankName:$('setup-bank-name').value.trim(),bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});await loadProfile();if(!profile.setupRequired)await navigate('home');});
   $('profile-logout').onclick=()=>$('account').click();
@@ -260,6 +262,11 @@
   const nav=document.createElement('nav');nav.className='portal-nav';nav.dataset.company=company;nav.innerHTML=['booking','settlement','profile'].map(s=>`<button type="button" data-nav="${s}" data-vendor-section="${s}"></button>`).join('');document.body.append(nav);window.CreoVendorShell.mount(nav,{active:'profile',companyName:profile.name});nav.onclick=e=>{const b=e.target.closest('[data-nav]');if(b&&b.dataset.nav!=='profile')run(()=>navigate(b.dataset.nav));};
  }
  function openEditor(type){error('');$('editor-error').hidden=true;$('editor-title').textContent=type==='contact'?'업체 연락처 변경':'정산 계좌';
+  if(type==='business-registration'){
+   $('editor-title').textContent='사업자등록번호';$('editor-content').innerHTML=`<form id="edit-form">${field('사업자등록번호 (선택)','business-registration-number',`type="text" value="${esc(businessFmt(profile.businessRegistrationNumber))}" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="123-45-67890" aria-describedby="business-registration-hint"`)}<p id="business-registration-hint" class="field-note">숫자 10자리 · 비워 두고 저장하면 삭제돼요.</p><div class="actions"><button class="primary">저장</button></div></form>`;
+   $('editor').showModal();const input=$('business-registration-number');input.focus();input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');input.setAttribute('aria-describedby','business-registration-hint');});
+   form('edit-form',async()=>{try{const value=input.value.replace(/[\s-]/g,'');if(value&&!/^\d{10}$/.test(value))throw Object.assign(Error('사업자등록번호 10자리를 입력해 주세요.'),{status:422});await request('profile',{companyId:company,action:'business-registration',revision:profile.revision,businessRegistrationNumber:value});$('editor').close();await loadProfile();}catch(e){if(e.status===422){input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby','business-registration-hint editor-error');setTimeout(()=>input.focus(),0);}throw e;}});return;
+  }
   if(type==='address'){
    $('editor-title').textContent='사업장 주소';$('editor-content').innerHTML=`<form id="edit-form">${field('주소 (선택)','business-address',`value="${esc(profile.address)}" autocomplete="street-address" maxlength="240" placeholder="도로명 주소와 상세 주소"`)}<div class="actions"><button class="primary">저장</button></div></form>`;
    $('editor').showModal();form('edit-form',async()=>{await request('profile',{companyId:company,action:'address',revision:profile.revision,address:$('business-address').value});$('editor').close();await loadProfile();});return;
@@ -270,6 +277,7 @@
   });
  }
  $('close-editor').onclick=()=>{if(!busy)$('editor').close();};$('editor').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ $('editor').addEventListener('close',()=>{if($('editor-title').textContent==='사업자등록번호')$('edit-business-registration')?.focus();});
  function previousScreen(){
   if(screen==='phone')return 'login';
   if(screen==='verify')return otp?.purpose==='register'?'register':'phone';
