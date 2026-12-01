@@ -22,13 +22,14 @@
     const key=value=>value.normalize('NFKC').toLowerCase().replace(/헷\s*(\d+(?:\.\d+)?)\s*%?/g,'$1헷').replace(/[\s%]+/g,'');
     return combine(morph&&!key(description).includes(key(morph))?morph:'',description);
   }
-  function pricingTerms(item={},pricing={}){
+  function pricingTerms(item={},pricing={},options={}){
     const checklist=String(item.attributes?.checklist||item.checklist||'');
     if(/(?:^|\|)\s*sale_mode\s*:\s*(?:quiz|buy_now)\s*(?:\||$)/i.test(checklist))return [];
     const terms=[],start=Number(item.startPrice),unit=Number(pricing.bidUnitManwon);
     const amount=value=>value.toLocaleString('ko-KR',{maximumFractionDigits:4});
     if(Number.isFinite(start)&&start>0)terms.push(`시작가 ${amount(start/10000)}만원`);
     if(Number.isFinite(unit)&&unit>0&&unit<=999999)terms.push(`입찰단위 ${amount(unit)}만원`);
+    else if(options.showZeroUnit===true&&pricing.bidUnitManwon!=null&&unit===0)terms.push('입찰단위 만원');
     return terms;
   }
   function pricingMarkup(item,pricing){const value=text(...pricingTerms(item,pricing));return value?`<div class="broadcast-item-pricing"><span>${escape(value)}</span></div>`:'';}

@@ -44,3 +44,17 @@ test('material bid header preserves pricing values and omits absent terms',()=>{
  for(const value of ['시작가','12,345.6789만원','입찰단위','0.5만원'])assert.ok(html.includes('>'+value+'<'));
  assert.ok(!Mobile.render({...model,terms:[]}).includes('class="mob-bids-head'));
 });
+
+test('material bidder cards retain only three complete names and amounts across updates',()=>{
+ const bids=[{name:'첫 번째 긴 입찰자 이름',amount:12345.6789},{name:'둘째',amount:500},{name:'셋째',amount:50},{name:'넷째',amount:5}],before=structuredClone(bids);
+ const model={material:'oled-live',page:2,channel:{},state:{page2VendorLogoOn:false},item:{id:'one',name:'A01'},terms:['입찰단위 만원']};
+ for(const count of [0,1,2,3,4]){
+  const html=Mobile.render({...model,bids:bids.slice(0,count)});
+  assert.equal((html.match(/class="mob-bid-row"/g)||[]).length,Math.min(3,count));
+  assert.ok(html.includes('>입찰단위<')&&html.includes('>만원<'));
+  if(count)assert.ok(html.includes('첫 번째 긴 입찰자 이름')&&html.includes('123,456,789'));
+  assert.ok(!html.includes('넷째'));
+ }
+ assert.deepEqual(bids,before);
+ assert.ok(!Mobile.render({...model,item:null,bids:[]}).includes('mob-bid-row'));
+});

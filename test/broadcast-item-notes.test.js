@@ -52,6 +52,16 @@ test('notes normalize, deduplicate and escape without a placeholder or lost tail
  const html=notes.markup('<img onerror=alert(1)>',long);
  assert.ok(html.includes('끝부분'));assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));
 });
+
+test('material pricing keeps a blank numeric unit label at zero without inventing a bid increment',()=>{
+ const item={startPrice:0},pricing={bidUnitManwon:0},before=structuredClone(pricing);
+ assert.deepEqual(notes.pricingTerms(item,pricing,{showZeroUnit:true}),['입찰단위 만원']);
+ assert.deepEqual(notes.pricingTerms(item,{bidUnitManwon:5},{showZeroUnit:true}),['입찰단위 5만원']);
+ assert.deepEqual(notes.pricingTerms(item,pricing),[]);
+ for(const unit of [null,undefined,-1,NaN,Infinity,'bad'])assert.deepEqual(notes.pricingTerms(item,{bidUnitManwon:unit},{showZeroUnit:true}),[]);
+ for(const mode of ['quiz','buy_now'])assert.deepEqual(notes.pricingTerms({attributes:{checklist:`sale_mode:${mode}`}},pricing,{showZeroUnit:true}),[]);
+ assert.deepEqual(pricing,before);
+});
 test('rendered P2 keeps notes after the traits on a dedicated row; next item clears the row',()=>{
  const source=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');
  const functions=source.slice(source.indexOf('function pageTwoInfoTraits('),source.indexOf('function pageTwoParents('));
