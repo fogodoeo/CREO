@@ -2484,7 +2484,7 @@ function createPlatformApi({
         return { duplicate: false, payload: await buyerShippingPayload(context), group, notification };
     }
 
-    async function vendorCheckoutContext(tokenOrPayload, event = '') {
+    async function vendorCheckoutContext(tokenOrPayload, event = '', { preferTodayEntry = false } = {}) {
         let token = typeof tokenOrPayload === 'string' ? verifyVendorCheckoutToken(tokenOrPayload) : tokenOrPayload;
         if (!token) return null;
         const catalog = await loadCatalog();
@@ -2511,6 +2511,22 @@ function createPlatformApi({
                 const left=catalog.channels.find(c=>c.id===a.channelId),right=catalog.channels.find(c=>c.id===b.channelId);
                 return Number(right?.status==='active')-Number(left?.status==='active')||String(right?.createdAt||'').localeCompare(String(left?.createdAt||''));
             });
+            // A general entry link should open today's intake, even when a later
+            // broadcast was created more recently. Explicit events and financial
+            // links retain their existing selection rules.
+            if(preferTodayEntry&&!token.checkoutRound){
+                const now=bookingNow(),today=new Date(now+9*60*60*1000).toISOString().slice(0,10);
+                for(const member of candidates){
+                    const candidate=catalog.channels.find(c=>c.id===member.channelId);
+                    const date=candidate?.nationalRound?.date||candidate?.shippingDefaults?.deliverySchedule?.auctionDate;
+                    if(date!==today||!['active','draft'].includes(candidate?.status)||candidate?.dataAdapter!=='platform'||candidate?.features?.shipping===false)continue;
+                    const policy=await vendorEntries.policy(candidate.id);
+                    if(!policy.open||(policy.closesAt&&now>=Date.parse(policy.closesAt)))continue;
+                    const vendor=await vendorDirectory.find(member.channelId,member.vendorId);
+                    if(!vendor||vendor.active===false)continue;
+                    candidates.splice(candidates.indexOf(member),1);candidates.unshift(member);break;
+                }
+            }
             for(const member of candidates) {
                 if(catalog.channels.some(c=>c.id===member.channelId)&&await vendorDirectory.find(member.channelId,member.vendorId)) {token={...token,channelId:member.channelId,vendorKey:member.vendorId};break}
             }
@@ -4133,7 +4149,7 @@ function createPlatformApi({
             if (segments.length === 1 && segments[0] === 'vendor-entries' && ['GET','POST'].includes(method)) {
                 const body=method==='POST'?await readJson(req):Object.fromEntries(url.searchParams);
                 const credential=await resolveVendorCheckoutCredential(body);
-                const initial=await vendorCheckoutContext(credential,body.event||'');
+                const initial=await vendorCheckoutContext(credential,body.event||'',{preferTodayEntry:method==='GET'});
                 if(!initial)throw buyerInputError('업체 전용 링크를 다시 확인해 주세요.',401);
                 await withMutationLock(`channel:${initial.channel.id}`,async()=>{
                     let context=await vendorCheckoutContext(initial.token,initial.channel.id);
@@ -6831,7 +6847,7 @@ function createPlatformApi({
         if(section==='profile')return '/vendor-entries.html';
         try {
             const credential=await resolveVendorCheckoutCredential({code});
-            const context=credential&&await vendorCheckoutContext(credential,event);
+            const context=credential&&await vendorCheckoutContext(credential,event,{preferTodayEntry:true});
             const intake=context&&await vendorIntakeContext(context);
             if(intake&&await booking.cycle.active(intake.channel))return '/vendor-broadcast.html';
         } catch { /* The entry API supplies the normal retry/error screen if storage is unavailable. */ }
