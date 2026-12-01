@@ -1,10 +1,11 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),channelId=new URLSearchParams(location.search).get('channel')||'national-cre',route=`channels/${encodeURIComponent(channelId)}/dodosi-dispatch`;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let state,busy=false,selected=new Set();
+ let state,busy=false,selected=new Set(),resetTarget=null;
  const labels={missing:'입력 대기',payment_pending:'도도시 결제 대기',confirmed:'배송예약 완료',conflict:'예약 정보 대조 필요',unchecked:'접수 확인 필요'};
  const check=g=>state.checks?.find(c=>c.bookingKey===g.bookingKey)?.status||'unchecked';
  const active=g=>state.batches?.find(b=>!['confirmed','superseded'].includes(b.status)&&b.plans.some(p=>p.bookingKey===g.bookingKey));
+ const resettable=g=>['confirmed','payment_pending','conflict'].includes(check(g))||active(g)||state.prepared?.some(p=>p.groupId===g.id);
  // Selection is a draft. A fresh receipt reconciliation still gates every write.
  const eligible=g=>g.schedule.status==='estimated'&&['missing','unchecked'].includes(check(g))&&!active(g);
  const money=n=>Number(n).toLocaleString('ko-KR')+'원';
@@ -26,14 +27,16 @@
   $('price-status').textContent=`요금 매일 오전 8시 갱신${stale?` · ${stale}명 요금 갱신 대기`:''}`;
   const done=state.groups.filter(g=>check(g)==='confirmed').length;
   $('count').textContent=`전체 ${state.groups.length}명 · 배송예약 완료 ${done}명 · 남은 ${state.groups.length-done}명`;
-  $('check-status').textContent=state.checks?.length?`접수 대조 ${new Date(state.checks[0].checkedAt).toLocaleString('ko-KR')}`:'먼저 도도시 접수 내역을 확인해 주세요.';
+  const checkedAt=(state.checks||[]).map(c=>c.checkedAt).filter(Boolean).sort().at(-1);
+  $('check-status').textContent=checkedAt?`접수 대조 ${new Date(checkedAt).toLocaleString('ko-KR')}`:'자동 입력 전에 중복 접수를 확인해요.';
   const chosen=state.groups.filter(g=>selected.has(g.id)),unpaid=chosen.filter(g=>!g.paid).length;
   const days=[...new Set(chosen.map(g=>g.schedule.dropoffDate))].sort();
   $('selection-count').textContent=`${days.length?`${days.map(date).join(' · ')} 맡김${days.length>1?` · 날짜별 ${days.length}묶음`:''} · `:''}${chosen.length}/10명 · ${chosen.reduce((n,g)=>n+g.quantity,0)}마리${unpaid?` · 결제 미확인 ${unpaid}명 포함`:''}`;
   const row=g=>{const status=check(g),batch=active(g),valid=g.schedule.status==='estimated',text=!valid?'일정 확인 필요':status==='confirmed'?'✓ 배송예약 완료':status==='payment_pending'||status==='conflict'?labels[status]:batch?'입력됨 · 접수 확인':status==='unchecked'?'미확인 · 선택 가능':labels[status];
    const receipt=state.checks?.find(c=>c.bookingKey===g.bookingKey)?.receiptId;
+   const resetButton=resettable(g)?`<button type="button" class="reset-booking" data-reset="${esc(g.id)}" aria-label="${esc(g.name)} 대기로 되돌리기" ${busy?'disabled':''}>대기로 되돌리기</button>`:'';
    const cls=status==='confirmed'?'is-confirmed':selected.has(g.id)?'is-selected':status==='conflict'?'is-conflict':batch||status==='payment_pending'?'is-review':'';
-   return `<tr data-row="${esc(g.id)}" data-selectable="${!busy&&eligible(g)}" class="${cls}"><td><label class="check"><input type="checkbox" data-select="${esc(g.id)}" aria-label="${esc(g.name)} 배송 선택" ${selected.has(g.id)?'checked':''} ${busy||!eligible(g)?'disabled':''}></label></td><td><strong>${esc(g.name)}</strong><small>${esc(g.phone)}</small></td><td>${esc(g.shop)}</td><td><strong>${g.quantity}마리</strong><small>${esc(g.items.map(i=>i.lot).join(' · '))}</small></td><td>${date(g.schedule.dropoffDate)} 맡김<small>${date(g.schedule.arrivalDate)} 도착</small></td><td class="${g.paid?'':'attention'}">${g.paid?'결제 완료':'결제 확인 필요'}</td><td><strong class="booking-state">${text}</strong>${receipt?`<small>접수번호 ${esc(receipt)}</small>`:''}${batch&&['missing','unchecked'].includes(status)?`<button data-resume="${esc(batch.id)}" ${busy?'disabled':''}>이 묶음 이어서 입력</button>`:''}${!valid?'<small>정거샵·일정 갱신 필요</small>':''}</td><td class="quote-cell">${price(g)}</td></tr>`;};
+   return `<tr data-row="${esc(g.id)}" data-selectable="${!busy&&eligible(g)}" class="${cls}"><td><label class="check"><input type="checkbox" data-select="${esc(g.id)}" aria-label="${esc(g.name)} 배송 선택" ${selected.has(g.id)?'checked':''} ${busy||!eligible(g)?'disabled':''}></label></td><td><strong>${esc(g.name)}</strong><small>${esc(g.phone)}</small></td><td>${esc(g.shop)}</td><td><strong>${g.quantity}마리</strong><small>${esc(g.items.map(i=>i.lot).join(' · '))}</small></td><td>${date(g.schedule.dropoffDate)} 맡김<small>${date(g.schedule.arrivalDate)} 도착</small></td><td class="${g.paid?'':'attention'}">${g.paid?'결제 완료':'결제 확인 필요'}</td><td><strong class="booking-state">${text}</strong>${receipt?`<small>접수번호 ${esc(receipt)}</small>`:''}${batch&&['missing','unchecked'].includes(status)?`<button data-resume="${esc(batch.id)}" ${busy?'disabled':''}>이 묶음 이어서 입력</button>`:''}${resetButton}${!valid?'<small>정거샵·일정 갱신 필요</small>':''}</td><td class="quote-cell">${price(g)}</td></tr>`;};
   const focused=document.activeElement?.dataset.select;
   $('rows').innerHTML=state.groups.map(row).join('')||'<tr><td colspan="8">준비할 도도시 배송이 없어요.</td></tr>';
   if(focused)Array.from(document.querySelectorAll('[data-select]')).find(e=>e.dataset.select===focused)?.focus({preventScroll:true});
@@ -62,7 +65,12 @@
  function toggle(id,checked){const g=state.groups.find(g=>g.id===id);if(busy||!g||!eligible(g))return;if(checked){if(selected.size>=10){$('error').textContent='받는 분을 최대 10명 선택해 주세요.';render();return;}selected.add(id);}else selected.delete(id);$('error').textContent='';render();}
  $('rows').onchange=e=>{if(e.target.dataset.select)toggle(e.target.dataset.select,e.target.checked);};
  function resume(id){const b=state.batches.find(b=>b.id===id);if(!b)return;const ids=b.plans.map(p=>state.groups.find(g=>g.bookingKey===p.bookingKey)).filter(g=>g&&['missing','unchecked'].includes(check(g))).map(g=>g.id);task(()=>fill(ids));}
- $('rows').onclick=e=>{const btn=e.target.closest('button');if(btn?.dataset.resume){resume(btn.dataset.resume);return;}if(e.target.closest('input,label,a,button')||window.getSelection()?.toString())return;const id=e.target.closest('[data-row]')?.dataset.row;if(id)toggle(id,!selected.has(id));};
+ function resetFocus(id){const button=Array.from(document.querySelectorAll('[data-reset]')).find(e=>e.dataset.reset===id),checkbox=Array.from(document.querySelectorAll('[data-select]')).find(e=>e.dataset.select===id);(button||checkbox)?.focus({preventScroll:true});}
+ function openReset(id){const g=state.groups.find(g=>g.id===id);if(busy||!g||!resettable(g))return;resetTarget={groupId:g.id,bookingKey:g.bookingKey,name:g.name};$('reset-title').textContent=`${g.name} 님을 대기로 되돌릴까요?`;$('reset-dialog').showModal();}
+ $('reset-cancel').onclick=()=>$('reset-dialog').close();
+ $('reset-dialog').addEventListener('close',()=>{const id=resetTarget?.groupId;resetTarget=null;if(id)resetFocus(id);});
+ $('reset-confirm').onclick=async()=>{if(busy||!resetTarget)return;const target={...resetTarget};$('reset-dialog').close();await task(async()=>{await post({action:'reset-booking',targets:[{groupId:target.groupId,bookingKey:target.bookingKey}],confirmLocalReset:true});await load();$('progress').textContent=`${target.name} 님을 입력 대기로 되돌렸어요.`;});resetFocus(target.groupId);};
+ $('rows').onclick=e=>{const btn=e.target.closest('button');if(btn?.dataset.reset){openReset(btn.dataset.reset);return;}if(btn?.dataset.resume){resume(btn.dataset.resume);return;}if(e.target.closest('input,label,a,button')||window.getSelection()?.toString())return;const id=e.target.closest('[data-row]')?.dataset.row;if(id)toggle(id,!selected.has(id));};
  $('fill-many').onclick=()=>task(()=>fill([...selected]));
  $('verify').onclick=()=>task(verify);$('refresh').onclick=()=>task(load);
  $('batches').onclick=e=>{const id=e.target.closest('[data-resume]')?.dataset.resume;if(id)resume(id);};

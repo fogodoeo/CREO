@@ -104,6 +104,21 @@ test('operator reset is revision guarded, durable, isolated and does not alter s
  assert.deepEqual(await f.repo.listRecords('alpha','shipment'),before);assert.deepEqual(await f.repo.listRecords('alpha','notification'),[]);assert.equal((await f.call('GET','channels/beta/dodosi-dispatch',null,true)).json().revision,0);
 });
 
+test('manual receipt reset requires admin, exact scope and revision; survives restart without changing money or other channels',async t=>{
+ const f=await setup(t),route='channels/alpha/dodosi-dispatch';await f.call('PUT','shipping-rates/dodosi-routes',f.data,true);
+ const data=(await f.call('GET',route,null,true)).json(),g=data.groups[0];
+ const checks=[{groupId:g.id,bookingKey:g.bookingKey,status:'confirmed',receiptId:'fixture-receipt',checkedAt:new Date().toISOString()}];
+ await f.repo.upsertRecord('alpha','setting',{id:'dodosi-dispatch',revision:4,sender:{name:'발송인',phone:'01000000002'},prepared:[],checks,batches:[{id:'b1',status:'confirmed',plans:[{...g,groupId:g.id}]}]});
+ const before=await f.repo.listRecords('alpha','shipment'),items=await f.repo.listRecords('alpha','item');
+ const body={action:'reset-booking',targets:[{groupId:g.id,bookingKey:g.bookingKey}],confirmLocalReset:true,expectedRevision:4};
+ assert.equal((await f.call('POST',route,body)).status,401);
+ assert.equal((await f.call('POST',route,{...body,targets:[{groupId:g.id,bookingKey:'old'}]},true)).status,409);
+ const responses=await Promise.all([f.call('POST',route,body,true),f.call('POST',route,body,true)]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ await f.restart();const saved=(await f.call('GET',route,null,true)).json();assert.equal(saved.checks[0].status,'missing');assert.equal(saved.checks[0].receiptId,'');assert.equal(saved.batches.length,0);assert.equal(saved.inputResets[0].checks[0].receiptId,'fixture-receipt');
+ const duplicate=await f.call('POST',route,{...body,expectedRevision:saved.revision},true);assert.equal(duplicate.status,200);assert.equal(duplicate.json().revision,saved.revision);assert.equal(duplicate.json().inputResets.length,1);
+ assert.deepEqual(await f.repo.listRecords('alpha','shipment'),before);assert.deepEqual(await f.repo.listRecords('alpha','item'),items);assert.deepEqual(await f.repo.listRecords('alpha','notification'),[]);assert.equal((await f.call('GET','channels/beta/dodosi-dispatch',null,true)).json().revision,0);
+});
+
 test('bulk preparation validates the entire selection, blocks repeats across restart and leaves money/shipping untouched',async t=>{
  const f=await setup(t),route='channels/alpha/dodosi-dispatch';await f.call('PUT','shipping-rates/dodosi-routes',f.data,true);
  await f.repo.upsertRecord('alpha','item',{id:'i2',vendorId:'v',status:'sold',name:'A02',soldPrice:100000,winnerName:'가상둘',winnerPhone:'01000000003'});

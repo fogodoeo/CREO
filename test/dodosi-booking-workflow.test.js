@@ -7,6 +7,48 @@ const snapshot=records=>({source:'https://www.dodosi.co.kr/deliveries',checkedAt
 const receipt=(g,extra={})=>({id:'receipt'+g.id,status:'paid',originId:'origin',destinationId:g.destinationId,name:g.name,phone:g.phone,quantity:g.quantity,dropoffDate:g.schedule.dropoffDate,arrivalDate:g.schedule.arrivalDate,...extra});
 const initial=()=>W.command({revision:0},{action:'reconcile',snapshot:snapshot([])},groups,config,now).next;
 
+test('manual reset clears only selected receipts, preserves audit and other recipients through restart',()=>{
+ const prepared=W.command(initial(),{action:'prepare-batch',groupIds:['g1','g2']},groups,config,now).next;
+ const saved=W.command(prepared,{action:'reconcile',snapshot:snapshot(groups.slice(0,3).map(g=>receipt(g)))},groups,config,now).next;
+ const original=JSON.stringify(saved),body={action:'reset-booking',targets:[{groupId:'g1',bookingKey:'k1'}],confirmLocalReset:true};
+ const reset=W.command(saved,body,groups,config,now+1).next;
+ assert.equal(JSON.stringify(saved),original);assert.equal(reset.checks.find(c=>c.groupId==='g1').status,'missing');assert.equal(reset.checks.find(c=>c.groupId==='g1').receiptId,'');assert.equal(reset.checks.find(c=>c.groupId==='g1').checkedAt,'');
+ assert.deepEqual(reset.checks.filter(c=>c.groupId!=='g1'),saved.checks.filter(c=>c.groupId!=='g1'));
+ assert.deepEqual(reset.inputResets[0].checks,[saved.checks.find(c=>c.groupId==='g1')]);assert.deepEqual(reset.inputResets[0].batches,saved.batches);
+ assert.equal(reset.batches[0].plans.length,1);assert.equal(reset.batches[0].plans[0].groupId,'g2');assert.equal(reset.batches[0].status,'confirmed');assert.notEqual(reset.batches[0].id,saved.batches[0].id);
+ const reload=JSON.parse(JSON.stringify(reset));assert.deepEqual(W.command(reload,body,groups,config,now+2).next,reload);
+ assert.throws(()=>W.command(reset,{action:'record-fill',batchId:saved.batches[0].id},groups,config,now+2),/찾지 못/);
+ assert.throws(()=>W.command(reset,{action:'prepare-batch',groupIds:['g1']},groups,config,now+2),/대조/);
+ assert.throws(()=>W.command(reset,{action:'reconcile',snapshot:snapshot([receipt(groups[0])])},groups,config,now+2),/되돌리기 전/);
+ const fresh=W.command(reset,{action:'reconcile',snapshot:{...snapshot([]),checkedAt:new Date(now+3).toISOString()}},groups,config,now+3).next;
+ const retried=W.command(fresh,{action:'prepare-batch',groupIds:['g1']},groups,config,now+3);assert.equal(retried.batch.status,'prepared');assert.notEqual(retried.batch.id,prepared.batches[0].id);
+ for(const bad of [{...body,confirmLocalReset:false},{...body,targets:[body.targets[0],body.targets[0]]},{...body,targets:[{groupId:'g1',bookingKey:'stale'}]},{...body,targets:[null]}])assert.throws(()=>W.command(saved,bad,groups,config,now));
+ assert.throws(()=>W.command(saved,body,groups,{...config,archived:true},now),/보관/);
+});
+
+test('manual reset invalidates completed and input-only batches without reviving late helper responses',()=>{
+ const prepared=W.command(initial(),{action:'prepare-batch',groupIds:['g1']},groups,config,now);
+ const body={action:'reset-booking',targets:[{groupId:'g1',bookingKey:'k1'}],confirmLocalReset:true};
+ const reset=W.command({...prepared.next,prepared:[{groupId:'g1'},{groupId:'g2'}]},body,groups,config,now+1).next;
+ assert.deepEqual(reset.batches,[]);assert.deepEqual(reset.prepared,[{groupId:'g2'}]);
+ const checked=W.command(reset,{action:'reconcile',snapshot:{...snapshot([]),checkedAt:new Date(now+2).toISOString()}},groups,config,now+2).next;
+ const retried=W.command(checked,{action:'prepare-batch',groupIds:['g1']},groups,config,now+2);
+ assert.notEqual(retried.batch.id,prepared.batch.id);
+ assert.throws(()=>W.command(retried.next,{action:'record-fill',batchId:prepared.batch.id,result:{filled:true,stage:'review',groupIds:['g1'],count:1}},groups,config,now+3),/찾지 못/);
+});
+
+test('reset leaves unrelated batches resumable and lets a partially reset batch continue safely',()=>{
+ const first=W.command(initial(),{action:'prepare-batch',groupIds:['g1','g2']},groups,config,now);
+ const second=W.command(first.next,{action:'prepare-batch',groupIds:['g3']},groups,config,now);
+ const reset=W.command(second.next,{action:'reset-booking',targets:[{groupId:'g1',bookingKey:'k1'}],confirmLocalReset:true},groups,config,now+1).next;
+ const untouched=W.command(reset,{action:'prepare-batch',groupIds:['g3']},groups,config,now+2);
+ assert.equal(untouched.batch.id,second.batch.id);
+ const remaining=W.command(untouched.next,{action:'prepare-batch',groupIds:['g2']},groups,config,now+2);
+ assert.equal(remaining.batch.id,reset.batches.find(b=>b.resetFrom===first.batch.id).id);
+ assert.notEqual(remaining.batch.id,first.batch.id);
+ assert.throws(()=>W.command(remaining.next,{action:'record-fill',batchId:first.batch.id},groups,config,now+3),/찾지 못/);
+});
+
 test('selected reconciliation preserves other receipts, rejects changed scope and does not refresh old checks',()=>{
  const saved=W.command(initial(),{action:'reconcile',snapshot:snapshot([receipt(groups[0])])},groups,config,now).next;
  const g=groups[1],scope=[{groupId:g.id,bookingKey:g.bookingKey,originId:'origin',destinationId:g.destinationId,dropoffDate:g.schedule.dropoffDate}];
