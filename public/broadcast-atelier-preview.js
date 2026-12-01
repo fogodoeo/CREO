@@ -34,7 +34,7 @@ function data(id,params){
   channel.name=channel.shortName='쭌이네 × 크레마인';
   channel.shippingDefaults.deliverySchedule.auctionDate='2026-12-01';
   if(!long&&!empty){state.hostName1='쭌이네';state.hostName2='크레마인';state.hostRole1=state.hostRole2='';}
-  state.page2PriceOn=true;state.page2ParentsOn=true;state.page1ProgressOn=false;state.page2ProgressOn=false;state.page2TickerOn=false;
+  state.page2PriceOn=true;state.page2ParentsOn=true;state.page1ProgressOn=false;state.page2ProgressOn=true;state.page2TickerOn=true;
   state.page1Ticker='쭌이네 × 크레마인 라이브 경매';
   if(items[0]){items[0].attributes.parents=[{role:'sire',name:'사진 예시',media:[{url:'/assets/broadcast-materials/demo-gecko.webp'}]}];if(!long)items[0].bidLog.push({name:'가을손님',amount:28},{name:'여름손님',amount:26});}
   const layout=MaterialLayout?.defaults(id)||{};
@@ -44,5 +44,5 @@ function data(id,params){
  }
  return {channel,state,items,vendors:vendorNames.map((name,i)=>({id:'sample-vendor-'+i,name})),assets,pricing:{bidUnitManwon:1},itemProgress:empty?{current:0,total:0,completed:0,remaining:0}:{current:12,total:34,completed:11,remaining:23},revision:1,broadcastEpoch:'atelier-static-preview'};
 }
-return Object.freeze({themes,groups,supported,resolve,data,defaultTheme:'material-porcelain-native'});
+return Object.freeze({themes,groups,supported,resolve,data,defaultTheme:'material-graphite-glass'});
 });

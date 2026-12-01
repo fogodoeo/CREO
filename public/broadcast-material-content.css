@@ -36,7 +36,7 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-traits>span{
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-note{
  flex:none;width:fit-content;max-width:100%;margin:0;min-width:0;padding-inline:13px;
- font-size:calc(30px * var(--mob-scale));line-height:1.55;
+ font-size:calc(32px * var(--mob-scale));line-height:1.45;
  text-align:right;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;
 }
 /* Inline backgrounds clone on each line, leaving camera space beside short lines. */
@@ -85,3 +85,79 @@ body[data-broadcast-material] .mob-scene [data-content-dock="auto"]{
  top:var(--content-logo-y,var(--layout-y))!important;
  height:var(--content-logo-height,var(--layout-height))!important;
 }
+/* Each sentence is a fixed line. Long sentences wrap in place, never paginate. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-note-static{
+ display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding:0;max-width:calc(100% - 32px);
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-note-static>span{
+ display:block;position:relative;isolation:isolate;width:fit-content;max-width:100%;
+ white-space:normal;word-break:keep-all;overflow-wrap:anywhere;
+}
+
+/* A bounded left column: one line for a name, its full amount below. The
+ * whole plate can grow from 18.5% to 22%; it never grows toward the specimen. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block="1"]{
+ padding:0 12px 12px;--skin-radius:24px;border-radius:24px;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"]{
+ width:var(--mat-bids-width,18.5vw)!important;min-width:18.5%!important;max-width:22%!important;
+ height:auto!important;min-height:0;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head{
+ display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 12px 14px;
+ font-size:calc(23px * var(--mob-scale));line-height:1.2;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head small{
+ max-width:100%;font-size:calc(19px * var(--mob-scale));line-height:1.3;text-align:left;
+ word-break:keep-all;overflow-wrap:anywhere;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-terms{
+ align-items:stretch;gap:8px;padding:16px 12px;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-term{
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;min-width:0;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-term-label{
+ font-size:calc(25px * var(--mob-scale));font-weight:650;line-height:1.2;white-space:nowrap;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-term-value{
+ display:block;min-width:0;max-width:100%;font-size:calc(36px * var(--mob-scale) * var(--native-fit-scale,1));
+ font-weight:760;line-height:1.15;letter-spacing:-.035em;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-term-extra{grid-template-columns:minmax(0,1fr)}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-list{gap:0;flex:1 1 auto}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.9fr) minmax(0,1.1fr);
+ align-items:center;row-gap:2px;column-gap:0;flex:1 1 88px;min-height:0;max-height:none;
+ padding:10px 12px;margin:0;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"] .mob-bid-row{flex:none;height:88px}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"] .mob-bid-row:first-child{height:104px}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-name{
+ grid-column:1;grid-row:1;display:block;height:auto;max-height:100%;width:100%;
+ font-size:calc(28px * var(--mob-scale) * var(--native-fit-scale,1));line-height:1.15;
+ white-space:nowrap;word-break:normal;overflow-wrap:normal;text-align:left;font-weight:560;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-value{
+ grid-column:1;grid-row:2;display:flex;justify-content:flex-start;align-items:center;height:auto;max-height:100%;width:100%;
+ font-size:calc(35px * var(--mob-scale) * var(--native-fit-scale,1));line-height:1.1;letter-spacing:-.035em;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row:first-child .mob-bid-name{font-weight:650}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row:first-child .mob-bid-value{font-size:calc(46px * var(--mob-scale) * var(--native-fit-scale,1));font-weight:790}
+
+/* The compact progress card keeps the live ordinal and completed fraction
+ * together. Zero lots uses an empty bar, never a division by zero. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-count{
+ display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:9px;padding:12px 18px;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-count-head{display:flex;align-items:center;gap:10px}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-count strong{font-size:38px;line-height:1}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-count strong small{font-size:.62em}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-count-label{font-size:20px}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-count-track{
+ display:block;appearance:none;width:100%;height:5px;flex:none;border:0;border-radius:5px;overflow:hidden;
+ background:color-mix(in srgb,var(--mat-line) calc(var(--layout-background-opacity,1)*50%),transparent);
+}
+body[data-broadcast-material] .mob-scene .mat-count-track::-webkit-progress-bar{background:transparent;border-radius:5px}
+body[data-broadcast-material] .mob-scene .mat-count-track::-webkit-progress-value{background:var(--mat-accent-paint);border-radius:5px}
+body[data-broadcast-material] .mob-scene .mat-count-track::-moz-progress-bar{background:var(--mat-accent-paint);border-radius:5px}

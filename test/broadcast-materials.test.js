@@ -6,7 +6,7 @@ const model={page:2,now:0,channel:{id:'jjunine-20261201',name:'쭌이네 × 크�
 test('selected material presets use a live renderer, supported preview, and independent material selector',()=>{
  assert.equal(Atelier.materialIds.length,7);assert.equal(new Set(Atelier.materialIds).size,7);
  assert.deepEqual(Atelier.materialIds.map(id=>Themes.resolve(id).conceptNumber),[2,5,9,14,16,17,18]);
- assert.deepEqual(Atelier.selectionGroups(Themes.presets).flatMap(g=>g.themes.map(t=>t.id)),[...Atelier.materialIds,'national-stage','clab-gallery']);
+ assert.deepEqual(Atelier.selectionGroups(Themes.presets).flatMap(g=>g.themes.map(t=>t.id)),[...Atelier.materialIds.filter(id=>[5,9,16,18].includes(Themes.resolve(id).conceptNumber)),'national-stage','clab-gallery']);
  const {document}=parseHTML('<html><body></body></html>');
  for(const id of Atelier.materialIds){const p=Themes.resolve(id);assert.equal(p.id,id);assert.equal(p.native,true);assert.equal(p.mobile,true);assert.equal(p.mobileStyle,'live');assert.equal(Themes.layoutTheme(id),'native-studio');assert.ok(Preview.supported(id));Themes.apply(document,id);assert.equal(document.body.dataset.broadcastMaterial,p.material);assert.equal(document.body.dataset.broadcastVariant,id);assert.equal(Themes.frame({broadcastTheme:id}),'');}
  Themes.apply(document,'national-stage');assert.equal(document.body.dataset.broadcastMaterial,undefined);
@@ -14,8 +14,18 @@ test('selected material presets use a live renderer, supported preview, and inde
 
 test('material choices retain executable P1/P2/P3 information rather than flattened concept artwork',()=>{
  for(const id of Atelier.materialIds){const p=Themes.resolve(id),before=JSON.stringify(model);const doc=page=>parseHTML(Mobile.render({...model,mobile:p.mobileStyle,material:p.material,page,state:{...model.state,hostName1:'쭌이네',hostRole1:'@jjunes_95'}})).document;
-  assert.equal(doc(1).querySelector('.mob-host-name').textContent,'쭌이네');const two=doc(2);assert.equal(two.querySelector('.mob-lot').textContent,'A01');assert.equal(two.querySelector('.mob-bid-value').textContent,'987,654,321원');assert.equal(two.querySelector('.mob-price strong').textContent,'987,654,321원');assert.equal(two.querySelector('.mob-price>span').textContent,'현재가');assert.equal(two.querySelector('.mob-note').textContent,model.note);assert.equal(two.querySelector('[data-layout-slot="p2-vendor-logo"] img').getAttribute('src'),'/logo.png');assert.equal(doc(3).querySelector('.mat-summary-amount').textContent,'987,654,321원');assert.equal(JSON.stringify(model),before);
+  assert.equal(doc(1).querySelector('.mob-host-name').textContent,'쭌이네');const two=doc(2);assert.equal(two.querySelector('.mob-lot').textContent,'A01');assert.equal(two.querySelector('.mob-bid-value').textContent,'987,654,321원');assert.equal(two.querySelector('.mob-price'),null);assert.equal(two.querySelector('.mob-bid-rank'),null);assert.equal(two.querySelector('.mob-note').textContent,model.note.replaceAll('\n',''));assert.equal(two.querySelector('[data-layout-slot="p2-vendor-logo"] img').getAttribute('src'),'/logo.png');assert.equal(doc(3).querySelector('.mat-summary-amount').textContent,'987,654,321원');assert.equal(JSON.stringify(model),before);
  }
+});
+
+test('compact progress uses completed lots with a safe empty denominator; price can stand alone',()=>{
+ const render=patch=>parseHTML(Mobile.render({...model,material:'oled-live',...patch})).document;
+ const doc=render({}),bar=doc.querySelector('.mat-count-track');
+ assert.equal(bar.getAttribute('value'),'1');assert.equal(bar.getAttribute('max'),'20');
+ assert.match(doc.querySelector('.mat-count-head').textContent,/2.*20/);
+ assert.equal(render({progress:{current:0,total:0,completed:0}}).querySelector('progress').getAttribute('max'),'1');
+ assert.equal(render({state:{page2ProgressOn:false}}).querySelector('.mob-count'),null);
+ const standalone=render({state:{page2BiddersOn:false}});assert.equal(standalone.querySelector('.mob-bids'),null);assert.equal(standalone.querySelector('.mob-price strong').textContent,'987,654,321원');
 });
 
 test('material P3 off, reference rotation and missing item cannot leak stale content',()=>{

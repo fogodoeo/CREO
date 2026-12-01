@@ -1,6 +1,5 @@
-/* Parent media occupies its natural aspect, not the whole saved placement.
- * The placement remains the resizable envelope; only these two fitted surfaces
- * paint. The large inside corner belongs to the media, with an image-safe inset. */
+/* The saved placement is the resizable envelope. A wide photo crops inside its
+ * large upper-left corner; captions remain outside the clipping region. */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-parent[data-material-parent="1"]{
  display:flex;align-items:flex-end;justify-content:flex-end;
  background:transparent!important;border:0!important;box-shadow:none!important;
@@ -16,7 +15,7 @@ body[data-broadcast-material] .mob-scene .mob-parent[data-material-parent="1"]>f
 body[data-broadcast-material] .mob-scene .mob-parent[data-material-parent="1"] .mat-parent-media{
  position:relative;flex:none;box-sizing:border-box;
  width:var(--mat-parent-media-width,100%);height:var(--mat-parent-media-height,auto);
- padding:var(--mat-parent-pad-top,13px) 8px 0 var(--mat-parent-pad-left,40px);
+ padding:0;
  border:1px solid var(--mat-edge);border-bottom:0;
  border-radius:var(--mat-parent-corner,72px) 14px 0 0;overflow:hidden;
  background:linear-gradient(145deg,var(--mat-surface),var(--mat-surface-low));
@@ -24,7 +23,7 @@ body[data-broadcast-material] .mob-scene .mob-parent[data-material-parent="1"] .
 }
 body[data-broadcast-material] .mob-scene .mob-parent[data-material-parent="1"] .mat-parent-media>img{
  display:block;flex:none;width:100%;height:100%;min-width:0;min-height:0;
- object-fit:contain;object-position:right bottom;background:transparent;
+ object-fit:cover;object-position:center;background:transparent;
  border:0;border-radius:0;padding:0;margin:0;
 }
 body[data-broadcast-material] .mob-scene .mob-parent[data-material-parent="1"] figcaption{

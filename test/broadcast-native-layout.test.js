@@ -13,6 +13,19 @@ function stage(elements){
 }
 const box={x:50,y:8,width:42,height:19,fontScale:1.4,opacity:65,visible:false,autoWidth:false,rightEdge:96};
 
+test('material background opacity keeps live text and reference photos opaque',()=>{
+ for(const slot of ['p2-info','p2-bidders','p2-parents','p2-progress','p2-ticker','p3-board','p1-host-1']){
+  const el=element(slot);el.ownerDocument={body:{dataset:{broadcastMaterial:'oled-live'}}};
+  native.paint(el,{...box,backgroundOpacity:20});
+  assert.equal(el.props['--layout-opacity'],'1');assert.equal(el.props['--layout-background-opacity'],'0.2');
+  native.paint(el,box);assert.equal(el.props['--layout-background-opacity'],'0.65','saved legacy alpha remains a background fallback');
+ }
+ for(const slot of ['p2-photo','p2-vendor-logo','p1-banner','p1-frame']){
+  const el=element(slot);el.ownerDocument={body:{dataset:{broadcastMaterial:'oled-live'}}};native.paint(el,{...box,backgroundOpacity:20});
+  assert.equal(el.props['--layout-opacity'],'0.65');assert.equal(el.props['--layout-background-opacity'],'1');
+ }
+});
+
 test('native slots reuse saved positions, precise manual size, visibility and right-edge without legacy classes',()=>{
  const info=element('p2-info'),photo=element('p2-photo'),other=element('p1-host-1');
  const input={layoutPlacements:{'p2-info':{...box},'p2-photo':{...box,width:25},'p1-host-1':{...box}}},before=JSON.stringify(input);

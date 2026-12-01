@@ -13,7 +13,18 @@
  };
  const supported=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(rows,id.replace(/^material-/,''))&&id.startsWith('material-');
  const copy=value=>JSON.parse(JSON.stringify(value));
- function defaults(id){return supported(id)?copy({...common(),...rows[id.slice(9)]}):null;}
+ function defaults(id){
+  if(!supported(id))return null;
+  const value=copy({...common(),...rows[id.slice(9)]});
+  if(['graphite-glass','cinema-scarlet','daylight-air','oled-live'].includes(id.slice(9))){
+   value['p2-progress']=box(2.5,3,18.5,8);
+   value['p2-ticker']=box(2.5,94,95,5.2);
+   value['p2-parents']={...value['p2-parents'],y:63,height:28};
+   value['p2-bidders']={...box(2.5,13,18.5,64),autoWidth:true};
+   value['p2-price']={...value['p2-price'],y:13,height:26};
+  }
+  return value;
+ }
  function resolve(id,state={}){const base=defaults(id);return copy(base?{...base,...(state.themeLayoutPlacements?.[id]||{})}:{...(state.layoutPlacements||{})});}
  function stateFor(id,state={}){return supported(id)?{...state,layoutPlacements:resolve(id,state)}:state;}
  return Object.freeze({supported,defaults,resolve,stateFor});

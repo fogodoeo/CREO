@@ -20,6 +20,19 @@ test('saving content refreshes the preview without publishing an unsaved placeme
  const f=setup();f.change(25);assert.equal(f.messages.at(-1).dirty,true);f.settingsSaved();assert.deepEqual(f.writes,[]);f.ready();assert.equal(f.document.getElementById('x').value,'25.0');assert.equal(f.messages.at(-1).dirty,true);
  f.document.getElementById('reset').onclick();f.settingsSaved();f.ready();assert.equal(f.messages.at(-1).dirty,true);assert.deepEqual(f.writes,[]);
 });
+
+test('material slider saves background transparency without reducing glyph or photo opacity',async()=>{
+ const f=setup({page:2,slot:'p2-info',theme:'native-studio'});
+ f.preview.body.dataset.broadcastMaterial='oled-live';f.ready();
+ assert.equal(f.document.getElementById('opacity-label').textContent,'배경 투명도');
+ const slider=f.document.getElementById('opacity');slider.value='70';slider.oninput();
+ const el=f.preview.querySelector('[data-layout-slot]');
+ assert.equal(el.style.getPropertyValue('--layout-opacity'),'1');
+ assert.equal(el.style.getPropertyValue('--layout-background-opacity'),'0.3');
+ await f.document.getElementById('save').onclick();
+ assert.equal(f.writes.at(-1)[1].layoutPlacements['p2-info'].backgroundOpacity,30);
+ assert.equal(f.writes.at(-1)[1].layoutPlacements['p2-info'].opacity,100);
+});
 test('layout failure retains input and error for retry; duplicate saves are suppressed and later edits stay dirty',async()=>{
  const f=setup();f.change(25);f.fail();await f.document.getElementById('save').onclick();assert.equal(f.document.getElementById('save-error').hidden,false);assert.equal(f.document.getElementById('x').value,'25.0');assert.equal(f.messages.at(-1).dirty,true);
  f.fail(false);let finish;f.hold(new Promise(resolve=>{finish=resolve}));const pending=f.document.getElementById('save').onclick();await f.document.getElementById('save').onclick();assert.equal(f.writes.length,2);assert.deepEqual(f.writes[1],f.writes[0]);assert.equal(f.messages.at(-1).saving,true);

@@ -24,6 +24,22 @@ test('generic settings and stale whole-map payloads cannot erase scoped layouts'
  const reset=await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:{}});assert.equal(reset.status,200);assert.deepEqual(reset.json().state.themeLayoutPlacements[ids[0]],{});
 });
 
+test('background-only opacity persists across restart independently from image opacity',async t=>{
+ const f=await fixture(t),id='material-oled-live';
+ const placements={'p2-info':{...box(),backgroundOpacity:35},'p2-parents':{...box(),backgroundOpacity:0},'p2-photo':box()};
+ const response=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:placements});
+ assert.equal(response.status,200,response.body);f.restart();
+ const state=(await f.request('GET','/broadcast?page=2',null,false)).json().state;
+ assert.equal(state.themeLayoutPlacements[id]['p2-info'].backgroundOpacity,35);
+ assert.equal(state.themeLayoutPlacements[id]['p2-info'].opacity,82);
+ assert.equal(state.themeLayoutPlacements[id]['p2-parents'].backgroundOpacity,0);
+ assert.equal(state.themeLayoutPlacements[id]['p2-photo'].backgroundOpacity,undefined);
+ const clamped=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:{'p2-info':{...box(),backgroundOpacity:-10},'p2-bidders':{...box(),backgroundOpacity:999}}});
+ assert.equal(clamped.json().state.themeLayoutPlacements[id]['p2-info'].backgroundOpacity,0);
+ assert.equal(clamped.json().state.themeLayoutPlacements[id]['p2-bidders'].backgroundOpacity,100);
+ assert.equal(f.sms.length,0);
+});
+
 test('scoped layout save rejects invalid IDs and requires administrator without changing state',async t=>{
  const f=await fixture(t);await f.request('PUT','/broadcast-state',{hostName1:'보존'});const before=await f.repository.getRecord('national-cre','broadcast','state');
  for(const id of ['national-stage','base','material-private-saleroom','__proto__',null,'']){const r=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:{'p2-info':box()}});assert.equal(r.status,400,r.body);}

@@ -17,6 +17,13 @@
  const move=(theme,slot,value,dx,dy)=>({...value,...(rightAnchored(theme,slot)?{rightEdge:rightEdge(value)+dx}:{x:value.x+dx}),y:value.y+dy});
  const resize=(theme,slot,value,dx,dy)=>({...value,...(rightAnchored(theme,slot)?{rightEdge:rightEdge(value)}:{}),width:value.width+(rightAnchored(theme,slot)?-dx:dx),height:value.height+dy});
  const set=(element,key,value)=>element.style?.setProperty(key,String(value));
+ const backgroundOnly=element=>Boolean(element?.ownerDocument?.body?.dataset?.broadcastMaterial)&&!/(?:photo|logo|banner|frame|effect)$/.test(element?.dataset?.layoutSlot||'');
+ function paintOpacity(element,value){
+  const background=backgroundOnly(element),opacity=clamp(finite(value?.opacity,100),0,100)/100;
+  element.dataset.layoutOpacityTarget=background?'background':'element';
+  set(element,'--layout-opacity',background?1:opacity);
+  set(element,'--layout-background-opacity',background?clamp(finite(value?.backgroundOpacity,value?.opacity??100),0,100)/100:1);
+ }
 
  function fit(element){
   if(!element?.style)return 1;
@@ -95,7 +102,8 @@
   if(!value){
    delete element.dataset.layoutCustom;
    delete element.dataset.layoutHidden;
-   for(const key of ['x','y','width','height','font-scale','opacity','content-width','content-height'])element.style?.removeProperty('--layout-'+key);
+   for(const key of ['x','y','width','height','font-scale','opacity','background-opacity','content-width','content-height'])element.style?.removeProperty('--layout-'+key);
+   delete element.dataset.layoutOpacityTarget;
    if(fitSoon)scheduleFit(element);
    return;
   }
@@ -104,7 +112,7 @@
   element.dataset.layoutHidden=value.visible===false?'1':'0';
   for(const [key,number]of Object.entries(coords))set(element,'--layout-'+key,number+'%');
   set(element,'--layout-font-scale',clamp(finite(value.fontScale,1),.5,2.5));
-  set(element,'--layout-opacity',clamp(finite(value.opacity,100),0,100)/100);
+  paintOpacity(element,value);
   // Generic editor paint still writes these aliases; native CSS intentionally uses exact dimensions.
   set(element,'--layout-content-width',coords.width+'%');
   set(element,'--layout-content-height',coords.height+'%');
@@ -173,5 +181,5 @@
   };
   return Object.freeze(api);
  }
- return Object.freeze({apply,paint,resolve,fit,fitAll,release,adapter,supports,automatic,rightAnchored,rightEdge,move,resize});
+ return Object.freeze({apply,paint,paintOpacity,backgroundOnly,resolve,fit,fitAll,release,adapter,supports,automatic,rightAnchored,rightEdge,move,resize});
 });

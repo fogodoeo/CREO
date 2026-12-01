@@ -19,7 +19,7 @@ test('seven material layouts have distinct defaults, stage-contained boxes and i
     const original = copy(Layout.defaults(id));
     for (const [key, box] of Object.entries(original)) {
       assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 100 && box.y + box.height <= 100, id + ' ' + key);
-      assert.equal(box.autoWidth, false);
+      assert.equal(box.autoWidth, key==='p2-bidders'&&['material-graphite-glass','material-cinema-scarlet','material-daylight-air','material-oled-live'].includes(id));
     }
     const changed = Layout.defaults(id);
     changed['p2-info'].width = 99;

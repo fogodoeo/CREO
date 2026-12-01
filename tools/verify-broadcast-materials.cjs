@@ -6,14 +6,14 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const puppeteer=require('puppeteer'),sharp=require('sharp');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'outputs/material-review');
 const Registry=require('../public/broadcast-themes'),Atelier=require('../public/broadcast-atelier-presets');
-const retainedMaterials=['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live'];
+const retainedMaterials=['graphite-glass','cinema-scarlet','daylight-air','oled-live'];
 const themeFilter=process.argv.find(v=>v.startsWith('--theme='))?.slice(8);
 const themes=retainedMaterials.filter(slug=>!themeFilter||slug===themeFilter).map(slug=>Registry.resolve('material-'+slug));
 const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
 const box=(x,y,width,height,fontScale=1)=>({x,y,width,height,fontScale,opacity:100,visible:true});
-const selected=new Set([2,5,9,14,16,17,18]);
+const selected=new Set([5,9,16,18]);
 
 function installFixture(snapshot){
  let apiValue;window.__qaClock=Date.parse('2026-12-01T11:00:00Z');Date.now=()=>window.__qaClock;
@@ -76,7 +76,7 @@ async function renderedContrast(page){
  // surface. Audit every glyph, including text without data-native-fit.
  const targets=await page.evaluate(()=>{
   const result=[];
-  for(const e of document.querySelectorAll('.mob-lot,.mob-vendor,.mob-traits>span,.mob-note>span,.mob-bid-name,.mob-bid-value,.mob-bids-head>span,.mob-bids-head>small,.mob-price>strong,.mob-ticker-copy,.mob-parent figcaption,.mat-board .mob-board-head h1,.mat-board .mob-board-context,.mat-summary-name,.mat-summary-amount,.mat-featured-label,.mat-featured-lot,.mat-featured-amount,.mat-board .mob-board-foot>span')){
+  for(const e of document.querySelectorAll('.mob-lot,.mob-vendor,.mob-traits>span,.mob-note>span,.mob-bid-name,.mob-bid-value,.mat-bid-term-label,.mat-bid-term-value,.mob-price>strong,.mob-ticker-copy,.mob-parent figcaption,.mat-board .mob-board-head h1,.mat-board .mob-board-context,.mat-summary-name,.mat-summary-amount,.mat-featured-label,.mat-featured-lot,.mat-featured-amount,.mat-board .mob-board-foot>span')){
    const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);
    while(walker.nextNode()){
     const node=walker.currentNode,s=getComputedStyle(node.parentElement);let offset=0;
@@ -121,7 +121,7 @@ async function main(){
     if(c.kind==='missing')check(!m.note&&!m.slots.some(s=>['p2-vendor-logo','p2-parents'].includes(s.id)),'Missing data leaves stale decoration',record);
     if(c.kind==='blank')check(!m.note&&!m.readability.some(r=>r.class==='mob-vendor')&&!m.slots.some(s=>['p2-vendor-logo','p2-parents'].includes(s.id))&&!m.text.includes('undefined')&&!m.text.includes('null'),'Blank fields leave orphan content',record);
     if(c.kind==='name-only')check(!m.slots.some(s=>s.id==='p2-parents'),'Missing reference photo creates an empty image card',record);
-    if(['compound','portrait','square','photo-only'].includes(c.kind)){const parent=m.slots.find(s=>s.id==='p2-parents'),photo=m.images.find(i=>i.src?.startsWith('/qa/ratio-'));check(Boolean(parent&&photo)&&photo.fit==='contain','Reference photo aspect ratio must be preserved',record);if(parent)check(parent.x>=0&&parent.y>=0&&parent.right<=1920&&parent.bottom<=1080,'Reference photo extends outside broadcast frame',record);}
+    if(['compound','portrait','square','photo-only'].includes(c.kind)){const parent=m.slots.find(s=>s.id==='p2-parents'),photo=m.images.find(i=>i.src?.startsWith('/qa/ratio-'));check(Boolean(parent&&photo)&&photo.fit==='cover','Reference photo must crop inside its curved frame',record);if(parent)check(parent.x>=0&&parent.y>=0&&parent.right<=1920&&parent.bottom<=1080,'Reference photo extends outside broadcast frame',record);}
     if(c.kind==='manual'){check(Math.abs(m.info.width-691.2)<2&&Math.abs(m.info.height-280.8)<2,'Manual info width/height not preserved',record);check(Math.abs(m.info.right-1872)<2,'Manual right anchor not preserved',record);check(m.info.scroll[0]<=m.info.client[0]+2&&m.info.scroll[1]<=m.info.client[1]+2,'Manual info content overflow',record);}
     if(c.kind==='short')check(m.note&&m.note.width<m.info.width*.5,'Short note expanded to whole info width',record);
     if(c.kind==='opacity'){
@@ -130,7 +130,10 @@ async function main(){
      const alpha=await transparentPixels(await page.screenshot({omitBackground:true}),{left:Math.floor(b.x)-16,top:Math.floor(b.y)-16,width:Math.ceil(b.width)+32,height:Math.ceil(b.height)+32});record.opacityPaint=alpha;
      await page.evaluate(()=>[...document.querySelectorAll('style')].find(e=>e.textContent.startsWith('.mob-bids,.mob-bids *{color:transparent'))?.remove());await testStyle.dispose();check(alpha.painted===0,'Bids opacity 0 leaves decorated pixels',record);
     }
-    if(c.kind==='normal'&&c.page===2){check(m.price?.font>=36,'Current price has lost display type scale',record);check(m.price?.text==='350,000원','Current price must use highest live bid',record);}
+    if(c.kind==='normal'&&c.page===2){
+     const compact=await page.evaluate(()=>({rank:!!document.querySelector('.mob-bid-rank'),price:!!document.querySelector('.mob-price'),amount:document.querySelector('.mob-bid-value')?.textContent,width:document.querySelector('.mob-bids')?.getBoundingClientRect().width,graph:document.querySelector('.mat-count-track')?.getAttribute('value'),names:[...document.querySelectorAll('.mob-bid-name')].map(e=>getComputedStyle(e).whiteSpace)}));
+     record.compactBids=compact;check(!compact.rank&&!compact.price,'Duplicate rank/current-price UI remains',record);check(compact.amount==='350,000원','Highest live bid is incorrect',record);check(compact.width<=1920*.22+1,'Bid block entered camera space',record);check(compact.graph==='11','Compact progress graph missing',record);check(compact.names.every(v=>v==='nowrap'),'Bid names must occupy one line',record);
+    }
     if((c.kind==='normal'&&[2,3].includes(c.page))||(c.page===2&&['long','manual','short','compound','portrait','square','photo-only'].includes(c.kind))){record.contrast=await renderedContrast(page);for(const pair of record.contrast){check(!pair.clips.length,'Clipped glyph '+pair.char+' in '+pair.text,record);check(pair.minRatio>=pair.required,'Contrast '+pair.minRatio.toFixed(2)+' < '+pair.required+': '+pair.text+' ['+pair.char+']',record);}}
     const file=path.join(out,`${String(theme.conceptNumber).padStart(2,'0')}-${theme.material}-P${c.page}-${c.kind}.png`);const buffer=await page.screenshot({path:file,omitBackground:true});record.screenshot=file;
     if(c.page===2&&['normal','long','manual','short'].includes(c.kind)){record.camera=await transparentPixels(buffer,{left:680,top:370,width:700,height:260});check(record.camera.painted===0,'Middle camera corridor is painted',record);}
@@ -142,24 +145,24 @@ async function main(){
     if(c.kind==='compound'){
      const noteData=await page.evaluate(()=>{
       const item=window.__materialFixture.items[0],checklist=CreoAuctionContract.parseChecklist(item.attributes?.checklist||item.checklist||'');
-      const expected=CreoBroadcastItemNotes.itemText(item,checklist,{preserveLines:true}),pages=CreoBroadcastMaterialContent.notePages(expected);
+      const expected=CreoBroadcastItemNotes.itemText(item,checklist,{preserveLines:true}),pages=CreoBroadcastMaterialContent.noteLines(expected);
       return {expected,pages,clock:window.__qaClock,pageMs:CreoBroadcastMaterialContent.PAGE_MS};
      });
      record.noteRotation=[];
      for(let index=0;index<noteData.pages.length;index++){
       await page.evaluate(({clock,index,count,pageMs})=>{window.__qaClock=clock-clock%(pageMs*count)+index*pageMs;renderIfChanged(latestData);},{clock:noteData.clock,index,count:noteData.pages.length,pageMs:noteData.pageMs});await settle(page);
-      const phase=await page.evaluate(()=>({text:document.querySelector('.mob-note>span')?.textContent||'',indicator:document.querySelector('.mat-note-page')?.textContent||'',font:parseFloat(getComputedStyle(document.querySelector('.mob-note>span')).fontSize)}));
-      record.noteRotation.push(phase);check(phase.text===noteData.pages[index],'Long note page '+(index+1)+' lost text or authored line breaks',record);check(phase.font>=28,'Long note shrank below readable font floor',record);
+      const phase=await page.evaluate(()=>({text:[...document.querySelectorAll('.mob-note>span')].map(e=>e.textContent).join(''),indicator:document.querySelector('.mat-note-page')?.textContent||'',font:parseFloat(getComputedStyle(document.querySelector('.mob-note>span')).fontSize)}));
+      record.noteRotation.push(phase);check(phase.text===noteData.pages.join(''),'Static note lost a sentence',record);check(phase.font>=28,'Long note shrank below readable font floor',record);
      }
-     check(record.noteRotation.map(p=>p.text).join('')===noteData.expected,'Long note pagination lost its ending',record);
-     for(const row of m.readability)if(['mob-vendor','mob-bid-name','mob-bid-value'].includes(row.class))check(row.fontPx>=28,'Compound content shrank below readable font floor: '+row.text,record);
+     check(record.noteRotation.every(p=>p.text===noteData.pages.join('')&&!p.indicator),'Notes must remain fully visible without a page indicator',record);
+     for(const row of m.readability)if(['mob-vendor','mob-bid-name','mob-bid-value'].includes(row.class))check(row.fontPx>=(row.class==='mob-bid-name'?20:28),'Compound content shrank below readable font floor: '+row.text,record);
     }
     records.push(record);
    }
    console.log('Verified '+theme.conceptNumber+' '+theme.material);
   }
   const normal=records.filter(r=>r.case==='normal');
-  for(const p of [1,2,3]){const rows=normal.filter(r=>r.page===p);const tiles=await Promise.all(rows.map(async(r,i)=>({input:await sharp(r.screenshot).flatten({background:'#ebedf0'}).resize(480,270).png().toBuffer(),left:(i%4)*480,top:Math.floor(i/4)*270})));await sharp({create:{width:1920,height:Math.ceil(rows.length/4)*270,channels:3,background:'#ebedf0'}}).composite(tiles).png().toFile(path.join(out,'selected-7-P'+p+'.png'));}
+  for(const p of [1,2,3]){const rows=normal.filter(r=>r.page===p);const tiles=await Promise.all(rows.map(async(r,i)=>({input:await sharp(r.screenshot).flatten({background:'#ebedf0'}).resize(480,270).png().toBuffer(),left:(i%4)*480,top:Math.floor(i/4)*270})));await sharp({create:{width:1920,height:Math.ceil(rows.length/4)*270,channels:3,background:'#ebedf0'}}).composite(tiles).png().toFile(path.join(out,'selected-4-P'+p+'.png'));}
   if(process.argv.includes('--publish-thumbnails')){const dir=path.join(root,'public/assets/broadcast-materials');fs.mkdirSync(dir,{recursive:true});for(const r of normal.filter(r=>r.page===2))await sharp(r.screenshot).flatten({background:'#eff0ef'}).resize(960,540).webp({quality:88}).toFile(path.join(dir,r.theme.slice(9)+'-preview.webp'));}
   check(sha(fs.readFileSync(sourceFile))===beforeHash,'Source snapshot changed',{theme:'all',page:0,case:'safety'});check(!blocked.length,'Unexpected external/API requests',{theme:'all',page:0,case:'safety'});check(!errors.length,'Browser errors',{theme:'all',page:0,case:'runtime'});check(!httpErrors.length,'HTTP asset errors',{theme:'all',page:0,case:'assets'});
   const result={createdAt:new Date().toISOString(),snapshot:{file:sourceFile,hash:beforeHash,channel:snapshot.channel?.id,itemCount:snapshot.items?.length},coverage:{themes:themes.length,renderCount:records.length,viewport:'1920×1080',fixture:'Current channel metadata with explicitly synthetic rehearsal items; actual standby also rendered with remote banners excluded',cameraCorridor:'P2 700×260 central transparent rectangle, P1/P2 transparent canvas. P3 alone has an authorized themed background when its summary is enabled.'},errors,httpErrors,blocked,failures,records};fs.writeFileSync(path.join(out,'evidence.json'),JSON.stringify(result,null,2));console.log(JSON.stringify({renders:records.length,failures,errors,httpErrors,blocked}));if(failures.length)process.exitCode=1;

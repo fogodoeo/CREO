@@ -17,15 +17,30 @@ test('default or position-only material placement grows naturally; explicit size
  assert.equal(Content.flow('cinema-scarlet',{layoutPlacements:{'p2-info':{...base,height:30,autoWidth:true}}}).mode,'auto');
  assert.equal(Content.flow('cinema-scarlet',{themeLayoutPlacements:{'material-cinema-scarlet':{'p2-info':{...base,width:38}}}}).mode,'manual');
 });
-test('all legacy note pages render on successive six-second phases without changing source',()=>{
- const note='가'.repeat(40)+'나'.repeat(40)+'마지막';
+test('all note sentences remain visible at once without timed page changes',()=>{
+ const note='2025.04.12 출생. 3.5g 입니다. 먹이 반응 좋음.';
  const model={material:'cinema-scarlet',page:2,channel:{},state:{page2BiddersOn:false,page2VendorLogoOn:false},item:{id:'one',name:'A01',vendorName:'업체'},note,traits:[]};
- for(const [n,part]of Content.notePages(note).entries()){
-  const html=Mobile.render({...model,now:n*6000});assert.ok(html.includes(`<span>${part}</span>`));assert.ok(html.includes(`${n+1}/3`));
+ const before=Mobile.render({...model,now:0});
+ for(const n of [0,1,2,3]){
+  const html=Mobile.render({...model,now:n*6000});assert.equal(html,before);
+  for(const part of Content.noteLines(note))assert.ok(html.includes(`<span>${part}</span>`));
+  assert.ok(!html.includes('mat-note-page'));
  }
  assert.equal(model.note,note);
+});
+test('sentence layout preserves decimals, dotted dates and explicit newlines',()=>{
+ assert.deepEqual(Content.noteLines('2025.04.12 출생. 3.5g 입니다.\n먹이 반응 좋음.'),['2025.04.12 출생.','3.5g 입니다.','먹이 반응 좋음.']);
+ assert.deepEqual(Content.noteLines('  \n '),[]);
+ assert.deepEqual(Content.noteLines('좋음.확인 완료.'),['좋음.','확인 완료.']);
 });
 test('blank vendor, traits and notes leave no empty plate',()=>{
  const html=Mobile.render({material:'cinema-scarlet',page:2,channel:{},state:{page2BiddersOn:false,page2VendorLogoOn:false},item:{id:'one',name:'A01',vendorName:'  '},note:' \n ',traits:[{text:' '}]});
  assert.ok(!html.includes('class="mob-vendor"'));assert.ok(!html.includes('class="mob-traits"'));assert.ok(!html.includes('class="mob-note"'));
+});
+test('material bid header preserves pricing values and omits absent terms',()=>{
+ const model={material:'oled-live',page:2,channel:{},state:{page2VendorLogoOn:false},item:{id:'one',name:'A01'},bids:[],terms:['시작가 12,345.6789만원','입찰단위 0.5만원']};
+ const html=Mobile.render(model);
+ assert.ok(!html.includes('현재 입찰'));
+ for(const value of ['시작가','12,345.6789만원','입찰단위','0.5만원'])assert.ok(html.includes('>'+value+'<'));
+ assert.ok(!Mobile.render({...model,terms:[]}).includes('class="mob-bids-head'));
 });

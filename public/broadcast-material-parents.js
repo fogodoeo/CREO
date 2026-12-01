@@ -39,27 +39,11 @@
     if(name.scrollHeight<=line*4+1)break;
    }
   }
-  const ratio=image.naturalWidth>0&&image.naturalHeight>0?image.naturalWidth/image.naturalHeight:16/9;
-  let figureWidth=width;
-  for(let pass=0;pass<2;pass++){
-   px(slot,'--mat-parent-width',figureWidth);
-   const capHeight=caption?caption.getBoundingClientRect().height:0;
-   const corner=clamp(figureWidth*.24,48,80),padLeft=Math.ceil(corner*.55),padTop=Math.ceil(corner*.18);
-   const imageWidth=Math.max(1,figureWidth-padLeft-10);
-   const availableHeight=Math.max(1,height-capHeight-padTop-1);
-   const imageHeight=Math.min(imageWidth/ratio,availableHeight);
-   const drawnWidth=Math.min(imageWidth,imageHeight*ratio);
-   const mediaWidth=drawnWidth+padLeft+10,mediaHeight=imageHeight+padTop+1;
-   px(slot,'--mat-parent-corner',corner);
-   px(slot,'--mat-parent-pad-left',padLeft);
-   px(slot,'--mat-parent-pad-top',padTop);
-   px(slot,'--mat-parent-media-width',mediaWidth);
-   px(slot,'--mat-parent-media-height',mediaHeight);
-   // Portrait photos can narrow their physical card when a short caption fits.
-   // A long caption retains the envelope width but no blank media face is painted.
-   if(pass===0&&!expanded&&mediaWidth<figureWidth-2){figureWidth=Math.min(width,Math.max(180,mediaWidth));continue;}
-   break;
-  }
+  const ratio=clamp(image.naturalWidth>0&&image.naturalHeight>0?image.naturalWidth/image.naturalHeight:16/9,4/3,16/9);
+  const capHeight=caption?caption.getBoundingClientRect().height:0;
+  px(slot,'--mat-parent-corner',clamp(width*.32,72,120));
+  px(slot,'--mat-parent-media-width',width);
+  px(slot,'--mat-parent-media-height',Math.min(width/ratio,Math.max(1,height-capHeight)));
  }
  function hydrate(stage){
   if(!stage?.querySelectorAll)return;

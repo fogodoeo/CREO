@@ -5,6 +5,11 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(NotePolicy,Layout){
  'use strict';
  const PAGE_MS=6000,watches=new WeakMap();
+ // A full stop ends a visible row; decimal numbers and dotted dates stay intact.
+ // Every sentence stays on screen. No timed pages, marquee or discarded text.
+ function noteLines(value){
+  return NotePolicy.normalize(value).replace(/(?<!\d)\.(?!\d)|(?<=\d)\.(?!\d)/gu,'.\n').split(/\n+/).map(line=>line.trim()).filter(Boolean);
+ }
  // Legacy data is never rewritten. Every original code point appears on a page.
  function notePages(value){
   const text=NotePolicy.normalize(value);if(!text.trim())return [];
@@ -38,17 +43,34 @@
  }
  function hydrate(stage){
   if(!stage?.querySelector?.('.mob-scene[data-mobile-page="2"]')||!stage.ownerDocument.body.dataset.broadcastMaterial)return;
-  placeLogo(stage);
+  fitBidBlock(stage);placeLogo(stage);
   const view=stage.ownerDocument.defaultView;if(!view?.ResizeObserver)return;
   let watch=watches.get(stage);
   if(!watch){
    watch={nodes:new Set(),pending:false};
-   watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected)placeLogo(stage);});});
+   watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected){fitBidBlock(stage);placeLogo(stage);}});});
    watches.set(stage,watch);
   }
-  const nodes=[stage,...stage.querySelectorAll('.mob-info,.mob-parent figure')];
+  const nodes=[stage,...stage.querySelectorAll('.mob-info,.mob-parent figure,.mob-bids')];
   for(const old of watch.nodes)if(!nodes.includes(old)){watch.observer.unobserve(old);watch.nodes.delete(old);}
   for(const node of nodes)if(!watch.nodes.has(node)){watch.observer.observe(node);watch.nodes.add(node);}
  }
- return Object.freeze({PAGE_MS,notePages,flow,hydrate});
+ function fitBidBlock(stage){
+  const block=stage.querySelector('[data-material-bid-block="1"][data-text-auto-width="1"]');if(!block)return;
+  const view=stage.ownerDocument.defaultView,ctx=stage.ownerDocument.createElement('canvas').getContext('2d');if(!ctx)return;
+  const width=stage.clientWidth||1920,base=width*.185,ceiling=width*.22;
+  let desired=base;
+  for(const e of block.querySelectorAll('.mob-bid-name,.mob-bid-value')){
+   const prior=e.style.getPropertyValue('--native-fit-scale');e.style.setProperty('--native-fit-scale','1');
+   const style=view.getComputedStyle(e);ctx.font=[style.fontWeight,style.fontSize,style.fontFamily].join(' ');
+   const text=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('');
+   let measured=ctx.measureText(text).width;
+   const unit=e.querySelector('small');if(unit){const us=view.getComputedStyle(unit);ctx.font=[us.fontWeight,us.fontSize,us.fontFamily].join(' ');measured+=ctx.measureText(unit.textContent).width+6;}
+   desired=Math.max(desired,measured+54);
+   if(prior)e.style.setProperty('--native-fit-scale',prior);else e.style.removeProperty('--native-fit-scale');
+  }
+  const next=Math.round(Math.min(ceiling,desired))+'px';
+  if(block.style.getPropertyValue('--mat-bids-width')!==next){block.style.setProperty('--mat-bids-width',next);view.CreoBroadcastNativeLayout?.fitAll(block);}
+ }
+ return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate});
 });

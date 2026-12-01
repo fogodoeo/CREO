@@ -10,7 +10,8 @@
  const fields=['x','y','width','height','font','opacity','visible'];
  for(const p of [1,2,3])labels['p'+p+'-frame']='게임기 프레임';
  const isFrame=slot=>slot.endsWith('-frame');
- const usesTransparency=slot=>slot==='p2-parents'||isFrame(slot);
+ const backgroundOnly=slot=>CreoBroadcastNativeLayout.backgroundOnly(target(slot));
+ const usesTransparency=slot=>backgroundOnly(slot)||slot==='p2-parents'||isFrame(slot);
  const textLayout=CreoBroadcastNativeLayout.adapter(CreoBroadcastTextLayout);
  const lowerCaption=element=>element?.classList.contains('is-lower-caption')||element?.dataset.nativeLower==='1';
  const theme=()=>doc()?.body.dataset.broadcastTheme;
@@ -29,7 +30,7 @@
   if(value===null){delete element.dataset.layoutCustom;delete element.dataset.layoutHidden;for(const name of ['x','y','width','height','font-scale','opacity','content-width','content-height'])element.style.removeProperty('--layout-'+name);return;}
   element.dataset.layoutCustom='1';element.dataset.layoutHidden=value.visible?'0':'1';
   for(const name of ['x','y','width','height'])element.style.setProperty('--layout-'+name,value[name]+'%');
-  element.style.setProperty('--layout-font-scale',value.fontScale);element.style.setProperty('--layout-opacity',value.opacity/100);
+  element.style.setProperty('--layout-font-scale',value.fontScale);CreoBroadcastNativeLayout.paintOpacity(element,value);
   // Match the renderer's existing content sizing contract exactly.
   if(slot==='p2-info'||slot==='p2-progress')element.style.setProperty('--layout-content-width',Math.min(slot==='p2-info'?92:100-value.x,value.width*1.2)+'%');
   if(slot==='p2-progress')element.style.setProperty('--layout-content-height',Math.min(100-value.y,value.height*1.2)+'%');
@@ -38,6 +39,7 @@
  function change(slot,value){
   const next={x:clamp(value.x,0,96),y:clamp(value.y,0,96),width:clamp(value.width,4,100),height:clamp(value.height,4,100),fontScale:clamp(value.fontScale,.5,2.5),opacity:clamp(value.opacity??100,0,100),visible:value.visible!==false};
   if(typeof value.autoWidth==='boolean')next.autoWidth=value.autoWidth;
+  if(value.backgroundOpacity!==undefined)next.backgroundOpacity=clamp(value.backgroundOpacity,0,100);
   if(textLayout.rightAnchored(theme(),slot)||value.rightEdge!==undefined)next.rightEdge=textLayout.rightEdge(value.rightEdge!==undefined?value:(box(slot)||value),theme());
   model.change(slot,next);paint(slot,next);
   const peer=slot==='p1-ticker'?'p2-ticker':slot==='p2-ticker'?'p1-ticker':'';
@@ -58,8 +60,9 @@
   $('manual-size-note').hidden=!canFit;
   if(autoWidth){const rect=target()?.getBoundingClientRect(),view=doc()?.documentElement;if(rect&&view){if(document.activeElement!==$('width'))$('width').value=(rect.width/view.clientWidth*100).toFixed(1);if(document.activeElement!==$('height'))$('height').value=(rect.height/view.clientHeight*100).toFixed(1);}}
   $('font-label').textContent=selected.endsWith('-ticker')?'글자 크기 · P1/P2 공용':'글자 크기';
-  const displayOpacity=usesTransparency(selected)?100-(value?.opacity??100):(value?.opacity??100);
-  $('opacity-label').textContent=usesTransparency(selected)?'투명도':'불투명도';$('opacity').value=displayOpacity;$('opacity-value').textContent=Math.round(displayOpacity)+'%';$('visible').checked=value?.visible!==false;
+  const opacity=backgroundOnly(selected)?value?.backgroundOpacity??value?.opacity??100:value?.opacity??100;
+  const displayOpacity=usesTransparency(selected)?100-opacity:opacity;
+  $('opacity-label').textContent=backgroundOnly(selected)?'배경 투명도':usesTransparency(selected)?'투명도':'불투명도';$('opacity').value=displayOpacity;$('opacity-value').textContent=Math.round(displayOpacity)+'%';$('visible').checked=value?.visible!==false;
   $('reset').disabled=!value||!model.values()[selected];
   requestAnimationFrame(()=>{$('fit-note').hidden=![...(target()?.querySelectorAll('.host-role,.host-name,.item-inline-pill,h1,h2,.live-bid-name,.ticker-text,[data-native-fit],.native-vendor-name,.native-bid-name,.native-info-traits')||[])].some(el=>el.clientWidth>0&&(el.scrollWidth>el.clientWidth+2||el.dataset.nativeFit==='box'&&el.clientHeight>0&&el.scrollHeight>el.clientHeight+2))});
  }
@@ -106,7 +109,7 @@
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-broadcast-settings-saved'){loadPreview();toast(model.dirty()?'문구 설정 반영됨 · 배치 수정은 아직 저장 전이에요':'문구·표시 설정을 반영했어요');}
  });
  $('slot').onchange=()=>select($('slot').value);
- for(const name of ['x','y','width','height','opacity'])$(name).oninput=()=>{if(box()&&$(name).value!=='')change(selected,{...(['width','height'].includes(name)?manualBox():box()),[name==='x'&&textLayout.rightAnchored(theme(),selected)?'rightEdge':name]:name==='opacity'&&usesTransparency(selected)?100-Number($(name).value):$(name).value})};
+ for(const name of ['x','y','width','height','opacity'])$(name).oninput=()=>{if(box()&&$(name).value!=='')change(selected,{...(['width','height'].includes(name)?manualBox():box()),[name==='opacity'&&backgroundOnly(selected)?'backgroundOpacity':name==='x'&&textLayout.rightAnchored(theme(),selected)?'rightEdge':name]:name==='opacity'&&usesTransparency(selected)?100-Number($(name).value):$(name).value})};
  $('font').oninput=()=>box()&&change(selected,{...box(),fontScale:$('font').value});$('visible').onchange=()=>box()&&change(selected,{...box(),visible:$('visible').checked});
  $('font-number').oninput=()=>{const value=Number($('font-number').value);if(box()&&value>=50&&value<=250)change(selected,{...box(),fontScale:value/100});};
  $('font-number').onchange=()=>{if(box())change(selected,{...box(),fontScale:clamp($('font-number').value,50,250)/100});$('font-number').value=Math.round((box()?.fontScale||1)*100);};

@@ -53,6 +53,7 @@
   ['signature-duet','시그니처 듀엣','블랙과 그린 · 두 브랜드 · 크림 명판']
  ];
  const selectedNumbers=new Set([2,5,9,14,16,17,18]);
+ const availableNumbers=new Set([5,9,16,18]);
  const selectedMaterials=materialRows.map((row,index)=>[...row,index+1]).filter(row=>selectedNumbers.has(row[3]));
  const materialIds=Object.freeze(selectedMaterials.map(([slug])=>'material-'+slug));
  const nationalIds=Object.freeze(['national-stage','clab-gallery']);
@@ -60,10 +61,10 @@
  for(const [id]of rows)if(id!=='native-studio'&&!mobileIds.includes(id)&&!signatureKinds[id])signatureKinds[id]=id;
  const presets=Object.freeze([...rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id],mobile=mobileIds.includes(id);return Object.freeze({id,name,description,shape,atelier:true,native:true,...(mobile?{mobile:true,mobileStyle:id.slice(7)}:{}),...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:mobileBackgrounds[id]||(signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`)});}),...selectedMaterials.map(([slug,name,description,conceptNumber])=>Object.freeze({id:'material-'+slug,name:String(conceptNumber).padStart(2,'0')+' · '+name,description,shape:slug,material:slug,conceptNumber,atelier:true,native:true,mobile:true,mobileStyle:'live',layoutTheme:'native-studio',frame:'',studio:'/assets/broadcast-materials/'+slug+'.webp',thumbnail:'/assets/broadcast-materials/'+slug+'-preview.webp'}))]);
  // Retired IDs remain resolvable for old rounds, but are not offered as choices.
- function selectionGroup(id){return materialIds.includes(id)?'materials':nationalIds.includes(id)?'national':'compatibility';}
+ function selectionGroup(id){return presets.some(theme=>theme.id===id&&availableNumbers.has(theme.conceptNumber))?'materials':nationalIds.includes(id)?'national':'compatibility';}
  function selectionGroups(themes){
   const list=Array.isArray(themes)?themes:presets,byId=new Map(list.map(t=>[t.id,t]));
-  return [{id:'materials',label:'새 방송 디자인',description:'표면·엣지·빛·그림자까지 실제 송출에 적용',themes:materialIds.map(id=>byId.get(id)).filter(Boolean)},
+  return [{id:'materials',label:'새 방송 디자인',description:'표면·엣지·빛·그림자까지 실제 송출에 적용',themes:materialIds.map(id=>byId.get(id)).filter(theme=>theme&&availableNumbers.has(theme.conceptNumber))},
    {id:'national',label:'기존 방송 디자인',description:'전크자 기존 컬러 · 씨랩 메탈',themes:nationalIds.map(id=>byId.get(id)).filter(Boolean)}];
  }
  return Object.freeze({presets,mobileIds,maintainedIds,materialIds,nationalIds,selectionGroup,selectionGroups});
