@@ -197,6 +197,9 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-te
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child{
  background:color-mix(in srgb,var(--mat-accent) calc(var(--mat-alpha,1)*24%),var(--mat-surface));
 }
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids .mob-empty{
+ border-radius:18px;background:var(--mat-surface);color:var(--mat-ink);
+}
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-value,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row:first-child .mob-bid-value{
  font-size:calc(32px * var(--mob-scale) * var(--native-fit-scale,1));font-weight:760;
