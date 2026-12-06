@@ -230,11 +230,20 @@
   },
   {
     "name": "크레오",
-    "vendorId": "promo-creo-y",
+    "vendorId": "nv-creo-kimyonghyun-20261118",
     "displayOnly": true,
     "region": "대구·경북",
     "url": "",
     "file": "creo-y-20261018.jpg",
     "source": "https://www.instagram.com/creo__y/"
+  },
+  {
+    "name": "하이딩플레이스",
+    "vendorId": "promo-creo-y",
+    "region": "대구·경북",
+    "url": "https://creok.onrender.com/promo-assets/partner-logos/hiding-place-20261113.png",
+    "file": "hiding-place-20261113.png",
+    "source": "user-supplied",
+    "crop": [330, 200, 1120, 500]
   }
 ]

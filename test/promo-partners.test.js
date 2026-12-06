@@ -64,6 +64,41 @@ test('promotion-only Instagram logos appear in Gyeongbuk without creating or dup
  const one=registered.items.find(v=>v.name==='크레빠');assert.equal(one.vendorId,'real-crebar');assert.equal(one.region,1);assert.ok(one.logo);
  for(const state of [{active:false},{deletedAt:'now'}])assert.equal(makeCatalog([{id:'real-crebar',name:'크레빠',...state}]).items.some(v=>v.name==='크레빠'),false);
 });
+test('Creo ownership change keeps one current Creo and one Hiding Place with separate original logos',async()=>{
+ const vendors=[
+  {id:'promo-creo-y',name:'하이딩플레이스',broadcastRegion:'대구·경북',logoUrl:''},
+  {id:'nv-creo-kimyonghyun-20261118',name:'크레오',broadcastRegion:'대구·경북',logoUrl:'https://creok.onrender.com/promo-assets/partner-logos/creo-y-20261018.jpg'}
+ ];
+ const c=makeCatalog(vendors),pair=c.items.filter(v=>vendors.some(source=>source.id===v.vendorId));
+ assert.equal(pair.length,2);
+ assert.deepEqual(pair.map(v=>v.name).sort(),['크레오','하이딩플레이스']);
+ const creo=pair.find(v=>v.name==='크레오'),hiding=pair.find(v=>v.name==='하이딩플레이스');
+ assert.equal(creo.vendorId,vendors[1].id);assert.equal(creo.logo.file,'creo-y-20261018.jpg');
+ assert.equal(hiding.vendorId,vendors[0].id);assert.equal(hiding.logo.file,'hiding-place-20261113.png');
+ assert.notEqual(creo.logo.fingerprint,hiding.logo.fingerprint);
+ assert.ok((await logoBytes(hiding.logo)).length>0);
+ assert.equal(makeCatalog([...vendors].reverse()).version,c.version);
+ for(const state of [{active:false},{deletedAt:'now'},{broadcastRegion:'참여 제외'}]){
+  const remaining=makeCatalog([{...vendors[0],...state},vendors[1]]);
+  assert.equal(remaining.items.some(v=>v.name==='하이딩플레이스'),false);
+  assert.equal(remaining.items.filter(v=>v.name==='크레오').length,1);
+ }
+ const updatedLogo='/api/broadcast-assets/vendor-logos/hiding-new.webp';
+ assert.deepEqual(makeCatalog([{...vendors[0],logoUrl:updatedLogo},vendors[1]]).items.find(v=>v.vendorId===vendors[0].id).logo,{url:updatedLogo});
+});
+
+test('a renamed promotion-only record cannot be relabeled with its former brand or logo',()=>{
+ const former=curated.find(v=>v.displayOnly&&v.name==='크레빠');
+ for(const logoUrl of ['', '/api/broadcast-assets/vendor-logos/renamed-brand.webp']){
+  const vendor={id:former.vendorId,name:'이름이 바뀐 업체',broadcastRegion:'경기',logoUrl};
+  const c=makeCatalog([vendor]),one=c.items.find(v=>v.vendorId===vendor.id);
+  assert.equal(one.name,vendor.name);assert.equal(one.region,1);
+  assert.deepEqual(one.logo,logoUrl?{url:logoUrl}:null);
+  assert.equal(c.items.some(v=>v.name===former.name),false);
+  assert.notEqual(c.version,makeCatalog([{...vendor,name:former.name}]).version);
+ }
+});
+
 test('selection and logo sources reject unsupported input',()=>{
  for(const body of [{mode:'none'},{mode:'regions',regions:[]},{mode:'regions',regions:[5]},{mode:'regions',regions:['0']}])assert.throws(()=>selection(body),{status:422});
  assert.deepEqual(selection({mode:'regions',regions:[3,0,3]}),{mode:'regions',regions:[0,3]});

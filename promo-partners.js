@@ -2,7 +2,7 @@
 const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
 const National=require('./national-broadcast'),curated=require('./tools/promo-partners.json');
 const ASSETS=path.join(__dirname,'public/promo-assets/partner-logos');
-const VERSION='partners-layout-5-current-brand-membership';
+const VERSION='partners-layout-6-current-promotion-brands';
 const fail=(message,status=422)=>Object.assign(Error(message),{status});
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const curatedId=v=>v.vendorId||v.url?.match(/vendor-logos\/((?:va|nv)-[a-f0-9]+)/)?.[1];
@@ -24,7 +24,9 @@ function makeCatalog(vendors){
   seen.add(v.id);
   // Once a split brand has its own record, even an inactive one, the old
   // combined registration must no longer create an extra copy of that brand.
-  const overrides=approved.filter(x=>x.vendorId===v.id||(x.legacyVendorId===v.id&&!vendors.some(v=>v.id===x.vendorId))||(x.displayOnly&&sameName(v.name,x.name)));
+  // Promotion-only aliases must not restore a former brand after an ownership
+  // change. Keep approved registered aliases and legacy split brands intact.
+  const overrides=approved.filter(x=>(x.vendorId===v.id&&(!x.displayOnly||sameName(v.name,x.name)))||(x.legacyVendorId===v.id&&!vendors.some(v=>v.id===x.vendorId))||(x.displayOnly&&sameName(v.name,x.name)));
   for(const x of overrides.length?overrides:[null]){
    const region=National.regionForVendor(v)??National.regionForVendor({broadcastRegion:x?.region});
    // Participation exclusion keeps the account/history active, but must not
