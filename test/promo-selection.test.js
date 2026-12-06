@@ -6,7 +6,7 @@ function fixture(){
  ctx.singlePoster=()=>false;ctx.template={};
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');vm.runInContext(source.slice(source.indexOf(' async function updatePartners('),source.indexOf('\n async function copy(')),ctx);return{ctx,calls,nodes};
 }
-test('opening any manuscript starts with all partners, including after a previous none/region choice',()=>{
+test('opening a common manuscript starts with all partners, including after a previous none/region choice',()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const radios=['none','all','regions'].map(value=>({value,checked:false}));
  const nodes=new Map(['post-title','copy-status','detail'].map(id=>[id,{textContent:'',open:false,showModal(){this.open=true;},querySelector(){return {scrollTop:40};}}]));
@@ -27,17 +27,33 @@ test('switching to none cancels old results and restores copying without stale l
  f.ctx.partnerMode='none';await f.ctx.updatePartners();assert.equal(f.ctx.partnerReady,true);f.calls[0].resolve({partners:{version:'old'}});await first;assert.equal(f.calls.length,1);assert.equal(f.ctx.partnerImages.length,0);assert.equal(f.ctx.partnerReady,true);
 });
 
-test('single-poster manuscripts keep partner choices visible and none selected initially',()=>{
+test('regional posters include their participating logos on first open and reset when switching episodes',()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const picker={hidden:true},radios=['none','all','regions'].map(value=>({value,checked:false}));
  const nodes=new Map(['post-title','copy-status','detail'].map(id=>[id,{textContent:'',showModal(){},querySelector(){return {scrollTop:40};}}]));
  nodes.set('partner-controls',{closest:()=>picker});
- const ctx=vm.createContext({state:{templates:[{id:'poster',title:'부울경편'}]},singlePoster:()=>true,$:id=>nodes.get(id),document:{activeElement:{},querySelectorAll:()=>radios},error(){},showPartnerRegions(){},drawPost(){},updatePartners(){}});
+ const cases=[
+  ['12.09 부산·울산·경남편 · 홍보원고','전국크레자랑',4],
+  ['부울경편','전국크레자랑',4],
+  ['12.07 대구·경북편 · 홍보원고','전국크레자랑',3],
+  ['전라 / 충청편','전국크레자랑',2],
+  ['경기십선','전국크레자랑',1],
+  ['서울·인천편','전국크레자랑',0],
+  ['지역 특별 방송','12월 9일 부울경편',4],
+  ['전국크레자랑','서울·인천편과 부산·울산·경남편',null],
+  ['공통 포스터','전국크레자랑',null]
+ ];
+ const ctx=vm.createContext({state:{templates:cases.map(([name,title],i)=>({id:String(i),name,title}))},singlePoster:()=>true,$:id=>nodes.get(id),document:{activeElement:{},querySelectorAll:()=>radios},error(){},showPartnerRegions(){},drawPost(){},updatePartners(){}});
  vm.runInContext(source.slice(source.indexOf(' function preview('),source.indexOf('\n function syncCopyButtons(')),ctx);
- ctx.preview('poster');
- assert.equal(picker.hidden,false);
- assert.equal(ctx.partnerMode,'none');
- assert.deepEqual(radios.filter(r=>r.checked).map(r=>r.value),['none']);
+ for(const [i,[name,,region]] of cases.entries()){
+  ctx.partnerMode='none';ctx.partnerRegions=new Set([1]);ctx.partnerImages=[{src:'previous-episode.png'}];ctx.partnerReady=true;
+  ctx.preview(String(i));
+  const mode=region===null?'all':'regions';
+  assert.equal(picker.hidden,false);assert.equal(ctx.partnerMode,mode,name);
+  assert.deepEqual([...ctx.partnerRegions],region===null?[]:[region],name);
+  assert.deepEqual(radios.filter(r=>r.checked).map(r=>r.value),[mode]);
+  assert.equal(ctx.partnerImages.length,0);assert.equal(ctx.partnerReady,false);
+ }
 });
 test('failed generation blocks copying; retry succeeds; closed preview ignores completion',async()=>{
  const f=fixture(),first=f.ctx.updatePartners();f.calls[0].resolve({partners:{version:'v'}});await new Promise(setImmediate);assert.equal(f.calls[1].body.catalogVersion,'v');f.calls[1].reject(Object.assign(Error('명단 변경'),{status:409}));await first;assert.equal(f.ctx.partnerReady,false);assert.equal(f.nodes.get('partner-retry').hidden,false);

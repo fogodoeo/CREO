@@ -134,8 +134,11 @@
  function bodyHTML(t,copying=false,images=[]){return postBlocks(t,images).map(b=>b.type==='image'?`<p align="center" style="text-align:center;margin:20px 0"><img src="${esc(imageURL(copying&&b.copySrc?b.copySrc:b.src))}" alt="${esc(b.alt)}" width="500" style="width:500px;max-width:100%;height:auto"></p>`:`<p align="${b.align||'center'}" style="text-align:${b.align||'center'};font-family:NanumSquareNeo,'나눔스퀘어 네오',sans-serif;line-height:1.75;margin:0;word-break:keep-all;overflow-wrap:anywhere"><span style="font-family:NanumSquareNeo,'나눔스퀘어 네오',sans-serif;font-size:${b.size}px;font-weight:${b.bold?700:400}">${b.href?'<a href="'+esc(b.href)+'">':''}${(esc(b.text).replace(/\n/g,'<br>')||'<br>')}${b.href?'</a>':''}</span></p>`).join('');}
  function plainBody(t,images=[]){return postBlocks(t,images).filter(b=>b.type==='text').map(b=>b.href?b.text+'\n'+b.href:b.text).join('\n');}
  function preview(id){template=state.templates.find(t=>t.id===id);if(!template){error('보관된 원고입니다. 운영자에게 문의해 주세요.');return;}
-  const standalone=!!singlePoster(template);
-  partnerMode=standalone?'none':'all';partnerRegions=new Set();partnerImages=[];partnerReady=standalone;
+  // Poster-only formatting must not silently turn off the participating logos.
+  // Use the episode heading, never arbitrary body copy, to select one region.
+  const heading=[template.name,template.title].join(' ').normalize('NFKC').replace(/[\s·ㆍ,/+\-]/g,'');
+  const matches=[[/서울인천|(?:서울|인천)(?:지역)?편/,0],[/경기(?:지역)?편|경기십선/,1],[/전라충청|(?:전라|충청)(?:지역)?편/,2],[/대구경북|(?:대구|경북)(?:지역)?편/,3],[/부산울산경남|부울경|(?:부산|울산|경남)(?:지역)?편/,4]].filter(([pattern])=>pattern.test(heading)).map(([,region])=>region);
+  partnerMode=matches.length===1?'regions':'all';partnerRegions=new Set(matches.length===1?matches:[]);partnerImages=[];partnerReady=false;
   $('partner-controls').closest('.partner-picker').hidden=false;
   $('post-title').textContent=template.title;$('copy-status').textContent='';
   for(const radio of document.querySelectorAll('[name="partner-mode"]'))radio.checked=radio.value===partnerMode;

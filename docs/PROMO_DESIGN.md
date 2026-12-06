@@ -1,5 +1,8 @@
 # Promo manuscript formatting
 
+- 2026-12-06: 지역별 원고를 열면 제목·원고 이름에 명확히 표시된 해당 지역 업체 로고를 기본으로 포함한다. 공통 원고나 여러 지역을 소개하는 원고는 전체 업체가 기본이다. 포스터 한 장을 사용하는 구성도 업체 로고를 자동으로 끄지 않는다. 사용자가 선택한 `넣지 않음`·전체·지역별 옵션은 현재 미리보기에서 유지하며 다른 원고를 열면 그 원고에 맞는 기본값으로 시작한다. 이미지 준비 실패 시 로고 없는 상태로 완료·복사했다고 처리하지 않는다.
+- 2026-12-06: 12월 7일·9일 포스터 목록에는 원본과 같은 비율의 작은 WebP 썸네일을 제공한다. 본문·복사·다운로드는 기존 원본 이미지를 유지한다.
+
 - 2026-11-23 follow-up: Sponsor v3 pairs the existing SILKTREE logo with the supplied `도도시.ai` first-artboard color logo (PDF-compatible vector rendered at 3×, not AI-generated). Current Busan manuscript explicitly includes this banner before the BAND CTA and a short carrier-change notice: new shipments use Dodosi; already accepted Parge shipments retain their original handling. No automatic banner insertion into other single-poster manuscripts.
 
 - 2026-11-23: Remove PARGE from the shared sponsor banner; center the original SILKTREE logo in the existing card style. Preview, formatted copy and downloads resolve legacy ticket URLs to the new v2 asset. Preserve original assets for already-published posts. The current Busan single-poster manuscript remains unchanged and does not gain a sponsor banner.

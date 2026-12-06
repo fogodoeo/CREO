@@ -1,5 +1,16 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+test('December posters include small decodable listing thumbnails with the original aspect ratio',async()=>{
+ const sharp=require('sharp'),path=require('node:path');
+ for(const name of ['jeoncre-daegu-gyeongbuk-20261207-v2','jeoncre-busan-ulsan-gyeongnam-20261209-v2']){
+  const original=path.join(__dirname,'../public/promo-assets',name+'.png'),thumb=original.replace('.png','.thumb.webp');
+  assert.ok(fs.existsSync(thumb),name+' listing thumbnail is missing');
+  const [full,small]=await Promise.all([sharp(original).metadata(),sharp(thumb).metadata()]);
+  assert.equal(small.format,'webp');assert.equal(small.width,640);
+  assert.ok(Math.abs(small.height-small.width*full.height/full.width)<=1);
+  assert.ok(fs.statSync(thumb).size<fs.statSync(original).size/3);
+ }
+});
 for(const [episode,src] of [['Daegu Gyeongbuk December 7','/promo-assets/jeoncre-daegu-gyeongbuk-20261207-v2.png'],['Busan Ulsan Gyeongnam December 9','/promo-assets/jeoncre-busan-ulsan-gyeongnam-20261209-v2.png'],['Busan November 23','/promo-assets/jeoncre-busan-20261123-v3.jpg'],['Seoul Incheon November 25','/promo-assets/jeoncre-seoul-incheon-20261125-v1.jpg'],['Seoul Incheon subway','/promo-assets/jeoncre-seoul-incheon-20261125-v2.jpg'],['Seoul Incheon white billing','/promo-assets/jeoncre-seoul-incheon-20261125-v3.jpg'],['Gyeonggi November 30','/promo-assets/jeoncre-gyeonggi-20261130-v1.jpg'],['Jeolla Chungcheong December 2','/promo-assets/jeoncre-jeolla-chungcheong-20261202-v1.jpg']])test(`${episode} begins with one selected poster in preview and copied HTML`,()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const ctx=vm.createContext({URL,location:{origin:'https://creok.onrender.com'},esc:v=>String(v)});
