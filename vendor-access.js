@@ -78,9 +78,9 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   return mutate(state=>{
    const c=state.companies.find(c=>c.id===id);
    if(!c)throw fail('업체를 다시 선택해 주세요.',404);
-   if(member(state,s.actorId,id))return {id,duplicate:true};
+   if(c.ownerId&&member(state,s.actorId,id))return {id,duplicate:true};
    if(c.ownerId||c.loginPhone!==phone(s.verifiedPhone))throw fail('등록된 대표 번호와 달라요. 직원은 참여 요청을 보내 주세요.',403);
-   c.ownerId=s.actorId;c.members.push({actorId:s.actorId,name:'대표'});c.revision=(c.revision||0)+1;
+   c.ownerId=s.actorId;c.members=c.members.filter(m=>m.actorId!==s.actorId);c.members.push({actorId:s.actorId,name:'대표',version:random()});c.revision=(c.revision||0)+1;
    for(const r of state.requests)if(r.companyId===id&&r.actorId===s.actorId&&r.status==='pending'){r.status='approved';r.updatedAt=now();}
    return {id};
   });
@@ -174,7 +174,7 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   const ready=Boolean(configured&&(existingVendorsFor||await channelFor()));
   const base={available:ready,preregisteredOnly:!await selfRegistrationAllowed(),channelLogin:!!existingVendorsFor,smsAvailable:ready&&smsProvider?.readiness('vendor_otp','sms').ready===true&&!smsProvider.testMode,kakaoAvailable:ready&&buyerAccount?.enabled===true,regions:REGIONS};
   if(!actor)return {...base,authenticated:false};
-  const records=await vendorsFor(),companies=state.companies.filter(c=>!c.deletedAt&&(member(state,s.actorId,c.id)||(!c.ownerId&&phone(s.verifiedPhone)&&c.loginPhone===phone(s.verifiedPhone)))).map(c=>{const v=records.find(v=>v.id===c.id&&v.active!==false),canClaim=!c.ownerId,role=canClaim||c.ownerId===actor.id?'owner':'staff';return v?{id:c.id,name:v.name,region:REGIONS[regionForVendor(v)]||'',role,canClaim,...profileStatus(v,role,state.requests.filter(r=>r.companyId===c.id&&r.status==='pending'))}:null;}).filter(Boolean);
+  const records=await vendorsFor(),companies=state.companies.filter(c=>!c.deletedAt&&(member(state,s.actorId,c.id)||(!c.ownerId&&phone(s.verifiedPhone)&&c.loginPhone===phone(s.verifiedPhone)))).map(c=>{const v=records.find(v=>v.id===c.id&&v.active!==false),canClaim=!c.ownerId&&!!phone(s.verifiedPhone)&&c.loginPhone===phone(s.verifiedPhone),role=canClaim||c.ownerId===actor.id?'owner':'staff';return v?{id:c.id,name:v.name,region:REGIONS[regionForVendor(v)]||'',role,canClaim,...profileStatus(v,role,state.requests.filter(r=>r.companyId===c.id&&r.status==='pending'))}:null;}).filter(Boolean);
   const requests=await Promise.all(state.requests.filter(r=>r.actorId===actor.id&&r.status==='pending'&&records.some(v=>v.id===r.companyId&&v.active!==false)).map(async r=>({id:r.id,companyId:r.companyId,name:records.find(v=>v.id===r.companyId)?.name||'업체',status:r.status,notificationStatus:r.notificationId?(await repository.getRecord('national-cre','notification',r.notificationId))?.status||'configuration_pending':'configuration_pending'})));
   const participations=existingVendorsFor&&phone(s.verifiedPhone)?await existingVendorsFor(phone(s.verifiedPhone)):[];
    const requestResults=state.requests.filter(r=>r.actorId===actor.id&&['rejected','removed'].includes(r.status)&&!r.acknowledgedAt).slice(-20).reverse().map(r=>({id:r.id,name:records.find(v=>v.id===r.companyId)?.name||'업체',status:r.status}));
@@ -421,6 +421,31 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
  }
  async function assertNotification(notice){const state=(await read(STATE)).value||fresh(),id=notice.variables?.참여요청ID||notice.variables?.['#{참여요청ID}'],request=state.requests.find(r=>r.id===id),company=state.companies.find(c=>c.id===request?.companyId),owner=state.actors.find(a=>a.id===company?.ownerId);if(request?.status!=='pending'||company?.deletedAt||!await activeVendor(company?.id)||(company?.loginPhone||owner?.phone)!==notice.recipientPhone)throw Object.assign(fail('이미 처리된 참여 요청이에요.'),{code:'BUYER_LINK_INACTIVE'});}
  async function review(body){
+  if(body.action==='change-owner-phone'){
+   const id=String(body.companyId||''),target=phone(body.loginPhone),previous=phone(body.previousPhone);
+   if(!target||!previous||!Number.isInteger(body.expectedRevision)||!/^[-\w]{16,80}$/.test(String(body.requestId||'')))throw fail('대표 번호 변경 정보를 확인해 주세요.',422);
+   return mutate(async state=>{
+    const duplicate=(state.ownerPhoneChanges||[]).find(r=>r.id===body.requestId);
+    if(duplicate){
+     if(duplicate.companyId!==id||duplicate.loginPhone!==target||duplicate.previousPhone!==previous)throw fail('이미 사용한 요청 번호예요.',409);
+     return {id,loginPhone:target,revision:duplicate.revision,duplicate:true};
+    }
+    const vendor=await activeVendor(id),company=state.companies.find(c=>c.id===id&&!c.deletedAt);
+    if(!vendor||!company)throw fail('등록된 업체를 찾을 수 없어요.',404);
+    if(body.confirmName!==vendor.name||company.loginPhone!==previous||(company.revision||0)!==body.expectedRevision)throw fail('업체 정보가 변경됐어요. 다시 확인해 주세요.',409);
+    if(previous===target)return {id,loginPhone:target,revision:company.revision,duplicate:true};
+    // Rebind only this company. Never change an actor's verified identity or
+    // revoke that actor's unrelated companies. The new phone must verify/claim.
+    const oldOwner=company.ownerId;
+    company.members=company.members.filter(m=>m.actorId!==oldOwner);
+    company.ownerId='';company.loginPhone=target;company.revision=(company.revision||0)+1;company.updatedAt=now();
+    for(const r of state.requests)if(r.companyId===id&&r.status==='pending'){r.status='cancelled';r.updatedAt=now();}
+    for(const r of state.ownerSetups||[])if(r.companyId===id&&r.status==='pending'){r.status='superseded';r.updatedAt=now();}
+    state.ownerPhoneChanges=state.ownerPhoneChanges||[];
+    state.ownerPhoneChanges.push({id:body.requestId,companyId:id,previousPhone:previous,loginPhone:target,previousOwnerId:oldOwner,revision:company.revision,createdAt:now()});
+    return {id,loginPhone:target,revision:company.revision,requiresClaim:true};
+   });
+  }
   if(['approve-owner-setup','reject-owner-setup'].includes(body.action))return reviewOwnerSetup(body);
   if(['inspect-company-deletion','admin-delete-company'].includes(body.action)){
    const id=String(body.companyId||''),snapshot=(await read(STATE)).value||fresh();
