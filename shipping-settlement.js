@@ -13,8 +13,17 @@ function latestItemShipments(items, shipments) {
 function shippingRows(items, shipments) {
     return [...latestItemShipments(items,shipments).values()].filter(s => s.method === 'delivery' && !['cancelled','refunded'].includes(s.paymentStatus));
 }
-function summarizeShipping(items, shipments, vendors) {
-    const eligible = shippingRows(items, shipments);
+// Panel/event shipping stays in carrier and buyer records, but is not a
+// remittance owed by the vendor in channels with organizer settlement fees.
+function organizerItems(items, channel) {
+    return channel?.vendorSettlement?.enabled
+        ? items.filter(item => !require('./auction-settlement').isEvent(item)) : items;
+}
+function organizerShippingRows(items, shipments, channel) {
+    return shippingRows(organizerItems(items, channel), shipments);
+}
+function summarizeShipping(items, shipments, vendors, channel) {
+    const eligible = organizerShippingRows(items, shipments, channel);
     return vendors.map(v => {
         const rows = eligible.filter(s => s.vendorId === v.id);
         const cost = s => Math.max(0, Math.round(Number(s.cost) || 0));
@@ -39,7 +48,8 @@ function summarizeCarriers(items, shipments, vendors) {
     }
     return [...groups.values()].sort((a,b)=>a.carrier.localeCompare(b.carrier,'ko'));
 }
-function summarizeMissingDestinations(items, shipments, vendors) {
+function summarizeMissingDestinations(items, shipments, vendors, channel) {
+    items = organizerItems(items, channel);
     const latest = latestItemShipments(items,shipments);
     return vendors.map(v=>({vendorId:v.id,missingDestinationItems:items.filter(item=>{
         if(item.status!=='sold'||item.vendorId!==v.id)return false;
@@ -52,8 +62,8 @@ function summarizeMissingDestinations(items, shipments, vendors) {
         return true;
     }).sort((a,b)=>(Number(a.lotNumber)||0)-(Number(b.lotNumber)||0)||String(a.id).localeCompare(String(b.id))).map(item=>({id:item.id,name:item.name||'',lotNumber:Number(item.lotNumber)||0}))}));
 }
-function shippingFeeDetails(items, shipments, vendors) {
-    const itemMap=new Map(items.map(i=>[i.id,i])),rows=shippingRows(items,shipments);
+function shippingFeeDetails(items, shipments, vendors, channel) {
+    const itemMap=new Map(items.map(i=>[i.id,i])),rows=organizerShippingRows(items,shipments,channel);
     return vendors.map(v=>({vendorId:v.id,shippingFeeItems:rows.filter(s=>s.vendorId===v.id).map(s=>{
         const item=itemMap.get(s.itemId);
         return {id:item.id,name:item.name||'',lotNumber:Number(item.lotNumber)||0,

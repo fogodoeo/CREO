@@ -2677,8 +2677,8 @@ function createPlatformApi({
         const archives=await repository.listRecords(channelId,'archive'),hasHistory=archives.some(a=>a.closedAt),itemIds=new Set(items.map(i=>i.id));
         const ledger=allLedger.filter(r=>r.itemIds?.length?r.itemIds.every(id=>itemIds.has(id)):!hasHistory);
         const unassignedReceiptCount=hasHistory?allLedger.filter(r=>vendors.some(v=>v.id===r.vendorId)&&!r.itemIds?.length&&['confirmed','pending'].includes(r.status)).length:0;
-        const shippingFeeByVendor = new Map(require('./shipping-settlement').shippingFeeDetails(items, shipments, vendors).map(row => [row.vendorId, row.shippingFeeItems]));
-        const summaries = require('./shipping-settlement').summarizeShipping(items, shipments, vendors).map(v => {
+        const shippingFeeByVendor = new Map(require('./shipping-settlement').shippingFeeDetails(items, shipments, vendors, channel).map(row => [row.vendorId, row.shippingFeeItems]));
+        const summaries = require('./shipping-settlement').summarizeShipping(items, shipments, vendors, channel).map(v => {
             const history = ledger.filter(r => r.vendorId === v.vendorId);
             const receivedAmount = history.filter(r => r.status === 'confirmed').reduce((n,r) => n + r.amount, 0);
             const fee=fees.find(row=>row.vendorId===v.vendorId),totalAmount=v.totalAmount+(fee?.feeAmount||0);
@@ -4784,9 +4784,10 @@ function createPlatformApi({
                             return { ...row, combinedShipping, shippingNote:[row.shippingNote,combinedShipping?.label,combinedShipping?.review?'수령인·거점 확인 필요':''].filter(Boolean).join(' · '),deliverySchedule: await deliverySchedules.estimate(channel, selection, shipment?.destinationRegisteredAt || shipment?.buyerSubmittedAt) };
                         }));
                     }
-                    const missing = require('./shipping-settlement').summarizeMissingDestinations(data.items,data.shipments,data.vendors);
-                    const feeDetails = require('./shipping-settlement').shippingFeeDetails(data.items,data.shipments,data.vendors);
-                    current.vendors = current.vendors.map(v=>({...v,vendorBankHolder:cleanText(data.vendors.find(row=>row.id===v.vendorId)?.bankHolder,60),missingDestinationItems:missing.find(row=>row.vendorId===v.vendorId)?.missingDestinationItems||[],shippingFeeItems:feeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[]}));
+                    const missing = require('./shipping-settlement').summarizeMissingDestinations(data.items,data.shipments,data.vendors,channel);
+                    const feeDetails = require('./shipping-settlement').shippingFeeDetails(data.items,data.shipments,data.vendors,channel);
+                    const carrierFeeDetails = require('./shipping-settlement').shippingFeeDetails(data.items,data.shipments,data.vendors);
+                    current.vendors = current.vendors.map(v=>({...v,vendorBankHolder:cleanText(data.vendors.find(row=>row.id===v.vendorId)?.bankHolder,60),missingDestinationItems:missing.find(row=>row.vendorId===v.vendorId)?.missingDestinationItems||[],shippingFeeItems:feeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[],carrierShippingFeeItems:carrierFeeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[]}));
                     if (method === 'PUT') {
                         const body = await readJson(req);
                         if (String(body.expectedUpdatedAt || '') !== String(current.bank.updatedAt || '')) throw buyerInputError('계좌가 변경되었습니다. 새로고침 후 다시 저장해 주세요.',409);
