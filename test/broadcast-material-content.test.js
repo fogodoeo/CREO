@@ -2,6 +2,22 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const Content=require('../public/broadcast-material-content');
 const Layout=require('../public/broadcast-material-layout');
 const Mobile=require('../public/broadcast-mobile-renderer');
+const {parseHTML}=require('linkedom');
+
+test('bidder width grows from the saved width but stops at the camera and viewport bounds',()=>{
+ assert.deepEqual(Content.bidWidthLimits(1920),{base:355.2,ceiling:576});
+ assert.deepEqual(Content.bidWidthLimits(1920,3.5,24),{base:460.8,ceiling:576});
+ assert.deepEqual(Content.bidWidthLimits(1280,3.5,24),{base:307.2,ceiling:384});
+ assert.deepEqual(Content.bidWidthLimits(1920,80,24),{base:326.4,ceiling:326.4});
+});
+
+test('material names keep full escaped text without font fitting while amounts still fit',()=>{
+ const name='가상 긴 입찰자 <이름> "테스트"',model={page:2,channel:{},state:{},item:{id:'one',name:'A01'},bids:[{name,amount:12345}]};
+ const material=parseHTML(Mobile.render({...model,material:'oled-live'})).document;
+ const element=material.querySelector('.mob-bid-name');assert.equal(element.textContent,name);assert.equal(element.getAttribute('title'),name);assert.equal(element.hasAttribute('data-native-fit'),false);
+ assert.equal(material.querySelector('.mob-bid-value').getAttribute('data-native-fit'),'box');
+ assert.equal(parseHTML(Mobile.render({...model,mobile:Mobile.kinds[0]})).document.querySelector('.mob-bid-name').getAttribute('data-native-fit'),'box');
+});
 test('legacy note pages preserve all Unicode code points and explicit lines',()=>{
  for(const value of ['가'.repeat(98),'첫째\n둘째\n셋째\n넷째\n다섯째','🦎'.repeat(82),'색상 확인\n'+('먹이 반응 좋음 '.repeat(7))]){
   const pages=Content.notePages(value);assert.equal(pages.join(''),value);

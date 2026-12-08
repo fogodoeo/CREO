@@ -175,12 +175,15 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head small,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-term-label,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-empty{font-size:calc(32px * var(--mob-scale))}
-body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-name{font-size:calc(32px * var(--mob-scale) * var(--native-fit-scale,1))}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-name{
+ font-size:calc(32px * var(--mob-scale));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
 
 /* Each of the three bidders owns one stable two-line card. New bids add cards
  * downward instead of dividing a fixed-height rectangle into smaller rows. */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block="1"]{
  height:auto!important;max-height:none!important;min-height:0!important;padding:0;gap:8px;
+ width:var(--mat-bids-width,var(--layout-width,18.5%))!important;min-width:0!important;max-width:none!important;
  background:none!important;border:0!important;box-shadow:none!important;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block="1"]>.mat-skin{display:none}

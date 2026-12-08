@@ -56,7 +56,7 @@
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
-  const rows=(m.material?(m.bids||[]).slice(0,3):(m.bids||[])).map((b,n)=>`<li class="mob-bid-row" data-rank="${n+1}" data-native-fit-bounds>${m.material?'':`<span class="mob-bid-rank">${n+1}</span>`}<span class="mob-bid-name" data-native-fit="box">${esc(b.name)}</span><strong class="mob-bid-value" data-native-fit="box">${b.isQuiz?'정답':`${money(Number(b.amount)*(m.material?10000:1))}<small>${m.material?'원':'만'}</small>`}</strong></li>`).join('');
+  const rows=(m.material?(m.bids||[]).slice(0,3):(m.bids||[])).map((b,n)=>`<li class="mob-bid-row" data-rank="${n+1}" data-native-fit-bounds>${m.material?'':`<span class="mob-bid-rank">${n+1}</span>`}<span class="mob-bid-name" ${m.material?`title="${esc(b.name)}"`:'data-native-fit="box"'}>${esc(b.name)}</span><strong class="mob-bid-value" data-native-fit="box">${b.isQuiz?'정답':`${money(Number(b.amount)*(m.material?10000:1))}<small>${m.material?'원':'만'}</small>`}</strong></li>`).join('');
   const terms=(m.terms||[]).filter(Boolean).join(' · '),opacity=m.state.page2BiddersOpacity==null?1:Math.max(0,Math.min(100,+m.state.page2BiddersOpacity||0))/100;
   const materialTerms=(m.terms||[]).filter(Boolean).map(term=>{
    const match=String(term).match(/^(시작가|입찰단위)\s+(.+)$/u);

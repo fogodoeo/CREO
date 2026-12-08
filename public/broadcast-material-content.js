@@ -55,10 +55,19 @@
   for(const old of watch.nodes)if(!nodes.includes(old)){watch.observer.unobserve(old);watch.nodes.delete(old);}
   for(const node of nodes)if(!watch.nodes.has(node)){watch.observer.observe(node);watch.nodes.add(node);}
  }
+ function bidWidthLimits(width,left=2.5,percent=18.5){
+  const available=Math.max(0,width*(97-Math.max(0,left))/100);
+  const base=Math.min(available,Math.max(0,width*percent/100));
+  return{base,ceiling:Math.min(available,Math.max(base,width*.30))};
+ }
  function fitBidBlock(stage){
-  const block=stage.querySelector('[data-material-bid-block="1"][data-text-auto-width="1"]');if(!block)return;
+  const block=stage.querySelector('[data-material-bid-block="1"]');if(!block)return;
   const view=stage.ownerDocument.defaultView,ctx=stage.ownerDocument.createElement('canvas').getContext('2d');if(!ctx)return;
-  const width=stage.clientWidth||1920,base=width*.185,ceiling=width*.22;
+  // A saved width is the starting width, including older manually sized cards.
+  // Keep their left edge and grow rightward, bounded to preserve camera space.
+  const width=stage.clientWidth||1920,placement=view.getComputedStyle(block);
+  const number=(key,fallback)=>{const n=parseFloat(placement.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
+  const {base,ceiling}=bidWidthLimits(width,number('--layout-x',2.5),number('--layout-width',18.5));
   let desired=base;
   for(const e of block.querySelectorAll('.mob-bid-name,.mob-bid-value')){
    const prior=e.style.getPropertyValue('--native-fit-scale');e.style.setProperty('--native-fit-scale','1');
@@ -72,5 +81,5 @@
   const next=Math.round(Math.min(ceiling,desired))+'px';
   if(block.style.getPropertyValue('--mat-bids-width')!==next){block.style.setProperty('--mat-bids-width',next);view.CreoBroadcastNativeLayout?.fitAll(block);}
  }
- return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate});
+ return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits});
 });
