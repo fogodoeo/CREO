@@ -60,3 +60,7 @@ The vendor/lot plate now sizes to its own text, independently of wider traits or
 ### Uploaded sibling photos on P2
 
 Public sibling photos now use the hydrated parent media, matching sire/dam, and include their display name. Previously the public payload copied the unhydrated legacy field, which could retain a private storage reference and disappear from P2. Three regressions cover hydration through public projection and P2 rendering, removal/invalid private references, and independent photo/name updates. All 36 focused tests and 2,533 server tests pass; the desktop suite remains at 150 passing tests from this release check. A local browser confirms the flat public sibling fields render the image and name. No auction records are written by this change.
+
+### Selected mating attachment
+
+An operator can select an existing specimen attachment with `attributes.broadcast_mating_photo_id`; its matching `attributes.media` row retains the upload ID. Public P2 data exposes only that selected, hydrated URL as `photo_mating`, and the reference-photo carousel labels it `메이팅`. It does not replace the primary specimen photo or add a parent/sibling relationship. Missing, removed and unresolved references remain absent. Three new regression tests cover the complete hydration/projection/render path and coexistence with all three parent roles. The focused 23 tests, all 2,536 server tests, 150 desktop tests, syntax and UTF-8 checks pass. The local browser confirms the explicit mating caption and image; auction records are never used as test fixtures.

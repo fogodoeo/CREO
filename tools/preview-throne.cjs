@@ -26,6 +26,7 @@ function fixture(){
   if(kind==='moved')s.themeLayoutPlacements={[theme]:{'p3-buyer-amount':{x:64,y:10,width:22,height:30,fontScale:1,opacity:100,visible:true},'p3-buyer-count':{x:38,y:60,width:22,height:30,fontScale:1,opacity:100,visible:true}}};
   if(kind==='short'){item.name='A1';item.vendorName='YYC';item.note='완료';item.attributes.checklist='';item.attributes.parents=[];item.bidLog=[{name:'별',amount:10}];}
   if(kind==='sibling'){item.attributes.photo_sibling=item.attributes.parents[0].media[0].url;item.attributes.photo_sibling_name='동배 예시';delete item.attributes.parents;}
+  if(kind==='mating'){item.attributes.photo_mating=item.attributes.parents[0].media[0].url;delete item.attributes.parents;}
   if(kind==='sold'){s.mode='sold';item.status='sold';item.soldPrice=350000;item.winnerAlias='김별빛';}
   if(kind==='off')s.page3On=false;
   if(kind==='order'){s.page3Content='vendor-order';}

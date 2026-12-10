@@ -482,6 +482,8 @@ function publicItemAttributes(item = {}) {
     const audienceContributionBase = Number(attributes.audience_contribution_base);
     const audienceGroupKey = cleanText(attributes.audience_group_key, 16).toLowerCase();
     const diceFace = Number.parseInt(attributes.audience_dice_face, 10);
+    const matingPhoto = (Array.isArray(attributes.media) ? attributes.media : []).find(media => typeof attributes.broadcast_mating_photo_id === 'string' && media.id === attributes.broadcast_mating_photo_id);
+    const matingUrl = String(matingPhoto?.url || matingPhoto?.thumbnailUrl || '').trim();
     const parentPhoto = role => {
         const parent = (Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === role);
         const url = String(parent ? parent.media?.[0]?.url || parent.media?.[0]?.thumbnailUrl || '' : attributes['photo_' + role] || '').trim();
@@ -496,6 +498,7 @@ function publicItemAttributes(item = {}) {
         photo_dam: parentPhoto('dam'),
         photo_sibling: parentPhoto('sibling'),
         photo_sibling_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sibling')?.name || attributes.photo_sibling_name || attributes.sibling_name || '', 80),
+        photo_mating: !matingUrl.startsWith('/__entry_photo__/') && /^(https?:\/\/|\/[^/])/.test(matingUrl) ? cleanText(matingUrl, 1200) : '',
         start_time: cleanText(attributes.start_time, 80),
         crewart_house_key: ['R', 'G', 'B', 'Y'].includes(cleanText(attributes.crewart_house_key, 8).toUpperCase())
             ? cleanText(attributes.crewart_house_key, 8).toUpperCase()
