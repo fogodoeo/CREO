@@ -56,3 +56,7 @@ Release-risk checks: 28 focused tests, `npm run check`, all 2,530 repository tes
 ### P2 vendor plate width
 
 The vendor/lot plate now sizes to its own text, independently of wider traits or notes, while preserving its right edge and type sizes. `tools/verify-throne-identity.cjs` checks short → long → short vendor names and longer notes at 1920×1080 and 1280×720. The local rendered preview and all nine throne unit tests pass. The precheck/check/postcheck syntax commands, all 2,530 server tests, 150 desktop tests, UTF-8 and diff checks pass. Tests use synthetic local records; no auction state or parent-photo data was changed.
+
+### Uploaded sibling photos on P2
+
+Public sibling photos now use the hydrated parent media, matching sire/dam, and include their display name. Previously the public payload copied the unhydrated legacy field, which could retain a private storage reference and disappear from P2. Three regressions cover hydration through public projection and P2 rendering, removal/invalid private references, and independent photo/name updates. All 36 focused tests and 2,533 server tests pass; the desktop suite remains at 150 passing tests from this release check. A local browser confirms the flat public sibling fields render the image and name. No auction records are written by this change.

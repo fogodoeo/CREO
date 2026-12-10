@@ -494,7 +494,8 @@ function publicItemAttributes(item = {}) {
         photo_sire_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sire')?.name || attributes.sire_name || '', 80),
         photo_dam_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'dam')?.name || attributes.dam_name || '', 80),
         photo_dam: parentPhoto('dam'),
-        photo_sibling: cleanText(attributes.photo_sibling, 600),
+        photo_sibling: parentPhoto('sibling'),
+        photo_sibling_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sibling')?.name || attributes.photo_sibling_name || attributes.sibling_name || '', 80),
         start_time: cleanText(attributes.start_time, 80),
         crewart_house_key: ['R', 'G', 'B', 'Y'].includes(cleanText(attributes.crewart_house_key, 8).toUpperCase())
             ? cleanText(attributes.crewart_house_key, 8).toUpperCase()
