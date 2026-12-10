@@ -17,6 +17,20 @@ test('material geometry persists independently per theme, channel and legacy lay
  const other=await f.call(f.client(),'GET','/api/platform/channels/other/broadcast?page=2');assert.equal(other.status,200);assert.equal(other.json().state?.themeLayoutPlacements?.[ids[0]],undefined);
 });
 
+test('independent buyer panel positions persist through repeats, restart and generic settings saves',async t=>{
+ const f=await fixture(t),id='material-clab-throne';
+ const placements={'p3-buyer-amount':{x:60,y:8,width:24,height:32,fontScale:1.1,opacity:100,visible:true},'p3-buyer-count':{x:5,y:61,width:23,height:30,fontScale:1,opacity:80,visible:true}};
+ for(let i=0;i<2;i++){const r=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:placements});assert.equal(r.status,200,r.body);assert.deepEqual(r.json().state.themeLayoutPlacements[id],placements);}
+ await f.request('PUT','/broadcast-state',{hostName1:'진행자 유지',themeLayoutPlacements:{}});
+ f.restart();let state=(await f.request('GET','/broadcast?page=3',null,false)).json().state;
+ assert.deepEqual(state.themeLayoutPlacements[id],placements);assert.equal(state.hostName1,'진행자 유지');
+ const rejected=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:{}},false);assert.equal(rejected.status,401);
+ state=(await f.request('GET','/broadcast?page=3',null,false)).json().state;assert.deepEqual(state.themeLayoutPlacements[id],placements);
+ await f.repository.saveCatalog([...(await f.repository.getCatalog()).channels,{id:'other',name:'Other',status:'active',dataAdapter:'platform'}]);
+ const other=(await f.call(f.client(),'GET','/api/platform/channels/other/broadcast?page=3')).json();assert.equal(other.state?.themeLayoutPlacements?.[id],undefined);
+ assert.equal(f.sms.length,0);
+});
+
 test('generic settings and stale whole-map payloads cannot erase scoped layouts',async t=>{
  const f=await fixture(t),placements={'p2-info':box(30)};await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:placements});
  const stale=await f.request('PUT','/broadcast-state',{page2NoteOn:false,themeLayoutPlacements:{[ids[0]]:{},[ids[1]]:placements}});

@@ -36,7 +36,7 @@ test('two named hosts keep their supplied roles, parents rotate and P3 money sta
  assert.equal(p3.querySelector('[data-buyer-metric="count"] .th-buyer-value').textContent,'3마리');
  assert.equal(p3.querySelector('.th-board-backdrop,.th-board'),null);
  assert.equal(p3.querySelectorAll('.th-buyer-card').length,2);
- assert.equal(view({page:3,state:{page3BuyerRankingOn:false}}).querySelector('.th-buyer-board'),null);
+ assert.equal(view({page:3,state:{page3BuyerRankingOn:false}}).querySelector('.th-buyer-panel'),null);
 });
 
 test('bid refresh preserves unchanged specimen and parent DOM; standby removes them',()=>{
@@ -53,6 +53,17 @@ test('bid refresh preserves unchanged specimen and parent DOM; standby removes t
  assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자400,000원/);
  ctx.reconcileStage(Throne.render({...model,item:null}));
  assert.equal(ctx.stage.querySelector('.th-info,.th-parent,.th-bids'),null);
+});
+
+test('P3 buyer cards expose separate editable slots and honor independently saved placement',()=>{
+ const theme='material-clab-throne',amount={x:64,y:12,width:22,height:30,fontScale:1,opacity:100,visible:true};
+ const doc=view({page:3,state:{themeLayoutPlacements:{[theme]:{'p3-buyer-amount':amount}}}});
+ assert.equal(doc.querySelectorAll('.th-buyer-panel[data-layout-slot]').length,2);
+ assert.equal(doc.querySelector('[data-layout-slot="p3-buyer-amount"]').dataset.thBuyerPlaced,'1');
+ assert.equal(doc.querySelector('[data-layout-slot="p3-buyer-count"]').dataset.thBuyerPlaced,'0');
+ assert.equal(doc.querySelector('[data-layout-slot="p3-board"]'),null);
+ const material=require('../public/broadcast-material-layout'),defaults=material.defaults(theme);assert.notDeepEqual(defaults['p3-buyer-amount'],defaults['p3-buyer-count']);
+ assert.equal(material.resolve(theme,{themeLayoutPlacements:{[theme]:{'p3-buyer-amount':amount}}})['p3-buyer-amount'].x,64);
 });
 
 test('P3 buyer controls describe simultaneous top three and leave other themes intact',()=>{

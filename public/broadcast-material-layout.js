@@ -17,7 +17,10 @@
  function defaults(id){
   if(!supported(id))return null;
   const value=copy({...common(),...rows[id.slice(9)]});
-  if(id==='material-clab-throne')value['p3-board']=box(2.5,15,22,60);
+  if(id==='material-clab-throne'){
+   value['p3-buyer-amount']=box(2.5,15,21.875,30);
+   value['p3-buyer-count']=box(2.5,46.3,21.875,30);
+  }
   if(['graphite-glass','cinema-scarlet','daylight-air','oled-live'].includes(id.slice(9))){
    value['p2-progress']=box(2.5,3,18.5,8);
    value['p2-ticker']=box(2.5,94,95,5.2);

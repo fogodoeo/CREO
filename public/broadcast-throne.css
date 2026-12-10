@@ -4,6 +4,7 @@
 .th-scene *{box-sizing:border-box}.th-scene h1,.th-scene h2,.th-scene p,.th-scene ol,.th-scene figure{margin:0}.th-scene ol{list-style:none;padding:0}.th-scene img{object-fit:contain}.th-scene strong{font-weight:700}.th-scene small{font-size:.58em;margin-left:.16em;font-weight:500}.th-scene ::selection{color:var(--th-surface);background:var(--th-text)}
 .th-slot{position:absolute;left:var(--layout-x,3%);top:var(--layout-y,4%);width:var(--layout-width,24%);height:auto;isolation:isolate;opacity:var(--layout-opacity,1);overflow:visible;transform:none;--th-scale:var(--layout-font-scale,1)}
 .th-slot[data-layout-hidden="1"]{display:none!important}
+body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-select:none}
 .th-slot strong,.th-slot span,.th-slot p{min-width:0;overflow-wrap:anywhere;word-break:normal}
 .th-plate,.th-surface{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:var(--layout-background-opacity,1)}
 .th-plate{border:solid transparent;border-width:calc(12 * var(--th-u)) calc(62 * var(--th-u));border-image:url('/assets/clab-throne/forged-plate.webp') 42 220 fill / calc(12 * var(--th-u)) calc(62 * var(--th-u)) / 0 stretch;filter:drop-shadow(0 calc(8 * var(--th-u)) calc(12 * var(--th-u)) #0008)}
@@ -75,9 +76,8 @@
 .th-parent figure>img{max-height:var(--th-parent-image-height,calc(190 * var(--th-u)))}
 
 /* P3 buyer leaders are a transparent, content-sized overlay like P2 bids. */
-.th-buyer-board{display:flex;flex-direction:column;gap:calc(20 * var(--th-u));width:max-content;min-width:calc(420 * var(--th-u));max-width:30%;--th-scale:var(--layout-font-scale,1)}
-.th-scene .th-buyer-board[data-layout-custom="1"]{top:var(--th-buyers-top,var(--layout-y))!important;width:max-content!important;min-width:calc(420 * var(--th-u));max-width:min(30%,calc(97.5% - var(--layout-x)))!important;height:auto!important}
-.th-buyer-card{position:relative;isolation:isolate;padding:calc(20 * var(--th-u)) calc(24 * var(--th-u));border-top:calc(2 * var(--th-u)) solid #91a8b9}
+.th-scene .th-buyer-panel[data-layout-custom="1"]{top:var(--th-buyers-top,var(--layout-y))!important;width:max-content!important;min-width:var(--layout-width,calc(420 * var(--th-u)));max-width:max(30%,var(--layout-width,22%))!important;height:auto!important}
+.th-buyer-card{isolation:isolate;padding:calc(20 * var(--th-u)) calc(24 * var(--th-u));border-top:calc(2 * var(--th-u)) solid #91a8b9}
 .th-buyer-card>.th-surface{background:linear-gradient(110deg,#0b1826dd,#0b1826d9),url('/assets/clab-throne/forged-surface.webp') center/auto 100%}
 .th-buyer-card>header{display:flex;align-items:center;gap:calc(12 * var(--th-u));padding-bottom:calc(16 * var(--th-u));border-bottom:1px solid #587083}
 .th-buyer-card .th-crest{width:calc(38 * var(--th-u));height:calc(45 * var(--th-u))}
@@ -91,4 +91,3 @@
 .th-buyer-value{flex:0 0 auto;margin-left:auto;font-size:calc(34 * var(--th-u) * var(--th-scale));font-weight:700;white-space:nowrap!important;overflow-wrap:normal!important;font-variant-numeric:tabular-nums;color:var(--th-text)}
 .th-buyer-card li:first-child .th-buyer-rank,.th-buyer-card li:first-child .th-buyer-value{color:var(--th-accent)}
 .th-scene .th-buyer-empty{font-size:calc(24 * var(--th-u));line-height:1.5;color:var(--th-muted);padding:calc(26 * var(--th-u)) 0 calc(8 * var(--th-u))}
-.th-scene[data-throne-page="3"] .th-board[data-layout-custom="1"]{left:5%!important;top:5%!important;width:90%!important;height:90%!important}

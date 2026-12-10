@@ -23,6 +23,7 @@ function fixture(){
   }
   if(kind==='narrow')s.themeLayoutPlacements={[theme]:{'p2-info':{x:70,y:3,width:25,height:8,fontScale:1,visible:true,opacity:100,rightEdge:97.5,autoWidth:false},'p2-bidders':{x:2.5,y:15,width:10,height:10,fontScale:1,visible:true,opacity:100,autoWidth:false}}};
   if(kind==='empty'){d.items=[];s.activeItemId='';s.mode='standby';}
+  if(kind==='moved')s.themeLayoutPlacements={[theme]:{'p3-buyer-amount':{x:64,y:10,width:22,height:30,fontScale:1,opacity:100,visible:true},'p3-buyer-count':{x:38,y:60,width:22,height:30,fontScale:1,opacity:100,visible:true}}};
   if(kind==='short'){item.name='A1';item.vendorName='YYC';item.note='완료';item.attributes.checklist='';item.attributes.parents=[];item.bidLog=[{name:'별',amount:10}];}
   if(kind==='sold'){s.mode='sold';item.status='sold';item.soldPrice=350000;item.winnerAlias='김별빛';}
   if(kind==='off')s.page3On=false;
