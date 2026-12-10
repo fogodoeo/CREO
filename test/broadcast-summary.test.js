@@ -12,6 +12,28 @@ test('buyer identities remain separate for the same display name and sum repeat 
  const rows=summary.rankings([sold('1'),sold('2',{winnerPublicKey:'buyer-two'}),sold('3',{winnerAlias:'새 이름'})],'buyer');
  assert.equal(rows.length,2);assert.equal(rows[0].total,60000);assert.equal(rows[1].total,30000);
 });
+
+test('buyer leaders show independent top-three cumulative amount and specimen counts',()=>{
+ const data=[sold('a',{winnerAlias:'고액',winnerPublicKey:'a',soldPrice:900000}),
+  ...Array.from({length:4},(_,n)=>sold('b'+n,{winnerAlias:'다수',winnerPublicKey:'b',soldPrice:100000})),
+  ...Array.from({length:2},(_,n)=>sold('c'+n,{winnerAlias:'둘',winnerPublicKey:'c',soldPrice:250000})),
+  sold('d',{winnerAlias:'넷',winnerPublicKey:'d',soldPrice:200000})];
+ const before=JSON.stringify(data),leaders=summary.buyerLeaders(data,'a');
+ assert.deepEqual(leaders.amount.map(r=>[r.name,r.total]),[['고액',900000],['둘',500000],['다수',400000]]);
+ assert.deepEqual(leaders.count.map(r=>[r.name,r.count]),[['다수',4],['둘',2],['고액',1]]);
+ assert.equal(JSON.stringify(data),before);
+ const reloaded=summary.buyerLeaders(JSON.parse(JSON.stringify([...data,...data])),'a');assert.deepEqual(reloaded,leaders);
+ const cancelled={...data[0],status:'cancelled',updatedAt:'2026-12-10T12:00:00Z'};
+ for(const rows of [[...data,cancelled],[cancelled,...data]])assert.equal(summary.buyerLeaders(rows,'a').amount.some(r=>r.name==='고액'),false);
+ assert.deepEqual(summary.buyerLeaders(data,'another-channel'),{amount:[],count:[]});
+});
+
+test('count ties sort by cumulative amount then public name without merging namesakes',()=>{
+ const data=[sold('a',{winnerPublicKey:'first',soldPrice:100000}),sold('b',{winnerPublicKey:'second',soldPrice:200000}),sold('c',{winnerAlias:'가나다',winnerPublicKey:'third',soldPrice:200000})];
+ assert.deepEqual(summary.buyerLeaders(data).count.map(r=>r.key),['third','second','first']);
+ assert.equal(summary.buyerLeaders(data).count.filter(r=>r.name==='동명').length,2);
+ assert.deepEqual(summary.buyerLeaders([]),{amount:[],count:[]});
+});
 test('one selection holds; both alternate on interval boundaries; disabled modes render nothing',()=>{
  const data=[sold('1')],state={page3On:true,page3VendorRankingOn:true,page3BuyerRankingOn:true,page3RankingInterval:10};
  assert.equal(summary.scene(state,data,9999).kind,'vendor');assert.equal(summary.scene(state,data,10000).kind,'buyer');assert.equal(summary.scene(state,data,20000).kind,'vendor');

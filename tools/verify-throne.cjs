@@ -8,7 +8,7 @@ async function main(){
  const failures=[],records=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
  try{
-  for(const width of [1920,1280])for(const [p,kind]of [[1,'normal'],[2,'normal'],[3,'normal'],[2,'short'],[2,'long'],[2,'narrow'],[2,'logo'],[2,'font'],[2,'empty'],[2,'sold'],[2,'price'],[3,'long'],[3,'off'],[3,'quiz']]){
+  for(const width of [1920,1280])for(const [p,kind]of [[1,'normal'],[2,'normal'],[3,'normal'],[2,'short'],[2,'long'],[2,'narrow'],[2,'logo'],[2,'font'],[2,'empty'],[2,'sold'],[2,'price'],[3,'long'],[3,'empty'],[3,'off'],[3,'quiz']]){
    await page.setViewport({width,height:width*9/16,deviceScaleFactor:1});
    await page.goto(`http://127.0.0.1:${server.address().port}/auction-live.html?previewTheme=material-clab-throne&page=${p}&qaCase=${kind}`,{waitUntil:'networkidle0'});
    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
@@ -20,6 +20,10 @@ async function main(){
    });records.push({width,page:p,kind,...m});
    if(m.error||m.over.length||m.images.some(i=>!i.ok))failures.push({width,p,kind,error:m.error,over:m.over,images:m.images.filter(i=>!i.ok)});
    if(kind==='empty'&&m.info||kind==='off'&&m.board)failures.push({width,p,kind,error:'Stale content'});
+   if(p===3&&['normal','long','empty'].includes(kind)){
+    const overlay=await page.evaluate(()=>({cards:document.querySelectorAll('.th-buyer-card').length,rows:[...document.querySelectorAll('.th-buyer-card ol')].map(e=>e.querySelectorAll('.th-buyer-entry').length),backdrop:!!document.querySelector('.th-board-backdrop'),width:document.querySelector('.th-buyer-board')?.getBoundingClientRect().width,font:getComputedStyle(document.querySelector('.th-buyer-card h2')).fontSize}));
+    Object.assign(m,{buyerOverlay:overlay});if(overlay.cards!==2||overlay.backdrop||overlay.rows.some(n=>n>3)||overlay.width>width*.31||m.bodyBg!=='rgba(0, 0, 0, 0)')failures.push({width,p,kind,error:'Invalid compact buyer overlay',overlay});
+   }
    const media=m.slots.filter(s=>['p2-info','p2-vendor-logo','p2-parents','p2-ticker'].includes(s.id));
    for(let i=0;i<media.length;i++)for(const b of media.slice(i+1)){const a=media[i];if(Math.min(a.r,b.r)-Math.max(a.x,b.x)>2&&Math.min(a.b,b.b)-Math.max(a.y,b.y)>2)failures.push({width,p,kind,error:'Overlapping content',slots:[a.id,b.id]});}
    if(width===1920&&['normal','long','short','narrow','logo'].includes(kind)){

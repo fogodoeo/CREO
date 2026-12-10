@@ -31,8 +31,12 @@ test('two named hosts keep their supplied roles, parents rotate and P3 money sta
  const d=view({page:1,state:{hostName1:'김동욱',hostRole1:'크레용 대구 본점 대표',hostName2:'AMJI',hostRole2:'크레용 대구 본점'}});
  assert.equal(d.querySelectorAll('.th-host').length,2);assert.equal(d.querySelector('.th-host-copy span').textContent,'크레용 대구 본점 대표');
  assert.match(view({now:5000}).querySelector('figcaption').textContent,/모어머니/);
- const p3=view({page:3,summary:{kind:'vendor',rows:[{name:'크레에이트',total:987654321}],page:1,pages:1}});
- assert.equal(p3.querySelector('.th-rank-value').textContent,'987,654,321원');
+ const p3=view({page:3,buyerLeaders:{amount:[{name:'김별빛',total:987654321}],count:[{name:'김별빛',count:3}]}});
+ assert.equal(p3.querySelector('[data-buyer-metric="amount"] .th-buyer-value').textContent,'987,654,321원');
+ assert.equal(p3.querySelector('[data-buyer-metric="count"] .th-buyer-value').textContent,'3마리');
+ assert.equal(p3.querySelector('.th-board-backdrop,.th-board'),null);
+ assert.equal(p3.querySelectorAll('.th-buyer-card').length,2);
+ assert.equal(view({page:3,state:{page3BuyerRankingOn:false}}).querySelector('.th-buyer-board'),null);
 });
 
 test('bid refresh preserves unchanged specimen and parent DOM; standby removes them',()=>{
@@ -49,4 +53,18 @@ test('bid refresh preserves unchanged specimen and parent DOM; standby removes t
  assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자400,000원/);
  ctx.reconcileStage(Throne.render({...model,item:null}));
  assert.equal(ctx.stage.querySelector('.th-info,.th-parent,.th-bids'),null);
+});
+
+test('P3 buyer controls describe simultaneous top three and leave other themes intact',()=>{
+ const html=fs.readFileSync(require.resolve('../public/auction-control.html'),'utf8'),{document}=parseHTML(html);
+ let theme='material-clab-throne';
+ const ctx=vm.createContext({document,$:id=>document.getElementById(id),selectedChannel:()=>({broadcastTheme:theme})});
+ vm.runInContext(html.slice(html.indexOf('function syncThroneRankingSettings(){'),html.indexOf('const compactPageFields=')),ctx);
+ ctx.syncThroneRankingSettings();const root=document.getElementById('standard-rankings');
+ assert.match(root.querySelector('[name="page3BuyerRankingOn"]').closest('label').textContent,/마릿수 TOP 3/);
+ assert.equal(root.querySelector('[name="page3VendorRankingOn"]').closest('label').style.display,'none');
+ assert.match(root.querySelector(':scope>small').textContent,/동시 표시/);
+ theme='clab-gallery';ctx.syncThroneRankingSettings();
+ assert.notEqual(root.querySelector('[name="page3VendorRankingOn"]').closest('label').style.display,'none');
+ assert.match(root.querySelector(':scope>small').textContent,/번갈아 표시/);
 });

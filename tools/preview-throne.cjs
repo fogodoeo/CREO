@@ -9,6 +9,7 @@ function fixture(){
   const s=d.state;s.hostName1='김동욱';s.hostRole1='크레용 대구 본점 대표';s.hostName2='AMJI';s.hostRole2='크레용 대구 본점';s.hostName3='';s.hostRole3='';
   s.page1ProgressOn=true;s.page2ProgressOn=true;s.page1TickerOn=true;s.page2TickerOn=true;s.page1BannerOn=false;s.page2BannerOn=false;s.page3BannerOn=false;s.page1Ticker='12월 10일 목요일 밤 8시 · BAND에서 크레용 검색';s.page2Ticker='씨랩 열성모프 특집 · 검수용 가상 출품·입찰 데이터';
   s.page2PhotoOn=false;s.page2InfoOn=true;s.page2ParentsOn=true;s.page2VendorLogoOn=false;s.page2ItemFontSize=33;s.page2BiddersFontSize=20;s.page3On=true;s.page3Content='summary';
+  s.page3BuyerRankingOn=true;s.page3VendorRankingOn=false;
   d.assets=[];d.items.forEach(i=>{i.channelId=d.channel.id;});
   const item=d.items[0];item.name=long?'A01 · 초초 아잔틱 릴리화이트 콤보':'A01';item.vendorName=long?'크레용 대구 본점 프리미엄 크레스티드게코 브리딩 스튜디오':'크레에이트';item.startPrice=50000;item.note=long?'부모 정보 확인 완료. 먹이 반응 양호. 실물 색상과 상세 사진을 확인한 뒤 입찰해 주세요.':'100% 헷 아잔틱 · 부모 정보 확인';
   item.attributes.checklist=long?'gender:F|weight:37.8|birth:26.04.15|morph:초초 아잔틱 릴리화이트 100% 헷': 'gender:F|weight:18.2|birth:26.04.15|morph:초초';
@@ -16,6 +17,10 @@ function fixture(){
   item.attributes.parents=[{role:'sire',name:long?'아잔틱 프리미엄 브리딩 스튜디오 종모 개체':'부 개체',media:[{url:'/assets/broadcast-materials/demo-gecko.webp'}]}];
   d.items=d.items.slice(0,1).concat(['체크메이트','YYC','더블디게코','셀렙','도레미','크레에이트','크레용 대구본점','크레용 대전점'].map((v,n)=>({...item,id:'sold-'+n,name:'A'+(n+2),vendorId:'vendor-'+n,vendorName:long&&n===3?'아주 긴 업체명 프리미엄 크레스티드 게코 스튜디오':v,status:'sold',soldPrice:long?987654321-n*15000:1560000-n*120000,vendorLogoUrl:'',attributes:{},bidLog:[]})));
   d.itemProgress={current:1,total:34,completed:0,remaining:34};
+  if(params.get('page')==='3'){
+   const names=long?['크레스티드게코를사랑하는아주긴이름의낙찰자','ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop','부산 크레 브리딩 스튜디오 손님']:['김별빛','은하수','크레별'];
+   d.items=d.items.slice(1).map((i,n)=>({...i,winnerAlias:names[n<1?0:n<4?1:2],winnerPublicKey:'buyer-'+(n<1?0:n<4?1:2),soldPrice:long?987654321:(n===0?1500000:n<4?300000:100000)}));
+  }
   if(kind==='narrow')s.themeLayoutPlacements={[theme]:{'p2-info':{x:70,y:3,width:25,height:8,fontScale:1,visible:true,opacity:100,rightEdge:97.5,autoWidth:false},'p2-bidders':{x:2.5,y:15,width:10,height:10,fontScale:1,visible:true,opacity:100,autoWidth:false}}};
   if(kind==='empty'){d.items=[];s.activeItemId='';s.mode='standby';}
   if(kind==='short'){item.name='A1';item.vendorName='YYC';item.note='완료';item.attributes.checklist='';item.attributes.parents=[];item.bidLog=[{name:'별',amount:10}];}

@@ -75,3 +75,5 @@ Run `node tools/verify-national-note-surfaces.cjs` for 96 synthetic browser case
 ## C-LAB iron throne — 2026-12-10
 
 material-clab-throne uses generated nine-slice forged plates, a seven-blade crest and the teaser galaxy. Names and information grow in width/height without automatic font reduction. See [BROADCAST_THRONE_DESIGN.md](BROADCAST_THRONE_DESIGN.md) for tokens, content-flow rules, source assets and verification. Other themes retain their existing behavior.
+
+P3 standard summary now shows simultaneous buyer TOP 3 panels for cumulative winning amount and specimen count, on a transparent canvas at P2 bidder scale (420px default width at 1920×1080). It reuses authoritative sold-item deduplication and public buyer identities. Long names wrap without shrinking, values stay legible, and empty results explicitly wait for the first sale. Specialized P3 modes retain their own scenes.

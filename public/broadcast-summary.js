@@ -21,6 +21,10 @@
   for(let page=0;page<pages;page++)for(const board of boards){const count=Math.max(1,Math.ceil(board.rows.length/5));if(page<count)result.push({kind:board.kind,rows:board.rows.slice(page*5,page*5+5),offset:page*5,page:page+1,pages:count})}
   return result;
  }
+ function buyerLeaders(items,channelId=''){
+  const rows=rankings(items,'buyer',channelId);
+  return {amount:rows.slice(0,3),count:[...rows].sort((a,b)=>b.count-a.count||b.total-a.total||a.name.localeCompare(b.name,'ko')||a.key.localeCompare(b.key)).slice(0,3)};
+ }
  function scene(state,items,elapsed=0,channelId=''){const rows=scenes(state,items,channelId);return rows.length?rows[Math.floor(Math.max(0,elapsed)/(seconds(state.page3RankingInterval)*1000))%rows.length]:null}
  function photoUrl(value){const url=String(value||'').trim();return !url.startsWith('/__entry_photo__/')&&(/^(https?:\/\/|\/[^/])/.test(url))?url:''}
  function parentPhotos(item){
@@ -36,5 +40,5 @@
   ['s1','크레용 대구본점','김민준',450000],['s2','크레용 양산','이서연',320000],['s3','오늘도마뱀','박지훈',280000],
   ['s4','크레용 부천','최유진',210000],['s5','크레용 과천','정도윤',180000],['s6','크레용 대구본점','이서연',150000]
  ].map(([id,vendorName,winnerAlias,soldPrice])=>({id,vendorId:vendorName,vendorName,winnerAlias,winnerPublicKey:winnerAlias,soldPrice,status:'sold'}))}
- return Object.freeze({standard,rankings,scenes,scene,seconds,parentPhotos,samples});
+ return Object.freeze({standard,rankings,buyerLeaders,scenes,scene,seconds,parentPhotos,samples});
 });
