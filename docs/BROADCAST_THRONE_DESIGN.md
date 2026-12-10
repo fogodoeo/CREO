@@ -52,3 +52,7 @@ The two geometry keys are now explicitly allowed by the existing broadcast-state
 ### P2 identity and parent-size follow-up
 
 Release-risk checks: 28 focused tests, `npm run check`, all 2,530 repository tests, and 32 rendered scenes at 1920×1080 and 1280×720 pass. The isolated parent-control regression confirms numeric sizes above both former caps, actual resize-handle input, fixed X/Y, save/reload and reset; the adjacent P3 editor regression also passes. Real browser review confirms the vendor/lot baseline and saved 32% × 42% parent area. Names retain their font sizes under content stress. UTF-8 and diff checks pass. Desktop remains 136/137 because of the pre-existing `niimprint` dependency failure; no desktop or auction/persistence code changed. PRISM itself was not directly exercised. Production verification checks deployed assets and the editor read-only; all resize tests use local synthetic records.
+
+### P2 vendor plate width
+
+The vendor/lot plate now sizes to its own text, independently of wider traits or notes, while preserving its right edge and type sizes. `tools/verify-throne-identity.cjs` checks short → long → short vendor names and longer notes at 1920×1080 and 1280×720. The local rendered preview and all nine throne unit tests pass. The precheck/check/postcheck syntax commands, all 2,530 server tests, 150 desktop tests, UTF-8 and diff checks pass. Tests use synthetic local records; no auction state or parent-photo data was changed.
