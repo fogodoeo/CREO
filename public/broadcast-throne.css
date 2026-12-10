@@ -21,13 +21,13 @@ body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-selec
 .th-progress progress{appearance:none;display:block;width:100%;height:calc(3 * var(--th-u));border:0;margin-top:calc(8 * var(--th-u));background:#334b5b}.th-progress progress::-webkit-progress-bar{background:#334b5b}.th-progress progress::-webkit-progress-value{background:var(--th-accent)}
 .th-ticker{height:auto!important;padding:calc(12 * var(--th-u)) calc(30 * var(--th-u));text-align:center;font-size:calc(25 * var(--th-u) * var(--th-scale));line-height:1.35}
 .th-ticker .th-surface{background:linear-gradient(90deg,#081522d9,#132533f5 20%,#132533f5 80%,#081522d9)}
-.th-info{left:auto!important;right:calc(100% - var(--text-anchor-right,97.5%));width:max-content!important;max-width:min(var(--layout-width,27%),calc(var(--text-anchor-right,97.5%) - 36%));height:auto!important;display:flex;flex-direction:column;align-items:flex-end;gap:calc(12 * var(--th-u));font-size:calc(30 * var(--th-u) * var(--th-scale))}
-.th-identity{position:relative;isolation:isolate;align-self:stretch;text-align:right;padding:calc(22 * var(--th-u)) calc(48 * var(--th-u));display:flex;flex-direction:column;gap:calc(8 * var(--th-u));min-width:calc(240 * var(--th-u))}
+.th-info{left:auto!important;right:calc(100% - var(--text-anchor-right,97.5%));width:max-content!important;max-width:calc(var(--text-anchor-right,97.5%) - 36%);height:auto!important;display:flex;flex-direction:column;align-items:flex-end;gap:calc(12 * var(--th-u));font-size:calc(30 * var(--th-u) * var(--th-scale))}
+.th-identity{position:relative;isolation:isolate;align-self:stretch;text-align:right;padding:calc(22 * var(--th-u)) calc(48 * var(--th-u));display:flex;align-items:baseline;justify-content:flex-end;gap:calc(22 * var(--th-u));min-width:calc(240 * var(--th-u))}
 .th-identity .th-plate{border-image-width:calc(12 * var(--th-u)) calc(40 * var(--th-u))}
 .th-lot{font-size:calc(48 * var(--th-u) * var(--th-scale));line-height:1.15;color:var(--th-text)}.th-vendor{font-size:calc(30 * var(--th-u) * var(--th-scale));color:var(--th-muted);line-height:1.3}
-.th-traits{position:relative;isolation:isolate;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:calc(10 * var(--th-u)) calc(20 * var(--th-u));max-width:100%;width:fit-content;padding:calc(18 * var(--th-u)) calc(22 * var(--th-u));border-top:1px solid var(--th-line);line-height:1.4}
+.th-traits{position:relative;isolation:isolate;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:calc(10 * var(--th-u)) calc(20 * var(--th-u));max-width:min(100%,var(--th-detail-width,calc(509 * var(--th-u))));width:fit-content;padding:calc(18 * var(--th-u)) calc(22 * var(--th-u));border-top:1px solid var(--th-line);line-height:1.4}
 .th-traits span{white-space:normal}.th-traits .is-accent{color:var(--th-accent)}
-.th-note{position:relative;isolation:isolate;max-width:100%;width:fit-content;padding:calc(16 * var(--th-u)) calc(22 * var(--th-u));font-size:calc(29 * var(--th-u) * var(--th-scale));line-height:1.48;text-align:right;white-space:pre-wrap;color:var(--th-text)}
+.th-note{position:relative;isolation:isolate;max-width:min(100%,var(--th-detail-width,calc(509 * var(--th-u))));width:fit-content;padding:calc(16 * var(--th-u)) calc(22 * var(--th-u));font-size:calc(29 * var(--th-u) * var(--th-scale));line-height:1.48;text-align:right;white-space:pre-wrap;color:var(--th-text)}
 .th-note .th-surface{background:rgba(8,18,28,.95)}
 .th-bids{width:max-content!important;min-width:min(var(--layout-width,18.5%),30%);max-width:min(30%,calc(97% - var(--layout-x,2.5%)));height:auto!important;padding:calc(23 * var(--th-u)) calc(27 * var(--th-u)) calc(25 * var(--th-u));font-variant-numeric:tabular-nums;border-top:calc(2 * var(--th-u)) solid #91a8b9}
 .th-bids>.th-surface{opacity:calc(var(--layout-background-opacity,1) * var(--th-bids-opacity,1));background:linear-gradient(110deg,#101e2ef5,#09131fe8),url('/assets/clab-throne/forged-surface.webp') center/auto 100%}
@@ -59,7 +59,7 @@ body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-selec
 .th-scene .th-slot[data-layout-slot][data-layout-custom="1"]>*{zoom:1!important}
 .th-scene .th-host[data-layout-custom="1"]{width:max-content!important;max-width:min(41%,calc(98% - var(--layout-x)))!important}
 .th-scene .th-bids[data-layout-custom="1"]{width:max-content!important;min-width:calc(330 * var(--th-u));max-width:min(30%,calc(97% - var(--layout-x)))!important}
-.th-scene .th-info[data-layout-custom="1"]{left:auto!important;right:calc(100% - var(--text-anchor-right,97.5%))!important;width:max-content!important;max-width:min(max(24%,var(--layout-width)),calc(var(--text-anchor-right,97.5%) - 36%))!important}
+.th-scene .th-info[data-layout-custom="1"]{left:auto!important;right:calc(100% - var(--text-anchor-right,97.5%))!important;width:max-content!important;max-width:calc(var(--text-anchor-right,97.5%) - 36%)!important}
 .th-scene .th-parent[data-layout-custom="1"]{top:var(--th-parent-top,var(--layout-y))!important;max-width:25%!important}
 .th-scene .th-vendor-logo[data-layout-custom="1"]{top:var(--th-logo-top,var(--layout-y))!important;height:var(--layout-height)!important;max-width:12%!important}
 .th-scene .th-price[data-layout-custom="1"]{width:max-content!important;max-width:30%!important}
@@ -74,6 +74,10 @@ body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-selec
 .th-bids>.th-surface{background:linear-gradient(110deg,#0b1826c9,#0b1826b0),url('/assets/clab-throne/forged-surface.webp') center/auto 100%}
 .th-vendor-logo .p2-vendor-mark{display:block;width:100%;height:100%}
 .th-parent figure>img{max-height:var(--th-parent-image-height,calc(190 * var(--th-u)))}
+.th-scene .th-parent[data-layout-custom="1"][data-th-parent-placed="1"]{top:var(--layout-y)!important;width:var(--layout-width)!important;height:var(--layout-height)!important;max-width:none!important}
+.th-parent[data-th-parent-placed="1"] figure{height:100%}
+.th-parent[data-th-parent-placed="1"] figure>img{flex:1 1 0;min-height:0;height:0;max-height:none}
+.th-parent[data-th-parent-placed="1"] figcaption{flex:none}
 
 /* P3 buyer leaders are a transparent, content-sized overlay like P2 bids. */
 .th-scene .th-buyer-panel[data-layout-custom="1"]{top:var(--th-buyers-top,var(--layout-y))!important;width:max-content!important;min-width:var(--layout-width,calc(420 * var(--th-u)));max-width:max(30%,var(--layout-width,22%))!important;height:auto!important}

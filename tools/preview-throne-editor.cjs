@@ -6,7 +6,8 @@ async function create(){
  const fixture=await createFixture(),id='clab-preview';
  const channel=normalizeChannel({id,name:'씨랩 P3 배치 검수',shortName:'C-LAB',status:'active',dataAdapter:'platform',broadcastProfile:'standard',broadcastTheme:'material-clab-throne'});
  await fixture.repository.saveCatalog([channel]);
- await fixture.repository.upsertRecord(id,'broadcast',{id:'state',page3On:true,page3Content:'summary',page3BuyerRankingOn:true,page3VendorRankingOn:false,quizOn:false});
+ await fixture.repository.upsertRecord(id,'broadcast',{id:'state',mode:'live',activeItemId:'sample-live',page2ParentsOn:true,page2VendorLogoOn:false,page2PhotoOn:false,page2TickerOn:false,page3On:true,page3Content:'summary',page3BuyerRankingOn:true,page3VendorRankingOn:false,quizOn:false});
+ await fixture.repository.upsertRecord(id,'item',{id:'sample-live',lotNumber:7,name:'A01',vendorName:'크레에이트',status:'live',startPrice:50000,attributes:{parents:[{role:'sire',name:'검수용 부 개체',media:[{url:'/assets/broadcast-materials/demo-gecko.webp'}]}]}});
  for(let n=0;n<6;n++)await fixture.repository.upsertRecord(id,'item',{id:'sample-'+n,lotNumber:n+1,name:'검수용 가상 개체',status:'sold',winnerName:['김별빛','은하수','크레별'][n%3],winnerPhone:'0100000000'+n%3,soldPrice:[500000,300000,100000,100000,50000,30000][n]});
  const root=path.resolve(__dirname,'../public');
  const server=http.createServer(async(req,res)=>{try{

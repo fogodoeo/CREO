@@ -25,6 +25,10 @@ async function main(){
     const overlay=await page.evaluate(()=>({cards:document.querySelectorAll('.th-buyer-card').length,rows:[...document.querySelectorAll('.th-buyer-card ol')].map(e=>e.querySelectorAll('.th-buyer-entry').length),backdrop:!!document.querySelector('.th-board-backdrop'),width:document.querySelector('.th-buyer-panel')?.getBoundingClientRect().width,font:getComputedStyle(document.querySelector('.th-buyer-card h2')).fontSize}));
     Object.assign(m,{buyerOverlay:overlay});if(overlay.cards!==2||overlay.backdrop||overlay.rows.some(n=>n>3)||overlay.width>width*.31||m.bodyBg!=='rgba(0, 0, 0, 0)')failures.push({width,p,kind,error:'Invalid compact buyer overlay',overlay});
    }
+    if(p===2&&['normal','short','font'].includes(kind)){
+     const identity=await page.evaluate(()=>{const vendor=document.querySelector('.th-vendor'),lot=document.querySelector('.th-lot'),a=vendor.getBoundingClientRect(),b=lot.getBoundingClientRect(),lines=e=>{const range=document.createRange();range.selectNodeContents(e);return [...range.getClientRects()].filter(r=>r.width>0).length;};return {vendorLines:lines(vendor),lotLines:lines(lot),sideBySide:a.right<=b.left&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)};});
+     if(identity.vendorLines!==1||identity.lotLines!==1||!identity.sideBySide)failures.push({width,p,kind,error:'Vendor and lot must share one line',identity});
+    }
    const media=m.slots.filter(s=>['p2-info','p2-vendor-logo','p2-parents','p2-ticker'].includes(s.id));
    for(let i=0;i<media.length;i++)for(const b of media.slice(i+1)){const a=media[i];if(Math.min(a.r,b.r)-Math.max(a.x,b.x)>2&&Math.min(a.b,b.b)-Math.max(a.y,b.y)>2)failures.push({width,p,kind,error:'Overlapping content',slots:[a.id,b.id]});}
    if(width===1920&&['normal','long','short','narrow','logo'].includes(kind)){

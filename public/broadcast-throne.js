@@ -45,7 +45,7 @@
   const vendor=m.state.page2VendorTagOn!==false?String(m.item.vendorName||'').trim():'';
   const traits=(m.traits||[]).filter(t=>String(t.text||'').trim());
   const note=m.state.page2NoteOn!==false?String(m.note||'').trim():'';
-  return slot('p2-info','th-info',`<div class="th-identity">${plate()}<strong class="th-lot">${esc(m.item.name)}</strong>${vendor?`<span class="th-vendor">${esc(vendor)}</span>`:''}</div>${traits.length?`<div class="th-traits">${surface()}${traits.map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('')}</div>`:''}${note?`<p class="th-note">${surface()}<span>${esc(note)}</span></p>`:''}`);
+  return slot('p2-info','th-info',`<div class="th-identity">${plate()}${vendor?`<span class="th-vendor">${esc(vendor)}</span>`:''}<strong class="th-lot">${esc(m.item.name)}</strong></div>${traits.length?`<div class="th-traits">${surface()}${traits.map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('')}</div>`:''}${note?`<p class="th-note">${surface()}<span>${esc(note)}</span></p>`:''}`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
@@ -61,7 +61,8 @@
   if(m.state.page2ParentsOn===false)return '';
   const list=(m.parents||[]).filter(p=>url(p.url)),p=list[Math.floor(m.now/5000)%Math.max(1,list.length)];
   if(!p)return '';
-  return slot('p2-parents','th-parent',`<figure><img src="${esc(url(p.url))}" alt="${esc([p.label,p.name].filter(Boolean).join(' '))}"><figcaption>${surface()}<span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${list.indexOf(p)+1} / ${list.length}</small></figcaption></figure>`);
+  const placed=!!m.state.themeLayoutPlacements?.['material-clab-throne']?.['p2-parents'];
+  return slot('p2-parents','th-parent',`<figure><img src="${esc(url(p.url))}" alt="${esc([p.label,p.name].filter(Boolean).join(' '))}"><figcaption>${surface()}<span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${list.indexOf(p)+1} / ${list.length}</small></figcaption></figure>`,`data-th-parent-placed="${placed?'1':'0'}"`);
  }
  function two(m){
   const s=m.state,i=m.item,common=progress(m,2)+ticker(m,2)+banner(m,2);
@@ -114,6 +115,7 @@
   const update=()=>{
    const ratio=(stage.clientWidth||1920)/1920;stage.style.setProperty('--th-u',ratio+'px');
    const info=scene.querySelector('.th-info'),parent=scene.querySelector('.th-parent'),logo=scene.querySelector('.th-vendor-logo'),ticker=scene.querySelector('.th-ticker');
+   if(info){const width=parseFloat(view.getComputedStyle(info).getPropertyValue('--layout-width'));info.style.setProperty('--th-detail-width',Math.max(24,Number.isFinite(width)?width:26.5)*stage.clientWidth/100+'px');}
    const bottom=info?info.offsetTop+info.offsetHeight:140*ratio;
    const anchor=(el,fallback)=>{const y=parseFloat(el&&view.getComputedStyle(el).getPropertyValue('--layout-y'));return stage.clientHeight*(Number.isFinite(y)?y/100:fallback);};
    const amount=scene.querySelector('[data-buyer-metric="amount"]'),count=scene.querySelector('[data-buyer-metric="count"]');
@@ -125,7 +127,9 @@
    }
    const logoTop=Math.max(bottom+24*ratio,anchor(logo,.40));
    if(logo)logo.style.setProperty('--th-logo-top',logoTop+'px');
-   if(parent){
+   if(parent?.dataset.thParentPlaced==='1'){
+    parent.style.removeProperty('--th-parent-top');parent.style.removeProperty('--th-parent-image-height');
+   }else if(parent){
     const top=Math.max(logo?logoTop+logo.offsetHeight+18*ratio:bottom+24*ratio,anchor(parent,.55));
     const boundary=ticker?ticker.offsetTop-20*ratio:stage.clientHeight*.97;
     const caption=parent.querySelector('figcaption')?.offsetHeight||0;

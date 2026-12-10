@@ -79,3 +79,27 @@ test('P3 buyer controls describe simultaneous top three and leave other themes i
  assert.notEqual(root.querySelector('[name="page3VendorRankingOn"]').closest('label').style.display,'none');
  assert.match(root.querySelector(':scope>small').textContent,/번갈아 표시/);
 });
+
+test('parent resizing is theme-scoped and remains manual after parent rotation',()=>{
+ const size={x:60,y:40,width:32,height:42,fontScale:1,visible:true};
+ assert.equal(view({}).querySelector('.th-parent').dataset.thParentPlaced,'0');
+ assert.equal(view({state:{themeLayoutPlacements:{'material-oled-live':{'p2-parents':size}}}}).querySelector('.th-parent').dataset.thParentPlaced,'0');
+ for(const now of [0,5000]){
+  const d=view({now,state:{themeLayoutPlacements:{'material-clab-throne':{'p2-parents':size}}}});
+  assert.equal(d.querySelector('.th-parent').dataset.thParentPlaced,'1');
+  assert.equal(d.querySelector('.th-parent img').getAttribute('src'),now?'/dam.png':'/sire.png');
+ }
+});
+
+test('parent auto flow avoids the vendor mark, but an operator placement removes automatic size and position limits',()=>{
+ const {document:d}=parseHTML('<html><body><main>'+Throne.render(model)+'</main></body></html>'),scene=d.querySelector('.th-scene'),parent=d.querySelector('.th-parent'),stage=d.querySelector('main');
+ Object.defineProperties(stage,{clientWidth:{value:1920},clientHeight:{value:1080}});
+ const info=d.querySelector('.th-info');Object.defineProperties(info,{offsetTop:{value:32},offsetHeight:{value:600}});
+ const logo=d.createElement('div');logo.className='th-vendor-logo';Object.defineProperty(logo,'offsetHeight',{value:108});scene.append(logo);
+ Object.defineProperty(parent.querySelector('figcaption'),'offsetHeight',{value:50});
+ d.defaultView.getComputedStyle=el=>el.style;
+ Throne.hydrate(stage);assert.equal(parent.style.getPropertyValue('--th-parent-top'),'782px');assert.equal(parent.style.getPropertyValue('--th-parent-image-height'),'190px');
+ parent.dataset.thParentPlaced='1';Throne.hydrate(stage);
+ assert.ok(!parent.style.getPropertyValue('--th-parent-top'));assert.ok(!parent.style.getPropertyValue('--th-parent-image-height'));
+ parent.dataset.thParentPlaced='0';Throne.hydrate(stage);assert.equal(parent.style.getPropertyValue('--th-parent-top'),'782px');
+});

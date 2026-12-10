@@ -6,7 +6,7 @@ function fixture(){
  Object.defineProperty(window,'CreoBroadcastAtelierPreview',{configurable:true,get:()=>provider,set(api){provider={...api,data(theme,params){
   const d=api.data(theme,params),kind=params.get('qaCase')||'normal',long=['long','huge','narrow','logo'].includes(kind);
   d.channel={...d.channel,id:'clab-1210',name:'씨랩 · 12월 10일 열성모프 특집',shortName:'C-LAB · 열성의 왕좌',broadcastTheme:theme,broadcastProfile:'standard',shippingDefaults:{deliverySchedule:{auctionDate:'2026-12-10'}}};
-  const s=d.state;s.hostName1='김동욱';s.hostRole1='크레용 대구 본점 대표';s.hostName2='AMJI';s.hostRole2='크레용 대구 본점';s.hostName3='';s.hostRole3='';
+  const s=d.state;s.themeLayoutPlacements={[theme]:{}};s.hostName1='김동욱';s.hostRole1='크레용 대구 본점 대표';s.hostName2='AMJI';s.hostRole2='크레용 대구 본점';s.hostName3='';s.hostRole3='';
   s.page1ProgressOn=true;s.page2ProgressOn=true;s.page1TickerOn=true;s.page2TickerOn=true;s.page1BannerOn=false;s.page2BannerOn=false;s.page3BannerOn=false;s.page1Ticker='12월 10일 목요일 밤 8시 · BAND에서 크레용 검색';s.page2Ticker='씨랩 열성모프 특집 · 검수용 가상 출품·입찰 데이터';
   s.page2PhotoOn=false;s.page2InfoOn=true;s.page2ParentsOn=true;s.page2VendorLogoOn=false;s.page2ItemFontSize=33;s.page2BiddersFontSize=20;s.page3On=true;s.page3Content='summary';
   s.page3BuyerRankingOn=true;s.page3VendorRankingOn=false;
