@@ -8,7 +8,7 @@ The user's blue iron-throne / galaxy teaser establishes the visual direction. Ge
 
 - P1: transparent camera overlay, centered event heading, two expandable metal presenter plates and a quiet lower ticker.
 - P2: transparent camera overlay. Bidders grow from the left; lot/vendor/traits/notes grow from the right. The center remains available for the camera. Parent photographs and the vendor mark follow information height.
-- P3: one compact transparent-overlay panel split vertically into `최다 낙찰자` and `최고액 낙찰자`, each showing three buyers. Both use cumulative sold records. Visible rank numbers and repeated descriptive subtitles are omitted. Count and amount share one measured value-column width; amounts use 만원 (2,150,000원 → 215만원), preserving fractional 만원 without rounding away won. Default width is 420px at 1920×1080. Quiz/academy/tournament/vendor-order retain their specialized scenes.
+- P3: one compact transparent-overlay panel split vertically into `최다 낙찰자` and `누적 낙찰액`, each showing three buyers. Both use cumulative sold records. Visible rank numbers and repeated descriptive subtitles are omitted. Count and amount share one measured value-column width; amounts use 만원 (2,150,000원 → 215만원), preserving fractional 만원 without rounding away won. Default width is 420px at 1920×1080. Quiz/academy/tournament/vendor-order retain their specialized scenes.
 - P4: matching generated medieval wall, no floor. Existing P4 logo/layer controls remain in use.
 
 ## Type, color and motion

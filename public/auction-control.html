@@ -196,7 +196,7 @@ function syncThroneRankingSettings(){
  const throne=selectedChannel()?.broadcastTheme==='material-clab-throne',root=$('standard-rankings');
  const vendor=root.querySelector('[name="page3VendorRankingOn"]').closest('label'),buyer=root.querySelector('[name="page3BuyerRankingOn"]').closest('label'),interval=root.querySelector('.field');
  vendor.style.display=throne?'none':'';interval.style.display=throne?'none':'';
- buyer.lastChild.textContent=throne?' 최다·최고액 낙찰자':' 낙찰자별 낙찰금액 순위';
+ buyer.lastChild.textContent=throne?' 최다 낙찰자·누적 낙찰액':' 낙찰자별 낙찰금액 순위';
  root.querySelector(':scope>small').textContent=throne?'누적 낙찰 마릿수·금액 각 3명 동시 표시 · 한 박스 · 금액은 만원 단위':'둘 다 선택하면 번갈아 표시 · 한 화면에 5개';
  if(throne)$('scoreboard-section').querySelector('h2').textContent='낙찰자 TOP 3';
 }

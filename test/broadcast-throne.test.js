@@ -75,7 +75,7 @@ test('P3 buyer controls describe simultaneous top three and leave other themes i
  const ctx=vm.createContext({document,$:id=>document.getElementById(id),selectedChannel:()=>({broadcastTheme:theme})});
  vm.runInContext(html.slice(html.indexOf('function syncThroneRankingSettings(){'),html.indexOf('const compactPageFields=')),ctx);
  ctx.syncThroneRankingSettings();const root=document.getElementById('standard-rankings');
- assert.match(root.querySelector('[name="page3BuyerRankingOn"]').closest('label').textContent,/최다·최고액 낙찰자/);
+ assert.match(root.querySelector('[name="page3BuyerRankingOn"]').closest('label').textContent,/최다 낙찰자·누적 낙찰액/);
  assert.equal(root.querySelector('[name="page3VendorRankingOn"]').closest('label').style.display,'none');
  assert.match(root.querySelector(':scope>small').textContent,/동시 표시/);
  theme='clab-gallery';ctx.syncThroneRankingSettings();

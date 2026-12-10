@@ -77,7 +77,7 @@
  function buyers(m){
   if(m.state.page3BuyerRankingOn===false)return '';
   const leaders=m.buyerLeaders||{},saved=m.state.themeLayoutPlacements?.['material-clab-throne']||{};
-  const sections=[['count','최다 낙찰자','누적 낙찰 마릿수'],['amount','최고액 낙찰자','누적 낙찰금액']].map(([kind,heading,label])=>{
+  const sections=[['count','최다 낙찰자','누적 낙찰 마릿수'],['amount','누적 낙찰액','누적 낙찰금액']].map(([kind,heading,label])=>{
    const rows=(leaders[kind]||[]).slice(0,3);
    return `<section class="th-buyer-section" data-buyer-metric="${kind}" aria-label="${esc(label)} 상위 3명"><header><h2>${heading}</h2></header><ol>${rows.map(r=>`<li class="th-buyer-entry"><strong class="th-buyer-name" title="${esc(r.name)}">${esc(r.name)}</strong><span class="th-buyer-value">${kind==='amount'?price(r.total):money(r.count)+'<small>마리</small>'}</span></li>`).join('')||'<li class="th-buyer-empty">첫 낙찰을 기다리고 있어요</li>'}</ol></section>`;
   }).join('');
