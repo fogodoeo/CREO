@@ -1,0 +1,52 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{parseHTML}=require('linkedom');
+const fs=require('node:fs'),vm=require('node:vm');
+const Theme=require('../public/broadcast-themes'),Layout=require('../public/broadcast-material-layout'),Throne=require('../public/broadcast-throne');
+const model={page:2,now:0,channel:{id:'clab-1210',name:'씨랩'},state:{mode:'live'},item:{id:'a',name:'A01',vendorName:'크레에이트',startPrice:50000,soldPrice:350000},bids:[{name:'긴 이름 테스트 <img onerror=alert(1)>',amount:35},{name:'둘째',amount:32},{name:'셋째',amount:30}],traits:[{text:'암컷'},{text:'18.2g'}],note:'첫 문장\n둘째 문장',terms:['시작가 5만원','입찰단위 1만원'],parents:[{label:'부',name:'아버지',url:'/sire.png'},{label:'모',name:'어머니',url:'/dam.png'}],progress:{current:1,total:34,completed:0},priceEnabled:true,soldEnabled:true,assets:[]};
+const view=patch=>parseHTML(Throne.render({...model,...patch})).document;
+test('throne preserves full bidder names, amounts and notes as escaped live text without fitting hooks',()=>{
+ const before=JSON.stringify(model),d=view({});
+ assert.equal(d.querySelector('.th-bid-name').textContent,model.bids[0].name);
+ assert.equal(d.querySelector('.th-bid-value').textContent,'350,000원');
+ assert.equal(d.querySelector('.th-note').textContent,model.note);
+ assert.equal(d.querySelectorAll('[data-native-fit],[data-native-info-fit],img[onerror]').length,0);
+ assert.equal(d.querySelectorAll('.th-bid-row').length,3);assert.equal(d.querySelector('.th-price'),null);
+ assert.equal(JSON.stringify(model),before);
+});
+test('throne uses independent theme geometry without inheriting legacy fixed boxes',()=>{
+ assert.equal(Theme.resolve('material-clab-throne').throne,true);
+ const original={layoutPlacements:{'p2-info':{width:10,height:5}},themeLayoutPlacements:{'material-clab-throne':{'p2-bidders':{x:5,y:20,width:25,height:10}}}};
+ const resolved=Layout.resolve('material-clab-throne',original);assert.equal(resolved['p2-info'].width,26.5);assert.equal(resolved['p2-bidders'].x,5);
+ resolved['p2-bidders'].x=90;assert.equal(original.themeLayoutPlacements['material-clab-throne']['p2-bidders'].x,5);
+});
+test('empty, disabled, sold and stand-alone price states never leak previous lot UI',()=>{
+ assert.equal(view({item:null}).querySelector('.th-info,.th-bids,.th-parent,.th-price,.th-sold'),null);
+ assert.equal(view({page:3,state:{page3On:false}}).querySelector('.th-board,.th-board-backdrop'),null);
+ assert.equal(view({state:{page2InfoOn:false}}).querySelector('.th-info'),null);
+ assert.equal(view({state:{page2NoteOn:false}}).querySelector('.th-note'),null);
+ const solo=view({state:{page2BiddersOn:false}});assert.equal(solo.querySelector('.th-bids'),null);assert.equal(solo.querySelector('.th-price strong').textContent,'350,000원');
+ assert.equal(view({state:{mode:'sold'}}).querySelector('.th-sold strong').textContent,'350,000원');
+});
+test('two named hosts keep their supplied roles, parents rotate and P3 money stays numeric',()=>{
+ const d=view({page:1,state:{hostName1:'김동욱',hostRole1:'크레용 대구 본점 대표',hostName2:'AMJI',hostRole2:'크레용 대구 본점'}});
+ assert.equal(d.querySelectorAll('.th-host').length,2);assert.equal(d.querySelector('.th-host-copy span').textContent,'크레용 대구 본점 대표');
+ assert.match(view({now:5000}).querySelector('figcaption').textContent,/모어머니/);
+ const p3=view({page:3,summary:{kind:'vendor',rows:[{name:'크레에이트',total:987654321}],page:1,pages:1}});
+ assert.equal(p3.querySelector('.th-rank-value').textContent,'987,654,321원');
+});
+
+test('bid refresh preserves unchanged specimen and parent DOM; standby removes them',()=>{
+ const html=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');
+ const {document}=parseHTML('<html><body><main id="stage"></main></body></html>');
+ const ctx=vm.createContext({document,window:{},stage:document.getElementById('stage')});
+ vm.runInContext(html.slice(html.indexOf('const renderSources='),html.indexOf('const contributionCounters=')),ctx);
+ ctx.reconcileStage(Throne.render(model));
+ const scene=ctx.stage.querySelector('.th-scene'),info=ctx.stage.querySelector('.th-info'),parent=ctx.stage.querySelector('.th-parent');
+ ctx.reconcileStage(Throne.render({...model,bids:[{name:'새 입찰자',amount:40}]}));
+ assert.equal(ctx.stage.querySelector('.th-scene'),scene);
+ assert.equal(ctx.stage.querySelector('.th-info'),info);
+ assert.equal(ctx.stage.querySelector('.th-parent'),parent);
+ assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자400,000원/);
+ ctx.reconcileStage(Throne.render({...model,item:null}));
+ assert.equal(ctx.stage.querySelector('.th-info,.th-parent,.th-bids'),null);
+});

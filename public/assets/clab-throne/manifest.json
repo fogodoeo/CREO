@@ -1,0 +1,14 @@
+{
+  "theme": "material-clab-throne",
+  "created": "2026-12-10",
+  "direction": "Blue forged steel, seven sword blades, medieval storm-lit stone wall, deep blue galaxy; based on the user's supplied C-LAB teaser.",
+  "assets": {
+    "forged-plate.webp": {"source": "imagegen", "original": "exec-1f695f7e-64c4-4cf1-94ee-5e0fe163429f.png", "use": "Transparent nine-slice nameplate; clean dark middle, fixed sword-shaped end caps."},
+    "forged-surface.webp": {"source": "crop of generated nameplate", "use": "Quiet metal material under live bidder text."},
+    "seven-blade-crest.webp": {"source": "imagegen", "original": "exec-19498c0a-0902-4249-a0e8-43e9ea49b4b7.png", "use": "Transparent seven-blade iron crest; decorative, no generated lettering."},
+    "throne-studio.webp": {"source": "imagegen", "original": "exec-55c411c2-c17a-48fd-b7b6-3e5af1515be5.png", "use": "Floor-free medieval wall, storm windows, blue steel blade motif; P4 chroma-key composite background."},
+    "constellation.webp": {"source": "user project teaser asset 끝_은하수.png", "use": "P3 ranking backdrop."},
+    "preview.webp": {"source": "local rendered synthetic P1 scene", "use": "Theme selector preview; not auction data."}
+  },
+  "pipeline": "Sharp trim/crop/resize/WebP encoding. Live text rendered with self-hosted Gmarket Sans. No AI-generated auction data."
+}

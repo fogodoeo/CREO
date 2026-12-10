@@ -71,3 +71,7 @@
 - The server update must be deployed before updating the laptop's `band_monitor_app.py`, `platform_manager.py` and new `countdown_display.py` from CDCUP. An old desktop sends no display signal.
 
 Run `node tools/verify-national-note-surfaces.cjs` for 96 synthetic browser cases at 1920, 1280 and 676 px: automatic/manual width, normal/reduced motion, 100%/190% font scale, one-character/long/unbroken/empty notes. Check transparency, short-note width, right alignment, wrapping, full text and stable font size. It never uses production auction records. The older caption-layout tool also covers bidder alignment. Focused logic tests cover note visibility, empty/single bidders, ranking updates and other themes.
+
+## C-LAB iron throne — 2026-12-10
+
+material-clab-throne uses generated nine-slice forged plates, a seven-blade crest and the teaser galaxy. Names and information grow in width/height without automatic font reduction. See [BROADCAST_THRONE_DESIGN.md](BROADCAST_THRONE_DESIGN.md) for tokens, content-flow rules, source assets and verification. Other themes retain their existing behavior.

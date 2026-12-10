@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom'),Preview=require('../public/broadcast-atelier-preview');
-const materialIds=['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live'].map(id=>'material-'+id),visibleIds=[...materialIds.filter(id=>!['material-porcelain-native','material-signal-modern','material-bronze-vault'].includes(id)),'national-stage','clab-gallery'];
+const materialIds=['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live'].map(id=>'material-'+id),visibleIds=[...materialIds.filter(id=>!['material-porcelain-native','material-signal-modern','material-bronze-vault'].includes(id)),'material-clab-throne','national-stage','clab-gallery'];
 test('collection previews allow only registered themes and never inherit caller channel data',()=>{
- assert.equal(Preview.themes.length,37);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,37);
+ assert.equal(Preview.themes.length,38);assert.equal(new Set(Preview.themes.map(t=>t.id)).size,38);
  assert.equal(Preview.defaultTheme,'material-graphite-glass');assert.equal(Preview.supported(Preview.defaultTheme),true);
  assert.deepEqual(Preview.themes.map(t=>t.id),require('../public/broadcast-themes').presets.map(t=>t.id));
  assert.deepEqual(Preview.groups().flatMap(group=>group.themes.map(theme=>theme.id)),visibleIds);
@@ -11,7 +11,7 @@ test('collection previews allow only registered themes and never inherit caller 
   const preset=require('../public/broadcast-themes').resolve(theme.id);assert.equal(theme.name,preset.name);assert.equal(theme.description,preset.description);
   const data=Preview.data(theme.id,new URLSearchParams({previewCase:variant,channel:'production'}));
   assert.equal(data.channel.broadcastTheme,theme.id);assert.equal(data.channel.id,'atelier-preview');assert.equal(data.channel.broadcastProfile,'standard');assert.equal(data.channel.dataAdapter,'platform');
-  assert.ok(data.items.every(i=>i.channelId==='atelier-preview'));assert.ok(!theme.background||theme.background.startsWith('/assets/broadcast-'));assert.equal(theme.frame,'');
+  assert.ok(data.items.every(i=>i.channelId==='atelier-preview'));assert.ok(!theme.background||(theme.background.startsWith('/assets/broadcast-')||theme.background.startsWith('/assets/clab-throne/')));assert.equal(theme.frame,'');
   if(variant==='empty'){assert.equal(data.items.length,0);assert.equal(data.state.mode,'standby');assert.equal(data.state.activeItemId,'');}else assert.equal(data.state.mode,'live');
  }
 });
@@ -70,8 +70,8 @@ function gallery(search){
 test('gallery defaults to the selected graphite material without writes and preserves explicit visible selection',()=>{
  for(const query of ['', '?theme=unknown', '?theme=material-graphite-glass&page=2']){
   const f=gallery(query),id=query.includes('material-graphite-glass')?'material-graphite-glass':'material-graphite-glass',theme=Preview.resolve(id),page=query.includes('page=2')?'2':'1';
-  assert.equal(f.document.getElementById('theme').value,id);assert.match(f.document.getElementById('collection-title').textContent,/6개$/);
-  assert.equal(f.document.querySelectorAll('#theme-grid button').length,6);assert.deepEqual([...f.document.querySelectorAll('#theme-grid button')].map(button=>button.dataset.theme),visibleIds);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
+  assert.equal(f.document.getElementById('theme').value,id);assert.match(f.document.getElementById('collection-title').textContent,/7개$/);
+  assert.equal(f.document.querySelectorAll('#theme-grid button').length,visibleIds.length);assert.deepEqual([...f.document.querySelectorAll('#theme-grid button')].map(button=>button.dataset.theme),visibleIds);assert.equal(f.document.querySelectorAll('#theme-grid [aria-pressed="true"]').length,1);assert.equal(f.document.querySelector('#theme-grid [aria-pressed="true"]').dataset.theme,id);
   for(const image of f.document.querySelectorAll('#theme-grid img'))assert.ok(new URL(image.getAttribute('src'),'https://test.invalid').searchParams.get('v'));
   assert.equal(f.document.getElementById('studio').getAttribute('src'),theme.background);assert.equal(f.document.getElementById('download-background').getAttribute('href'),theme.backgroundDownload);
   const preview=new URL(f.document.getElementById('broadcast-preview').getAttribute('src'),'https://test.invalid');assert.equal(preview.searchParams.get('previewTheme'),id);assert.equal(preview.searchParams.get('page'),page);assert.equal(preview.searchParams.has('channel'),false);assert.deepEqual(f.calls,[]);
@@ -81,7 +81,7 @@ test('gallery defaults to the selected graphite material without writes and pres
 
 test('gallery hides retired choices and redirects retired gallery queries to a visible material without writes',()=>{
  const initial=gallery('');
- assert.equal(initial.document.querySelector('[data-theme-group="previous"]'),null);assert.equal(initial.document.querySelectorAll('[data-theme-group="materials"] button').length,4);assert.equal(initial.document.querySelectorAll('[data-theme-group="national"] button').length,2);assert.deepEqual(initial.calls,[]);
+ assert.equal(initial.document.querySelector('[data-theme-group="previous"]'),null);assert.equal(initial.document.querySelectorAll('[data-theme-group="materials"] button').length,5);assert.equal(initial.document.querySelectorAll('[data-theme-group="national"] button').length,2);assert.deepEqual(initial.calls,[]);
  const selected=gallery('?theme=carbon-grid&page=2');assert.equal(selected.document.querySelector('[data-theme="carbon-grid"]'),null);assert.equal(selected.document.querySelector('option[value="carbon-grid"]'),null);assert.equal(selected.document.getElementById('theme').value,Preview.defaultTheme);assert.equal(new URL(selected.document.getElementById('broadcast-preview').getAttribute('src'),'https://test.invalid').searchParams.get('previewTheme'),Preview.defaultTheme);assert.equal(Preview.data('carbon-grid').channel.broadcastTheme,'carbon-grid','retired IDs remain compatible for saved channels and direct outputs');assert.deepEqual(selected.calls,[]);
 });
 
