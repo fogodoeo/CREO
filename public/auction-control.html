@@ -196,8 +196,8 @@ function syncThroneRankingSettings(){
  const throne=selectedChannel()?.broadcastTheme==='material-clab-throne',root=$('standard-rankings');
  const vendor=root.querySelector('[name="page3VendorRankingOn"]').closest('label'),buyer=root.querySelector('[name="page3BuyerRankingOn"]').closest('label'),interval=root.querySelector('.field');
  vendor.style.display=throne?'none':'';interval.style.display=throne?'none':'';
- buyer.lastChild.textContent=throne?' 낙찰금액·마릿수 TOP 3':' 낙찰자별 낙찰금액 순위';
- root.querySelector(':scope>small').textContent=throne?'누적 낙찰금액·낙찰 마릿수 각각 상위 3명 동시 표시 · 투명 배경':'둘 다 선택하면 번갈아 표시 · 한 화면에 5개';
+ buyer.lastChild.textContent=throne?' 최다·최고액 낙찰자':' 낙찰자별 낙찰금액 순위';
+ root.querySelector(':scope>small').textContent=throne?'누적 낙찰 마릿수·금액 각 3명 동시 표시 · 한 박스 · 금액은 만원 단위':'둘 다 선택하면 번갈아 표시 · 한 화면에 5개';
  if(throne)$('scoreboard-section').querySelector('h2').textContent='낙찰자 TOP 3';
 }
 const compactPageFields={1:['hostName1','hostRole1','hostName2','hostRole2','hostName3','hostRole3','page1HostsOn','page1TickerOn','page1BannerOn','page1Ticker','page1TickerInterval'],2:['page2InfoOn','page2NoteOn','page2ProgressOn','page2VendorTagOn','page2VendorLogoOn','page2VendorLogoOpacity','page2BiddersOn','page2BiddersOpacity','page2PhotoOn','page2ParentsOn','page2PriceOn','page2SoldOn','page2TickerOn','page2BannerOn','page2Ticker','page2TickerInterval'],3:['page3VendorRankingOn','page3BuyerRankingOn','page3RankingInterval','page3ResultBackgroundOpacity','page3On','scoreboardId','extraMode','page3Title','quizOn','quizStatus','quizQuestion','quizWinner','quizAnswer']};

@@ -11,7 +11,7 @@
  const crest=()=>`<img class="th-crest" src="${asset}seven-blade-crest.webp" alt="" aria-hidden="true">`;
  const plate=()=>'<i class="th-plate" aria-hidden="true"></i>';
  const surface=()=>'<i class="th-surface" aria-hidden="true"></i>';
- const price=v=>`${money(v)}<small>원</small>`;
+ const price=v=>`${money(Number(v)/10000)}<small>만원</small>`;
  const title=m=>m.channel.shortName||m.channel.name||'씨랩';
  function program(m){return `<header class="th-program">${crest()}<div><strong>${esc(title(m))}</strong><time>${esc(dateLabel(m.channel))}</time></div></header>`;}
  function progress(m,page){
@@ -77,12 +77,12 @@
  function buyers(m){
   if(m.state.page3BuyerRankingOn===false)return '';
   const leaders=m.buyerLeaders||{},saved=m.state.themeLayoutPlacements?.['material-clab-throne']||{};
-  const cards=[['amount','최고액 낙찰자','누적 낙찰금액'],['count','최다 낙찰자','낙찰 마릿수']].map(([kind,heading,label])=>{
+  const sections=[['count','최다 낙찰자','누적 낙찰 마릿수'],['amount','최고액 낙찰자','누적 낙찰금액']].map(([kind,heading,label])=>{
    const rows=(leaders[kind]||[]).slice(0,3);
-   const id='p3-buyer-'+kind;
-   return slot(id,'th-buyer-panel th-buyer-card',`${surface()}<header>${crest()}<div><h2>${heading}</h2><span>${label}</span></div><small>TOP 3</small></header><ol>${rows.map((r,n)=>`<li><span class="th-buyer-rank">${n+1}</span><div class="th-buyer-entry"><strong class="th-buyer-name">${esc(r.name)}</strong><span class="th-buyer-value">${kind==='amount'?price(r.total):money(r.count)+'<small>마리</small>'}</span></div></li>`).join('')||'<li class="th-buyer-empty">첫 낙찰을 기다리고 있어요</li>'}</ol>`,`data-buyer-metric="${kind}" data-th-buyer-placed="${saved[id]?'1':'0'}" aria-label="${esc(label)} 상위 3명"`);
+   return `<section class="th-buyer-section" data-buyer-metric="${kind}" aria-label="${esc(label)} 상위 3명"><header><h2>${heading}</h2></header><ol>${rows.map(r=>`<li class="th-buyer-entry"><strong class="th-buyer-name" title="${esc(r.name)}">${esc(r.name)}</strong><span class="th-buyer-value">${kind==='amount'?price(r.total):money(r.count)+'<small>마리</small>'}</span></li>`).join('')||'<li class="th-buyer-empty">첫 낙찰을 기다리고 있어요</li>'}</ol></section>`;
   }).join('');
-  return cards;
+  // Keep the existing amount slot as the combined panel's saved anchor.
+  return slot('p3-buyer-amount','th-buyer-panel th-buyer-card',surface()+sections,`data-th-buyer-placed="${saved['p3-buyer-amount']?'1':'0'}" aria-label="누적 낙찰 마릿수와 누적 낙찰금액"`);
  }
  function three(m){
   const s=m.state;if(s.page3On===false)return '';
@@ -118,12 +118,17 @@
    if(info){const width=parseFloat(view.getComputedStyle(info).getPropertyValue('--layout-width'));info.style.setProperty('--th-detail-width',Math.max(24,Number.isFinite(width)?width:26.5)*stage.clientWidth/100+'px');}
    const bottom=info?info.offsetTop+info.offsetHeight:140*ratio;
    const anchor=(el,fallback)=>{const y=parseFloat(el&&view.getComputedStyle(el).getPropertyValue('--layout-y'));return stage.clientHeight*(Number.isFinite(y)?y/100:fallback);};
-   const amount=scene.querySelector('[data-buyer-metric="amount"]'),count=scene.querySelector('[data-buyer-metric="count"]');
-   if(amount&&count){
-    const fixed=el=>el.dataset.thBuyerPlaced==='1',gap=20*ratio;
-    for(const panel of [amount,count])if(fixed(panel))panel.style.removeProperty('--th-buyers-top');
-    if(!fixed(amount))amount.style.setProperty('--th-buyers-top',Math.max(16*ratio,Math.min(anchor(amount,.15),stage.clientHeight-24*ratio-amount.offsetHeight-(fixed(count)?0:count.offsetHeight+gap)))+'px');
-    if(!fixed(count))count.style.setProperty('--th-buyers-top',(fixed(amount)?anchor(count,.463):amount.offsetTop+amount.offsetHeight+gap)+'px');
+   const buyers=scene.querySelector('.th-buyer-panel');
+   if(buyers){
+    // One measured value column for both metrics; names keep their font size.
+    let valueWidth=148*ratio;
+    for(const value of buyers.querySelectorAll('.th-buyer-value')){
+     const range=stage.ownerDocument.createRange();range.selectNodeContents(value);
+     valueWidth=Math.max(valueWidth,range.getBoundingClientRect().width+24*ratio);
+    }
+    buyers.style.setProperty('--th-buyer-value-width',Math.ceil(valueWidth)+'px');
+    if(buyers.dataset.thBuyerPlaced==='1')buyers.style.removeProperty('--th-buyers-top');
+    else buyers.style.setProperty('--th-buyers-top',Math.max(16*ratio,Math.min(anchor(buyers,.15),stage.clientHeight-24*ratio-buyers.offsetHeight))+'px');
    }
    const logoTop=Math.max(bottom+24*ratio,anchor(logo,.40));
    if(logo)logo.style.setProperty('--th-logo-top',logoTop+'px');
@@ -139,7 +144,7 @@
   };
   update();
   if(!view?.ResizeObserver)return;
-  let watch=watches.get(stage);if(!watch){watch={nodes:new Set(),pending:false};watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected)watch.update();});});watches.set(stage,watch);}watch.update=update;
+  let watch=watches.get(stage);if(!watch){watch={nodes:new Set(),pending:false};watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected)watch.update();});});watches.set(stage,watch);stage.ownerDocument.fonts?.ready.then(()=>{if(stage.isConnected&&watches.get(stage)===watch)watch.update();});}watch.update=update;
   const nodes=[stage,...scene.querySelectorAll('.th-info,.th-parent figcaption,.th-vendor-logo,.th-buyer-panel')];
   for(const old of watch.nodes)if(!nodes.includes(old)){watch.observer.unobserve(old);watch.nodes.delete(old);}
   for(const node of nodes)if(!watch.nodes.has(node)){watch.observer.observe(node);watch.nodes.add(node);}

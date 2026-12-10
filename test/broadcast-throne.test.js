@@ -7,7 +7,7 @@ const view=patch=>parseHTML(Throne.render({...model,...patch})).document;
 test('throne preserves full bidder names, amounts and notes as escaped live text without fitting hooks',()=>{
  const before=JSON.stringify(model),d=view({});
  assert.equal(d.querySelector('.th-bid-name').textContent,model.bids[0].name);
- assert.equal(d.querySelector('.th-bid-value').textContent,'350,000원');
+ assert.equal(d.querySelector('.th-bid-value').textContent,'35만원');
  assert.equal(d.querySelector('.th-note').textContent,model.note);
  assert.equal(d.querySelectorAll('[data-native-fit],[data-native-info-fit],img[onerror]').length,0);
  assert.equal(d.querySelectorAll('.th-bid-row').length,3);assert.equal(d.querySelector('.th-price'),null);
@@ -24,18 +24,21 @@ test('empty, disabled, sold and stand-alone price states never leak previous lot
  assert.equal(view({page:3,state:{page3On:false}}).querySelector('.th-board,.th-board-backdrop'),null);
  assert.equal(view({state:{page2InfoOn:false}}).querySelector('.th-info'),null);
  assert.equal(view({state:{page2NoteOn:false}}).querySelector('.th-note'),null);
- const solo=view({state:{page2BiddersOn:false}});assert.equal(solo.querySelector('.th-bids'),null);assert.equal(solo.querySelector('.th-price strong').textContent,'350,000원');
- assert.equal(view({state:{mode:'sold'}}).querySelector('.th-sold strong').textContent,'350,000원');
+ const solo=view({state:{page2BiddersOn:false}});assert.equal(solo.querySelector('.th-bids'),null);assert.equal(solo.querySelector('.th-price strong').textContent,'35만원');
+ assert.equal(view({state:{mode:'sold'}}).querySelector('.th-sold strong').textContent,'35만원');
 });
 test('two named hosts keep their supplied roles, parents rotate and P3 money stays numeric',()=>{
  const d=view({page:1,state:{hostName1:'김동욱',hostRole1:'크레용 대구 본점 대표',hostName2:'AMJI',hostRole2:'크레용 대구 본점'}});
  assert.equal(d.querySelectorAll('.th-host').length,2);assert.equal(d.querySelector('.th-host-copy span').textContent,'크레용 대구 본점 대표');
  assert.match(view({now:5000}).querySelector('figcaption').textContent,/모어머니/);
- const p3=view({page:3,buyerLeaders:{amount:[{name:'김별빛',total:987654321}],count:[{name:'김별빛',count:3}]}});
- assert.equal(p3.querySelector('[data-buyer-metric="amount"] .th-buyer-value').textContent,'987,654,321원');
+ const p3=view({page:3,buyerLeaders:{amount:[{name:'김별빛',total:987654321},{name:'정수',total:2150000},{name:'소수',total:2155000}],count:[{name:'김별빛',count:3}]}});
+ assert.equal(p3.querySelector('[data-buyer-metric="amount"] .th-buyer-value').textContent,'98,765.4321만원');
+ assert.deepEqual([...p3.querySelectorAll('[data-buyer-metric="amount"] .th-buyer-value')].slice(1).map(e=>e.textContent),['215만원','215.5만원']);
  assert.equal(p3.querySelector('[data-buyer-metric="count"] .th-buyer-value').textContent,'3마리');
  assert.equal(p3.querySelector('.th-board-backdrop,.th-board'),null);
- assert.equal(p3.querySelectorAll('.th-buyer-card').length,2);
+ assert.equal(p3.querySelectorAll('.th-buyer-card').length,1);
+ assert.equal(p3.querySelectorAll('.th-buyer-section').length,2);
+ assert.equal(p3.querySelector('.th-buyer-rank'),null);
  assert.equal(view({page:3,state:{page3BuyerRankingOn:false}}).querySelector('.th-buyer-panel'),null);
 });
 
@@ -50,17 +53,17 @@ test('bid refresh preserves unchanged specimen and parent DOM; standby removes t
  assert.equal(ctx.stage.querySelector('.th-scene'),scene);
  assert.equal(ctx.stage.querySelector('.th-info'),info);
  assert.equal(ctx.stage.querySelector('.th-parent'),parent);
- assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자400,000원/);
+ assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자40만원/);
  ctx.reconcileStage(Throne.render({...model,item:null}));
  assert.equal(ctx.stage.querySelector('.th-info,.th-parent,.th-bids'),null);
 });
 
-test('P3 buyer cards expose separate editable slots and honor independently saved placement',()=>{
+test('P3 combined buyer card retains the amount anchor and ignores the old separate count anchor',()=>{
  const theme='material-clab-throne',amount={x:64,y:12,width:22,height:30,fontScale:1,opacity:100,visible:true};
- const doc=view({page:3,state:{themeLayoutPlacements:{[theme]:{'p3-buyer-amount':amount}}}});
- assert.equal(doc.querySelectorAll('.th-buyer-panel[data-layout-slot]').length,2);
+ const doc=view({page:3,state:{themeLayoutPlacements:{[theme]:{'p3-buyer-amount':amount,'p3-buyer-count':{...amount,x:12}}}}});
+ assert.equal(doc.querySelectorAll('.th-buyer-panel[data-layout-slot]').length,1);
  assert.equal(doc.querySelector('[data-layout-slot="p3-buyer-amount"]').dataset.thBuyerPlaced,'1');
- assert.equal(doc.querySelector('[data-layout-slot="p3-buyer-count"]').dataset.thBuyerPlaced,'0');
+ assert.equal(doc.querySelector('[data-layout-slot="p3-buyer-count"]'),null);
  assert.equal(doc.querySelector('[data-layout-slot="p3-board"]'),null);
  const material=require('../public/broadcast-material-layout'),defaults=material.defaults(theme);assert.notDeepEqual(defaults['p3-buyer-amount'],defaults['p3-buyer-count']);
  assert.equal(material.resolve(theme,{themeLayoutPlacements:{[theme]:{'p3-buyer-amount':amount}}})['p3-buyer-amount'].x,64);
@@ -72,7 +75,7 @@ test('P3 buyer controls describe simultaneous top three and leave other themes i
  const ctx=vm.createContext({document,$:id=>document.getElementById(id),selectedChannel:()=>({broadcastTheme:theme})});
  vm.runInContext(html.slice(html.indexOf('function syncThroneRankingSettings(){'),html.indexOf('const compactPageFields=')),ctx);
  ctx.syncThroneRankingSettings();const root=document.getElementById('standard-rankings');
- assert.match(root.querySelector('[name="page3BuyerRankingOn"]').closest('label').textContent,/마릿수 TOP 3/);
+ assert.match(root.querySelector('[name="page3BuyerRankingOn"]').closest('label').textContent,/최다·최고액 낙찰자/);
  assert.equal(root.querySelector('[name="page3VendorRankingOn"]').closest('label').style.display,'none');
  assert.match(root.querySelector(':scope>small').textContent,/동시 표시/);
  theme='clab-gallery';ctx.syncThroneRankingSettings();
