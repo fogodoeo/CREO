@@ -244,10 +244,50 @@ async function main(){
   await vendorLink.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await openDocument(vendorLink,'vendor');
   await page.goto(fixture.origin+fixture.routes.promo,{waitUntil:'networkidle0'});
-  await page.select('#vendor','크레모리아');
-  assert.match(await page.$eval('#greeting',e=>e.textContent),/크레모리아입니다/);
-  assert.match(await page.$eval('#draft-body',e=>e.textContent),/밤 8시/);
+  const band='https://band.us/n/aba7bax9XdB1b', greeting='안녕하세요, 파사모 회원님들! 크레마인입니다.';
+  await page.select('#vendor','크레마인');
+  assert.equal(await page.$eval('#greeting',e=>e.textContent),greeting);
   assert.deepEqual(await page.$$eval('#draft-body img',imgs=>imgs.map(img=>img.naturalWidth && img.src.split('/').pop().split('-')[0])),['launch','event','partners']);
+  // Capture the actual clipboard payloads without touching the system clipboard.
+  await page.evaluate(()=>{
+   Object.defineProperty(navigator,'clipboard',{value:{
+    async write([item]){
+     const html=await (await item.getType('text/html')).text();
+     const body=new DOMParser().parseFromString(html,'text/html').body;
+     window.copiedPost={
+      text:body.textContent,plain:await (await item.getType('text/plain')).text(),
+      links:[...body.querySelectorAll('a[href]')].map(a=>[a.href,a.textContent.trim()]),
+      posters:[...body.querySelectorAll('img[src^="data:image/png;base64,"]')].map(img=>img.alt)
+     };
+    },
+    async writeText(text){window.copiedPlain=text;}
+   }});
+  });
+  await page.click('#copy-all');
+  await page.waitForSelector('#copy-all:enabled');
+  await page.click('#downloads summary');
+  await page.click('#copy-text');
+  await page.waitForSelector('#copy-text:enabled');
+  const {post,plain,roster}=await page.evaluate(()=>({
+   post:window.copiedPost,plain:window.copiedPlain,
+   roster:[...document.querySelectorAll('#vendor option')].filter(o=>o.value).map(o=>o.text)
+  }));
+  assert.ok(post && plain);
+  assert.equal(post.plain,plain);
+  assert.match(plain,/12월 15일.*밤 8시/);
+  assert.match(plain,/상위 50명/);
+  assert.match(plain,/5,000원씩.*중복 가능/);
+  assert.match(plain,/개체당 네이버페이 1만 원/);
+  assert.match(plain,/신세계상품권 50만 원/);
+  for(const body of [post.text,plain]){
+   assert.equal(body.split(band).length-1,1);
+   assert.ok(body.includes(greeting));
+  }
+  assert.deepEqual(post.links.filter(([href])=>href===band),[[band,band]]);
+  assert.equal(post.posters.length,3);
+  assert.equal(new Set(roster).size,10);
+  for(const name of roster)assert.ok(plain.includes(name) && post.posters.at(-1).includes(name));
+  await page.click('#downloads summary');
   for(const width of [320,390,820]){await page.setViewport({width,height:844,deviceScaleFactor:1});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:path.join(dir,'promo-'+width+'.png'),fullPage:true});}
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(fixture.f.sms.length,0);console.log(JSON.stringify({passed:['missing registration and stale draft','registered vendor summary and direct signing','changed registration and override restoration','second sale reuse without automatic creation','draft retained through refresh','unsigned profile and waiting','mobile signature and saved reuse','save failure retry preserves input','restore signature and saved fields','320/390/520/820/1440 layout and 200% CSS zoom','keyboard review and Escape','preview retry without duplicate creation','buyer and vendor signed PDFs','profile edit snapshot and restart','prior version retrieval after reissue','textured signature photo upload','buyer/vendor entry links','RTB promo assets and copy'],errors,externalRequests:external.length,notifications:fixture.f.sms.length}));
  }finally{await browser.close();await fixture.close();}

@@ -147,7 +147,7 @@
     message.textContent='원고와 포스터를 묶고 있어요.';
     try {
       const {blob}=await window.CreoPromoImageBundle.prepare(posters,{
-        text:title+'\n\n'+plainBody(),signal:controller.signal,bandGuide:'네이버 밴드에서 RTB를 검색하세요.'
+        text:title+'\n\n'+plainBody(),signal:controller.signal,bandGuide:'RTB 밴드 초대 링크 '+draft.querySelector('.invite a').href
       });
       const link=document.createElement('a');
       link.href=URL.createObjectURL(blob);
