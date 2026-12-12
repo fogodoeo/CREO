@@ -89,6 +89,23 @@
   const base=Math.min(available,Math.max(0,width*percent/100));
   return{base,ceiling:Math.min(available,Math.max(base,width*.30))};
  }
+ // Keep the photo and the last note apart for unusually long vendor names.
+ // Manual rectangles use the native layout fitter instead.
+
+ function fitRtbVendor(scene,scale){
+  const info=scene.querySelector('.mob-info');
+  if(!info)return;
+  delete info.dataset.vendorDense;
+  if(info.dataset.contentFlow!=='auto')return;
+  const photo=scene.querySelector('.mob-parent:not([data-layout-hidden="1"])');
+  if(!photo?.offsetHeight||photo.offsetTop<=info.offsetTop||
+     info.offsetLeft>=photo.offsetLeft+photo.offsetWidth||info.offsetLeft+info.offsetWidth<=photo.offsetLeft)return;
+  const limit=photo.offsetTop-12*scale;
+  if(info.offsetTop+info.offsetHeight>limit){
+   info.dataset.vendorDense='1';
+   if(info.offsetTop+info.offsetHeight>limit)info.dataset.vendorDense='2';
+  }
+ }
  // Use intrinsic CSS widths. The browser measures the actual shaped glyphs,
  // tracking, currency unit, gaps and each theme's padding in the same pass.
  // Recalculate limits on live updates, editor drags, resize and font load.
@@ -97,6 +114,8 @@
   if(!scene||!scene.ownerDocument.body.dataset.broadcastMaterial)return;
   const scale=Math.min(scene.clientWidth/1920,scene.clientHeight/1080);
   if(scale>0)scene.style.setProperty('--mat-p2-scale',String(scale));
+  const rtb=scene.ownerDocument.body.dataset.broadcastMaterial==='rtb-signal';
+  if(rtb)fitRtbVendor(scene,scale);
   const ranks=scene.querySelector('.rtb-buyers:not([data-layout-hidden="1"])');
   const sold=scene.querySelector('.mob-sold');
   if(ranks){
@@ -119,6 +138,7 @@
   // Only dense rails (e.g. three maximum-length aliases) need the compact
   // rhythm. A normal bid immediately restores the operator's chosen size.
   delete block.dataset.bidDense;
+  delete block.dataset.bidCondensed;
   const ticker=scene.querySelector('.mob-ticker');
   let bottom=ticker?.offsetHeight?ticker.offsetTop:scene.clientHeight*.98;
   if(ranks?.offsetHeight&&ranks.offsetTop>block.offsetTop&&
@@ -127,7 +147,12 @@
   }
   if(block.offsetTop+block.offsetHeight>bottom-8*scale){
    block.dataset.bidDense='1';
-   if(ranks&&block.offsetTop+block.offsetHeight>bottom-8*scale)block.dataset.bidDense='2';
+   if(ranks&&block.offsetTop+block.offsetHeight>bottom-8*scale){
+    block.dataset.bidDense='2';
+    // Wide Latin aliases can still wrap to a fifth line. Keep the vertical
+    // letter size and the price intact, and condense only the bidder names.
+    if(rtb&&block.offsetTop+block.offsetHeight>bottom-8*scale)block.dataset.bidCondensed='1';
+   }
   }
  }
  return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,logoDock});

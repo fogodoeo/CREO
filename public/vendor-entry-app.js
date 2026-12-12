@@ -552,14 +552,18 @@
     if (review && review.dataset.source !== $('feedle-url').value.trim()) { review.remove(); $('import-submit').textContent = '가져오기'; errorAt('import-error', ''); }
   }
   function importedNote(note, url) {
+    const rtb = state.entryRules?.morphStandard === 'rtb-v1';
+    const limits = rtb ? window.EntryNotePolicy.RTB_LIMITS : {};
     let review = $('import-note-review');
     if (review && review.dataset.source !== url) { review.remove(); review = null; $('import-submit').textContent = '가져오기'; }
-    if (!review && window.EntryNotePolicy.inspect(note).valid) return note ?? '';
     if (!review) {
-      $('import-form').insertAdjacentHTML('beforeend', `<div id="import-note-review"><label class="field" for="import-note"><span>가져온 비고 <span class="optional">40자, 최대 3줄</span></span><textarea id="import-note" rows="3" aria-describedby="import-note-count import-note-hint"></textarea><small id="import-note-count" class="entry-note-counter" aria-live="polite"></small><small id="import-note-hint" class="entry-note-hint" role="status" hidden></small></label><p class="muted">사진·혈통 정보는 그대로 가져옵니다.</p></div>`);
+      const result = window.EntryNotePolicy.inspect(note, limits);
+      if (result.valid) return rtb ? result.text : note ?? '';
+      const hint = rtb ? '한 줄 10자, 최대 3줄' : '40자, 최대 3줄';
+      $('import-form').insertAdjacentHTML('beforeend', `<div id="import-note-review"><label class="field" for="import-note"><span>가져온 비고 <span class="optional">${hint}</span></span><textarea id="import-note" rows="3" aria-describedby="import-note-count import-note-hint"></textarea><small id="import-note-count" class="entry-note-counter" aria-live="polite"></small><small id="import-note-hint" class="entry-note-hint" role="status" hidden></small></label><p class="muted">사진·혈통 정보는 그대로 가져옵니다.</p></div>`);
       review = $('import-note-review'); review.dataset.source = url;
       $('import-note').value = String(note ?? '');
-      $('import-note').entryNoteField = window.EntryNotePolicy.bind($('import-note'), { counter: $('import-note-count'), error: $('import-note-hint'), onChange: result => { if (result.valid && $('import-error').textContent === window.EntryNotePolicy.MESSAGE) errorAt('import-error', ''); } });
+      $('import-note').entryNoteField = window.EntryNotePolicy.bind($('import-note'), { ...limits, counter: $('import-note-count'), error: $('import-note-hint'), onChange: result => { if (result.valid && $('import-error').textContent === window.EntryNotePolicy.MESSAGE) errorAt('import-error', ''); } });
       $('import-submit').textContent = '수정하고 가져오기';
     }
     const input = $('import-note'), validation = input.entryNoteField.validate();

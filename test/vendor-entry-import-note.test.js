@@ -2,13 +2,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom');
 const source=fs.readFileSync(require.resolve('../public/vendor-entry-app.js'),'utf8');
 const importer=source.slice(source.indexOf('  function openImport('),source.indexOf('  async function addEntryPhotos('));
-function setup({note='원문',pending=null}={}){
+function setup({note='원문',pending=null,rtb=false}={}){
  const {document,window}=parseHTML('<dialog id="import-dialog"><form id="import-form"><input id="feedle-url" value="https://www.feedle.me/pet/example"></form><p id="import-error"></p><p id="import-progress"></p><button id="import-submit">가져오기</button><button id="import-close"></button></dialog>');
  window.HTMLElement.prototype.focus=function(){};
  const dialog=document.getElementById('import-dialog');dialog.showModal=()=>dialog.open=true;dialog.close=()=>dialog.open=false;
  let stored=[],images=0,metadata=0,next=0,fail=false,opened;
  const calls=[],info={sourceId:'source',sourceUrl:'https://www.feedle.me/pet/example',species:'크레스티드 게코',note,morph:'릴리',photoUrls:['photo'],sire:{sourceId:'sire',name:'부 원본',imageUrl:'sire-photo'}};
  const ctx=vm.createContext({document,window:{EntryNotePolicy:require('../public/entry-note-policy')},structuredClone,busy:false,uploading:false,dirty:false,state:{},$:id=>document.getElementById(id),esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),errorAt:(id,text)=>document.getElementById(id).textContent=text,toast(){},currentEvent:()=>({entriesOpen:true}),entries:()=>stored,parents:()=>[],blankEntry:()=>({id:'new',photoIds:[],version:0}),uuid:()=> 'generated-'+(++next),File:class{constructor(parts,name,opts){this.type=opts.type}},compress:async()=>({id:'photo-'+(++next),blob:'synthetic'}),editEntry:entry=>opened=entry,detailEntry(){},Store:{live:true,pendingImport:async()=>pending&&structuredClone(pending),metadata:async()=>{metadata++;return structuredClone(info)},read:async()=>({entries:stored}),image:async()=>{images++;return{type:'image/png'}}},send:async command=>{calls.push(structuredClone(command));if(fail)throw Error('통신 오류');stored=[{...structuredClone(command.entry),status:'draft'}];return command.entry.id}});
+ if(rtb){
+  ctx.state.entryRules={morphStandard:'rtb-v1'};
+  ctx.Store.read=async()=>({entries:stored,entryRules:{morphStandard:'rtb-v1'}});
+ }
  vm.runInContext(importer,ctx);
  return{ctx,document,window,info,calls,pending,run:()=>ctx.importFeedle({preventDefault(){}}),images:()=>images,metadata:()=>metadata,opened:()=>opened,fail:value=>fail=value,change:value=>{const input=document.getElementById('import-note');input.value=value;input.dispatchEvent(new window.Event('input'));}};
 }
@@ -43,4 +47,35 @@ test('changing the URL clears invalid native form state before the next submit; 
 test('an imported fourth line requires editing and a deliberately empty note is accepted',async()=>{
  const f=setup({note:'하나\n둘\n셋\n넷'});await f.run();assert.equal(f.calls.length,0);assert.match(f.document.getElementById('import-note-count').textContent,/4\/3줄/);
  f.change('');await f.run();assert.equal(f.calls.length,1);assert.equal(f.calls[0].entry.note,'');
+});
+
+test('RTB Feedle review keeps every character until the author fits the note into three ten-character lines',async()=>{
+ const original='가'.repeat(30)+'🦎',f=setup({rtb:true,note:original});
+ await f.run();
+ const get=id=>f.document.getElementById(id);
+ assert.equal(f.calls.length,0);assert.equal(f.images(),0);
+ assert.equal(get('import-note').value.replace(/\n/g,''),original);
+ assert.equal(get('import-note').hasAttribute('maxlength'),false);
+ assert.match(get('import-note-review').textContent,/한 줄 10자, 최대 3줄/);
+ assert.equal(get('import-note-count').textContent,'31/30자 · 4/3줄');
+ assert.equal(get('import-note').getAttribute('aria-invalid'),'true');
+ f.change('짧게\n'+'나'.repeat(21));await f.run();
+ assert.equal(f.calls.length,0);assert.equal(get('import-note-count').textContent,'23/30자 · 4/3줄');
+ f.change('🦎'.repeat(30));assert.equal(get('import-note-count').textContent,'30/30자 · 3/3줄');
+ assert.equal(get('import-note-hint').hidden,true);await f.run();
+ assert.equal(f.calls[0].entry.note,Array(3).fill('🦎'.repeat(10)).join('\n'));
+ assert.equal(f.calls[0].media.length,2);assert.equal(f.info.note,original);
+});
+
+test('RTB Feedle limits cover retries and direct imports without changing other channels',async()=>{
+ const pending={type:'import',entry:{id:'retry',note:'가'.repeat(31)},media:[{id:'kept'}]};
+ const retry=setup({rtb:true,pending});await retry.run();
+ assert.equal(retry.calls.length,0);assert.equal(retry.metadata(),0);
+ retry.change('한 줄\n다음 줄');await retry.run();
+ assert.equal(retry.calls[0].entry.note,'한 줄\n다음 줄');assert.deepEqual(retry.calls[0].media,pending.media);
+ const rtb=setup({rtb:true,note:'가'.repeat(30)});await rtb.run();
+ assert.equal(rtb.document.getElementById('import-note-review'),null);
+ assert.equal(rtb.calls[0].entry.note,Array(3).fill('가'.repeat(10)).join('\n'));
+ const ordinary=setup({note:'가'.repeat(40)});await ordinary.run();
+ assert.equal(ordinary.calls[0].entry.note,'가'.repeat(40));
 });

@@ -1,11 +1,13 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto'),puppeteer=require('puppeteer');
 const {createPreview}=require('./vendor-morph-preview.cjs');
-const out=path.resolve(__dirname,'../outputs/vendor-entry-flow-review');
+const launch=process.argv.includes('--launch');
+const out=path.resolve(__dirname,'../outputs/vendor-entry-flow-review'+(launch?'-launch':''));
+const info=launch?'.mob-info':'.sig-info',parent=launch?'.mob-parent':'.sig-parent';
 const photoPath=process.argv.find(arg=>arg.startsWith('--photo='))?.slice(8)||'';
 const report={checks:[],errors:[],external:[],screenshots:[]};
 (async()=>{
- fs.mkdirSync(out,{recursive:true});const f=await createPreview({port:4346,photoPath,standard:true});
+ fs.mkdirSync(out,{recursive:true});const f=await createPreview({port:4346,photoPath,standard:true,launch});
  const browser=await puppeteer.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}),page=await browser.newPage();
  page.on('pageerror',e=>report.errors.push(e.message));page.on('dialog',d=>d.accept());await page.setRequestInterception(true);
  let failPreview=false,emptyPreview=false;
@@ -38,7 +40,7 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   await input('#entry-note','');await tap('#entry-note');await page.keyboard.type('1234567890ABCDEFGHIJabcdefghijX');assert.equal(await page.$eval('#entry-note',e=>e.value),'1234567890\nABCDEFGHIJ\nabcdefghij');assert.match(await page.$eval('#entry-note-count',e=>e.textContent),/30\/30자.*3\/3줄/);
   await page.$eval('#entry-note',e=>e.setSelectionRange(11,11));await page.keyboard.press('Backspace');assert.equal(await page.$eval('#entry-note',e=>e.value.replace(/\n/g,'')),'123456789ABCDEFGHIJabcdefghij');
   await input('#entry-note','첫째\n둘째\n셋째\n넷째');await tap('#submit-entry');assert.equal(await page.$('#entry-review-dialog'),null);assert.match(await page.$eval('#entry-error',e=>e.textContent),/3줄/);
-  const note='먹이 반응 매우좋음\n탈피 직후 사진촬영\n추가 특징 확인';await input('#entry-note',note);
+  const note='먹이 반응 매우좋음\n탈피 직후 사진촬영\n추가 특징 확인요망';await input('#entry-note',note);
   await tap('#reference-tab-sire');await input('#reference-name','코튼');await input('#reference-morph','아잔틱 릴리');
   await page.focus('#reference-tab-sire');await page.keyboard.press('ArrowRight');assert.equal(await page.$eval('#reference-tab-dam',e=>e.getAttribute('aria-selected')),'true');
   await input('#reference-name','스노우');await input('#reference-morph','초초');
@@ -55,6 +57,10 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
    await page.reload({waitUntil:'networkidle0'});await page.waitForSelector('#reference-retry');await tap('#reference-retry');await page.waitForFunction(()=>!document.querySelector('#reference-retry')&&!document.querySelector('#submit-entry').disabled);
    assert.equal(await page.$eval('#reference-name',e=>e.value),'해츨링 예시');assert.equal(await page.$('#parent-dialog[open]'),null);
    report.checks.push('photo-first add requires a role; failed upload preserves name and morph through reload and explicit retry');
+  }else{
+   // Keep the seeded photo and exercise the same caption edits as the replacement-photo flow.
+   await tap('#reference-tab-hatchling');
+   await input('#reference-name','해츨링 예시');await input('#reference-morph','세이블');
   }
   await page.waitForFunction(()=>[...document.querySelectorAll('#entry-parents img')].every(e=>e.complete&&e.naturalWidth));
   for(const width of [320,390,820,1440]){
@@ -67,14 +73,19 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   emptyPreview=true;await tap('#entry-review-retry');await page.waitForFunction(()=>!document.querySelector('#entry-review-retry').hidden,{timeout:20000});assert.equal(await page.$eval('#entry-review-submit',e=>e.disabled),true);assert.equal((await f.read()).state.entries[0].status,'draft');await tap('#entry-review-edit');
   report.checks.push('preview fetch and renderer timeout expose retry without submitting or losing draft');
   const before=(await f.read()).state.entries[0];const preview=await review();assert.equal((await f.read()).state.entries[0].status,'draft');assert.equal((await f.read()).state.entries[0].version,before.version);
-  await preview.waitForSelector('.sig-entry-standard');assert.equal(await preview.$eval('.sig-entry-standard',e=>e.textContent),expected+'\n'+note);
-  assert.equal(await preview.$eval('.sig-entry-standard',e=>getComputedStyle(e).whiteSpace),'pre-line');
+  if(launch){
+   await preview.waitForSelector('.mob-info .mat-note-static');
+   assert.deepEqual(await preview.$$eval('.mob-info .mat-note-static>span',els=>els.map(el=>el.textContent)),[expected,...note.split('\n')]);
+  }else{
+   await preview.waitForSelector('.sig-entry-standard');assert.equal(await preview.$eval('.sig-entry-standard',e=>e.textContent),expected+'\n'+note);
+   assert.equal(await preview.$eval('.sig-entry-standard',e=>getComputedStyle(e).whiteSpace),'pre-line');
+  }
   const roles=[];for(let n=0;n<4;n++){
    await preview.evaluate(n=>{const real=Date.now;Date.now=()=>n*5000;render(latestData);Date.now=real;},n);
-   roles.push(await preview.$eval('.sig-parent figcaption>span',e=>e.textContent));
+   roles.push(await preview.$eval(parent+' figcaption>span',e=>e.textContent));
   }
   assert.deepEqual(roles,['부','모','동배','해츨링']);assert.deepEqual(iframeApi,[]);
-  await preview.evaluate(()=>{const real=Date.now;Date.now=()=>0;render(latestData);Date.now=real;});assert.equal(await preview.$eval('.sig-parent strong',e=>e.textContent),'코튼');assert.equal(await preview.$eval('.sig-parent-morph',e=>e.textContent),'아잔틱 릴리');
+  await preview.evaluate(()=>{const real=Date.now;Date.now=()=>0;render(latestData);Date.now=real;});assert.equal(await preview.$eval(parent+' strong',e=>e.textContent),'코튼');assert.equal(await preview.$eval(launch?'.rtb-parent-morph':'.sig-parent-morph',e=>e.textContent),'아잔틱 릴리');
   report.modal=await page.$eval('#entry-review-dialog',e=>{const r=e.getBoundingClientRect(),h=e.querySelector('header').getBoundingClientRect(),s=getComputedStyle(e);return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},header:{y:h.y,h:h.height},scroll:e.scrollTop,css:{position:s.position,top:s.top,bottom:s.bottom,transform:s.transform},viewport:innerHeight};});
   await page.screenshot({path:path.join(out,'review-viewport-390.png')});
   // Mobile must show a readable, completely visible box even after the normal P2 entrance duration.
@@ -86,14 +97,14 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
    const x=outer.left+target.left*scale,y=outer.top+target.top*scale;
    return x>=viewport.left-1&&y>=viewport.top-1&&x+target.width*scale<=viewport.right+1&&y+target.height*scale<=viewport.bottom+1&&target.width*scale>160;
   },selector);
-  assert.equal(await fits('.sig-info'),true);
+  assert.equal(await fits(info),true);
   await capture('review-zoom-390','#entry-review-dialog');
   await tap('#entry-review-photos');await tap('#entry-review-picks [data-role="dam"]');
-  await preview.waitForFunction(()=>document.querySelector('.sig-parent strong')?.textContent==='스노우');
-  assert.equal(await fits('.sig-parent'),true);
+  await preview.waitForFunction(selector=>document.querySelector(selector+' strong')?.textContent==='스노우',{},parent);
+  assert.equal(await fits(parent),true);
   await capture('review-photo-390','#entry-review-dialog');
   await tap('#entry-review-full');
-  await preview.waitForFunction(()=>document.querySelector('.sig-parent')?.textContent.includes('/ 4'));
+  await preview.waitForFunction(selector=>document.querySelector(selector)?.textContent.includes('/ 4'),{},parent);
   await capture('review-full-390','#entry-review-dialog');
   report.checks.push('mobile info bounds remain inside viewport, selected parent can be inspected individually and full P2 resumes all four references');
   await tap('#entry-review-edit');assert.equal(await page.$eval('#entry-note',e=>e.value),note);

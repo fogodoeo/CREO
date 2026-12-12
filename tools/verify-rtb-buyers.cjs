@@ -38,6 +38,9 @@ async function measure() {
         if (p.left < r.right-1 && r.left < p.right-1 && p.top < r.bottom-1 && r.top < p.bottom-1) issues.push('overlaps ' + key);
     }
     const texts = [];
+    const heading = panel.querySelector('h2');
+    if (heading?.textContent.trim() !== '실시간 누적 낙찰액' ||
+        heading.offsetHeight > parseFloat(getComputedStyle(heading).lineHeight)*1.4) issues.push('incorrect or wrapped heading');
     for (const li of panel.querySelectorAll('li')) {
         const read = selector => {
             const el = li.querySelector(selector);
@@ -52,7 +55,8 @@ async function measure() {
             texts.push(t);
             return el.textContent.trim();
         };
-        if (read('.rtb-rank') !== String(rows.length+1)) issues.push('incorrect rank');
+        if (li.children.length !== 2 || li.querySelector('.rtb-rank') ||
+            getComputedStyle(li).gridTemplateColumns.split(' ').length !== 2) issues.push('unexpected ranking column');
         rows.push([read('.rtb-buyer-name'),read('.rtb-buyer-total').replace(/\s/g,'')]);
     }
     return {visible:true, rows, issues, x:p.left/innerWidth*100, y:p.top/innerHeight*100};
