@@ -10,6 +10,66 @@
     const validPage = page => ['1', '2', '3'].includes(String(page)) ? String(page) : '1';
     const channelId = channel => encodeURIComponent(channel?.id || '');
 
+    // Used only at creation. Loading a channel or changing the active programme
+    // must never re-resolve it against a moving catalogue of other broadcasts.
+    const SERIES_THEMES = Object.freeze({
+        'national-cre': 'national-stage', clab: 'clab-gallery',
+        jjunine: 'material-graphite-glass', rtb: 'material-rtb-signal'
+    });
+    function seriesId(channel) {
+        if ((channel.dataAdapter && channel.dataAdapter !== 'platform') ||
+            (channel.broadcastProfile && channel.broadcastProfile !== 'standard')) return '';
+        if (channel.nationalRound?.parentId === 'national-cre') return 'national-cre';
+        const id = String(channel.id || '').trim().toLowerCase();
+        const key = /^(national-cre|creyon|clab|jjunine|rtb)(?:-(?:\d{4}|\d{8}))?$/.exec(id)?.[1];
+        if (key) return key === 'creyon' ? 'clab' : key;
+        // The manager generates auction-YYMMDD IDs. Match the show title only
+        // at the start, never e.g. a guest or sponsor in the description.
+        if (!/^auction-\d{6}(?:-\d+)?$/.test(id)) return '';
+        const name = String(channel.name || '').trim().replace(/^\d{1,2}[/.]\d{1,2}\s*/, '');
+        return /^(전국크레자랑|전크자)/.test(name) ? 'national-cre'
+            : /^(씨랩|clab\b)/i.test(name) ? 'clab'
+            : /^쭌이네/.test(name) ? 'jjunine' : /^(rtb\b|열성가락)/i.test(name) ? 'rtb' : '';
+    }
+    function seriesDate(channel, reference) {
+        const fixed = channel.nationalRound?.date || channel.shippingDefaults?.deliverySchedule?.auctionDate;
+        const suffix = /^(?:national-cre|creyon|clab|jjunine|rtb)-(\d{8}|\d{4})$/i.exec(channel.id)?.[1];
+        let date = fixed ? String(fixed).replaceAll('-', '') : suffix;
+        if (!date) return '';
+        if (date.length === 4) {
+            // Older channels use MMDD. Prefer the creation year, accounting for
+            // January episodes prepared in December, over the machine's year.
+            const created = String(channel.createdAt || '').slice(0, 10);
+            const year = Number((created || reference).slice(0, 4));
+            date = String(year + (created.slice(5, 7) === '12' && date.startsWith('01') ? 1 : 0)) + date;
+        }
+        if (!/^\d{8}$/.test(date)) return '';
+        const iso = [date.slice(0, 4), date.slice(4, 6), date.slice(6)].join('-');
+        const parsed = new Date(iso + 'T00:00:00Z');
+        return Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso) ? iso : '';
+    }
+    function seriesPlan(channel, channels = [], now = Date.now()) {
+        const series = seriesId(channel);
+        if (!series) return null;
+        const today = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+        const date = seriesDate(channel, today) || today;
+        let source = null, latest = '';
+        for (const other of channels) {
+            if (other.id === channel.id || !['active', 'archived'].includes(other.status) ||
+                other.features?.broadcast === false || seriesId(other) !== series) continue;
+            const prior = seriesDate(other, date);
+            if (series === 'rtb' && prior < '2026-12-15') continue;
+            if (!prior && (!other.broadcastTheme || other.broadcastTheme === 'base')) continue;
+            if (!prior && other.id !== series && !(series === 'clab' && other.id === 'creyon')) continue;
+            if (prior >= date || prior < latest || (prior === latest && source && other.id >= source.id)) continue;
+            source = other;
+            latest = prior;
+        }
+        const broadcastTheme = channel.broadcastTheme || source?.broadcastTheme || SERIES_THEMES[series];
+        // A manually selected, different design starts at its own coordinates.
+        return { broadcastTheme, source: source?.broadcastTheme === broadcastTheme ? source : null };
+    }
+
     const SHARED_PAGE_CONTRACTS = Object.freeze({
         1: Object.freeze({ id: 'host', label: '진행', slots: Object.freeze(['channel', 'hosts', 'notice', 'ticker', 'banner']) }),
         2: Object.freeze({ id: 'item', label: '경매', slots: Object.freeze(['item', 'vendorTag', 'vendorLogo', 'liveBidders', 'photo', 'parentPhotos', 'price', 'sold', 'ticker', 'banner']) })
@@ -151,5 +211,5 @@
     register({ id: 'crewart-academy', engine: 'legacy-layout', rendererModule: 'crewart', brandMark: 'W', studioAccent: '#ddb960', studioAccentInk: '#211604', sharedStudio: true, page3Renderer: 'academy', page3Label: '기숙사 점수', page3Slots: ['groupScoreboard'], page3SettingsSections: ['houseScoreboard'], assetPack: 'crewart', settings: { compatibilityModes: false, assets: true }, defaultState: { page1BannerOn: false, page2BannerOn: false, notice: 'CREWARTS LIVE', noticeDetail: 'R · G · B · Y', page1Ticker: '크레아트 라이브 · 기숙사 점수판', page2Ticker: 'R · G · B · Y' } });
     register({ id: 'creyon-metal', engine: 'legacy-layout', rendererModule: 'creyon', brandMark: 'Y', studioAccent: '#c4a979', studioAccentInk: '#211f1c', sharedStudio: true, page3Renderer: 'status', page3Label: '방송 현황', page3Slots: ['statusBoard'], page3SettingsSections: ['statusBoard'], assetPack: 'creyon', settings: { compatibilityModes: false, assets: true }, defaultState: { page1BannerOn: false, page2BannerOn: false, notice: 'CREYON', noticeDetail: 'HIGH QUALITY CRESTED GECKO', page1Ticker: 'CREYON', page2Ticker: 'HIGH QUALITY CRESTED GECKO' } });
 
-    return Object.freeze({ SHARED_PAGE_CONTRACTS, SHARED_PAGE2_DEFAULTS, SHARED_PLATFORM_RENDERER, SHARED_SETTINGS_CONTRACT, STANDARD_LAYOUT, initialState, broadcastTarget, defaultState, ids, pageContract, register, resolve, settingsContract, studioFrame, usesLegacyData, usesLegacyEngine, usesSharedStudio });
+    return Object.freeze({ SHARED_PAGE_CONTRACTS, SHARED_PAGE2_DEFAULTS, SHARED_PLATFORM_RENDERER, SHARED_SETTINGS_CONTRACT, STANDARD_LAYOUT, initialState, broadcastTarget, defaultState, ids, pageContract, register, resolve, seriesPlan, settingsContract, studioFrame, usesLegacyData, usesLegacyEngine, usesSharedStudio });
 });

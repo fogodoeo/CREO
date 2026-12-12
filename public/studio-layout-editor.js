@@ -27,13 +27,20 @@
  function status(){const dirty=model.dirty();$('save-status').textContent=saving?'저장 중…':dirty?'배치 수정 · 아직 저장 전':anyLayoutDirty()?'다른 테마에 저장 전 배치가 있어요':ready?'저장된 배치':'불러오는 중…';$('save-status').dataset.dirty=String(anyLayoutDirty());$('save').disabled=!ready||saving||!dirty;$('p2-scene').disabled=!ready;window.parent.postMessage({type:'creo-layout-draft',channelId,page,dirty:anyLayoutDirty()||settingsDirty,saving:saving||settingsSaving},location.origin);}
  function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2400);}
  function currentBox(element){const rect=element.getBoundingClientRect(),view=doc().documentElement;return {x:rect.left/view.clientWidth*100,y:rect.top/view.clientHeight*100,width:rect.width/view.clientWidth*100,height:rect.height/view.clientHeight*100,...(textLayout.rightAnchored(theme(),element.dataset.layoutSlot)?{rightEdge:rect.right/view.clientWidth*100}:{}),fontScale:Number(element.style.getPropertyValue('--layout-font-scale'))||1,opacity:100,visible:true};}
- function box(slot=selected){return model.values()[slot]||(target(slot)?currentBox(target(slot)):null);}
+ const materialDefault=slot=>frame.contentWindow?.CreoBroadcastMaterialLayout?.defaults(layoutThemeId)?.[slot];
+ function box(slot=selected){return model.values()[slot]||(target(slot)?materialDefault(slot)||currentBox(target(slot)):null);}
  function manualBox(){const value=box();if(!textLayout.automatic(theme(),selected,value))return value;const actual=currentBox(target());return {...value,width:actual.width,height:actual.height,...(lowerCaption(target())?{y:actual.y}:{}),autoWidth:false};}
  function paint(slot,value){
   const element=target(slot);if(!element)return;
-  if(throneFlowSlot(slot)&&value===null){
-   const defaults=frame.contentWindow?.CreoBroadcastMaterialLayout?.defaults(layoutThemeId)?.[slot];
-   if(defaults){paint(slot,defaults);element.dataset[placedKey(slot)]='0';frame.contentWindow?.CreoBroadcastThrone?.hydrate(element.closest('.th-scene')?.parentElement);return;}
+  // Keep the reset as a deletion in the draft, but preview the same theme
+  // defaults (including auto width and the right edge) used after reload.
+  if(value===null){
+   const defaults=materialDefault(slot);
+   if(defaults){
+    paint(slot,defaults);
+    if(throneFlowSlot(slot)){element.dataset[placedKey(slot)]='0';frame.contentWindow?.CreoBroadcastThrone?.hydrate(element.closest('.th-scene')?.parentElement);}
+    return;
+   }
   }
   if(throneFlowSlot(slot)){element.dataset[placedKey(slot)]=value===null?'0':'1';for(const property of ['--th-buyers-top','--th-parent-top','--th-parent-image-height'])element.style.removeProperty(property);}
   textLayout.apply(element,theme(),slot,value);
@@ -87,7 +94,7 @@
   for(const [slot,value] of Object.entries(model.pending()))paint(slot,value);
   for(const element of elements)if(throneFlowSlot(element.dataset.layoutSlot)&&model.values()[element.dataset.layoutSlot])paint(element.dataset.layoutSlot,model.values()[element.dataset.layoutSlot]);
   for(const element of elements){
-   if(!throneFlowSlot(element.dataset.layoutSlot))textLayout.apply(element,theme(),element.dataset.layoutSlot,model.values()[element.dataset.layoutSlot]);
+   if(!throneFlowSlot(element.dataset.layoutSlot))textLayout.apply(element,theme(),element.dataset.layoutSlot,model.values()[element.dataset.layoutSlot]||materialDefault(element.dataset.layoutSlot));
    if(isFrame(element.dataset.layoutSlot))continue;
    const slot=element.dataset.layoutSlot;element.tabIndex=0;element.setAttribute('role','button');element.setAttribute('aria-label',(labels[slot]||slot)+' 위치 조절');element.style.touchAction='none';
    let handle=element.querySelector(':scope > .creo-layout-handle');if(!handle){handle=document.createElement('span');handle.className='creo-layout-handle';handle.setAttribute('aria-hidden','true');element.appendChild(handle);}

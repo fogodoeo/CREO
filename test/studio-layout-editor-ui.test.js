@@ -21,6 +21,36 @@ test('saving content refreshes the preview without publishing an unsaved placeme
  f.document.getElementById('reset').onclick();f.settingsSaved();f.ready();assert.equal(f.messages.at(-1).dirty,true);assert.deepEqual(f.writes,[]);
 });
 
+test('reset previews RTB anchors and automatic sizing before save while deleting only the override',async()=>{
+ const layout=require('../public/broadcast-material-layout'),variant='material-rtb-signal';
+ for(const slot of ['p2-info','p2-bidders']){
+  const defaults=layout.defaults(variant)[slot];
+  const f=setup({page:2,slot,theme:'native-studio',initial:{...defaults,autoWidth:false,x:8,rightEdge:80,y:24}});
+  f.document.getElementById('frame').contentWindow.CreoBroadcastMaterialLayout=layout;
+  f.preview.body.dataset.broadcastVariant=variant;f.ready();
+  f.document.getElementById('reset').onclick();
+  const el=f.preview.querySelector('[data-layout-slot]');
+  assert.equal(el.style.getPropertyValue('--layout-y'),defaults.y+'%');
+  assert.equal(f.document.getElementById('x').value,(defaults.rightEdge??defaults.x).toFixed(1));
+  assert.equal(el.dataset.textAutoWidth,'1');
+  assert.equal(f.document.getElementById('auto-width').checked,true);
+  await f.document.getElementById('save').onclick();
+  assert.equal(f.writes.at(-1)[1].layoutPlacements[slot],undefined);
+ }
+});
+test('selection grips outside a manual item panel do not shrink the preview text',()=>{
+ const native=require('../public/broadcast-native-layout');
+ const {document}=parseHTML('<div data-native-info-fit="1" data-content-flow="manual" data-text-auto-width="0" data-layout-custom="1" data-content-fit-min=".875"><p></p><span class="creo-layout-handle"></span></div>');
+ const info=document.querySelector('div');
+ info.getBoundingClientRect=()=>({left:0,right:500,bottom:160,width:500,height:160});
+ info.querySelector('p').getBoundingClientRect=()=>({left:8,right:480,bottom:140});
+ Object.defineProperties(info.querySelector('p'),{scrollWidth:{value:472},clientWidth:{value:472}});
+ info.querySelector('span').getBoundingClientRect=()=>({left:-10,right:10,bottom:170});
+ native.fitAll(info);
+ assert.equal(String(info.style.getPropertyValue('--mat-info-fit')),'1');
+ assert.equal(info.dataset.contentGrow,undefined);
+});
+
 test('material slider saves background transparency without reducing glyph or photo opacity',async()=>{
  const f=setup({page:2,slot:'p2-info',theme:'native-studio'});
  f.preview.body.dataset.broadcastMaterial='oled-live';f.ready();

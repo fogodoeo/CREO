@@ -4,9 +4,9 @@ const Themes=require('../public/broadcast-themes'),Atelier=require('../public/br
 const model={page:2,now:0,channel:{id:'jjunine-20261201',name:'쭌이네 × 크레마인'},state:{mode:'live'},item:{id:'current',name:'A01',vendorId:'brand',vendorName:'쭌이네',vendorLogoUrl:'/logo.png',startPrice:123456789,soldPrice:987654321},traits:[{text:'암컷'},{text:'28g'}],note:'두 줄 비고\n가격과 개체 정보 보존',bids:[{name:'아주 긴 입찰자 닉네임',amount:98765.4321}],parents:[{label:'부',name:'아칸',url:'/sire.png'},{label:'모',url:'/dam.png'},{label:'동배',url:'/sibling.png'}],terms:['1만원 단위'],progress:{current:2,total:20,completed:1,remaining:19},priceEnabled:true,soldEnabled:true,assets:[],summary:{kind:'vendor',offset:0,page:1,pages:1,rows:[{key:'brand',name:'쭌이네',total:987654321}]},vendorMarks:[{id:'brand',name:'쭌이네',logoUrl:'/logo.png'}]};
 
 test('selected material presets use a live renderer, supported preview, and independent material selector',()=>{
- assert.equal(Atelier.materialIds.length,8);assert.equal(new Set(Atelier.materialIds).size,8);
- assert.deepEqual(Atelier.materialIds.map(id=>Themes.resolve(id).conceptNumber),[2,5,9,14,16,17,18,21]);
- assert.deepEqual(Atelier.selectionGroups(Themes.presets).flatMap(g=>g.themes.map(t=>t.id)),[...Atelier.materialIds.filter(id=>[5,9,16,18,21].includes(Themes.resolve(id).conceptNumber)),'national-stage','clab-gallery']);
+ assert.equal(Atelier.materialIds.length,9);assert.equal(new Set(Atelier.materialIds).size,9);
+ assert.deepEqual(Atelier.materialIds.map(id=>Themes.resolve(id).conceptNumber),[2,5,9,14,16,17,18,21,22]);
+ assert.deepEqual(Atelier.selectionGroups(Themes.presets).flatMap(g=>g.themes.map(t=>t.id)),[...Atelier.materialIds.filter(id=>[5,9,16,18,21,22].includes(Themes.resolve(id).conceptNumber)),'national-stage','clab-gallery']);
  const {document}=parseHTML('<html><body></body></html>');
  for(const id of Atelier.materialIds){const p=Themes.resolve(id);assert.equal(p.id,id);assert.equal(p.native,true);assert.equal(p.mobile,true);assert.equal(p.mobileStyle,'live');assert.equal(Themes.layoutTheme(id),'native-studio');assert.ok(Preview.supported(id));Themes.apply(document,id);assert.equal(document.body.dataset.broadcastMaterial,p.material);assert.equal(document.body.dataset.broadcastVariant,id);assert.equal(Themes.frame({broadcastTheme:id}),'');}
  Themes.apply(document,'national-stage');assert.equal(document.body.dataset.broadcastMaterial,undefined);

@@ -117,6 +117,15 @@ test('automatic item information keeps readable type, while explicit manual heig
  native.fitAll(info);assert.ok(scale>.49&&scale<.51);
  info.dataset.contentFlow='auto';native.fitAll(info);assert.equal(scale,1,'moving the default box must not shrink all its content');
 });
+test('a shallow manual material slot grows before its copy becomes unreadable and recovers on the next lot',()=>{
+ let scale=1,content=340;
+ const child={clientWidth:480,scrollWidth:480,getBoundingClientRect:()=>({left:0,right:480,bottom:content*scale})};
+ const info={dataset:{nativeInfoFit:'1',contentFlow:'manual',contentFitMin:'.875',textAutoWidth:'0',layoutCustom:'1'},style:{setProperty(key,value){if(key==='--mat-info-fit')scale=Number(value);},getPropertyValue:()=>1},children:[child],getBoundingClientRect:()=>({left:0,right:480,width:480,height:200,bottom:200}),matches:s=>s==='[data-native-info-fit]',querySelectorAll:()=>[]};
+ native.fitAll(info);assert.equal(scale,.875);assert.equal(info.dataset.contentGrow,'1');
+ native.fitAll(info);assert.equal(scale,.875);assert.equal(info.dataset.contentGrow,'1');
+ content=215;native.fitAll(info);assert.ok(scale>.92&&scale<.94);assert.equal(info.dataset.contentGrow,undefined);
+ content=80;native.fitAll(info);assert.equal(scale,1);assert.equal(info.dataset.contentGrow,undefined);
+});
 
 test('editor paint switches information flow on resize and restores it on size reset without rerendering',()=>{
  const info=element('p2-info');Object.assign(info.dataset,{contentFlow:'auto',contentDefaultWidth:'27',contentDefaultHeight:'18'});

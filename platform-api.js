@@ -7,6 +7,7 @@ const OperationRounds = require('./operation-rounds');
 const CheckoutRounds = require('./checkout-rounds');
 const {listVendorSettlementRounds}=require('./vendor-settlement-rounds');
 const NationalRounds = require('./national-round-operations');
+const BroadcastSeries = require('./broadcast-series');
 const EntryAuctionScope = require('./entry-auction-scope');
 const PinballWinners = require('./roulette-app/src/drawWinners');
 const { refreshShippingRate } = require('./shipping-rate-refresh');
@@ -4539,7 +4540,13 @@ function createPlatformApi({
                 const catalog = await loadCatalog();
                 const requested = body.channel || {};
                 if (!requested.shippingDefaults) requested.shippingDefaults = {enabledCarriers:['dodosi']};
-                const checked = validateChannel({ ...requested, broadcastDefaults: { ...(requested.broadcastDefaults || {}), layoutPreset: 'standard-v1' } }, catalog.channels);
+                const plan = BroadcastSeries.seriesPlan(requested, catalog.channels);
+                const checked = validateChannel({
+                    ...requested,
+                    broadcastTheme: plan?.broadcastTheme ?? requested.broadcastTheme,
+                    theme: requested.theme ?? plan?.source?.theme,
+                    broadcastDefaults: { ...(requested.broadcastDefaults || {}), layoutPreset: 'standard-v1' }
+                }, catalog.channels);
                 if (!checked.valid) {
                     replyJson(res, 422, { error: checked.errors.join(' '), errors: checked.errors });
                     return true;
@@ -4547,7 +4554,7 @@ function createPlatformApi({
                 const now = new Date().toISOString();
                 checked.value.createdAt = now;
                 checked.value.updatedAt = now;
-                const saved = await repository.saveCatalog([...catalog.channels, checked.value], body.expectedVersion ?? catalog.version);
+                const saved = await BroadcastSeries.createChannel(repository, catalog, checked.value, body.expectedVersion ?? catalog.version, plan?.source);
                 touchChannel(checked.value.id);
                 replyJson(res, 201, { channel: checked.value, catalogVersion: saved.version });
                 return true;
@@ -5888,7 +5895,10 @@ function createPlatformApi({
                         // target channel. It must also never inherit the source auction lifecycle.
                         await repository.upsertRecord(checked.value.id, 'broadcast', {
                             ...sanitizeBroadcastState({
-                                ...sourceState,
+                                ...(copyContent ? sourceState : BroadcastSeries.visualState(sourceState)),
+                                page: 1,
+                                page4Version: 0,
+                                quizOn: false,
                                 hostName1: content('hostName1'),
                                 hostRole1: content('hostRole1'),
                                 hostName2: content('hostName2'),

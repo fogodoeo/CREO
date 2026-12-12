@@ -8,7 +8,10 @@
  // A full stop ends a visible row; decimal numbers and dotted dates stay intact.
  // Every sentence stays on screen. No timed pages, marquee or discarded text.
  function noteLines(value){
-  return NotePolicy.normalize(value).replace(/(?<!\d)\.(?!\d)|(?<=\d)\.(?!\d)/gu,'.\n').split(/\n+/).map(line=>line.trim()).filter(Boolean);
+  return NotePolicy.normalize(value).replace(/\.+/gu,(dots,index,text)=>{
+   if(dots==='.'&&/\d/u.test(text[index-1])&&/\d/u.test(text[index+1]))return dots;
+   return dots+'\n';
+  }).split(/\n+/).map(line=>line.trim()).filter(Boolean);
  }
  // Legacy data is never rewritten. Every original code point appears on a page.
  function notePages(value){
@@ -29,29 +32,54 @@
   const dock=Boolean(base&&(!value||['x','y','width','height'].every(same)));
   return{mode:manual?'manual':'auto',base,dock};
  }
+ // Work in stage percentages. A docked mark can share the bottom edge of the
+ // reference photo instead of squeezing into a slit below a long description.
+ function logoDock({x,y,width,height},info,parent,limit=96){
+  const gap=100/60,gutter=gap*9/16;
+  const meets=(left,box)=>box&&left<box.x+box.width+gutter&&left+width+gutter>box.x;
+  const below=left=>meets(left,info)?info.y+info.height+gap:0;
+  const top=Math.max(y,below(x));
+  const above=meets(x,parent)&&parent.y+parent.height+gap>top?parent.y-gap:limit;
+  const available=Math.min(limit,above)-top;
+  if(available>=height*.75)return{x,y:top,height:Math.min(height,available)};
+  if(parent){
+   const left=parent.x-gutter-width,base=Math.min(limit,parent.y+parent.height);
+   if(left>=50&&base-below(left)>=height)return{x:left,y:base-height,height};
+  }
+  // A manually placed reference photo may already occupy the centre. Keep
+  // the logo away from the camera and use the next free vertical interval.
+  const after=meets(x,parent)?parent.y+parent.height+gap:0;
+  if(limit-Math.max(top,after)>=height)return{x,y:Math.max(top,after),height};
+  if(available>0)return{x,y:top,height:Math.min(height,available)};
+  const left=Math.min(x,info?info.x-gutter-width:x,parent?parent.x-gutter-width:x);
+  return{x:Math.max(50,left),y:Math.min(y,limit-height),height};
+ }
  function placeLogo(stage){
   const logo=stage.querySelector?.('[data-content-dock="auto"]');if(!logo)return;
-  const info=stage.querySelector('.mob-info'),parent=stage.querySelector('.mob-parent figure');
-  const box=stage.getBoundingClientRect(),ratio=box.height/1080;if(!box.height)return;
-  const original=Number(logo.dataset.contentDefaultY)||35,originalHeight=Number(logo.dataset.contentDefaultHeight)||20;
-  const infoBottom=info?info.getBoundingClientRect().bottom-box.top:0;
-  const nextTop=Math.max(original/100*box.height,infoBottom+18*ratio);
-  const maxBottom=parent?parent.getBoundingClientRect().top-box.top-18*ratio:.96*box.height;
-  const height=Math.min(originalHeight/100*box.height,Math.max(60*ratio,maxBottom-nextTop));
-  logo.style.setProperty('--content-logo-y',nextTop/box.height*100+'%');
-  logo.style.setProperty('--content-logo-height',height/box.height*100+'%');
+  const width=stage.clientWidth,height=stage.clientHeight;if(!width||!height)return;
+  // offset metrics ignore cue translations and the editor's preview zoom.
+  const slot=selector=>{
+   const element=stage.querySelector(selector);if(!element?.offsetHeight)return null;
+   const figure=element.querySelector('figure')||element;
+   return{x:(element.offsetLeft+element.offsetWidth-figure.offsetWidth)/width*100,
+    y:(element.offsetTop+element.offsetHeight-figure.offsetHeight)/height*100,
+    width:figure.offsetWidth/width*100,height:figure.offsetHeight/height*100};
+  };
+  const data=logo.dataset,base={x:Number(data.contentDefaultX),y:Number(data.contentDefaultY),width:Number(data.contentDefaultWidth),height:Number(data.contentDefaultHeight)};
+  const dock=logoDock(base,slot('.mob-info'),slot('.mob-parent'),(slot('.mob-ticker')?.y??98)-100/60);
+  for(const key of ['x','y','height'])logo.style.setProperty('--content-logo-'+key,dock[key]+'%');
  }
  function hydrate(stage){
   if(!stage?.querySelector?.('.mob-scene[data-mobile-page="2"]')||!stage.ownerDocument.body.dataset.broadcastMaterial)return;
-  fitBidBlock(stage);placeLogo(stage);
+  placeLogo(stage);
   const view=stage.ownerDocument.defaultView;if(!view?.ResizeObserver)return;
   let watch=watches.get(stage);
   if(!watch){
    watch={nodes:new Set(),pending:false};
-   watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected){fitBidBlock(stage);placeLogo(stage);}});});
+   watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected)placeLogo(stage);});});
    watches.set(stage,watch);
   }
-  const nodes=[stage,...stage.querySelectorAll('.mob-info,.mob-parent figure,.mob-bids')];
+  const nodes=[stage,...stage.querySelectorAll('.mob-info,.mob-parent figure')];
   for(const old of watch.nodes)if(!nodes.includes(old)){watch.observer.unobserve(old);watch.nodes.delete(old);}
   for(const node of nodes)if(!watch.nodes.has(node)){watch.observer.observe(node);watch.nodes.add(node);}
  }
@@ -60,26 +88,25 @@
   const base=Math.min(available,Math.max(0,width*percent/100));
   return{base,ceiling:Math.min(available,Math.max(base,width*.30))};
  }
- function fitBidBlock(stage){
-  const block=stage.querySelector('[data-material-bid-block="1"]');if(!block)return;
-  const view=stage.ownerDocument.defaultView,ctx=stage.ownerDocument.createElement('canvas').getContext('2d');if(!ctx)return;
-  // A saved width is the starting width, including older manually sized cards.
-  // Keep their left edge and grow rightward, bounded to preserve camera space.
-  const width=stage.clientWidth||1920,placement=view.getComputedStyle(block);
-  const number=(key,fallback)=>{const n=parseFloat(placement.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
-  const {base,ceiling}=bidWidthLimits(width,number('--layout-x',2.5),number('--layout-width',18.5));
-  let desired=base;
-  for(const e of block.querySelectorAll('.mob-bid-name,.mob-bid-value')){
-   const prior=e.style.getPropertyValue('--native-fit-scale');e.style.setProperty('--native-fit-scale','1');
-   const style=view.getComputedStyle(e);ctx.font=[style.fontWeight,style.fontSize,style.fontFamily].join(' ');
-   const text=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('');
-   let measured=ctx.measureText(text).width;
-   const unit=e.querySelector('small');if(unit){const us=view.getComputedStyle(unit);ctx.font=[us.fontWeight,us.fontSize,us.fontFamily].join(' ');measured+=ctx.measureText(unit.textContent).width+6;}
-   desired=Math.max(desired,measured+54);
-   if(prior)e.style.setProperty('--native-fit-scale',prior);else e.style.removeProperty('--native-fit-scale');
-  }
-  const next=Math.round(Math.min(ceiling,desired))+'px';
-  if(block.style.getPropertyValue('--mat-bids-width')!==next){block.style.setProperty('--mat-bids-width',next);view.CreoBroadcastNativeLayout?.fitAll(block);}
+ // Use intrinsic CSS widths. The browser measures the actual shaped glyphs,
+ // tracking, currency unit, gaps and each theme's padding in the same pass.
+ // Recalculate limits on live updates, editor drags, resize and font load.
+ function prepare(container){
+  const scene=container.closest?.('.mob-scene[data-mobile-page="2"]')||container.querySelector?.('.mob-scene[data-mobile-page="2"]');
+  if(!scene||!scene.ownerDocument.body.dataset.broadcastMaterial)return;
+  const scale=Math.min(scene.clientWidth/1920,scene.clientHeight/1080);
+  if(scale>0)scene.style.setProperty('--mat-p2-scale',String(scale));
+  const block=scene.querySelector('[data-material-bid-block="1"]');if(!block)return;
+  const number=(key,fallback)=>{const n=parseFloat(block.style.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
+  const {base,ceiling}=bidWidthLimits(100,number('--layout-x',2.5),number('--layout-width',18.5));
+  block.style.setProperty('--mat-bids-min',base+'%');
+  block.style.setProperty('--mat-bids-max',ceiling+'%');
+  // Only dense rails (e.g. three maximum-length aliases) need the compact
+  // rhythm. A normal bid immediately restores the operator's chosen size.
+  delete block.dataset.bidDense;
+  const ticker=scene.querySelector('.mob-ticker');
+  const bottom=ticker?.offsetHeight?ticker.offsetTop:scene.clientHeight*.98;
+  if(block.offsetTop+block.offsetHeight>bottom-8*scale)block.dataset.bidDense='1';
  }
- return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits});
+ return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,logoDock});
 });

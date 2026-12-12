@@ -5,7 +5,7 @@
  else root.CreoBroadcastMaterialParents=api;
 })(typeof window==='object'?window:globalThis,function(){
  'use strict';
- const materials=new Set(['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live']);
+ const materials=new Set(['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live','rtb-signal']);
  const stages=new WeakMap();
  const number=(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback;
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));

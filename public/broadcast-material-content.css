@@ -5,24 +5,29 @@
  * Automatic information cards grow downward; only explicitly resized cards fit.
  */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info[data-content-flow="auto"]{
+ width:max-content!important;max-width:min(max(35%,var(--layout-width,0%)),calc(var(--text-anchor-right,98%) - 2%))!important;
  height:auto!important;min-height:0;max-height:none!important;
  --mat-info-fit:1!important;
 }
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info[data-content-grow="1"]{
+ height:auto!important;min-height:var(--layout-height,0%);max-height:none!important;
+}
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info[data-native-info-fit]{
- --mob-scale:calc(var(--layout-font-scale,1) * var(--native-item-scale,1) * var(--mat-info-fit,1));
+ --mob-scale:calc(var(--mat-p2-scale,1) * var(--layout-font-scale,1) * var(--native-item-scale,1) * var(--mat-info-fit,1));
  align-items:flex-end;justify-content:flex-start;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info-main{
  width:max-content;max-width:100%;min-width:0;flex:none;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-info-head{
- align-items:center;min-width:0;max-width:100%;
+ align-items:center;min-width:0;max-width:100%;flex-wrap:wrap;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-lot{
- flex:0 0 auto;font-size:calc(58px * var(--mob-scale));line-height:1.12;white-space:nowrap;
+ flex:0 0 auto;max-width:100%;font-size:calc(58px * var(--mob-scale));line-height:1.12;
+ white-space:normal;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-vendor{
- flex:0 1 auto;min-width:0;max-width:100%;font-size:calc(36px * var(--mob-scale));
+ flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;font-size:calc(36px * var(--mob-scale));
  line-height:1.2;text-align:right;white-space:normal;word-break:keep-all;
  overflow-wrap:anywhere;text-wrap:pretty;
 }
@@ -30,9 +35,9 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-traits{
  display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;
  font-size:calc(32px * var(--mob-scale));line-height:1.22;
 }
-/* A birthday is one atomic field, never broken into a misleading date fragment. */
+/* Wrap between fields first. A single oversized free-text field may also wrap. */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-traits>span{
- flex:0 0 auto;white-space:nowrap;word-break:normal;overflow-wrap:normal;
+ flex:0 0 auto;max-width:calc(100% - 1em);white-space:normal;word-break:keep-all;overflow-wrap:anywhere;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-note{
  flex:none;width:fit-content;max-width:100%;margin:0;min-width:0;padding-inline:13px;
@@ -82,26 +87,25 @@ body[data-broadcast-material] .mob-scene .mat-note-page{
  background:var(--mat-surface);border:1px solid var(--mat-edge);
 }
 body[data-broadcast-material] .mob-scene [data-content-dock="auto"]{
+ left:var(--content-logo-x,var(--layout-x))!important;
  top:var(--content-logo-y,var(--layout-y))!important;
  height:var(--content-logo-height,var(--layout-height))!important;
 }
 /* Each sentence is a fixed line. Long sentences wrap in place, never paginate. */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-note-static{
- display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding:0;max-width:calc(100% - 32px);
+ display:flex;flex-direction:column;align-items:flex-end;gap:7px;padding:0;max-width:100%;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-note-static>span{
  display:block;position:relative;isolation:isolate;width:fit-content;max-width:100%;
  white-space:normal;word-break:keep-all;overflow-wrap:anywhere;
 }
 
-/* A bounded left column: one line for a name, its full amount below. The
- * whole plate can grow from 18.5% to 22%; it never grows toward the specimen. */
+/* Preserve an operator's preferred starting width. All visible terms, names
+ * and amounts contribute to intrinsic sizing before a long alias can wrap. */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block="1"]{
- padding:0 12px 12px;--skin-radius:24px;border-radius:24px;
-}
-body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"]{
- width:var(--mat-bids-width,18.5vw)!important;min-width:18.5%!important;max-width:22%!important;
- height:auto!important;min-height:0;
+ --mob-scale:calc(var(--mat-p2-scale,1) * var(--layout-font-scale,1) * var(--native-bidder-scale,1));
+ --skin-radius:24px;border-radius:24px;
+ width:max-content!important;min-width:var(--mat-bids-min,18.5%)!important;max-width:var(--mat-bids-max,30%)!important;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head{
  display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 12px 14px;
@@ -131,8 +135,6 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row{
  align-items:center;row-gap:2px;column-gap:0;flex:1 1 88px;min-height:0;max-height:none;
  padding:10px 12px;margin:0;
 }
-body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"] .mob-bid-row{flex:none;height:88px}
-body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"] .mob-bid-row:first-child{height:104px}
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-name{
  grid-column:1;grid-row:1;display:block;height:auto;max-height:100%;width:100%;
  font-size:calc(28px * var(--mob-scale) * var(--native-fit-scale,1));line-height:1.15;
@@ -176,14 +178,14 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head sm
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mat-bid-term-label,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-empty{font-size:calc(32px * var(--mob-scale))}
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-name{
- font-size:calc(32px * var(--mob-scale));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ font-size:calc(32px * var(--mob-scale));line-height:1.25;overflow:visible;text-overflow:clip;
+ white-space:normal;word-break:normal;overflow-wrap:anywhere;text-wrap:balance;
 }
 
 /* Each of the three bidders owns one stable two-line card. New bids add cards
  * downward instead of dividing a fixed-height rectangle into smaller rows. */
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block="1"]{
  height:auto!important;max-height:none!important;min-height:0!important;padding:0;gap:8px;
- width:var(--mat-bids-width,var(--layout-width,18.5%))!important;min-width:0!important;max-width:none!important;
  background:none!important;border:0!important;box-shadow:none!important;
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block="1"]>.mat-skin{display:none}
@@ -193,8 +195,8 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids-head{
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-list{flex:none;gap:8px}
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-text-auto-width="1"] .mob-bid-row{
- flex:none;height:calc(72px * var(--mob-scale) + 20px);min-height:0;max-height:none;
- grid-template-rows:1fr 1fr;padding:8px 12px;row-gap:2px;border:0;border-radius:18px;
+ flex:none;height:auto;min-height:0;max-height:none;
+ grid-template-rows:auto auto;padding:8px 12px;row-gap:2px;border:0;border-radius:18px;
  background:color-mix(in srgb,var(--mat-surface) calc(var(--mat-alpha,1)*100%),transparent);
 }
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child{
@@ -206,4 +208,30 @@ body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids .mob-em
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-value,
 body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bid-row:first-child .mob-bid-value{
  font-size:calc(32px * var(--mob-scale) * var(--native-fit-scale,1));font-weight:760;
+}
+
+/* Keep the saved centre and top edge as long aliases expand. At either edge
+ * of the frame leave a 2% safe area on both sides, then wrap the full name. */
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-sold{
+ --mob-scale:calc(var(--mat-p2-scale,1) * var(--layout-font-scale,1));
+ --sold-center:clamp(17%,calc(var(--layout-x,35%) + var(--layout-width,30%) / 2),83%);
+ --sold-limit:min(max(60%,var(--layout-width,30%)),calc(var(--sold-center) * 2 - 4%),calc(196% - var(--sold-center) * 2));
+ left:var(--sold-center)!important;transform:translateX(-50%)!important;
+ width:max-content!important;min-width:min(var(--layout-width,30%),var(--sold-limit));max-width:var(--sold-limit)!important;
+ height:auto!important;min-height:var(--layout-height,32%);gap:calc(10px * var(--mob-scale));padding:calc(26px * var(--mob-scale));
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-sold :is(h1,.mob-sold-winner,p){
+ max-width:100%;word-break:normal;overflow-wrap:anywhere;text-wrap:balance;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-sold-winner{
+ font-size:calc(44px * var(--mob-scale));letter-spacing:-.035em;line-height:1.25;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-sold-amount{
+ max-width:100%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block][data-bid-dense]{
+ --mob-scale:calc(var(--mat-p2-scale,1) * min(.875,var(--layout-font-scale,1) * var(--native-bidder-scale,1)));
+}
+body[data-broadcast-material] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block][data-bid-dense] .mob-bid-row{
+ padding-block:.32vw;
 }

@@ -15,6 +15,7 @@ async function manager(mode='invite-only'){
   channels=[...channels.filter(c=>c.id!==body.channel.id),structuredClone(body.channel)];return{version};
  }};
  const context={document,window,location:{search:'?channel=rtb-1215'},history:{replaceState(){}},URLSearchParams,structuredClone,confirm:()=>true,setTimeout:()=>0,clearTimeout(){},CreoPlatform:platform,CreoBroadcastThemes:require('../public/broadcast-themes'),CreoBroadcastAtelierPresets:require('../public/broadcast-atelier-presets'),CreoBroadcastPalette:require('../public/broadcast-palette')};
+ context.CreoBroadcastProfiles=require('../public/broadcast-profiles');
  vm.createContext(context);vm.runInContext(fs.readFileSync(require.resolve('../public/delivery-schedule-settings.js'),'utf8'),context);vm.runInContext(script,context);
  const channel=context.blankChannel();Object.assign(channel,{id:'rtb-1215',name:'RTB 특집',shortName:'RTB',vendorAccessMode:mode});if(mode===null)delete channel.vendorAccessMode;
  channel.broadcastDefaults.notice='기존 방송 안내';channel.broadcastDefaults.layoutPlacements={keep:{x:10,y:20}};
@@ -46,4 +47,24 @@ test('duplicate channels preserve participant restrictions without copying vendo
 test('failed access changes keep the edited choice for retry and open remains an explicit choice',async()=>{
  const m=await manager();m.field.value='open';m.failNext();assert.equal(await m.context.saveChannel(),false);assert.equal(m.field.value,'open');
  assert.equal(m.writes[0].body.channel.vendorAccessMode,'open');assert.equal(await m.context.saveChannel(),true);assert.equal(m.writes[1].body.channel.vendorAccessMode,'open');assert.equal(m.field.value,'open');
+});
+test('new manager draft previews the series theme, preserves manual choice on rename and resets for the next new draft',async()=>{
+ const {document,context,writes}=await manager();
+ const field=id=>document.getElementById(id);
+ const enter=(id,value)=>{field(id).value=value;field(id).dispatchEvent(new context.window.Event('input',{bubbles:true}));};
+ const active=()=>document.querySelector('[data-channel-theme][aria-pressed="true"]')?.dataset.channelTheme;
+ field('new-channel').click();
+ enter('channel-id','rtb-20261215');
+ assert.equal(active(),'material-rtb-signal');
+ assert.match(field('series-theme-note').textContent,/RTB/);
+ assert.ok(document.querySelector('a[href="/broadcast-background.html?theme=material-rtb-signal"]'));
+ document.querySelector('[data-channel-theme="national-stage"]').click();
+ enter('channel-name','RTB 열성가락');
+ enter('schedule-date','2026-12-15');
+ assert.equal(active(),'national-stage');
+ assert.equal(await context.saveChannel(),true);
+ assert.equal(writes[0].body.channel.broadcastTheme,'national-stage');
+ field('new-channel').click();
+ enter('channel-name','씨랩 12월 특집');
+ assert.equal(active(),'clab-gallery');
 });

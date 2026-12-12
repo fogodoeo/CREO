@@ -16,6 +16,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #p4-guests .p4-guest{box-sizing:border-box;position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;flex:0 0 calc((100% - (var(--p4-columns) - 1) * var(--p4-logo-gap) * var(--p4-type)) / var(--p4-columns));height:calc(var(--p4-logo-height) * var(--p4-type));min-width:0;min-height:0;max-width:100%;text-align:center}
 #p4-guests img{display:block;grid-area:1/1;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;object-position:center;filter:drop-shadow(0 1px 1px #ffffffb3) drop-shadow(0 2px 3px #0008);pointer-events:none;user-select:none}
 #p4-guests .p4-guest-name{box-sizing:border-box;display:block;width:100%;min-width:0;font-size:calc(1.32cqw * var(--p4-type) * var(--guest-text-fit,1));line-height:1.4;font-weight:650;letter-spacing:-.025em;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none}
+/* The original transparent and dark artwork share one warm, neutral ground. */
+#p4-guests[data-theme="material-rtb-signal"]{--p4-logo-gap:.55cqw;--p4-logo-row-gap:.38cqw}
+#p4-guests[data-theme="material-rtb-signal"] .p4-guest{padding:.18cqw .35cqw;border-radius:.37cqw;background:linear-gradient(125deg,#fff,#faf8f2);box-shadow:0 .12cqw .35cqw #010e1b66,inset 0 -1px #d3b17d}
+#p4-guests[data-theme="material-rtb-signal"] img{filter:none}
+#p4-guests[data-theme="material-rtb-signal"] .p4-guest-name{color:#061c30;text-shadow:none}
 #p4-info[data-theme="cinema-premiere"] #p4-brand-title{font:400 calc(5cqw * var(--p4-type))/1.3 'P4 Display',sans-serif;letter-spacing:.025em;color:#f5f3ed}
 #p4-info[data-theme="rtb-research"]{color:#17231c}
 #p4-info[data-theme="rtb-research"] #p4-brand-title{font-size:calc(7cqw * var(--p4-type));font-weight:750;letter-spacing:-.06em;text-shadow:none}

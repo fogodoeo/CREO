@@ -56,18 +56,28 @@
  }
  function fitInfo(element){
   if(element?.dataset?.nativeInfoFit!=='1')return 1;
+  delete element.dataset.contentGrow;
   set(element,'--mat-info-fit',1);
   if(element.dataset?.contentFlow==='auto')return 1;
   if(element.dataset?.textAutoWidth!=='0'||element.dataset?.layoutCustom!=='1')return 1;
-  const box=element.getBoundingClientRect(),children=[...element.children];
+  const box=element.getBoundingClientRect(),children=[...element.children].filter(child=>!child.classList?.contains('creo-layout-handle'));
   if(!box.width||!box.height||!children.length)return 1;
   const fits=()=>children.every(child=>{const b=child.getBoundingClientRect();return b.right<=box.right+1&&b.left>=box.left-1&&b.bottom<=box.bottom+1&&child.scrollWidth<=child.clientWidth+1;});
   if(fits())return 1;
-  let low=.18,high=1;
+  // The manual rectangle is a target. At its legibility floor, an adaptive
+  // card may grow vertically rather than reduce the copy to thumbnail type.
+  const floor=finite(element.dataset.contentFitMin,0);
+  const requested=finite(element.style.getPropertyValue?.('--layout-font-scale'),1);
+  let low=floor?clamp(floor/Math.max(1,requested),.18,1):.18,high=1;
+  if(floor){
+   set(element,'--mat-info-fit',low);
+   if(!fits()){element.dataset.contentGrow='1';return low;}
+  }
   for(let n=0;n<12;n++){const scale=(low+high)/2;set(element,'--mat-info-fit',scale);if(fits())low=scale;else high=scale;}
   const scale=Math.floor(low*1000)/1000;set(element,'--mat-info-fit',scale);return scale;
  }
  function fitAll(container){
+  container?.ownerDocument?.defaultView?.CreoBroadcastMaterialContent?.prepare?.(container);
   for(const element of container?.querySelectorAll?.('[data-native-info-fit]')||[])fitInfo(element);
   if(container?.matches?.('[data-native-info-fit]'))fitInfo(container);
   if(container?.matches?.('[data-native-fit]'))fit(container);

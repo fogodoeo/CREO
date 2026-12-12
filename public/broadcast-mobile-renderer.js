@@ -10,9 +10,10 @@
  const slot=(id,classes,body,extra='')=>`<div class="mob-slot ${classes}" data-layout-slot="${id}" ${extra}>${body}</div>`;
  const fit=text=>`<span data-native-fit="box">${esc(text)}</span>`;
  const check='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- const materials=new Set(['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live']);
+ const materials=new Set(['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live','rtb-signal']);
  const skin=m=>materials.has(m.material)?'<i class="mat-skin" aria-hidden="true"><i class="mat-skin-body"></i><i class="mat-skin-rim"></i><i class="mat-skin-light"></i></i>':'';
  function materialProgram(m){
+  if(m.material==='rtb-signal')return '<header class="mob-program mat-program rtb-mast"><span class="rtb-mark" role="img" aria-label="RTB"></span><span class="rtb-subtitle">Recessive Trait Broadcast</span></header>';
   let logos=(m.vendorMarks||[]).filter(v=>url(v.logoUrl)).slice(0,4);
   if(!logos.length&&String(m.channel.name||'').includes('쭌이네')&&String(m.channel.name||'').includes('크레마인'))logos=[{name:'쭌이네',logoUrl:'/assets/jjunine/official-logo-alpha.png'},{name:'크레마인',logoUrl:'/assets/broadcast-materials/cremine-logo.webp'}];
   const pair=logos.map(v=>`<img class="mat-program-logo" src="${esc(url(v.logoUrl))}" alt="${esc(v.name)}">`).join('<span aria-hidden="true">×</span>');
@@ -52,7 +53,7 @@
   const lines=m.material?Content.noteLines(m.note):String(m.note||'').trim()?[m.note]:[];
   const note=m.state.page2NoteOn!==false&&lines.length?`<div class="mob-note${m.material?' mat-note-static':''}">${lines.map(line=>`<span>${esc(line)}</span>`).join('')}</div>`:'';
   const flow=m.material?Content.flow(m.material,m.state):null;
-  return slot('p2-info','mob-info',copy+note,`data-mobile-key="${esc(i.id||i.name)}"${flow?` data-native-info-fit="1" data-content-flow="${flow.mode}" data-content-default-width="${flow.base.width}" data-content-default-height="${flow.base.height}"`:''}`);
+  return slot('p2-info','mob-info',copy+note,`data-mobile-key="${esc(i.id||i.name)}"${flow?` data-native-info-fit="1" data-content-fit-min=".875" data-content-flow="${flow.mode}" data-content-default-width="${flow.base.width}" data-content-default-height="${flow.base.height}"`:''}`);
  }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
@@ -78,7 +79,12 @@
   const sold=s.mode==='sold';
   const highest=m.material?Math.max(0,...(m.bids||[]).filter(b=>!b.isQuiz).map(b=>Number(b.amount)*10000||0)):0;
   const price=m.priceEnabled&&s.page2PriceOn!==false&&(!m.material||s.page2BiddersOn===false)?slot('p2-price','mob-price'+(m.material?' mat-current':''),`${skin(m)}<span class="mat-current-label">${sold?'낙찰가':highest?'현재가':'시작가'}</span><strong data-native-fit="box">${money(sold?i.soldPrice:highest||i.startPrice)}<small>원</small></strong>`):'';
-  const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','mob-sold',`<div class="mob-sold-state">${check}<span>낙찰 완료</span></div><h1>${esc(i.name)}</h1><strong class="mob-sold-amount">${money(i.soldPrice)}<small>원</small></strong><p>${esc(i.vendorName||'')}</p>`,`data-mobile-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
+  // A closed lot can be awarded manually. Never infer its winner from the
+  // highest bid or expose the buyer's private name on a public source.
+  const alias=m.material?String(i.winnerAlias||'').trim():'';
+  const winner=alias?`<strong class="mob-sold-winner">${esc(alias)}</strong>`:'';
+  const seller=String(i.vendorName||'').trim()?`<p>${esc(i.vendorName)}</p>`:'';
+  const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','mob-sold',`<div class="mob-sold-state">${check}<span>낙찰 완료</span></div><h1>${esc(i.name)}</h1>${winner}<strong class="mob-sold-amount">${money(i.soldPrice)}<small>원</small></strong>${seller}`,`data-mobile-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','mob-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
   let vendor=VendorMark.slot(i,m.assets,s,'mob-slot');
   const dock=m.material?Content.flow(m.material,s,'p2-vendor-logo'):null;

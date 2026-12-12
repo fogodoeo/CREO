@@ -18,6 +18,51 @@ test('material names keep full escaped text without font fitting while amounts s
  assert.equal(material.querySelector('.mob-bid-value').getAttribute('data-native-fit'),'box');
  assert.equal(parseHTML(Mobile.render({...model,mobile:Mobile.kinds[0]})).document.querySelector('.mob-bid-name').getAttribute('data-native-fit'),'box');
 });
+test('only the confirmed public alias appears as the sold winner, never a high bidder or legal name',()=>{
+ const alias='크레손님 <금빛> "별명" '+('가'.repeat(30));
+ const model={page:2,material:'oled-live',state:{mode:'sold'},channel:{},item:{id:'one',name:'A01',vendorName:'판매 업체',soldPrice:987654321,winnerName:'비공개 실명',winnerAlias:alias},bids:[{name:'첫번째 입찰자',amount:100}],soldEnabled:true};
+ const sold=overrides=>parseHTML(Mobile.render({...model,...overrides})).document.querySelector('.mob-sold');
+ const result=sold();
+ assert.equal(result.querySelector('.mob-sold-winner').textContent,alias);
+ assert.equal(result.querySelector('.mob-sold-winner').hasAttribute('data-native-fit'),false);
+ assert.equal(result.querySelector('.mob-sold-amount').textContent,'987,654,321원');
+ assert.equal(result.querySelector('p').textContent,'판매 업체');
+ assert.doesNotMatch(result.textContent,/비공개 실명|첫번째 입찰자/);
+ const missing=sold({item:{...model.item,winnerAlias:'  ',vendorName:' '}});
+ assert.equal(missing.querySelector('.mob-sold-winner,p'),null);
+ assert.doesNotMatch(missing.textContent,/비공개 실명|첫번째 입찰자/);
+ assert.equal(sold({state:{mode:'sold',page2SoldOn:false}}),null);
+ assert.equal(sold({state:{mode:'live'}}),null);
+});
+test('editor moves, font reloads and resolution changes update adaptive bounds without changing saved placements',()=>{
+ const source='<html><body data-broadcast-material="oled-live"><main><section class="mob-scene" data-mobile-page="2"><div data-material-bid-block="1"></div></section></main></body></html>';
+ const {document}=parseHTML(source),stage=document.querySelector('main'),scene=document.querySelector('section'),rail=document.querySelector('div');
+ Object.assign(scene,{clientWidth:1920,clientHeight:1080});
+ Content.prepare(stage);
+ assert.equal(scene.style.getPropertyValue('--mat-p2-scale'),'1');
+ assert.equal(rail.style.getPropertyValue('--mat-bids-min'),'18.5%');
+ assert.equal(rail.style.getPropertyValue('--mat-bids-max'),'30%');
+ rail.style.setProperty('--layout-x','80%');rail.style.setProperty('--layout-width','24%');
+ Object.assign(scene,{clientWidth:1280,clientHeight:720});
+ Content.prepare(rail);
+ assert.equal(Number(scene.style.getPropertyValue('--mat-p2-scale')),2/3);
+ assert.equal(rail.style.getPropertyValue('--mat-bids-min'),'17%');
+ assert.equal(rail.style.getPropertyValue('--mat-bids-max'),'17%');
+ assert.equal(rail.style.getPropertyValue('--layout-width'),'24%');
+ rail.style.setProperty('--layout-x','5%');Content.prepare(rail);
+ assert.equal(rail.style.getPropertyValue('--mat-bids-min'),'24%');
+ assert.equal(rail.style.getPropertyValue('--mat-bids-max'),'30%');
+});
+test('a crowded right lane puts the automatic logo alongside the photo then restores it for the next lot',()=>{
+ const defaultLogo={x:87,y:39,width:10.5,height:16},parent={x:76.5,y:61,width:21,height:29};
+ const info={x:62.5,y:3,width:35,height:52};
+ const dock=Content.logoDock(defaultLogo,info,parent,91);
+ assert.ok(dock.x>60&&dock.x+defaultLogo.width<parent.x);
+ assert.equal(dock.y+dock.height,90);
+ assert.equal(dock.height,16);
+ assert.deepEqual(Content.logoDock(defaultLogo,{...info,height:20},parent,91),{x:87,y:39,height:16});
+ assert.equal(Content.logoDock(defaultLogo,info,null,91).x,87);
+});
 test('legacy note pages preserve all Unicode code points and explicit lines',()=>{
  for(const value of ['가'.repeat(98),'첫째\n둘째\n셋째\n넷째\n다섯째','🦎'.repeat(82),'색상 확인\n'+('먹이 반응 좋음 '.repeat(7))]){
   const pages=Content.notePages(value);assert.equal(pages.join(''),value);
@@ -48,6 +93,7 @@ test('sentence layout preserves decimals, dotted dates and explicit newlines',()
  assert.deepEqual(Content.noteLines('2025.04.12 출생. 3.5g 입니다.\n먹이 반응 좋음.'),['2025.04.12 출생.','3.5g 입니다.','먹이 반응 좋음.']);
  assert.deepEqual(Content.noteLines('  \n '),[]);
  assert.deepEqual(Content.noteLines('좋음.확인 완료.'),['좋음.','확인 완료.']);
+ assert.deepEqual(Content.noteLines('확인...2025.04.12 부화.3.5g'),['확인...','2025.04.12 부화.','3.5g']);
 });
 test('blank vendor, traits and notes leave no empty plate',()=>{
  const html=Mobile.render({material:'cinema-scarlet',page:2,channel:{},state:{page2BiddersOn:false,page2VendorLogoOn:false},item:{id:'one',name:'A01',vendorName:'  '},note:' \n ',traits:[{text:' '}]});

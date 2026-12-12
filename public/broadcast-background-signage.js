@@ -12,7 +12,7 @@
  let placements=window.CreoP4Layout.normalize(),selected='brand',outline=null,handle=null;
  for(const [key,node] of Object.entries(layers)){node.classList.add('p4-layer');node.dataset.p4Layer=key;if(editor){node.tabIndex=0;node.setAttribute('aria-label',labels[key]+' 위치 이동');}}
  const nationalThemes=new Set(['national-show','national-stage','royal-lacquer','joseon-archive']),jjunThemes=new Set(['jjun-signature','jjun-saleroom']);
- const brandNames={'national-show':'전국\n크레자랑','national-stage':'전국\n크레자랑','royal-lacquer':'전국\n크레자랑','joseon-archive':'전국\n크레자랑','cinema-premiere':'CREO\nLIVE AUCTION','rtb-research':'RTB','rtb-optic':'RTB','superleague-live':'SUPER\nLEAGUE','superleague-arena':'SUPER\nLEAGUE','native-studio':'CREO','gallery-white':'CREO','noir-premiere':'CREO','editorial-live':'CREO','collector-walnut':'CREO','signal-studio':'CREO','sapphire-desk':'CREO','carbon-grid':'CREO'};
+ const brandNames={'national-show':'전국\n크레자랑','national-stage':'전국\n크레자랑','royal-lacquer':'전국\n크레자랑','joseon-archive':'전국\n크레자랑','cinema-premiere':'CREO\nLIVE AUCTION','material-rtb-signal':'RTB','rtb-research':'RTB','rtb-optic':'RTB','superleague-live':'SUPER\nLEAGUE','superleague-arena':'SUPER\nLEAGUE','native-studio':'CREO','gallery-white':'CREO','noir-premiere':'CREO','editorial-live':'CREO','collector-walnut':'CREO','signal-studio':'CREO','sapphire-desk':'CREO','carbon-grid':'CREO'};
  const failedLogos=new Set();
  function safeLogo(value){const raw=String(value||'').trim();if(!raw)return '';try{return ['http:','https:'].includes(new URL(raw,location.origin).protocol)?raw:'';}catch{return '';}}
  let fitQueued=false;
@@ -25,7 +25,7 @@
   const {channel,state,region:regionOverride,layer='all'}=detail,config=normalize(state),theme=detail.theme||((channel?.nationalRound||String(channel?.id||'').startsWith('national-cre'))?'national-show':'');
   const channelId=String(channel?.id||''),isNational=channel?!!channel.nationalRound||/^national-cre(?:-|$)/.test(channelId):nationalThemes.has(theme),isJjun=channel?/^jjunine(?:-|$)/.test(channelId):jjunThemes.has(theme),channelText=channel?.shortName||channel?.name||'';
   info.dataset.theme=theme||'';guests.dataset.theme=theme||'';placements=config.page4Placements;for(const key of Object.keys(layers))position(key);
-  const candidate=safeLogo(channel?.logoUrl)||(isJjun?'/assets/jjunine/official-logo-alpha.png':''),logoUrl=failedLogos.has(candidate)?'':candidate;
+  const candidate=safeLogo(channel?.logoUrl)||(theme==='material-rtb-signal'?'/assets/broadcast-materials/rtb-mark.webp':isJjun?'/assets/jjunine/official-logo-alpha.png':''),logoUrl=failedLogos.has(candidate)?'':candidate;
   brand.hidden=!config.page4BrandOn;logo.hidden=!logoUrl;title.hidden=!!logoUrl;title.textContent=channel?(isNational?'전국\n크레자랑':isJjun?'쭌이네':/^rtb(?:-|$)/.test(channelId)?'RTB':channelText||'LIVE AUCTION'):brandNames[theme]||'LIVE AUCTION';
   if(logoUrl){if(logo.getAttribute('src')!==logoUrl)logo.src=logoUrl;logo.alt=isJjun?'쭌이네':channelText||'방송 로고';}else logo.removeAttribute('src');
   const label=channel?window.CreoBroadcastRegions.resolve(channel):window.CreoBroadcastRegions.identify(regionOverride||(isNational?'경기':''));region.textContent=label;region.hidden=!config.page4RegionOn||!label;region.setAttribute('aria-label',label?label+' 지역편':'');
