@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RTB 첫 방송 홍보 원고</title>
+  <link rel="stylesheet" href="/checkout-ui.css">
+  <link rel="stylesheet" href="/rtb-promo.css?v=20261212-post">
+  <script defer src="/promo-image-bundle.js?v=20261212-post"></script>
+  <script defer src="/rtb-promo.js?v=20261212-post"></script>
+</head>
+<body>
+<main class="promo-shell">
+  <header>
+    <h1>RTB 홍보 원고</h1>
+    <p>12월 15일 화요일 밤 8시 첫 방송</p>
+  </header>
+  <section class="post-info" aria-labelledby="title-label">
+    <h2 id="title-label">카페 제목</h2>
+    <p id="draft-title">🎁 구경만 해도 네이버페이 최대 1만 원! 낙찰왕에겐 신세계상품권 50만 원｜12월 15일 RTB 첫 경매</p>
+    <label for="vendor">인사말</label>
+    <select id="vendor">
+      <option value="">공통 인사말</option>
+      <option>크레모리아</option><option>쭌이네</option><option>크레에이트</option>
+      <option>어비스렙타일</option><option>베누스</option><option>써밋</option>
+      <option>장수크레</option><option>크레마인</option><option>젤리팜</option><option>크레로미</option>
+    </select>
+  </section>
+  <div class="toolbar">
+    <div class="actions">
+      <button type="button" id="copy-title-button">제목 복사</button>
+      <button type="button" id="copy-all" class="primary" aria-describedby="copy-status">본문과 포스터 3장 복사</button>
+    </div>
+    <p id="copy-status" role="status" aria-live="polite">카페 앱에서 사진이 빠지면 아래에서 따로 받아 첨부하세요.</p>
+  </div>
+  <details id="downloads">
+    <summary>글만 복사하거나 포스터 따로 받기</summary>
+    <div class="actions">
+      <button type="button" id="copy-text">글만 복사</button>
+      <button type="button" id="save-bundle">원고와 포스터 ZIP 받기</button>
+    </div>
+    <p id="download-status" role="status"></p>
+    <div id="originals"></div>
+  </details>
+  <textarea id="copy-fallback" aria-label="직접 복사할 원고" rows="6" readonly hidden></textarea>
+  <article id="draft-body" aria-label="카페 본문 미리보기">
+    <p class="poster"><img src="/promo-assets/rtb/launch-20261215.png" width="500" alt="RTB 첫 방송 포스터"></p>
+    <p class="hook">“오늘은 진짜 구경만 할 건데요?”<br>그래서 준비했습니다! 🎁</p>
+    <p id="greeting">안녕하세요, 파사모 회원님들!</p>
+    <p>아잔틱 보러 들어갔다가 초초에 반하고,<br>부모 사진까지 찾아보느라 밤새워 보신 분들.<br>이번 화요일은 저희랑 같이 보시죠!</p>
+    <p>열성에 진심인 열 곳이 모여<br>크레스티드게코 하이엔드 열성 모프만으로<br>첫 라이브 경매를 엽니다.</p>
+    <p class="headline">12월 15일 화요일 밤 8시<br>네이버 밴드 RTB 첫 방송</p>
+    <p class="poster"><img src="/promo-assets/rtb/event-20261215-v6.png" width="500" alt="RTB 첫 방송 이벤트. 시청만 해도 네이버페이 최대 1만 원. 낙찰자 전원 도도시 무료 배송과 개체당 네이버페이 1만 원. 누적 낙찰액 1위 신세계상품권 50만 원."></p>
+    <p class="headline">🎁 입찰은 0번, 선물은 2번까지!</p>
+    <p>1부 시청 시간 상위 50명에게 네이버페이 5,000원<br>2부 시청 시간 상위 50명에게 네이버페이 5,000원</p>
+    <p>1부에서 받으셨어도 2부에 또 받을 수 있어요.<br>두 번 다 순위에 들면 네이버페이 총 1만 원!</p>
+    <p class="headline">한 마리면 1만 원, 두 마리면 2만 원!</p>
+    <p>낙찰자 전원 도도시 무료 배송!<br>여기에 낙찰받은 개체 한 마리당<br>네이버페이 1만 원을 더 드립니다.</p>
+    <p class="headline">🏆 RTB 초대 낙찰왕에게는<br>신세계상품권 50만 원!</p>
+    <p>1부와 2부에서 낙찰받은 금액을 모두 더해<br>누적 낙찰액이 가장 높은 한 분께 드립니다.</p>
+    <p class="headline">첫 경매에 함께하는 열 곳을 소개합니다</p>
+    <p class="poster"><img src="/promo-assets/rtb/partners-20261215.png" width="500" alt="RTB 참여 업체 10곳 로고 포스터"></p>
+    <p>눈여겨본 개체가 있다면<br>“옆구리도 한번 보여 주세요!”<br>“부모는 어떤 모프인가요?”<br>라이브 채팅으로 편하게 물어보세요.</p>
+    <p class="headline">네이버 밴드에서 ‘RTB’ 검색</p>
+    <p>미리 가입하고 방송 알림을 켜두세요.<br>12월 15일 화요일 밤 8시에 뵙겠습니다!</p>
+    <p class="signature">열과 성을 다하는 방송, RTB<br>Recessive Trait Broadcast</p>
+  </article>
+</main>
+</body>
+</html>

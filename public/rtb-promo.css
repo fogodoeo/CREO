@@ -1,0 +1,47 @@
+@font-face{font-family:Pretendard;src:url('/promo-assets/PretendardVariable.ttf') format('truetype');font-weight:100 900;font-display:swap}
+:root{--promo-navy:#0c2b45;--muted:#586473}
+.promo-shell{max-width:680px;min-height:100vh;margin:auto;padding:0 28px 42px;background:#fff;word-break:keep-all;overflow-wrap:anywhere}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;padding:32px 0 24px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}
+h1{font-size:26px;line-height:1.25;color:var(--promo-navy)}
+header p,h2,.post-info label{color:var(--muted);font-size:14px;line-height:1.5;font-weight:550}
+.post-info{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:16px 20px;padding:20px 0 0}
+.post-info h2{align-self:start;padding-top:3px}
+#draft-title{font-size:18px;line-height:1.48;font-weight:700;letter-spacing:-.035em;text-wrap:pretty}
+select,button,summary,a{touch-action:manipulation;cursor:pointer;color:var(--promo-navy)}
+select,button,textarea{background:#fff;border:1px solid #c7d1d9;border-radius:8px;font:inherit}
+select{padding:0 12px;width:100%;min-height:44px;font-size:16px}
+.toolbar{position:sticky;z-index:1;top:0;background:white;border-bottom:1px solid var(--line);padding:16px 0 12px}
+.actions{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+button{min-height:48px;font-size:15px;font-weight:650;letter-spacing:-.025em;padding:8px}
+button.primary{background:var(--promo-navy);border-color:var(--promo-navy);color:#fff}
+button:disabled{cursor:wait;opacity:.65}
+button:not(:disabled):active{opacity:.8}
+#copy-status,#download-status{font-size:13px;line-height:1.55;color:var(--muted);margin-top:8px}
+#copy-status[data-state=done]{color:var(--green)}
+#copy-status[data-state=error],#download-status[data-state=error]{color:var(--red)}
+#copy-fallback{width:100%;padding:12px;line-height:1.55;font-size:16px}
+summary,#originals a{display:list-item;min-height:44px;padding:13px 0;line-height:1.4;font-size:14px;font-weight:550}
+#originals a{display:block;text-underline-offset:3px}
+#originals{margin-bottom:12px}
+#draft-body{max-width:500px;margin:6px auto 0;text-align:center}
+#draft-body p{font-size:clamp(15px,4vw,18px);line-height:1.7;margin:18px 0;text-wrap:pretty}
+#draft-body .hook,#draft-body .headline{font-weight:750;color:var(--promo-navy);margin:30px 0 10px;line-height:1.5;font-size:clamp(18px,4.7vw,21px)}
+#draft-body .hook{font-size:clamp(20px,5vw,24px)}
+#draft-body .headline+p:not(.poster){margin-top:8px}
+#draft-body .poster{margin:24px 0;line-height:0}
+#draft-body .poster:first-child{margin-top:0}
+.poster img{display:block;width:100%;height:auto;aspect-ratio:1122/1402}
+#draft-body .signature{font-weight:650;font-size:16px;line-height:1.6;margin-top:30px}
+:focus-visible{outline:3px solid #3275b0;outline-offset:3px}
+@media(max-width:520px){
+  .promo-shell{padding:0 18px 24px}
+  header{padding:24px 0 16px;display:block}
+  header p{margin-top:6px}
+  .post-info{gap:10px 14px;padding-top:16px}
+  .post-info h2,#draft-title{grid-column:1/-1}
+  #draft-title{margin:-5px 0 4px;font-size:17px}
+  .toolbar{padding-top:12px}
+  button{padding:8px 4px;font-size:14px}
+}
+@media(max-height:540px){.toolbar{position:static}}

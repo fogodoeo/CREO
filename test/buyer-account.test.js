@@ -25,6 +25,24 @@ async function fixture(t,{enabled=true,photoResolver}={}){
  t.after(()=>{repository.close();const target=path.resolve(dir);if(path.dirname(target)!==path.resolve(os.tmpdir())||!path.basename(target).startsWith('creo-buyer-account-'))throw Error('Unsafe cleanup');fs.rmSync(target,{recursive:true,force:true});});
  return {call,login,link,upstream,users,config,get repository(){return repository},advance:ms=>clock+=ms,restart(){repository.close();start()},write:(account,route,body)=>call('POST',route,body,{jar:account.jar,csrf:account.session.csrfToken}),get:(account,route)=>call('GET',route,undefined,{jar:account.jar})};
 }
+test('collection transfer PDF retains original signed snapshot after resale and rejects other accounts, CSRF and revocation',async t=>{
+ const f=await fixture(t),alice=await f.login(),bob=await f.login('bob');
+ const connected=await f.write(alice,'buyer-collection/connect',{code:f.link.code,expectedRevision:0,requestId:'transfer-connect-001'});assert.equal(connected.status,200,connected.body);
+ const id=connected.json().id,detail=(await f.get(alice,'buyer-collection/'+id)).json(),identity=detail.items[0].id,route='buyer-collection/'+id+'/transfer';
+ const signature='data:image/png;base64,'+(await require('sharp')({create:{width:200,height:60,channels:4,background:'#222222'}}).png().toBuffer()).toString('base64');
+ const own={action:'profile',itemId:identity,requestId:'profile-buyer-001',expectedRevision:0,profile:{name:'가상 실명',phone:'01000000009',address:'가상 사육지 10'},signature};
+ assert.equal((await f.call('POST',route,own,{jar:alice.jar})).status,403);
+ let r=await f.write(alice,route,own);assert.equal(r.status,200,r.body);
+ const vendor=(await f.call('POST','channels/alpha/vendor-checkout-link',{vendorId:'vendor'},{admin:true})).json();
+ r=await f.call('POST','vendor-checkout/transfer',{...own,code:vendor.code,itemId:'first',requestId:'profile-vendor-001',profile:{name:'가상 양도인',phone:'01000000001',address:'가상 업체 주소'}},{requestOrigin:'https://creok.onrender.com'});assert.equal(r.status,200,r.body);
+ const view=(await f.get(alice,route+'?itemId='+identity)).json();r=await f.write(alice,route,{action:'create',itemId:identity,requestId:'create-library-001',sourceVersion:view.sourceVersion,date:'2026-12-15',scientificName:'Correlophus ciliatus',purpose:'반려 사육',reason:'매매',useSignature:true});assert.equal(r.status,200,r.body);
+ const item=await f.repository.getRecord('alpha','item','first');await f.repository.upsertRecord('alpha','item',{...item,buyerSaleId:'resold',winnerPhone:'01000000003',soldPrice:90000});f.restart();
+ r=await f.get(alice,route+'?itemId='+identity);assert.equal(r.status,200,r.body);assert.equal(r.json().readOnly,true);assert.equal(r.json().document.parties.buyer.name,'가상 실명');
+ assert.equal((await f.get(alice,route+'/pdf?itemId='+identity)).status,200);assert.equal((await f.get(bob,route+'/pdf?itemId='+identity)).status,403);assert.equal((await f.write(alice,route,{...own,expectedRevision:1,requestId:'cannot-edit-archive'})).status,409);
+ await f.repository.upsertRecord('alpha','item',item);
+ r=await f.call('POST','channels/alpha/buyer-link-access',{itemId:'first',action:'revoke',expectedRevision:0,requestId:'revoke-transfer-001'},{admin:true});assert.equal(r.status,200,r.body);
+ assert.equal((await f.get(alice,route+'/pdf?itemId='+identity)).status,403);
+});
 test('account feature is off until explicitly configured and never contacts Kakao implicitly',async t=>{
  const f=await fixture(t,{enabled:false});assert.deepEqual((await f.call('GET','buyer-account/session')).json(),{available:false,authenticated:false});assert.equal((await f.call('POST','buyer-account/start','',{raw:true})).status,503);assert.equal(f.upstream.length,0);
 });

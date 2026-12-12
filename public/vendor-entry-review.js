@@ -24,6 +24,7 @@
   function notice(message){$('notice').textContent=message;}
   function setBusy(value){
     busy=value;
+    updateRtbDayControls();
     for(const id of ['toggle-intake','prepare-round','review-event','review-vendor','review-date','refresh','change-review-mode','confirm-review','close-review','reload-entry','batch-part','approve-selected','arrange-vendors','print-entry-labels','select-all'])$(id).disabled=value;
     $('entry-list').querySelectorAll('input,button').forEach(el=>el.disabled=value||(status==='draft'&&el.matches('input')));
     $('filters').querySelectorAll('button').forEach(el=>el.disabled=value);
@@ -37,7 +38,7 @@
   function syncFilters(){const url=new URL(Intake.reviewUrl(channelId,broadcastDate,vendorId,status),location.origin);history.replaceState(null,'',url);}
   function renderDates(){
     const dates=[...new Set([...Intake.dates(data),...channels.filter(c=>c.nationalRound?.parentId===channelId).map(c=>c.nationalRound.date),...(broadcastDate?[broadcastDate]:[])])].sort();
-    $('review-date-field').hidden=!dates.length;
+    $('review-date-field').hidden=!!data?.rtbBroadcast||!dates.length;
     $('review-date').innerHTML='<option value="">전체 방송 · 조회</option>'+dates.map(day=>`<option value="${day}">${day}${day===Intake.today()?' · 오늘':''}</option>`).join('');
     $('review-date').value=broadcastDate;
   }
@@ -87,7 +88,48 @@
     $('batch-hint').textContent=status==='approved'?(!scoped?'방송일을 선택하고 새로고침해 주세요.':`${part} 전체 ${targets.length}마리 · 경매 번호 유지`):'직접 지정은 상세에서 · 일괄 배정은 선택한 접두사로 자동 번호를 매겨요.';
     $('prepare-round').disabled=busy||loading;
   }
+  function updateRtbDayControls(){
+    const info=data?.rtbBroadcast;
+    if(!info)return;
+    const field=$('rtb-day'),button=$('rtb-save-day');
+    const writable=canReview();
+    field.disabled=busy||!writable;
+    button.hidden=!writable;
+    button.disabled=busy||!writable||!field.value||field.value===info.date;
+  }
+  function renderRtbDay(){
+    const info=data?.rtbBroadcast;
+    $('rtb-broadcast').hidden=!info;
+    if(!info)return;
+    const fixed=/^rtb-(\d{4})(\d{2})(\d{2})$/.exec(channelId);
+    const field=$('rtb-day');
+    field.value=info.date||(fixed?fixed.slice(1).join('-'):'');
+    $('rtb-participation').textContent='활성 업체 '+info.vendorCount+'곳 자동 참여';
+    error('rtb-day-status','');error('rtb-day-error','');
+    updateRtbDayControls();
+  }
+  $('rtb-day').oninput=()=>{
+    error('rtb-day-status','');error('rtb-day-error','');
+    updateRtbDayControls();
+  };
+  $('rtb-broadcast').onsubmit=async event=>{
+    event.preventDefault();
+    const info=data?.rtbBroadcast,date=$('rtb-day').value;
+    if(!info||busy||loading||!canReview()||!date||date===info.date||$('rtb-day').disabled)return;
+    error('rtb-day-status','');error('rtb-day-error','');setBusy(true);
+    try{
+      const saved=await client.api('channels/'+encodeURIComponent(channelId)+'/rtb-broadcast-date',{
+        method:'PUT',body:JSON.stringify({date,expectedVersion:info.version})
+      });
+      info.date=saved.date;info.version=saved.version;
+      renderRtbDay();
+      error('rtb-day-status',saved.date+' 방송일을 업체 페이지에 반영했어요.');
+    }catch(e){
+      error('rtb-day-error',e.message);
+    }finally{setBusy(false);}
+  };
   function render(){
+    renderRtbDay();
     $('intake').hidden=!data;
     $('round-context').hidden=!data||channelId!=='national-cre';
     $('prepare-round').hidden=!data||!broadcastDate||data.auctionTarget?.prepared!==false;
@@ -117,6 +159,8 @@
       const next=await client.api(readEndpoint());
       if(current!==sequence||requested!==channelId)return false;
       if(next.channel?.id!==requested)throw Error('다른 경매의 응답입니다. 다시 불러와 주세요.');
+      // RTB uses the whole current program. A date on an incoming link is not an entry-level filter.
+      if(next.rtbBroadcast)broadcastDate='';
       if(channelId==='national-cre'&&requestedDay&&next.auctionTarget?.date!==requestedDay)throw Error('다른 방송일의 응답입니다. 새로고침해 주세요.');
       data=next;$('review-event').value=channelId;setLinks();render();return true;
     }catch(e){

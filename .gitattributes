@@ -1,0 +1,2 @@
+# Preserve the official PDF byte-for-byte, including its cross-reference offsets.
+assets/transfer/*.pdf binary

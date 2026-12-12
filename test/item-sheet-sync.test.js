@@ -141,6 +141,47 @@ test('submitted vendor entries populate the same sheet without approving them or
     assert.equal((await f.items()).length,0);assert.equal(f.read().entries[0].status,'submitted');assert.equal(JSON.stringify(f.grid).includes('다른 채널 비공개'),false);
     await f.sync();assert.equal(f.grid.filter(r=>r.values[0]).length,1);
 });
+
+test('sheet morph edits update structured selection instead of being silently overwritten by the previous state',async()=>{
+    const f=pendingFixture(),state=f.read(),entry=state.entries[0];
+    entry.morphSelection={version:1,combos:[],traits:{아잔틱:'visual',초초:''}};
+    entry.submission.morphSelection=structuredClone(entry.morphSelection);f.put(state);
+    await f.connect();await f.sync();f.grid[0].values[5]='초초 헷66';await f.sync();
+    assert.equal(f.grid[0].values[5],'헷66 초초');
+    const after=f.read().entries[0];assert.equal(after.morph,'헷66 초초');assert.deepEqual(after.morphSelection.traits,{아잔틱:'',초초:'het66'});assert.equal(after.submission.morph,after.morph);
+    const current='헷100 아잔틱 헷66 초초 릴리 카푸치노';
+    f.grid[0].values[5]=current;await f.sync();
+    const combined=f.read().entries[0];assert.equal(combined.morph,current);assert.equal(combined.submission.morph,current);
+    assert.deepEqual(combined.morphSelection,{version:1,combos:['릴리화이트','카푸치노'],traits:{아잔틱:'het100',초초:'het66'}});
+    f.grid[0].values[5]='세이블 / 아잔틱 / 헷50 초초';await f.sync();
+    assert.equal(f.read().entries[0].morph,'아잔틱 헷50 초초 세이블');
+    const before=JSON.stringify(f.read());f.grid[0].values[5]='100헷';await f.sync();assert.equal(JSON.stringify(f.read()),before);
+    assert.match(f.grid[0].status,/모프/);
+});
+test('RTB morph retries converge after a lost sheet response and actual competing changes still conflict',async()=>{
+    const f=pendingFixture(),state=f.read(),e=state.entries[0];
+    e.morphSelection={version:1,combos:[],traits:{아잔틱:'visual',초초:''}};
+    e.submission.morphSelection=structuredClone(e.morphSelection);f.put(state);
+    await f.connect();await f.sync();
+    f.grid[0].values[5]='릴리 / 헷100 아잔틱 / 헷66 초초';f.publishFails(true);await f.sync();
+    const committed=f.read().entries[0];assert.equal(committed.morph,'헷100 아잔틱 헷66 초초 릴리');
+    f.restart();f.publishFails(false);await f.sync();
+    assert.equal(f.grid[0].values[5],committed.morph);assert.deepEqual(f.read().entries[0],committed);
+    const edited=f.read();edited.entries[0].morphSelection.traits.초초='het50';edited.entries[0].version++;f.put(edited);
+    f.grid[0].values[5]='릴리 / 헷100 아잔틱 / 초초';await f.sync();
+    assert.match(f.grid[0].status,/충돌: 모프/);assert.deepEqual(f.read(),edited);
+});
+test('approved RTB sheet rows canonicalize known labels while an ordinary channel retains the exact input',async()=>{
+    for(const standard of [true,false]){
+        const f=fixture();
+        f.put('item',{id:'a',name:'A01',vendorId:'v',lotNumber:1,status:'waiting',category:'아잔틱',attributes:{checklist:'morph:아잔틱',...(standard?{morph_standard:'rtb-v1'}:{})}});
+        await f.connect();await f.sync();
+        const raw='카푸치노 / 릴리화이트 / 헷100 아잔틱 / 헷66 초초',expected=standard?'헷100 아잔틱 헷66 초초 릴리 카푸치노':raw;
+        f.grid[0].values[5]=raw;await f.sync();
+        const item=(await f.items())[0];assert.equal(item.category,expected);assert.equal(item.attributes.entry_traits.morph,expected);
+        assert.equal(item.attributes.checklist,'morph:'+expected);assert.equal(f.grid[0].values[5],expected);
+    }
+});
 test('pending entry sheet edits preserve approval, other channels and shared parent records; web changes sync back',async()=>{
     const f=pendingFixture();await f.connect();await f.sync();const original=f.read();
     f.grid[0].values[0]='A01';f.grid[0].values[3]='27.5';f.grid[0].values[6]='시트 비고';f.grid[0].values[7]='10';f.grid[0].values[8]='https://example.com/new.webp';f.grid[0].values[9]='시트 부모';f.grid[0].values[10]='';await f.sync();

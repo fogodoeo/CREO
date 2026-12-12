@@ -2,6 +2,7 @@
 const crypto=require('node:crypto');
 const {channelKey}=require('./platform-core');
 const Model=require('./item-sheet-model');
+const Morph=require('./public/entry-morph-template');
 const Numbering=require('./public/entry-numbering');
 const {createGoogleClient,STRUCTURE}=require('./item-sheet-google');
 const CREDENTIAL_KEY='creo_v2::private_item_sheet_credentials';
@@ -19,6 +20,14 @@ function unseal(value,secret){
     const key=crypto.createHash('sha256').update('creo-item-sheets\n'+secret).digest();
     const decipher=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(value.iv,'base64'));decipher.setAuthTag(Buffer.from(value.tag,'base64'));
     return JSON.parse(Buffer.concat([decipher.update(Buffer.from(value.data,'base64')),decipher.final()]).toString('utf8'));
+}
+// Compare the same spelling that the server writes. Without this a legacy
+// label can conflict with its own normalized value on retry or the next edit.
+function sheetMorph(values,web){
+    if(!values[5]||values[5]===web[5]||values[5].length>60)return values;
+    const selected=Morph.suggest(values[5]);
+    if(!selected)return values;
+    const next=values.slice();next[5]=Morph.format(selected);return next;
 }
 function planRows(state,rows,data,channel,stamp){
     const bindings=structuredClone(state.bindings||{}),updates=[],writes=[],errors=[];
@@ -50,9 +59,16 @@ function planRows(state,rows,data,channel,stamp){
             }else{
                 if(item&&binding.base.some(Boolean)&&!occupied)throw Error('내용을 비웠어요. 개체 삭제는 웹에서 해 주세요.');
                 const web=item?Model.exported(item,data.vendors):Array(Model.FIELD_COUNT).fill('');
-                const result=Model.merge(binding?.base||Array(Model.FIELD_COUNT).fill(''),web,row.values,choice);
+                const rtb=item?.attributes?.morph_standard===Morph.STANDARD||!!item?.attributes?.entry_traits?.morphSelection;
+                const base=binding?.base||Array(Model.FIELD_COUNT).fill('');
+                const result=Model.merge(rtb?sheetMorph(base,web):base,web,rtb?sheetMorph(row.values,web):row.values,choice);
                 if(result.conflicts.length)throw Error('충돌: '+result.conflicts.map(i=>Model.HEADERS[i]+' (웹: '+(web[i]||'빈 값').slice(0,70)+')').join(', ')+' · 충돌 해결을 선택해 주세요.');
                 const valid=Model.validated(result.values,data.vendors,item?._sheetEntry);values=valid.values;
+                if(rtb&&values[5]!==web[5]){
+                    const selected=Morph.suggest(values[5]);
+                    if(!selected)throw Error('모프를 구분하지 못했어요. 모프명과 헷 확률을 확인해 주세요.');
+                    values[5]=Morph.format(selected);
+                }
                 if(items.some(i=>i.id!==item?.id&&lotKey(String(i.name).toUpperCase(),i.vendorName||data.vendors.find(v=>v.id===i.vendorId)?.name)===lotKey(values[0],values[1])))throw Error('웹에 같은 개체번호가 있어요.');
                 if(approve){
                     if(item._sheetEntry.status!=='submitted')throw Error('제출된 개체만 출품할 수 있어요. 업체의 제출을 확인해 주세요.');

@@ -28,6 +28,7 @@ test('entry editor blocks new overlong notes before requests and reports code-po
  const f=setup(),input=f.document.getElementById('entry-note');input.value='🦎'.repeat(41);input.dispatchEvent(new f.window.Event('input'));
  assert.equal(input.getAttribute('maxlength'),null);assert.match(f.document.getElementById('entry-note-count').textContent,/41\/40자/);
  assert.equal(await f.ctx.saveEntry(false,false),false);assert.equal(f.calls.length,0);assert.equal(input.value,'🦎'.repeat(41));
+ assert.equal(f.document.getElementById('entry-extras').open,true);
  input.value='한\n두\n세';input.dispatchEvent(new f.window.Event('input'));assert.equal(f.document.getElementById('entry-error').textContent,'');assert.equal(await f.ctx.saveEntry(false,false),true);assert.equal(f.calls[0].entry.note,input.value);
 });
 test('entry editor preserves untouched legacy text but blocks changes until within policy',async()=>{

@@ -53,7 +53,7 @@
   const lot=`<div class="sig-lot"><strong>${esc(i.name)}</strong></div>`;
   const identity=vendor?`<div class="sig-identity"><strong class="sig-vendor">${esc(vendor)}</strong></div>`:'';
   const traits=(m.traits||[]).map(r=>`<span${r.accent?' class="is-accent"':''}>${esc(r.text)}</span>`).join('');
-  const note=m.state.page2NoteOn!==false&&m.note?`<p class="sig-note"><span>${esc(m.note)}</span></p>`:'';
+  const note=m.state.page2NoteOn!==false&&m.note?`<p class="sig-note${i.attributes?.morph_standard==='rtb-v1'?' sig-entry-standard':''}"><span>${esc(m.note)}</span></p>`:'';
   const copy=`<div class="sig-info-head">${lot}${identity}</div>${traits?`<div class="sig-traits">${traits}</div>`:''}`;
   return slot('p2-info','sig-info',`${copy}${note}`,`data-signature-key="${esc(i.id||i.name)}"`);
  }
@@ -67,7 +67,7 @@
   if(m.state.page2ParentsOn===false&&!m.editor)return '';
   const photos=(m.parents||[]).filter(p=>url(p.url)),p=photos[Math.floor(m.now/5000)%Math.max(1,photos.length)];
   if(!p)return m.editor?slot('p2-parents','sig-parent sig-placeholder','부 · 모 · 동배 사진'):'';
-  return slot('p2-parents','sig-parent',`<figure><img src="${esc(url(p.url))}" alt="${esc(p.label)} ${esc(p.name||'')}"><figcaption><span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${photos.indexOf(p)+1} / ${photos.length}</small></figcaption></figure>`);
+  return slot('p2-parents','sig-parent',`<figure><img src="${esc(url(p.url))}" alt="${esc(p.label)} ${esc(p.name||'')}"><figcaption><span>${esc(p.label)}</span>${p.morph?`<div class="sig-parent-copy">${p.name?`<strong>${esc(p.name)}</strong>`:''}<span class="sig-parent-morph">${esc(p.morph)}</span></div>`:p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${photos.indexOf(p)+1} / ${photos.length}</small></figcaption></figure>`);
  }
  function two(m){
   const {state:s,item:i}=m,common=progress(m,2)+ticker(m,2)+banner(m,2);

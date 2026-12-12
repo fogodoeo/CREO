@@ -9,12 +9,13 @@
   function itemText(item={},checklist={},options={}){
     // Display-only pagination may keep authored line breaks. Existing callers
     // retain the single-line normalization used by the legacy overlays.
-    const combine=options.preserveLines===true?(...values)=>{
+    const entryStandard=item.attributes?.morph_standard==='rtb-v1';
+    const combine=options.preserveLines===true||entryStandard?(...values)=>{
       const unique=new Map();for(const raw of values){
         const value=String(raw??'').replace(/\r\n?/g,'\n').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).join('\n').trim(),key=text(value);
         if(key&&(!unique.has(key)||!unique.get(key).includes('\n')&&value.includes('\n')))unique.set(key,value);
       }
-      return [...unique.values()].join(' · ');
+      return [...unique.values()].join(entryStandard?'\n':' · ');
     }:text;
     const description=combine(checklist.memo,item.note);
     const morph=text(checklist.morph)||text(item.attributes?.entry_traits?.morph)||text(item.category);

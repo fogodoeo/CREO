@@ -8,6 +8,7 @@ const CheckoutRounds = require('./checkout-rounds');
 const {listVendorSettlementRounds}=require('./vendor-settlement-rounds');
 const NationalRounds = require('./national-round-operations');
 const BroadcastSeries = require('./broadcast-series');
+const RtbBroadcast = require('./rtb-broadcast-date');
 const EntryAuctionScope = require('./entry-auction-scope');
 const PinballWinners = require('./roulette-app/src/drawWinners');
 const { refreshShippingRate } = require('./shipping-rate-refresh');
@@ -1378,6 +1379,84 @@ function createPlatformApi({
             const displayed=await withCollectionCapturePhotos(repository,channelId,records,items);
             return displayed.map((item,index)=>({...item,...(inquiries[index]?{inquiry:inquiries[index]}:{})}));
         }});
+    const transferDocuments=require('./transfer-documents').createTransferDocuments({repository,secret:sessionSecret});
+    async function transferRegistration(channelId,vendor,directory){
+        if(directory?.deletedAt||(directory?.id||'')!==(vendor.directoryId||''))throw buyerInputError('업체 연결 정보가 바뀌었어요. 다시 확인해 주세요.',409);
+        // 업체 정보 reads the registered company in national-cre. A linked
+        // event may have a stale channel-local address or a different ID.
+        // Only an explicit directory membership can select another record.
+        const origin=directory?.members.find(member=>member.channelId===Booking.CHANNEL_ID)||directory?.home;
+        const local=await repository.getRecord(origin?.channelId||channelId,'vendor',origin?.vendorId||vendor.id);
+        if(!local&&!directory)throw buyerInputError('출품업체를 다시 확인해 주세요.',409);
+        const business={...local,...directory?.info};
+        return {name:business.name||'',phone:business.phone||'',address:business.address||''};
+    }
+    async function transferContext(role,input,account){
+        if(!input||typeof input.itemId!=='string'||!input.itemId)throw buyerInputError('개체를 다시 선택해 주세요.',422);
+        let source,item,identity;
+        if(account){
+            const proof=await buyerCollection.transferProof(account,input.collection,input.itemId);
+            if(!proof.current||!proof.channel){
+                // A historical grant can read only its already signed snapshot.
+                item={...proof.record.item,id:proof.record.itemId};
+                return transferDocuments.archivedContext({role,identity:proof.record.identity,buyerSubject:'buyer:'+proof.grant.phoneHash,
+                    channelId:proof.grant.channelId,item,vendorName:item.vendorName||''});
+            }
+            item=proof.current;identity=proof.record.identity;
+            source={channel:proof.channel,vendors:await vendorDirectory.list(proof.grant.channelId),token:proof.grant};
+        }else{
+            source=role==='buyer'?await buyerBundleContext(await resolveBuyerShippingCredential(input),{allowArchived:true}):await vendorCheckoutContext(await resolveVendorCheckoutCredential(input),input.event||'');
+            if(!source)throw buyerInputError('낙찰·업체 페이지에서 다시 열어 주세요.',401);
+            item=(role==='buyer'?source.bundleItems:source.items).find(i=>i.id===input.itemId);
+        }
+        // A retained soldPrice, display name or bid record is insufficient
+        // evidence of identity for a personal signature or home address.
+        if(item?.status!=='sold'||role==='vendor'&&(!item.vendorId||item.vendorId!==source.vendorKey))throw buyerInputError('이 개체의 접근 권한을 확인해 주세요.',403);
+        const originalPhone=normalizePhone(item.winnerPhone);
+        if(!originalPhone)throw buyerInputError('저장된 낙찰자 번호를 운영자에게 확인해 주세요.',409);
+        const phone=sessionKey(originalPhone);
+        if(role==='buyer'&&source.token.phoneHash!==phone)throw buyerInputError('낙찰자 정보를 다시 확인해 주세요.',403);
+        const vendor=source.vendors.find(v=>v.id===item.vendorId);
+        if(!vendor||vendor.deletedAt)throw buyerInputError('출품업체 정보를 확인해 주세요.',409);
+        const vendorSubject=vendor.directoryId?'vendor:'+vendor.directoryId:'vendor:'+source.channel.id+':'+vendor.id;
+        const channelId=source.channel.id;
+        const registeredProfile=await transferRegistration(channelId,vendor,await vendorDirectory.profileFor(channelId,vendor.id));
+        // A different event can edit a shared company while this form is
+        // being rendered. Hold the directory lock only for validation + commit.
+        const commitRows=rows=>vendorDirectory.lifecycle(channelId,vendor.id,async directory=>{
+            const current=await transferRegistration(channelId,vendor,directory);
+            if(JSON.stringify(current)!==JSON.stringify(registeredProfile))throw buyerInputError('업체 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
+            return repository.upsertRows(rows);
+        });
+        const shipment=role==='buyer'&&Checkout.newestShipment((source.shipments||await repository.listRecords(source.channel.id,'shipment')).filter(s=>s.itemId===item.id&&normalizePhone(s.recipientPhone)===originalPhone));
+        return {role,identity:identity||transferDocuments.identity(channelId,item),buyerSubject:'buyer:'+phone,vendorSubject,channelId,item,vendorName:vendor.name||item.vendorName||'',
+            registeredProfile,commitRows,defaults:role==='vendor'?registeredProfile:{name:shipment?.recipientName||'',phone:originalPhone,address:''}};
+    }
+    async function transferResponse(req,res,role,input,method,pdf,account){
+        const initial=await transferContext(role,input,account);
+        // Rendering a stored snapshot can be slow. Recheck permissions after
+        // rendering without holding the live channel lock during PDF work.
+        const file=pdf?await transferDocuments.pdf(initial,input.revision):null;
+        await withMutationLock('channel:'+initial.channelId,async()=>{
+            const context=await transferContext(role,input,account);
+            if(context.channelId!==initial.channelId||context.buyerSubject!==initial.buyerSubject||context.vendorSubject!==initial.vendorSubject||
+                (pdf&&context.identity!==initial.identity))throw buyerInputError('거래 정보가 바뀌었어요. 다시 확인해 주세요.',409);
+            let result;
+            if(method==='POST'){
+                if(!context.readOnly&&!context.item.buyerSaleId){
+                    const item={...context.item,buyerSaleId:crypto.randomUUID()};
+                    context.pendingSale={identity:transferDocuments.identity(context.channelId,item),
+                        row:{key:channelKey(context.channelId,'item',item.id),value:JSON.stringify(item)}};
+                }
+                if(input.action==='profile')result=await transferDocuments.save(context,input);
+                else if(input.action==='create')result=await transferDocuments.create(context,input);
+                else throw buyerInputError('문서 요청을 확인해 주세요.',422);
+            }else if(pdf){
+                res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':file.bytes.length,'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Content-Disposition':"attachment; filename=transfer.pdf; filename*=UTF-8''"+encodeURIComponent(file.filename)});res.end(file.bytes);return;
+            }else result=await transferDocuments.view(context);
+            replyJson(res,200,result,{'Cache-Control':'no-store, private'});
+        });
+    }
     if (entryPhotoStorage && !entryPhotoStorage.secret) entryPhotoStorage.secret = sessionSecret;
     const workspaceItemPhotos=require('./workspace-item-photos').create({repository,storage:entryPhotoStorage,processor:entryPhotoProcessor});
     const sessionTtlMs = Math.max(60_000, Number(adminSessionTtlMs) || ADMIN_SESSION_TTL_MS);
@@ -3844,6 +3923,11 @@ function createPlatformApi({
 
             if(segments[0]==='buyer-collection'){
                 const account=await buyerAccount.requireSession(req,{write:method==='POST',fresh:method==='POST'});
+                if(segments[2]==='transfer'&&['GET','POST'].includes(method)){
+                    if(segments.length!==3&&!(segments.length===4&&segments[3]==='pdf'&&method==='GET'))throw buyerInputError('문서 요청을 확인해 주세요.',404);
+                    const input=method==='POST'?await readJson(req):Object.fromEntries(url.searchParams);
+                    await transferResponse(req,res,'buyer',{...input,collection:segments[1]},method,segments[3]==='pdf',account);return true;
+                }
                 if(segments.length===1&&method==='GET'){replyJson(res,200,await buyerCollection.list(account,{offset:url.searchParams.get('offset')}),{'Cache-Control':'no-store, private'});return true;}
                 if(segments.length===2&&segments[1]==='preview'&&method==='POST'){
                     const body=await readJson(req);replyJson(res,200,await buyerCollection.preview(account,cleanText(body.code,24)),{'Cache-Control':'no-store, private'});return true;
@@ -4021,6 +4105,12 @@ function createPlatformApi({
                     replyJson(res,200,{...result.payload,duplicate:result.duplicate,notification:result.notification},buyerCorsHeaders(req));
                 });return true;
             }
+            if(['buyer-shipping','vendor-checkout'].includes(segments[0])&&segments[1]==='transfer'&&['GET','POST'].includes(method)){
+                if(segments.length!==2&&!(segments.length===3&&segments[2]==='pdf'&&method==='GET'))throw buyerInputError('문서 요청을 확인해 주세요.',404);
+                if(method==='POST'&&(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin))throw buyerInputError('개체 페이지에서 다시 요청해 주세요.',403);
+                const input=method==='POST'?await readJson(req):Object.fromEntries(url.searchParams);
+                await transferResponse(req,res,segments[0]==='buyer-shipping'?'buyer':'vendor',input,method,segments[2]==='pdf');return true;
+            }
             if (segments.length === 1 && segments[0] === 'buyer-shipping' && method === 'GET') {
                 const credential = await resolveBuyerShippingCredential({
                     token: url.searchParams.get('token'),
@@ -4183,7 +4273,13 @@ function createPlatformApi({
                 await withMutationLock(`channel:${initial.channel.id}`,async()=>{
                     let context=await vendorCheckoutContext(initial.token,initial.channel.id);
                     if(!context)throw buyerInputError('업체 정보를 다시 불러와 주세요.',409);
-                    if(!context.profile){await vendorDirectory.enroll(context.channel.id,context.vendor.id);context=await vendorCheckoutContext(context.token,context.channel.id);}
+                    if(!context.profile){
+                        if(RtbBroadcast.isRtb(context.channel)&&(context.vendor.active===false||context.vendor.deletedAt)){
+                            throw buyerInputError('업체 참여 상태를 운영자에게 확인해 주세요.',403);
+                        }
+                        await vendorDirectory.enroll(context.channel.id,context.vendor.id);
+                        context=await vendorCheckoutContext(context.token,context.channel.id);
+                    }
                     if(method==='GET'){replyJson(res,200,{state:{...await vendorEntries.read(context),bookingSummary:await vendorBookingSummary(context)}});return;}
                     const intake=await vendorIntakeContext(context);
                     if(intake&&await booking.cycle.active(intake.channel))throw buyerInputError('방송 달력에서 개체를 등록해 주세요.',409);
@@ -6375,9 +6471,24 @@ function createPlatformApi({
                 }
             }
 
+            if (segments.length === 3 && segments[2] === 'rtb-broadcast-date' && method === 'PUT') {
+                if (!await requireAdmin(req, res)) return true;
+                const body = await readJson(req);
+                const result = await withMutationLock('channel:' + channelId, async () => {
+                    const fresh = await loadCatalog();
+                    const saved = await RtbBroadcast.saveDate(repository, fresh, channelId, body, isSoldItem);
+                    if (saved.version !== fresh.version) {
+                        touchChannel(channelId);
+                        touchCheckout(channelId);
+                    }
+                    return saved;
+                });
+                replyJson(res, 200, result);
+                return true;
+            }
             if (segments.length === 3 && segments[2] === 'entry-policy' && ['GET','PUT'].includes(method)) {
                 if(!await requireAdmin(req,res))return true;
-                if(method==='GET'){replyJson(res,200,await vendorEntries.policy(channelId));return true;}
+                if(method==='GET'){replyJson(res,200,await vendorEntries.policy(channel));return true;}
                 const body=await readJson(req);
                 await withMutationLock(`channel:${channelId}`,async()=>{
                     const fresh=(await loadCatalog()).channels.find(row=>row.id===channelId),current=await vendorEntries.policy(channelId);
@@ -6385,8 +6496,11 @@ function createPlatformApi({
                     if(body.expectedRevision!==current.revision)throw buyerInputError('접수 상태가 변경됐어요. 다시 확인해 주세요.',409);
                     const workflow=require('./auction-workflow').normalize(body,require('./auction-workflow').fromPolicy(current,fresh));
                     if(channelId==='national-cre'&&workflow.closesAt)throw buyerInputError('전국크레자랑 마감은 방송일별로 설정해 주세요.',422);
-                    const result={id:'entry-policy',open:body.open,...workflow,revision:current.revision+1,updatedAt:new Date().toISOString()};
-                    await repository.upsertRecord(channelId,'setting',result);touchCheckout(channelId);replyJson(res,200,result);
+                    const morphStandard=Object.hasOwn(body,'morphStandard')?body.morphStandard:current.morphStandard;
+                    if(morphStandard!=null&&!['','rtb-v1'].includes(morphStandard))throw buyerInputError('모프 입력 규격을 확인해 주세요.',422);
+                    const result={id:'entry-policy',open:body.open,...workflow,...(morphStandard?{morphStandard}:{}),revision:current.revision+1,updatedAt:new Date().toISOString()};
+                    await repository.upsertRecord(channelId,'setting',result);touchCheckout(channelId);
+                    replyJson(res,200,RtbBroadcast.isRtb(fresh)&&!result.morphStandard?{...result,morphStandard:'rtb-v1'}:result);
                 });return true;
             }
             if (segments[2]==='entries' && ((segments.length===3&&method==='GET')||(segments.length===4&&['review','batch'].includes(segments[3])&&method==='POST'))) {
@@ -6408,7 +6522,8 @@ function createPlatformApi({
                         const linked=selected.find(i=>i.attributes?.roundSource?.channelId===channelId&&i.attributes.roundSource.itemId===entry.itemId);
                         if(linked){entry.itemId=linked.id;entry.lot=linked.attributes?.displayNumber||linked.name;}
                     }
-                    replyJson(res,200,{channel:{id:channelId,name:channel.name,status:channel.status,groups:(scope.channel?.groups||channel.groups||[]).map(group=>({id:group.id,name:group.name}))},auctionTarget:EntryAuctionScope.publicScope(scope),policy:await vendorEntries.policy(channelId),allocation,groups});return true;
+                    const rtbBroadcast = RtbBroadcast.summary(channel, catalog.version, vendors);
+                    replyJson(res,200,{channel:{id:channelId,name:channel.name,status:channel.status,groups:(scope.channel?.groups||channel.groups||[]).map(group=>({id:group.id,name:group.name}))},auctionTarget:EntryAuctionScope.publicScope(scope),policy:await vendorEntries.policy(channel),allocation,groups,rtbBroadcast});return true;
                 }
                 const body=await readJson(req);
                 // Same root -> round lock order as round preparation. The target status

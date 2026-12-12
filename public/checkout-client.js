@@ -281,5 +281,13 @@
         return Object.freeze({ poll, publish, stop });
     }
 
-    return Object.freeze({ byId, createAdaptivePoller, createClient, createRevisionSync, escapeHtml, formatPhone, money, paymentStatusMeta, readCredential, requestId, resolveApiOrigin });
+    function transferHref(role,itemId,data={},locationObject=globalThis.location){
+        const params=new URLSearchParams({role,itemId});
+        if(data.collection)params.set('collection',data.collection);
+        else{const credential=readCredential(locationObject,role==='vendor'?'v':'s');for(const key of ['code','token'])if(credential[key])params.set(key,credential[key]);}
+        if(data.round?.key)params.set('round',data.round.key);
+        if(data.channel?.id)params.set('event',data.channel.id);
+        return '/transfer-document.html?'+params;
+    }
+    return Object.freeze({ byId, createAdaptivePoller, createClient, createRevisionSync, escapeHtml, formatPhone, money, paymentStatusMeta, readCredential, requestId, resolveApiOrigin, transferHref });
 });

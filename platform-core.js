@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const ChannelRuntime = require('./public/channel-runtime');
 const BroadcastProfiles = require('./public/broadcast-profiles');
 const AuctionContract = require('./public/auction-contract');
+const EntryNotePolicy = require('./public/entry-note-policy');
+const EntryMorph = require('./public/entry-morph-template');
 
 const CHANNEL_STATUSES = Object.freeze(['draft', 'active', 'paused', 'archived']);
 const BROADCAST_TEMPLATES = Object.freeze(['classic', 'tournament', 'academy']);
@@ -461,9 +463,19 @@ function publicChecklist(value) {
         .slice(0, 12_000);
 }
 
+// Previously approved RTB items have the rendered text but no public selection.
+// Only reformat known labels. Never infer an operator's free-form genetics.
+function publicRtbMorph(value) {
+    const parsed = value && EntryMorph.parse(value);
+    return parsed ? EntryMorph.format(parsed) : value;
+}
+
 function publicItemAttributes(item = {}) {
     const attributes = item.attributes && typeof item.attributes === 'object' ? item.attributes : {};
     let checklist = publicChecklist(attributes.checklist);
+    if (attributes.morph_standard === EntryMorph.STANDARD) {
+        checklist = checklist.replace(/(^|\|)morph\s*:([^|]*)/g, (_, prefix, value) => prefix + 'morph:' + publicRtbMorph(value.trim()));
+    }
     const birth = String(attributes.entry_traits?.hatchDate || '').trim();
     const legacyBirth = AuctionContract.parseChecklist(checklist).birth;
     // Vendor submissions store the full hatch date separately from the legacy
@@ -491,14 +503,21 @@ function publicItemAttributes(item = {}) {
     };
     return {
         checklist,
+        ...(attributes.morph_standard==='rtb-v1'?{morph_standard:'rtb-v1'}:{}),
+        ...(attributes.morph_standard==='rtb-v1'?Object.fromEntries(['sire','dam','sibling','hatchling'].flatMap(role=>{
+            const morph=cleanText((Array.isArray(attributes.parents)?attributes.parents:[]).find(parent=>parent?.role===role)?.morph||attributes['photo_'+role+'_morph']||'',60);
+            return morph?[['photo_'+role+'_morph',morph]]:[];
+        })):{}),
         announce: cleanText(attributes.announce, 1000),
         photo_sire: parentPhoto('sire'),
-        photo_sire_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sire')?.name || attributes.sire_name || '', 80),
-        photo_dam_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'dam')?.name || attributes.dam_name || '', 80),
+        photo_sire_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sire')?.name || attributes.photo_sire_name || attributes.sire_name || '', 80),
+        photo_dam_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'dam')?.name || attributes.photo_dam_name || attributes.dam_name || '', 80),
         photo_dam: parentPhoto('dam'),
         photo_sibling: parentPhoto('sibling'),
         photo_sibling_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sibling')?.name || attributes.photo_sibling_name || attributes.sibling_name || '', 80),
         photo_mating: !matingUrl.startsWith('/__entry_photo__/') && /^(https?:\/\/|\/[^/])/.test(matingUrl) ? cleanText(matingUrl, 1200) : '',
+        photo_hatchling: parentPhoto('hatchling'),
+        photo_hatchling_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'hatchling')?.name || attributes.photo_hatchling_name || attributes.hatchling_name || '', 80),
         start_time: cleanText(attributes.start_time, 80),
         crewart_house_key: ['R', 'G', 'B', 'Y'].includes(cleanText(attributes.crewart_house_key, 8).toUpperCase())
             ? cleanText(attributes.crewart_house_key, 8).toUpperCase()
@@ -592,6 +611,7 @@ function publicBidLog(item = {}) {
 }
 
 function publicItem(item = {}) {
+    const category = cleanText(item.category, 60);
     return {
         id: cleanText(item.id, 64),
         lotNumber: Number.parseInt(item.lotNumber, 10) || 0,
@@ -600,7 +620,7 @@ function publicItem(item = {}) {
         vendorName: cleanText(item.vendorName, 80),
         teamName: cleanText(item.teamName, 60),
         groupId: cleanText(item.groupId, 64),
-        category: cleanText(item.category, 60),
+        category: item.attributes?.morph_standard === EntryMorph.STANDARD ? publicRtbMorph(category) : category,
         points: Number(item.points) || 0,
         winnerAlias: publicBidderName(item.winnerAlias),
         vendorLogoUrl: cleanText(item.vendorLogoUrl, 500),
@@ -608,7 +628,7 @@ function publicItem(item = {}) {
         startPrice: Number(item.startPrice) || 0,
         soldPrice: Number(item.soldPrice) || 0,
         status: cleanText(item.status || 'waiting', 24),
-        note: cleanText(item.note, 240),
+        note: item.attributes?.morph_standard==='rtb-v1'?Array.from(EntryNotePolicy.normalize(item.note)).slice(0,240).join('').trim():cleanText(item.note, 240),
         photoUrl: String(item.photoUrl||'').startsWith('/__entry_photo__/') ? '' : cleanText(item.photoUrl, 500),
         updatedAt: cleanText(item.updatedAt, 80),
         attributes: publicItemAttributes(item),

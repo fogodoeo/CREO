@@ -113,6 +113,16 @@ function createBuyerCollection({repository,auth,linkAccess,resolveProof,resolveR
   return {channel:{id:grant.channelId,name:grant.channelName,status:context.channel?.status||'archived'},readOnly:true,round:publicRound(round),rounds:rounds.map(publicRound),
    items:items.map((item,index)=>({...item,id:records[index].identity,recordState:records[index].recordState}))};
  }
- return {preview:async(account,code)=>publicPreview(await preview(account,code)),connect,list,detail};
+ // Internal authorization proof for private documents. No contact/signature
+ // data is added to the public collection projection.
+ async function transferProof(account,id,identity){
+  const grant=(await load(account.accountId)).grants.find(g=>g.id===id);
+  if(!grant||!await accessible(grant))throw fail('연결된 낙찰 내역을 다시 확인해 주세요.',403);
+  const {context,rounds}=await view(grant),round=rounds.find(r=>r.records.some(record=>record.identity===identity));
+  if(!round||!round.available||!await roundAccessible(grant,round))throw fail('이 개체의 접근 권한을 확인해 주세요.',403);
+  const record=round.records.find(r=>r.identity===identity),current=context.items.find(item=>item.id===record.itemId);
+  return {grant,record,current:record.recordState==='current'?current:null,channel:context.channel};
+ }
+ return {preview:async(account,code)=>publicPreview(await preview(account,code)),connect,list,detail,transferProof};
 }
 module.exports={createBuyerCollection,saleIdentity};

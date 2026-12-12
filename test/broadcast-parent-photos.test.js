@@ -53,6 +53,12 @@ test('three references rotate sire, dam, sibling and wrap without starving the t
  assert.equal(f.box.children[2].children[1].children.length,1,'unnamed sibling shows only its role');
 });
 
+test('five references include the hatchling and mating photo before the loop repeats',async()=>{
+ const f=fixture(['부','모','동배','해츨링','메이팅'].map((label,i)=>({label,url:'/p'+i+'.webp'})));
+ for(const slide of f.box.children)await slide.children[0].onload();
+ for(let i=0;i<=5;i++){f.advance(i*5000);assert.equal(f.box.children.findIndex(s=>!s.hidden),i%5);}
+});
+
 test('a failed middle reference is skipped while sibling still rotates',async()=>{
  const f=fixture(['부','모','동배'].map((label,i)=>({label,url:'/p'+i+'.webp'})));
  await f.box.children[0].children[0].onload();f.box.children[1].children[0].onerror();await f.box.children[2].children[0].onload();

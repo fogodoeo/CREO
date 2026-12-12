@@ -6,15 +6,15 @@
   <title>출품 검토 · 옹동2</title>
   <link rel="stylesheet" href="/ongdong-brand.css">
   <link rel="stylesheet" href="/checkout-navigation.css?v=20261029-photo-layout">
-  <link rel="stylesheet" href="/vendor-entry-review.css?v=20261108-work">
+  <link rel="stylesheet" href="/vendor-entry-review.css?v=20261212-date">
   <link rel="stylesheet" href="/entry-photo-usage.css">
   <script defer src="/platform-client.js"></script>
   <script defer src="/ongdong-brand.js"></script>
-  <script defer src="/checkout-item-view.js?v=20261029-photo-layout"></script>
+  <script defer src="/checkout-item-view.js?v=20261212-reference"></script>
   <script defer src="/entry-numbering.js?v=20261118-manual"></script>
   <script defer src="/entry-label-print.js?v=20261023-auction-date"></script>
   <script defer src="/entry-intake.js?v=20261023-auction-date"></script>
-  <script defer src="/vendor-entry-review.js?v=20261118-manual"></script>
+  <script defer src="/vendor-entry-review.js?v=20261212-date"></script>
   <script defer src="/entry-photo-usage.js"></script>
 </head>
 <body>
@@ -29,6 +29,18 @@
       <div class="heading"><h1>출품 검토</h1><div class="heading-actions"><button id="refresh" class="secondary" type="button">새로고침</button></div></div>
       <label class="event-label" for="review-event">프로그램</label><select id="review-event"></select>
       <div class="vendor-filter" id="review-date-field" hidden><label for="review-date">방송일</label><select id="review-date"></select></div>
+      <form id="rtb-broadcast" hidden>
+        <div class="rtb-date-heading">
+          <label for="rtb-day">RTB 방송일</label>
+          <span id="rtb-participation"></span>
+        </div>
+        <div class="rtb-date-controls">
+          <input id="rtb-day" type="date" required aria-describedby="rtb-participation rtb-day-status">
+          <button id="rtb-save-day" class="primary" type="submit" disabled>날짜 저장</button>
+        </div>
+        <p id="rtb-day-status" role="status" aria-live="polite" hidden></p>
+        <p id="rtb-day-error" class="error" role="alert" hidden></p>
+      </form>
       <div id="round-context" hidden><p id="round-state"></p><button id="prepare-round" class="primary" type="button" hidden>회차 준비</button></div>
       <div class="filters" id="filters" role="group" aria-label="검토 상태">
         <button type="button" data-status="submitted" aria-pressed="true">검토 대기 <span>0</span></button>

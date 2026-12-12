@@ -8,6 +8,8 @@ const { imageUrl } = require('./public/checkout-item-view');
 const { privatePhotoReference } = require('./entry-photo-storage');
 const Numbering = require('./public/entry-numbering');
 const EntryNote = require('./public/entry-note-policy');
+const Morph = require('./public/entry-morph-template');
+const { isRtb } = require('./rtb-broadcast-date');
 const locks = new WeakMap();
 const KEY = 'vendor_entries_v1::';
 const uuid = value => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(value || ''));
@@ -16,15 +18,24 @@ const copy = value => structuredClone(value);
 const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const empty = ownerId => ({ schema:1, version:0, ownerId, entries:[], parents:[], parentHistory:[], media:[], requests:[] });
 
+// Reformat only a confirmed selection. Keep the original free text of imports
+// and use each snapshot's own choices, even when a newer draft is being edited.
+function withSelectedMorph(facts) {
+    const selected=Morph.selection(facts?.morphSelection);
+    return selected ? {...facts,morph:Morph.format(selected)} : facts;
+}
+
 function normalizeEntry(input = {}) {
+    const morphSelection=input.morphSelection==null?null:Morph.selection(input.morphSelection);
+    if(input.morphSelection!=null&&!morphSelection)throw fail('모프 선택값이 올바르지 않아요. 입력 화면에서 다시 선택해 주세요.',422);
     const weight=cleanText(input.weight,8), hatchDate=cleanText(input.hatchDate,10);
     if(weight && (!/^\d+(\.\d{1,2})?$/.test(weight)||Number(weight)<=0||Number(weight)>1000))throw fail('체중은 0보다 크고 1,000g 이하로 입력해 주세요.',422);
     if(hatchDate && (!/^\d{4}-\d{2}-\d{2}$/.test(hatchDate)||!Number.isFinite(Date.parse(hatchDate))||new Date(hatchDate).toISOString().slice(0,10)!==hatchDate))throw fail('해칭일을 다시 확인해 주세요.',422);
     const sourceId=uuid(input.sourceId)?input.sourceId.toLowerCase():'';
     return {
         auctionKind:input.auctionKind==='event'?'event':'regular',
-        morph:cleanText(input.morph,60), sex:['male','female','unknown'].includes(input.sex)?input.sex:'unknown',
-        weight, hatchDate, size:['베이비','아성체','준성체','성체'].includes(input.size)?input.size:'', note:EntryNote.normalize(input.note),
+        morph:morphSelection?Morph.format(morphSelection):cleanText(input.morph,60), ...(morphSelection?{morphSelection}:{}), sex:['male','female','unknown'].includes(input.sex)?input.sex:'unknown',
+        weight:morphSelection&&weight?String(Number(weight)):weight, hatchDate, size:['베이비','아성체','준성체','성체'].includes(input.size)?input.size:'', note:morphSelection?EntryNote.inspect(input.note,EntryNote.RTB_LIMITS).text:EntryNote.normalize(input.note),
         photoIds:[...new Set(Array.isArray(input.photoIds)?input.photoIds:[])].slice(0,3).map(id=>cleanText(id,80)),
         sireId:cleanText(input.sireId,80), damId:cleanText(input.damId,80), siblingId:cleanText(input.siblingId,80), hatchlingId:cleanText(input.hatchlingId,80),
         sourceId, sourceUrl:sourceId?`https://www.feedle.me/pet/${sourceId}`:''
@@ -35,6 +46,7 @@ function validateEntryNote(input, current) {
     const value = current && !Object.hasOwn(input || {}, 'note') ? current.note : input?.note;
     const result = EntryNote.validate(value, current ? current.note ?? '' : undefined);
     if (!result.valid) throw fail(result.message, 400);
+    if(Morph.selection(input?.morphSelection))return EntryNote.inspect(result.text,EntryNote.RTB_LIMITS).text;
     // A legacy note is preserved byte-for-byte when another field is edited.
     return current && result.text === EntryNote.normalize(current.note) ? current.note ?? '' : result.text;
 }
@@ -96,15 +108,42 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return value?{role,id:value.id,name:value.name,morph:value.morph,version:value.version,media:photos(state,[value.photoId])}:null;
         }).filter(Boolean);
     }
+    function applyReferenceDetails(state, entry, details, ownerId) {
+        if(details===undefined)return;
+        const roles=['sire','dam','sibling','hatchling'];
+        if(!details||typeof details!=='object'||Array.isArray(details)||Object.keys(details).some(role=>!roles.includes(role)))throw fail('부모·참고 정보를 다시 확인해 주세요.',422);
+        for(const role of roles){
+            if(!Object.hasOwn(details,role))continue;
+            const raw=details[role];
+            if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(key=>!['name','morph','photoId'].includes(key)))throw fail('부모·참고 정보를 다시 확인해 주세요.',422);
+            for(const [key,max] of [['name',40],['morph',60]])if(typeof raw[key]!=='string'||raw[key].length>max||/[\r\n]/.test(raw[key]))throw fail(key==='name'?'참고 개체 이름은 한 줄 40자까지 입력해 주세요.':'참고 개체 모프는 한 줄 60자까지 입력해 주세요.',422);
+            if(Object.hasOwn(raw,'photoId')&&(typeof raw.photoId!=='string'||raw.photoId.length>80))throw fail('참고 사진을 다시 선택해 주세요.',422);
+            const existing=parent(state,entry[role+'Id'],role),name=cleanText(raw.name,40),morph=cleanText(raw.morph,60),photoId=Object.hasOwn(raw,'photoId')?cleanText(raw.photoId,80):existing?.photoId||'';
+            photos(state,[photoId]);
+            if(existing&&existing.name===name&&(existing.morph||'')===morph&&(existing.photoId||'')===photoId)continue;
+            if(!name&&!morph&&!photoId){entry[role+'Id']='';continue;}
+            // Copy on edit: another offspring and already approved facts keep the old parent.
+            const id=crypto.randomUUID();
+            state.parents.push({id,vendorId:ownerId,name,morph,code:'REF-'+id.slice(0,20),sex:existing?.sex||(role==='sire'?'male':role==='dam'?'female':'unknown'),photoId,sourceId:'',version:1,updatedAt:now()});
+            entry[role+'Id']=id;
+        }
+    }
     function snapshot(state, entry) { return {...normalizeEntry(entry), media:photos(state,entry.photoIds), parents:parentPhotos(state,entry)}; }
-    function entriesOpen(context, policy) { return ['draft','active'].includes(context.channel.status)&&policy.open===true&&(!policy.closesAt||now()<Date.parse(policy.closesAt)); }
-    async function policy(channelId) {
+    function inactiveRtbVendor({channel,vendor}) {
+        return isRtb(channel) && (vendor?.active===false || !!vendor?.deletedAt);
+    }
+    function entriesOpen(context, policy) { return !inactiveRtbVendor(context)&&['draft','active'].includes(context.channel.status)&&policy.open===true&&(!policy.closesAt||now()<Date.parse(policy.closesAt)); }
+    async function policy(channel) {
+        // ID-only callers merge stored settings. Only a trusted channel can
+        // supply the RTB default, without seeding or migrating any rows.
+        const channelId=typeof channel==='string'?channel:channel.id;
         const value=await repository.getRecord(channelId,'setting','entry-policy');
+        const standard=value?.morphStandard===Morph.STANDARD || (value?.morphStandard==null && isRtb(channel));
         // Existing live auctions are closed until the operator opens intake.
-        return {open:value?.open===true,revision:Number(value?.revision)||0,...(value?.closesAt?{closesAt:value.closesAt}:{}),...(value?.fulfillment?{fulfillment:value.fulfillment}:{}),...(value?.settlementContact!==undefined?{settlementContact:value.settlementContact}:{})};
+        return {open:value?.open===true,revision:Number(value?.revision)||0,...(standard?{morphStandard:Morph.STANDARD}:{}),...(value?.closesAt?{closesAt:value.closesAt}:{}),...(value?.fulfillment?{fulfillment:value.fulfillment}:{}),...(value?.settlementContact!==undefined?{settlementContact:value.settlementContact}:{})};
     }
     async function summary(context) {
-        const currentPolicy = await policy(context.channel.id);
+        const currentPolicy = await policy(context.channel);
         const state = context.profile ? await readOwner(owner(context)) : null;
         return {entriesOpen:entriesOpen(context,currentPolicy),entryCount:state ? state.entries.filter(entry => entry.status !== 'deleted' && entry.channelId === context.channel.id && entry.channelVendorId === context.vendor.id).length : 0};
     }
@@ -120,15 +159,21 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         const state=await readOwner(owner(context));
         const events=await Promise.all(context.profile.members.map(async member=>{
             const channel=context.catalog.channels.find(channel=>channel.id===member.channelId);
-            return channel?{id:channel.id,name:channel.name,status:channel.status,entriesOpen:entriesOpen({...context,channel},await policy(channel.id))}:null;
+            if(!channel)return null;
+            // The RTB date belongs to the current program, never to a vendor slot.
+            const vendor=channel.id===context.channel.id?context.vendor:member;
+            return {id:channel.id,name:channel.name,status:channel.status,
+                ...(isRtb(channel)?{date:channel.shippingDefaults?.deliverySchedule?.auctionDate||''}:{}),
+                entriesOpen:entriesOpen({channel,vendor},await policy(channel))};
         }));
         const visible=view(state,context);
         visible.media=await Promise.all(visible.media.map(resolvePhoto));
-        visible.entries=await Promise.all(visible.entries.map(async entry=>({...entry,
-            ...(entry.approved?{approved:await resolveFacts(entry.approved)}:{}),
-            ...(entry.submission?{submission:await resolveFacts(entry.submission)}:{})
+        visible.entries=await Promise.all(visible.entries.map(async entry=>({...withSelectedMorph(entry),
+            ...(entry.approved?{approved:await resolveFacts(withSelectedMorph(entry.approved))}:{}),
+            ...(entry.submission?{submission:await resolveFacts(withSelectedMorph(entry.submission))}:{})
         })));
-        return {...visible,events:events.filter(Boolean),channelId:context.channel.id,vendor:{id:context.vendor.id,name:context.vendor.name},homeSection:(context.items||[]).some(item=>item.vendorId===context.vendor.id&&item.status==='sold')?'settlement':'entries'};
+        const currentPolicy=await policy(context.channel);
+        return {...visible,...(currentPolicy.morphStandard?{entryRules:{morphStandard:currentPolicy.morphStandard}}:{}),events:events.filter(Boolean),channelId:context.channel.id,vendor:{id:context.vendor.id,name:context.vendor.name},homeSection:(context.items||[]).some(item=>item.vendorId===context.vendor.id&&item.status==='sold')?'settlement':'entries'};
     }
     // Pure preparation shared by web approval and the sheet's atomic transaction.
     function prepareApproval(context, state, entry, input, { items, ownerId, now }) {
@@ -141,7 +186,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         if(!entry.itemId&&existing)throw fail('연결할 개체를 확인해 주세요.');
         if(existing&&(existing.vendorId!==context.vendor.id||existing.attributes?.vendor_entry?.ownerId!==ownerId||existing.attributes?.vendor_entry?.entryId!==entry.id))throw fail('편성된 개체의 업체 또는 연결 정보가 변경됐어요. 다시 확인해 주세요.');
         if(AuctionRounds.currentItems(items).some(item=>item.id!==itemId&&(Numbering.normalize(item.attributes?.displayNumber||item.name)===lot||Number(item.lotNumber)===order)))throw fail('이미 사용 중인 경매 번호 또는 순서입니다.');
-        const facts=entry.submission;
+        const facts=withSelectedMorph(entry.submission);
         if(!facts)throw fail('제출 정보를 다시 확인해 주세요.');
         const groupId=cleanText(input.groupId??existing?.groupId??context.vendor.groupId,64),group=context.channel.groups?.find(group=>group.id===groupId);
         if(groupId&&!group)throw fail('이 경매에 등록된 팀을 선택해 주세요.',422);
@@ -149,6 +194,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         const safe=value=>String(value||'').replace(/[|:]/g,' ');
         const item={...(existing||{}),id:itemId,lotNumber:order,name:lot,vendorId:context.vendor.id,vendorName:context.vendor.name,groupId,teamName,category:facts.morph,status:'waiting',startPrice,soldPrice:0,photoUrl:facts.media[0]?.url||'',createdAt:existing?.createdAt||now,updatedAt:now,attributes:{...(existing?.attributes||{}),checklist:`gender:${{male:'M',female:'F',unknown:''}[facts.sex]}|weight:${facts.weight}|morph:${safe(facts.morph)}|size:${safe(facts.size)}`,displayNumber:lot,entry_traits:{morph:facts.morph,sex:facts.sex,weight:facts.weight,size:facts.size,hatchDate:facts.hatchDate},media:facts.media,parents:facts.parents,vendor_entry:{ownerId,entryId:entry.id}}};
         item.note=facts.note;
+        if(facts.morphSelection)item.attributes.morph_standard=Morph.STANDARD;
+        if(facts.morphSelection&&facts.sex==='unknown')item.attributes.checklist=item.attributes.checklist.replace('gender:|','gender:U|');
         if(facts.auctionKind==='event')item.attributes.auctionKind='event';
         if(entry.broadcastDate)item.attributes.broadcastDate=entry.broadcastDate;
         if(context.channel.vendorSettlement?.enabled)item.attributes.organizerFeePolicy=existing?.attributes?.organizerFeePolicy||require('./auction-settlement').normalizePolicy(context.channel.vendorSettlement);
@@ -156,6 +203,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         return item;
     }
     async function command(context, input, { operator=false, auctionChannel=null }={}) {
+        if(!operator&&inactiveRtbVendor(context))throw fail('참여가 중지된 업체입니다. 운영자에게 문의해 주세요.',403);
         const ownerId=owner(context),type=String(input.type||'');
         const allowed=operator?['approve','request-changes','renumber','unassign']:['save','submit','withdraw','revise','parent','import','delete'];
         if(!allowed.includes(type))throw fail('이 작업을 실행할 수 없습니다.',403);
@@ -167,7 +215,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const previous=state.requests.find(request=>request.key===key);
             if(previous){if(previous.signature!==signature)throw fail('같은 요청으로 다른 내용을 저장할 수 없습니다. 다시 시도해 주세요.');return {state:await read(context),result:previous.result,duplicate:true}}
             if(!operator&&context.nationalBroadcast?.date<context.nationalBroadcast?.today)throw fail('방송이 종료되어 출품 내역만 확인할 수 있어요.');
-            if(type!=='parent'&&!(operator||type==='delete'?['draft','active'].includes(context.channel.status):entriesOpen(context,await policy(context.channel.id))))throw fail('출품 접수가 마감됐어요. 운영자에게 문의해 주세요.');
+            if(type!=='parent'&&!(operator||type==='delete'?['draft','active'].includes(context.channel.status):entriesOpen(context,await policy(context.channel))))throw fail('출품 접수가 마감됐어요. 운영자에게 문의해 주세요.');
             if(type==='parent'&&!['active','draft'].includes(context.channel.status))throw fail('진행 중인 경매의 업체 페이지에서 부모 정보를 수정해 주세요.');
             const now=new Date().toISOString();let result,item=null;
             const target=auctionChannel||context.channel,auctionContext={...context,channel:target};
@@ -228,6 +276,11 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 }
                 const normalized=normalizeEntry(input.entry);
                 normalized.note=validateEntryNote(input.entry,current);
+                applyReferenceDetails(state,normalized,input.entry.referenceDetails,ownerId);
+                if(type==='submit'&&(await policy(context.channel)).morphStandard===Morph.STANDARD){
+                    const message=Morph.submissionError(normalized);
+                    if(message)throw fail(message,422);
+                }
                 const broadcast=context.nationalBroadcast;
                 normalized.auctionKind=current?(current.auctionKind==='event'?'event':'regular'):((broadcast?broadcast.panel===true:input.entry.auctionKind==='event')?'event':'regular');
                 if(broadcast&&current&&((current.auctionKind==='event')!==(broadcast.panel===true)))throw fail('일반 출품과 패널개체 등록 구분을 확인해 주세요.',403);

@@ -1,0 +1,87 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const morph = require('../public/entry-morph-template');
+
+test('each recessive has an independent state, and possible het stays distinct from 100% het', () => {
+  const value = morph.empty(); value.combos = ['세이블']; value.traits.아잔틱 = 'visual';
+  for (const [status, expected] of [['het50','헷50'],['het66','헷66'],['het100','헷100']]) {
+    value.traits.초초 = status;
+    assert.equal(morph.format(value), `아잔틱 ${expected} 초초 세이블`);
+    assert.equal(morph.parse(morph.format(value)).traits.초초, status);
+    assert.equal(morph.validate(value), '');
+  }
+});
+test('compound labels do not infer or add genetic states', () => {
+  const value = morph.empty(); value.combos = ['프라푸치노', '세이블'];
+  assert.equal(morph.format(value), '세이블 프라푸치노');
+  assert.deepEqual(value.traits, { 아잔틱:'', 초초:'' });
+  assert.equal(morph.format({ ...value, parents:{sire:{morph:'아잔틱'}}, photoIds:['photo'] }), '세이블 프라푸치노');
+});
+test('empty selection displays normal without inventing a genetic state; explicit unknown stays distinct', () => {
+  const value = morph.empty(); assert.equal(morph.format(value), '노말');assert.deepEqual(morph.parse('노말'),value);
+  value.traits.아잔틱 = 'unknown'; assert.equal(morph.format(value), '아잔틱 미확인');
+});
+test('all 576 RTB selections round trip through the current and previous labels without merging loci', () => {
+  for (const [a] of morph.states) for (const [b] of morph.states) {
+    for (let bits = 0; bits < 2 ** morph.combos.length; bits++) {
+      const value = morph.empty(); value.traits = {아잔틱:a, 초초:b};
+      value.combos = morph.combos.filter((_, index) => bits & (1 << index));
+      const label = morph.format(value);
+      assert.doesNotMatch(label, /\/|\s{2}|^\s|\s$/);
+      assert.deepEqual(morph.parse(label), value);
+      assert.deepEqual(morph.suggest(label), value);
+      assert.deepEqual(morph.parse(morph.format(value, null)), value);
+    }
+  }
+});
+test('RTB always shows recessives before combos while the unconfigured helper keeps its original format', () => {
+  const value = { ...morph.empty(), traits:{ 초초:'het66', 아잔틱:'het100' }, combos:['카푸치노','릴리화이트'] };
+  const current = '헷100 아잔틱 헷66 초초 릴리 카푸치노';
+  const old = '릴리 / 카푸치노 / 헷100 아잔틱 / 헷66 초초';
+  assert.equal(morph.format(value), current);
+  assert.equal(morph.format(value, null), old);
+  assert.equal(morph.suggest(current, null), null);
+  assert.equal(morph.parse(current, null), null);
+  for (const input of [old, '릴리화이트 / 카푸치노 / 헷100 아잔틱 / 헷66 초초', current, '  헷100   아잔틱 헷66 초초  릴리 카푸치노 ']) {
+    assert.equal(morph.format(morph.suggest(input)), current);
+  }
+  assert.deepEqual(value.combos, ['카푸치노','릴리화이트']);
+});
+test('orphaned probabilities and duplicate labels cannot cross token boundaries on import', () => {
+  for (const raw of ['헷100 / 아잔틱', '아잔틱 초초 100헷', '헷100 헷66 초초', '초초 헷50 초초', '릴리 릴리화이트', '아잔틱 미확인 헷100 아잔틱', '노말 릴리', '릴리 실험']) {
+    assert.equal(morph.parse(raw), null, raw);
+    assert.equal(morph.suggest(raw), null, raw);
+  }
+});
+test('the editor preserves an unconfirmed import and only changes its label on a configured RTB channel', () => {
+  const { parseHTML } = require('linkedom');
+  const old = '릴리 / 카푸치노 / 헷100 아잔틱 / 헷66 초초';
+  for (const standard of [undefined, morph.STANDARD]) {
+    const { document } = parseHTML('<html><body><button id="entry-morph-mode"></button><input><div></div><output id="entry-morph-result"></output></body></html>');
+    const input = document.querySelector('input'), host = document.querySelector('div');
+    input.value = old;
+    morph.bind(input, host, { standard });
+    assert.equal(input.value, old);
+    assert.ok(!input.morphSelection);
+    const review = host.querySelector('#morph-source-review button');
+    assert.equal(!!review, !!standard);
+    if (review) {
+      review.click();
+      assert.equal(input.value, '헷100 아잔틱 헷66 초초 릴리 카푸치노');
+      assert.equal(input.morphSelection.traits.초초, 'het66');
+    }
+    host.querySelector('[data-morph-trait="초초"][data-morph-state="het50"]').click();
+    assert.equal(input.value, standard ? '헷100 아잔틱 헷50 초초 릴리 카푸치노' : '릴리 / 카푸치노 / 헷100 아잔틱 / 헷50 초초');
+  }
+});
+test('ambiguous legacy, duplicate or contradictory text is never guessed', () => {
+  for (const text of ['아잔틱 66헷', '66% 아잔틱?', '세이블 / 세이블', '아잔틱 / 100% 헷 아잔틱', '기존 사장님 문구', '아잔틱/초초']) assert.equal(morph.parse(text), null);
+});
+test('extra text cannot duplicate a trait or silently exceed the existing API limit', () => {
+  const value = morph.empty(); value.traits.아잔틱 = 'het100';
+  value.extra = '아잔틱'; assert.match(morph.validate(value), /선택 항목/);
+  value.extra = '트라이컬러'; assert.equal(morph.validate(value), '');
+  value.extra = '가'.repeat(60); assert.match(morph.validate(value), /60자/);
+  value.extra = '한\n줄'; assert.match(morph.validate(value), /한 줄/);
+  assert.equal(morph.validate(morph.empty()), '');
+});

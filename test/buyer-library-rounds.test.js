@@ -4,7 +4,7 @@ const source=fs.readFileSync(require.resolve('../public/buyer-library.js'),'utf8
 function setup(){
  const nodes=new Map(),pending=[],errors=[];
  const $=id=>{if(!nodes.has(id))nodes.set(id,{focus(){},querySelectorAll:()=>[]});return nodes.get(id)};
- const ctx=vm.createContext({$,epoch:0,displayEvent:'',displayRound:'',encodeURIComponent,esc:require('../public/checkout-client').escapeHtml,money:String,location:{origin:'https://example.test'},window:{scrollTo(){}},api:path=>new Promise((resolve,reject)=>pending.push({path,resolve,reject})),message(){},report:e=>errors.push(e.message),CreoCheckoutItemView:{pictures:()=>[],traitSummary:()=>'',parentDetails:()=>[],itemTitle:item=>item.name}});
+ const ctx=vm.createContext({$,epoch:0,displayEvent:'',displayRound:'',encodeURIComponent,esc:require('../public/checkout-client').escapeHtml,CreoCheckoutClient:require('../public/checkout-client'),CreoCheckoutInquiry:require('../public/checkout-inquiry'),money:String,location:{origin:'https://example.test'},window:{scrollTo(){}},api:path=>new Promise((resolve,reject)=>pending.push({path,resolve,reject})),message(){},report:e=>errors.push(e.message),CreoCheckoutItemView:{pictures:()=>[],traitSummary:()=>'',parentDetails:()=>[],itemTitle:item=>item.name}});
  vm.runInContext(source.slice(source.indexOf('function roundTitle('),source.indexOf('function openConnect(')),ctx);
  const round=key=>({key,name:key==='old'?'이전 회차':'이번 회차',available:true});
  const data=(key='old',rounds=[round('old'),round('next')])=>({channel:{name:'가상 경매',status:'active'},round:round(key),rounds,items:[{id:key,name:key==='old'?'A01':'B01',vendorName:'가상 업체',soldAmount:100000}]});

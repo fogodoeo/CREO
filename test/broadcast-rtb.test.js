@@ -39,6 +39,31 @@ test('RTB P2 has separate anchors, concurrent notes and no duplicate price or in
  assert.doesNotMatch(sold.body.innerHTML,/private|<script>/);
  assert.ok(!render(2,{soldEnabled:true,state:{mode:'sold'}}).querySelector('.mob-sold-winner'));
 });
+test('RTB P2 rotates all five public references with their own captions and keeps authored note lines',()=>{
+ const {publicItem}=require('../platform-core'),Summary=require('../public/broadcast-summary'),Notes=require('../public/broadcast-item-notes');
+ const roles=['sire','dam','sibling','hatchling'],labels=['부','모','동배','해츨링','메이팅'];
+ const item=publicItem({id:'lot',name:'A01',status:'live',category:'헷100 아잔틱 릴리',note:'첫 줄. 설명\n둘째 줄\n셋째 줄',attributes:{
+  morph_standard:'rtb-v1',broadcast_mating_photo_id:'mate',media:[{id:'mate',url:'/mating.webp'}],
+  parents:roles.map(role=>({role,name:role==='sibling'?'':role,morph:'모프 <'+role+'>',media:[{url:'/'+role+'.webp'}]}))
+ }});
+ const parents=Summary.parentPhotos(item),note=Notes.itemText(item,{}, {preserveLines:true});
+ assert.deepEqual(parents.map(p=>p.label),labels);
+ for(const [i,label] of labels.entries()){
+  const page=render(2,{item,parents,note,now:i*5000});
+  const caption=page.querySelector('.mob-parent figcaption'),role=roles[i]||'mating';
+  assert.equal(page.querySelector('.mob-parent img').getAttribute('src'),'/'+role+'.webp');
+  assert.equal(caption.querySelector('span').textContent,label);
+  assert.equal(caption.querySelector('small').textContent,(i+1)+' / 5');
+  assert.equal(caption.querySelector('.rtb-parent-morph')?.textContent,roles[i]?'모프 <'+role+'>':undefined);
+  assert.equal(caption.querySelector('.rtb-parent-morph')?.children.length||0,0);
+  assert.deepEqual([...page.querySelectorAll('.mat-note-static>span')].map(e=>e.textContent),['헷100 아잔틱 릴리','첫 줄. 설명','둘째 줄','셋째 줄']);
+ }
+ const long={...parents[0],name:'가'.repeat(40),morph:'나'.repeat(60)};
+ const compact=render(2,{item,parents:[long],now:0}).querySelector('.mob-parent figcaption.rtb-compact');
+ assert.equal(compact.querySelector('strong').textContent,long.name);
+ assert.equal(compact.querySelector('.rtb-parent-morph').textContent,long.morph);
+ assert.equal(render(2,{item,parents,state:{page2ParentsOn:false}}).querySelector('.mob-parent'),null);
+});
 test('RTB P2 shows only the three cumulative public totals, independent of the current bid, lot or P3 settings',()=>{
  const buyerLeaders={amount:[{name:'봄<빛>',total:1280000,key:'private'},...['하루','별','제외'].map((name,i)=>({name,total:810000-i}))],count:[{name:'최다 횟수',count:5}]};
  const selector='[data-layout-slot="p2-buyer-amount"]';

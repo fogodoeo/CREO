@@ -1,6 +1,7 @@
 'use strict';
 const crypto=require('node:crypto');
 const Model=require('./item-sheet-model');
+const Morph=require('./public/entry-morph-template');
 const KEY='vendor_entries_v1::';
 const fail=message=>{throw new Error(message);};
 const uuid=seed=>{const h=crypto.createHash('sha256').update(seed).digest('hex');return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-a'+h.slice(17,20)+'-'+h.slice(20,32);};
@@ -61,6 +62,14 @@ function createEntryBridge({directory,entries}){
                 return id;
             };
             const fields={...entry,morph:values[5],sex:({수컷:'male',암컷:'female',미구분:'unknown'})[values[2]]||'unknown',weight:values[3],hatchDate:values[4],note:values[6]};
+            if(entry.morphSelection){
+                if(before[5]!==values[5]){
+                    const suggested=Morph.suggest(values[5]);
+                    if(!suggested)fail('모프를 구분하지 못했어요. 모프명과 헷 확률을 확인해 주세요.');
+                    fields.morphSelection={version:1,combos:suggested.combos,traits:suggested.traits};
+                }
+                const error=Morph.submissionError(fields);if(error)fail(error);
+            }
             if(before[8]!==values[8])fields.photoIds=[media(values[8],'item'),...(entry.photoIds||[]).slice(1)].filter(Boolean);
             for(const [role,ni,pi]of [['sire',9,10],['dam',11,12]]){
                 if(before[ni]===values[ni]&&before[pi]===values[pi])continue;

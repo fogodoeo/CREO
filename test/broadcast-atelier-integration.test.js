@@ -95,7 +95,10 @@ test('preview rendering cannot fetch production, including invalid IDs, explicit
   assert.equal(vm.runInContext('channelId',context),'atelier-preview');
   if(Preview.supported(id)){assert.equal(rendered.channel.id,'atelier-preview');assert.ok(require('../public/broadcast-standby').view(rendered.state,rendered.items,'atelier-preview').item);}else{assert.equal(rendered,null);assert.equal(document.getElementById('error').hidden,false);}
  }
- assert.match(live,/if\(editorMode\|\|atelierPreviewRequested\)void refreshFull\(\)/);assert.match(live,/if\(!atelierPreviewRequested&&!document.hidden\)/);
+ assert.match(live,/if\(editorMode\|\|atelierPreviewRequested\)void refreshFull\(\)/);assert.match(live,/if\(!entryPreviewRequested&&!atelierPreviewRequested&&!document.hidden\)/);
+ let entryCalls=0;const {document}=parseHTML('<html><body><div id="stage"></div><div id="error" hidden></div></body></html>');
+ const entry=vm.createContext({document,location:{search:'?entryPreview=1&channel=production&page=2'},URLSearchParams,CreoBroadcastThemes:Themes,CreoBroadcastAtelierPreview:Preview,window:{addEventListener(){}},fetch:()=>{entryCalls++;throw Error('forbidden')},renderIfChanged:()=>{throw Error('entry preview requires the parent payload');}});
+ vm.runInContext(declarations,entry);vm.runInContext(refresh,entry);await entry.refreshFull();await entry.pollPulse();assert.equal(entryCalls,0,'explicit refresh/pulse calls must also be isolated in entry preview');
 });
 
 test('renderer theme switch refreshes native components while preserving saved geometry and items',()=>{

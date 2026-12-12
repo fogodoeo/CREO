@@ -50,7 +50,8 @@
   const i=m.item,showVendor=m.state.page2VendorTagOn!==false&&String(i.vendorName||'').trim();
   const traits=(m.traits||[]).filter(t=>String(t.text||'').trim()).map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('');
   const copy=`<div class="mob-info-main"><div class="mob-info-head">${skin(m)}<strong class="mob-lot">${esc(i.name)}</strong>${showVendor&&i.vendorName?`<span class="mob-vendor">${esc(i.vendorName)}</span>`:''}</div>${traits?`<div class="mob-traits">${skin(m)}${traits}</div>`:''}</div>`;
-  const lines=m.material?Content.noteLines(m.note):String(m.note||'').trim()?[m.note]:[];
+  const entryNote=m.material==='rtb-signal'&&i.attributes?.morph_standard==='rtb-v1';
+  const lines=entryNote&&m.note?m.note.split(/\r\n?|\n/):m.material?Content.noteLines(m.note):String(m.note||'').trim()?[m.note]:[];
   const note=m.state.page2NoteOn!==false&&lines.length?`<div class="mob-note${m.material?' mat-note-static':''}">${lines.map(line=>`<span>${esc(line)}</span>`).join('')}</div>`:'';
   const flow=m.material?Content.flow(m.material,m.state):null;
   return slot('p2-info','mob-info',copy+note,`data-mobile-key="${esc(i.id||i.name)}"${flow?` data-native-info-fit="1" data-content-fit-min=".875" data-content-flow="${flow.mode}" data-content-default-width="${flow.base.width}" data-content-default-height="${flow.base.height}"`:''}`);
@@ -70,8 +71,11 @@
   if(m.state.page2ParentsOn===false&&!m.editor)return '';
   const rows=(m.parents||[]).filter(p=>url(p.url)),p=rows[Math.floor(m.now/5000)%Math.max(1,rows.length)];
   if(!p)return m.editor?slot('p2-parents','mob-parent mob-placeholder','부 · 모 · 동배 사진'):'';
-  const picture=`<img src="${esc(url(p.url))}" alt="${esc([p.label,p.name].filter(Boolean).join(' '))}">`;
-  return slot('p2-parents','mob-parent',`<figure>${m.material?`<div class="mat-parent-media">${picture}</div>`:picture}<figcaption><span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${rows.indexOf(p)+1} / ${rows.length}</small></figcaption></figure>`);
+  const morph=m.material==='rtb-signal'?p.morph:'';
+  const compact=morph&&((p.name||'').length+morph.length>48);
+  const picture=`<img src="${esc(url(p.url))}" alt="${esc([p.label,p.name,morph].filter(Boolean).join(' '))}">`;
+  const detail=morph?`<div class="rtb-parent-morph">${esc(morph)}</div>`:'';
+  return slot('p2-parents','mob-parent',`<figure>${m.material?`<div class="mat-parent-media">${picture}</div>`:picture}<figcaption${compact?' class="rtb-compact"':''}><span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${rows.indexOf(p)+1} / ${rows.length}</small>${detail}</figcaption></figure>`);
  }
  function buyerAmounts(m){
   if(m.material!=='rtb-signal')return '';

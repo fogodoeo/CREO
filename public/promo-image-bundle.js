@@ -25,7 +25,7 @@
   if(bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&bytes[8]===87&&bytes[9]===69&&bytes[10]===66&&bytes[11]===80)return 'webp';
   throw Error('사진을 불러오지 못했어요. 이미지 따로 받기를 이용해 주세요.');
  }
- async function prepare(images,{fetcher=fetch,signal,text=''}={}){
+ async function prepare(images,{fetcher=fetch,signal,text='',bandGuide='밴드 초대 링크는 본문에도 붙여 넣어 주세요.'}={}){
   if(!images.length||images.length>30)throw Error('사진을 준비한 뒤 다시 눌러 주세요.');
   const files=[],captions=[];let total=0;
   for(let i=0;i<images.length;i++){
@@ -37,7 +37,7 @@
    if(total>limit)throw Error('사진 용량이 커요. 이미지 따로 받기를 이용해 주세요.');
    const name=String(i+1).padStart(2,'0')+'_이미지.'+extension(bytes);files.push({name,bytes});captions.push(name+' · '+images[i].alt);
   }
-  const guide='휴대폰 파일 앱에서 압축을 푼 뒤 카페 글쓰기의 사진 첨부로 가져오세요.\n사진은 원고에 표시된 순서대로 번호를 붙였습니다.\n밴드 초대 링크는 본문에도 붙여 넣어 주세요.\n\n'+captions.join('\n');
+  const guide='휴대폰 파일 앱에서 압축을 푼 뒤 카페 글쓰기의 사진 첨부로 가져오세요.\n사진은 원고에 표시된 순서대로 번호를 붙였습니다.\n'+bandGuide+'\n\n'+captions.join('\n');
   files.push({name:'사진순서.txt',bytes:encoder.encode(guide)});
   if(text)files.push({name:'본문.txt',bytes:encoder.encode(text)});
   return {blob:zip(files),count:images.length};

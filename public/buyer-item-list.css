@@ -1,0 +1,24 @@
+/* The same compact item row is used in checkout and the personal collection. */
+.buyer-compact-item.collection-item,.buyer-compact-item.library-item{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 12px;padding:16px 0;border-bottom:1px solid var(--line,#e2e7ed);align-items:start}
+.buyer-compact-item:has(>.collection-thumb:not([hidden])),.buyer-compact-item:has(>.library-thumb:not([hidden])){grid-template-columns:64px minmax(0,1fr)}
+.buyer-compact-item>.collection-thumb,.buyer-compact-item>.library-thumb{grid-column:1;grid-row:1;width:64px;height:72px;min-width:0;flex-basis:auto;border-radius:10px;margin:0}
+.buyer-compact-item>.collection-info,.buyer-compact-item>.library-item-info{grid-column:-2/-1;min-width:0;overflow-wrap:anywhere}
+.buyer-compact-item .collection-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0;margin-bottom:4px}
+.buyer-compact-item .collection-meta>small{display:block;min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted,#5e6978);font-size:12px;line-height:1.5;font-weight:500;margin:0}
+.buyer-compact-item .collection-meta>.collection-price{display:block;flex-shrink:0;font-size:16px;line-height:1.5;font-weight:650;color:var(--ink,#202631);font-variant-numeric:tabular-nums;white-space:nowrap;margin:0;letter-spacing:-.02em}
+.buyer-page .buyer-compact-item .collection-info h2,.buyer-compact-item .library-item-info h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:16px;line-height:1.45;font-weight:650;margin:0;word-break:keep-all;overflow-wrap:anywhere;text-wrap:initial}
+.buyer-compact-item .collection-info p,.buyer-compact-item .library-item-info p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;margin:4px 0 0;color:var(--muted,#5e6978);font-size:13px;line-height:1.5;text-wrap:initial}
+.buyer-compact-item>.item-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;min-width:0}
+.buyer-compact-item>.item-actions>a,.buyer-compact-item>.item-actions>button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:8px 10px;margin:0;border:1px solid var(--line,#e2e7ed);border-radius:8px;background:#fff;color:var(--ink,#202631);font-family:inherit;font-size:13px;font-weight:550;line-height:1.5;text-align:center;text-decoration:none;white-space:normal;touch-action:manipulation;cursor:pointer}
+.buyer-compact-item>.item-actions>.collection-photo-link,.buyer-compact-item>.item-actions>.photo-link{background:var(--soft,#f5f7fa)}
+.buyer-compact-item>.item-actions>[data-expand-item]{margin-inline-start:auto;gap:8px;padding-inline:8px;color:var(--muted,#5e6978);border-color:transparent;background:transparent}
+.buyer-compact-item>.item-actions>[data-expand-item]::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.buyer-compact-item>.item-actions>[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
+.buyer-compact-item>.collection-document-link:not([hidden]){grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:46px;padding:10px 14px;border-radius:8px;color:var(--ink,#202631);background:var(--soft,#f5f7fa);font-size:14px;font-weight:550;text-decoration:none}
+.buyer-compact-item>.collection-document-link[hidden]{display:none}
+.buyer-compact-item>.collection-document-link [aria-hidden]{color:var(--muted,#5e6978);font-size:20px;line-height:1}
+.buyer-compact-item>[data-item-copy][data-expanded=true] :is(h2,p),.buyer-compact-item>[data-item-copy][data-expanded=true] .collection-meta>small{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:normal;overflow-wrap:anywhere}
+.buyer-compact-item .library-record-state{margin:6px 0 0;font-size:12px;padding:2px 6px}
+.buyer-compact-item :focus-visible{outline:3px solid var(--checkout-focus,#1d4ed8);outline-offset:3px}
+@media(hover:hover){.buyer-compact-item>.item-actions>:is(a,button):hover{background:var(--soft,#f5f7fa)}}
+@media(max-width:359px){.buyer-compact-item.collection-item,.buyer-compact-item.library-item{column-gap:10px}.buyer-compact-item:has(>.collection-thumb:not([hidden])),.buyer-compact-item:has(>.library-thumb:not([hidden])){grid-template-columns:56px minmax(0,1fr)}.buyer-compact-item>.collection-thumb,.buyer-compact-item>.library-thumb{width:56px;height:64px}.buyer-compact-item .collection-meta{gap:8px}}
