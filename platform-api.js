@@ -27,6 +27,7 @@ const { collectionInquiries } = require('./vendor-inquiry');
 const { registeredVendorBuyerPhone } = require('./vendor-buyer-contact');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const MATERIAL_LAYOUT_THEME_IDS = new Set(require('./public/broadcast-atelier-presets').materialIds);
+const BroadcastSummary = require('./public/broadcast-summary');
 
 const {
     DEFAULT_CHANNELS,
@@ -224,7 +225,7 @@ function sanitizeBroadcastState(input = {}) {
     const itemFontSize = Number.isFinite(itemFontSizeRaw) ? Math.max(16, Math.min(96, itemFontSizeRaw)) : 33;
     const allowedLayoutSlots = new Set([
         'p1-progress', 'p1-hosts', 'p1-host-1', 'p1-host-2', 'p1-host-3', 'p1-banner', 'p1-ticker', 'p1-brand',
-        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
+        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-buyer-amount', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
         'p3-board', 'p3-buyer-amount', 'p3-buyer-count', 'p3-effect', 'p1-frame', 'p2-frame', 'p3-frame', 'p2-waiting'
     ]);
     const clampLayoutNumber = (value, min, max, fallback) => {
@@ -955,6 +956,33 @@ function publicBidderKey(value) {
 
 function publicBidderName(value) {
     return redactPhoneText(cleanText(value,120)).slice(0,80);
+}
+
+// P2 and P3 must distinguish namesakes using the same channel-scoped identity.
+function publicBroadcastWinner(item, channelId, sessionSecret, requireExplicitWinner = false) {
+    const winner = winningBid(item);
+    const alias = cleanText(item.winnerAlias || item.winnerName, 160);
+    // An unnamed manual award must not promote the last high bidder to RTB's leaderboard.
+    if (requireExplicitWinner && !alias) return { winnerAlias: '', winnerPublicKey: '' };
+    const matchingBid = !alias || [winner?.bidder_key, winner?.bidderKey, winner?.name, winner?.bidder].includes(alias) ? winner : null;
+    const buyerIdentity = normalizePhone(item.winnerPhone) || phoneFromBid({name: alias}) || phoneFromBid(matchingBid || {}) || cleanText(matchingBid?.bidder_key || matchingBid?.bidderKey || alias, 160);
+    const privateKey = cleanText(matchingBid?.bidder_key || matchingBid?.bidderKey, 160);
+    const name = [item.winnerName, matchingBid?.name, matchingBid?.bidder, item.winnerAlias]
+        .find(value => value && cleanText(value, 160) !== privateKey);
+    return {
+        winnerAlias: publicBidderName(name),
+        winnerPublicKey: buyerIdentity ? 'buyer_' + crypto.createHmac('sha256', sessionSecret).update(channelId + ':' + buyerIdentity).digest('base64url').slice(0,24) : ''
+    };
+}
+
+function publicBuyerLeaders(items, channelId, sessionSecret) {
+    // Preserve P2's active-item-only contract. The other lots, bid logs and keys stay on the server.
+    const records = items.map(item => ({
+        id: item.id, channelId: item.channelId, updatedAt: item.updatedAt, status: item.status, soldPrice: item.soldPrice,
+        ...(Number(item.soldPrice) > 0 ? publicBroadcastWinner(item, channelId, sessionSecret, true) : {})
+    }));
+    const amount = BroadcastSummary.rankings(records, 'buyer', channelId).slice(0, 3);
+    return { amount: amount.map(({name, total}) => ({name, total})) };
 }
 
 function validateRecord(type, record, workspace) {
@@ -5447,6 +5475,9 @@ function createPlatformApi({
                     channel,
                     audience,
                     itemProgress,
+                    ...(requestedPage === 2 && channel.broadcastTheme === 'material-rtb-signal'
+                        ? { buyerLeaders: publicBuyerLeaders(data.items, channelId, sessionSecret) }
+                        : {}),
                     page4Vendors: require('./public/broadcast-p4-vendors').catalog(data.vendors),
                     pricing: { bidUnitManwon: Number.isFinite(bidUnit) && bidUnit >= 0 && bidUnit <= 999999 ? bidUnit : 0 },
                     state: data.broadcast ? {
@@ -5472,13 +5503,7 @@ function createPlatformApi({
                             vendorContributionRate: vendor?.contributionRate ?? 1,
                             groupId: item.groupId || vendor?.groupId || ''
                         });
-                        // Channel-scoped opaque keys distinguish names without publishing contacts.
-                        const winner = winningBid(item);
-                        const alias = cleanText(item.winnerAlias || item.winnerName, 160);
-                        const matchingBid = !alias || [winner?.bidder_key, winner?.bidderKey, winner?.name, winner?.bidder].includes(alias) ? winner : null;
-                        const buyerIdentity = normalizePhone(item.winnerPhone) || phoneFromBid({name: alias}) || phoneFromBid(matchingBid || {}) || cleanText(matchingBid?.bidder_key || matchingBid?.bidderKey || alias, 160);
-                        publicRecord.winnerAlias = publicBidderName(item.winnerName || matchingBid?.name || item.winnerAlias);
-                        publicRecord.winnerPublicKey = buyerIdentity ? 'buyer_' + crypto.createHmac('sha256', sessionSecret).update(channelId + ':' + buyerIdentity).digest('base64url').slice(0,24) : '';
+                        Object.assign(publicRecord, publicBroadcastWinner(item, channelId, sessionSecret, channel.broadcastTheme === 'material-rtb-signal'));
                         publicRecord.bidLog = publicRecord.bidLog.map((bid) => {
                             const pending = bid.crewart_house_source === 'random'
                                 && !revealedBidderKeys.has(bid.bidder_key);

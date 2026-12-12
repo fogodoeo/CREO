@@ -5,6 +5,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(NotePolicy,Layout){
  'use strict';
  const PAGE_MS=6000,watches=new WeakMap();
+ let rtbDefaults;
  // A full stop ends a visible row; decimal numbers and dotted dates stay intact.
  // Every sentence stays on screen. No timed pages, marquee or discarded text.
  function noteLines(value){
@@ -96,6 +97,20 @@
   if(!scene||!scene.ownerDocument.body.dataset.broadcastMaterial)return;
   const scale=Math.min(scene.clientWidth/1920,scene.clientHeight/1080);
   if(scale>0)scene.style.setProperty('--mat-p2-scale',String(scale));
+  const ranks=scene.querySelector('.rtb-buyers:not([data-layout-hidden="1"])');
+  const sold=scene.querySelector('.mob-sold');
+  if(ranks){
+   const width=parseFloat(ranks.style.getPropertyValue('--layout-width'));
+   const left=parseFloat(ranks.style.getPropertyValue('--layout-x'));
+   const defaults=rtbDefaults||(rtbDefaults=Layout.defaults('material-rtb-signal')),base=defaults['p2-buyer-amount'];
+   const automatic=Math.abs(width-base.width)<.01;
+   ranks.style.setProperty('--rtb-rank-width',(automatic?Math.min(30,98-left):width)+'%');
+   // Lift a multi-line default award instead of letting it cover the standings.
+   if(sold&&ranks.offsetTop>scene.clientHeight*.6&&Math.abs(parseFloat(sold.style.getPropertyValue('--layout-y'))-defaults['p2-sold'].y)<.01){
+    sold.style.setProperty('--rtb-award-limit',Math.max(0,ranks.offsetTop-sold.offsetHeight-12*scale)+'px');
+   }else sold?.style.removeProperty('--rtb-award-limit');
+  }
+  if(!ranks)sold?.style.removeProperty('--rtb-award-limit');
   const block=scene.querySelector('[data-material-bid-block="1"]');if(!block)return;
   const number=(key,fallback)=>{const n=parseFloat(block.style.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
   const {base,ceiling}=bidWidthLimits(100,number('--layout-x',2.5),number('--layout-width',18.5));
@@ -105,8 +120,15 @@
   // rhythm. A normal bid immediately restores the operator's chosen size.
   delete block.dataset.bidDense;
   const ticker=scene.querySelector('.mob-ticker');
-  const bottom=ticker?.offsetHeight?ticker.offsetTop:scene.clientHeight*.98;
-  if(block.offsetTop+block.offsetHeight>bottom-8*scale)block.dataset.bidDense='1';
+  let bottom=ticker?.offsetHeight?ticker.offsetTop:scene.clientHeight*.98;
+  if(ranks?.offsetHeight&&ranks.offsetTop>block.offsetTop&&
+     ranks.offsetLeft<block.offsetLeft+block.offsetWidth&&block.offsetLeft<ranks.offsetLeft+ranks.offsetWidth){
+   bottom=Math.min(bottom,ranks.offsetTop);
+  }
+  if(block.offsetTop+block.offsetHeight>bottom-8*scale){
+   block.dataset.bidDense='1';
+   if(ranks&&block.offsetTop+block.offsetHeight>bottom-8*scale)block.dataset.bidDense='2';
+  }
  }
  return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,logoDock});
 });

@@ -39,3 +39,21 @@ test('RTB P2 has separate anchors, concurrent notes and no duplicate price or in
  assert.doesNotMatch(sold.body.innerHTML,/private|<script>/);
  assert.ok(!render(2,{soldEnabled:true,state:{mode:'sold'}}).querySelector('.mob-sold-winner'));
 });
+test('RTB P2 shows only the three cumulative public totals, independent of the current bid, lot or P3 settings',()=>{
+ const buyerLeaders={amount:[{name:'봄<빛>',total:1280000,key:'private'},...['하루','별','제외'].map((name,i)=>({name,total:810000-i}))],count:[{name:'최다 횟수',count:5}]};
+ const selector='[data-layout-slot="p2-buyer-amount"]';
+ const layout=Layout.defaults(id);
+ assert.equal(layout['p2-buyer-amount'].visible,true);
+ assert.equal(Layout.defaults('material-graphite-glass')['p2-buyer-amount'],undefined);
+ for(const mode of ['standby','live','sold']){
+  const page=render(2,{buyerLeaders,state:{mode,page3BuyerRankingOn:false,page2BiddersOn:false},...(mode==='standby'?{item:null}:{})});
+  const panel=page.querySelector(selector);
+  assert.deepEqual([...panel.querySelectorAll('li')].map(row=>row.textContent),['1봄<빛>1,280,000원','2하루810,000원','3별809,999원']);
+  assert.doesNotMatch(panel.innerHTML,/private|최다 횟수|제외|<빛>/);
+ }
+ assert.ok(!render(2,{buyerLeaders:{amount:[]}}).querySelector(selector));
+ assert.ok(!render(2,{buyerLeaders,material:'oled-live'}).querySelector(selector));
+ assert.ok(render(2,{editor:true}).querySelector(selector));
+ assert.ok(!render(1,{buyerLeaders}).querySelector(selector));
+ assert.ok(!render(3,{buyerLeaders}).querySelector(selector));
+});

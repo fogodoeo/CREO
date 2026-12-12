@@ -8,7 +8,7 @@
   <script defer src="studio-layout-draft.js?v=20260915-studio"></script>
   <script defer src="broadcast-text-layout.js?v=20261126-boxing"></script>
   <script defer src="broadcast-native-layout.js?v=20261212-rtb-signal"></script>
-  <script defer src="studio-layout-editor.js?v=20261212-rtb-signal"></script>
+  <script defer src="studio-layout-editor.js?v=20261212-rtb-buyers"></script>
 </head>
 <body>
 <main class="editor">
@@ -19,7 +19,7 @@
   <p class="save-error" id="save-error" role="alert" tabindex="-1" hidden></p>
   <section class="workspace" aria-label="송출 배치 편집">
     <section class="canvas" aria-label="송출 미리보기">
-      <div class="canvas-top"><strong>송출 미리보기</strong><label id="p2-scene-option" hidden>화면 <select id="p2-scene"><option value="item">개체 정보</option><option value="waiting">개체 대기</option></select></label><label id="example-option" hidden><input id="example-preview" type="checkbox" checked> 예시 데이터</label><span>1920 × 1080 · <span id="preview-scale">맞춤</span></span></div>
+      <div class="canvas-top"><strong>송출 미리보기</strong><label id="p2-scene-option" hidden>화면 <select id="p2-scene"><option value="item">개체 정보</option><option value="waiting">개체 대기</option></select></label><label id="example-option" hidden><input id="example-preview" type="checkbox" checked> 순위 예시</label><span>1920 × 1080 · <span id="preview-scale">맞춤</span></span></div>
       <div class="canvas-surface" id="canvas-surface">
         <div class="preview" id="preview"><iframe id="frame" title="송출 배치 미리보기"></iframe></div>
         <div class="retry-preview" id="preview-error" hidden><p>화면을 불러오지 못했어요.<br>연결을 확인하고 다시 시도해 주세요.</p><button class="action" id="retry-preview" type="button">다시 불러오기</button></div>

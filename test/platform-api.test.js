@@ -370,6 +370,59 @@ test('public buyer rank identities separate matching names, preserve explicit wi
  api=createPlatformApi(options);assert.equal((await read('alpha')).items.find(i=>i.id==='one').winnerPublicKey,byId.get('one').winnerPublicKey);
 });
 
+test('RTB P2 ranks current-round winners by total with P3 identity, without expanding the active item payload', async () => {
+    const repository = new MemoryRepository(), theme = 'material-rtb-signal';
+    const id = 'rtb-20261215', sibling = 'rtb-20261222';
+    await repository.saveCatalog([...repository.catalog.channels, ...[id, sibling].map(channelId =>
+        normalizeChannel({ id: channelId, name: channelId, status: 'active', broadcastTheme: theme }))]);
+    const options = { repository, adminSessionSecret: 'rtb-summary-test' };
+    let api = createPlatformApi(options);
+    const read = async (channelId = id, page = 2) => {
+        const res = await call(api, 'GET', '/api/platform/channels/' + channelId + '/broadcast?page=' + page, null, '');
+        assert.equal(res.status, 200, res.body);
+        return res.json();
+    };
+    const add = (key, winnerName, soldPrice, extra = {}) => repository.upsertRecord(id, 'item',
+        { id: key, name: key, status: 'sold', soldPrice, winnerName, ...extra });
+    const first = { winnerPhone: '01011112222' };
+    await add('A01', '동명', 300000, { ...first, vendorId: 'a' });
+    await add('B01', '동명', 240000, { ...first, vendorId: 'b' });
+    await add('A02', '동명', 390000, { winnerPhone: '01033334444' });
+    await add('A03', '', 410000, { winnerAlias:'private-key', attributes: {
+        bid_log: [{ name: '별빛 01055556666', bidder_key: 'private-key', amount: 41 }] } });
+    await add('A04', '다음', 380000);
+    await add('A05', '', 900000, { winnerAlias:'unpublished-key', attributes: {
+        bid_log: [{ bidder_key:'unpublished-key', amount:90 }] } });
+    await add('A06', '보류', 900000, { participationHold:true });
+    await add('A07', '이전', 900000, { auctionArchiveId:'prior' });
+    await add('A08', '유찰', 900000, { status:'passed' });
+    await add('A09', '취소', 900000, { status:'cancelled' });
+    await add('A10', '진행', 900000, { status:'live' });
+    await add('A11', '', 900000, { attributes:{bid_log:[{name:'미확정 입찰자',amount:90}]} });
+    await repository.upsertRecord(sibling, 'item', {id:'A01', winnerName:'다른 방송', status:'sold', soldPrice:2000000});
+    const before = JSON.stringify([...repository.records]);
+    const expected = [{name:'동명',total:540000},{name:'별빛',total:410000},{name:'동명',total:390000}];
+    const [current, duplicate, p3] = await Promise.all([read(), read(), read(id, 3)]);
+    assert.deepEqual(current.items.map(i => i.id), ['A10']);
+    assert.deepEqual(current.buyerLeaders, {amount:expected});
+    assert.deepEqual(duplicate.buyerLeaders, current.buyerLeaders);
+    assert.deepEqual(require('../public/broadcast-summary').buyerLeaders(p3.items, id).amount.map(({name,total}) => ({name,total})), expected);
+    assert.doesNotMatch(JSON.stringify(current), /private-key|unpublished-key|010\d{8}|다른 방송/);
+    assert.equal(p3.buyerLeaders, undefined);
+    assert.equal((await read(id, 1)).buyerLeaders, undefined);
+    assert.equal((await read('alpha')).buyerLeaders, undefined);
+    assert.deepEqual((await read(sibling)).buyerLeaders, {amount:[{name:'다른 방송',total:2000000}]});
+    api = createPlatformApi(options);
+    assert.deepEqual((await read()).buyerLeaders, current.buyerLeaders);
+    assert.equal(JSON.stringify([...repository.records]), before);
+    await add('B01', '동명', 240000, { ...first, status:'live' });
+    assert.deepEqual((await read()).buyerLeaders.amount, [...expected.slice(1),{name:'다음',total:380000}]);
+    await add('B01', '동명', 240000, first);
+    assert.deepEqual((await read()).buyerLeaders.amount, expected);
+    await repository.upsertRecord(sibling, 'item', {id:'A01',status:'cancelled',soldPrice:2000000});
+    assert.deepEqual((await read(sibling)).buyerLeaders, {amount:[]});
+});
+
 test('public broadcast strips attached phones from live bids and sold names while retaining private records',async()=>{
  const repository=new MemoryRepository();
  const raw='가상업체 광주01012345678';

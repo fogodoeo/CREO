@@ -73,8 +73,17 @@
   const picture=`<img src="${esc(url(p.url))}" alt="${esc([p.label,p.name].filter(Boolean).join(' '))}">`;
   return slot('p2-parents','mob-parent',`<figure>${m.material?`<div class="mat-parent-media">${picture}</div>`:picture}<figcaption><span>${esc(p.label)}</span>${p.name?`<strong>${esc(p.name)}</strong>`:''}<small>${rows.indexOf(p)+1} / ${rows.length}</small></figcaption></figure>`);
  }
+ function buyerAmounts(m){
+  if(m.material!=='rtb-signal')return '';
+  const rows=(m.buyerLeaders?.amount||[]).slice(0,3);
+  if(!rows.length&&!m.editor)return '';
+  const trophy='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 2v5m-4 2h8"/></svg>';
+  const list=rows.map(({name,total},index)=>`<li><b class="rtb-rank">${index+1}</b><span class="rtb-buyer-name">${esc(name)}</span><strong class="rtb-buyer-total">${money(total)}<small>원</small></strong></li>`).join('');
+  const body=list?`<ol aria-label="낙찰자별 누적 낙찰액 상위 3명">${list}</ol>`:'<p>첫 낙찰 후 표시됩니다</p>';
+  return slot('p2-buyer-amount','rtb-buyers',`<div class="rtb-standings"><h2>${trophy}누적 낙찰액</h2>${body}</div>`);
+ }
  function two(m){
-  const common=progress(m,2)+ticker(m,2)+banner(m,2),i=m.item,s=m.state;
+  const common=progress(m,2)+ticker(m,2)+banner(m,2)+buyerAmounts(m),i=m.item,s=m.state;
   if(!i)return common+slot('p2-waiting','mob-waiting',`<span class="mob-state-dot" aria-hidden="true"></span><h1>다음 개체를 준비하고 있어요</h1><p>잠시만 기다려 주세요</p>`);
   const sold=s.mode==='sold';
   const highest=m.material?Math.max(0,...(m.bids||[]).filter(b=>!b.isQuiz).map(b=>Number(b.amount)*10000||0)):0;

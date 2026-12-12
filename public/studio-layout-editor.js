@@ -7,6 +7,7 @@
  const labels={'p1-host-1':'네임택 1','p1-host-2':'네임택 2','p1-host-3':'네임택 3','p1-banner':'배너','p1-ticker':'자막','p2-progress':'경매 진행률','p2-info':'개체 정보','p2-waiting':'개체 대기 화면','p2-bidders':'실시간 입찰자','p2-photo':'개체 사진','p2-parents':'부모 사진','p2-price':'가격','p2-sold':'낙찰 알림','p2-banner':'배너','p2-ticker':'자막','p3-board':'집계판','p3-effect':'낙찰·결과 연출'};
  labels['p1-progress']='경매 진행 상황';
  labels['p2-vendor-logo']='업체 로고';
+ labels['p2-buyer-amount']='낙찰자별 누적 낙찰액';
  labels['p3-buyer-amount']='최다 낙찰자·누적 낙찰액';
  labels['p3-buyer-count']='최다 낙찰자 TOP 3';
  const buyerPanel=slot=>slot==='p3-buyer-amount'||slot==='p3-buyer-count';
@@ -120,7 +121,9 @@
  window.addEventListener('message',async event=>{
   if(event.origin!==location.origin)return;
   if(event.source===window.parent&&event.data?.type==='creo-broadcast-theme'&&event.data.channelId===channelId){pendingTheme=event.data.theme;pendingStyle=event.data.broadcastTheme;useTheme(pendingStyle);frame.contentWindow?.CreoApplyBroadcastTheme?.(pendingTheme,pendingStyle);settingsFrame.contentWindow?.postMessage(event.data,location.origin);requestAnimationFrame(install);return;}
-  if(event.source===frame.contentWindow&&event.data?.type==='creo-layout-ready'&&Number(event.data.page)===page){if(pendingStyle&&event.data.broadcastVariant!==pendingStyle)return;useTheme(event.data.broadcastVariant||doc()?.body.dataset.broadcastVariant);if(event.data.broadcastVariant==='material-clab-throne'){
+  if(event.source===frame.contentWindow&&event.data?.type==='creo-layout-ready'&&Number(event.data.page)===page){if(pendingStyle&&event.data.broadcastVariant!==pendingStyle)return;useTheme(event.data.broadcastVariant||doc()?.body.dataset.broadcastVariant);
+   if(page===2)$('example-option').hidden=layoutThemeId!=='material-rtb-signal';
+   if(event.data.broadcastVariant==='material-clab-throne'){
     const previewDoc=doc();await previewDoc?.fonts?.ready;
     await Promise.all([...previewDoc.querySelectorAll('.th-parent img')].map(img=>img.decode?.().catch(()=>{})));
     if(doc()!==previewDoc)return;

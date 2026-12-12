@@ -49,6 +49,12 @@ function data(id,params){
   channel.shippingDefaults.deliverySchedule.auctionDate='2026-12-15';
   state.page1ProgressOn=true;
   state.page1Ticker='RTB 첫 방송  ·  12월 15일 화요일 밤 8시';
+  if(items.length&&params.get('page')==='2'){
+   items[1].winnerAlias=long?'제주에서온아주긴이름의크레수집가':'달빛손님';
+   items[2].winnerAlias='여름손님';
+   items.push({...items[1],id:'sample-sold-2',name:'B03',soldPrice:long?10765678:310000},
+              {...items[2],id:'sample-sold-3',name:'B04',winnerAlias:'푸른숲',soldPrice:780000});
+  }
   if(items[0]&&!long)items[0].note='릴리화이트 · 헷 아잔틱. 첫 산란 전.';
  }
  return {channel,state,items,vendors:vendorNames.map((name,i)=>({id:'sample-vendor-'+i,name})),assets,pricing:{bidUnitManwon:1},itemProgress:empty?{current:0,total:0,completed:0,remaining:0}:{current:12,total:34,completed:11,remaining:23},revision:1,broadcastEpoch:'atelier-static-preview'};

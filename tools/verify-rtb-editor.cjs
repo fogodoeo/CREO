@@ -63,6 +63,24 @@ async function main() {
         };
         await page.goto(origin+'/platform-layout-editor.html?channel='+id+'&page=2',{waitUntil:'domcontentloaded'});
         await ready();
+        const ranks='p2-buyer-amount';
+        assert.equal(await page.$eval('#example-option',el=>el.hidden),false);
+        const initialRank=await read(ranks);
+        assert.equal(await page.$eval('#slot',el=>el.selectedOptions[0].textContent),'낙찰자별 누적 낙찰액');
+        assert.equal(await page.$eval('#frame',el=>el.contentDocument.querySelectorAll('.rtb-buyers li').length),3);
+        await page.mouse.move(initialRank.px,initialRank.py);await page.mouse.down();
+        await page.mouse.move(initialRank.px+70*initialRank.scale,initialRank.py-40*initialRank.scale,{steps:5});await page.mouse.up();
+        await page.click('#visible');
+        await saveReload();
+        assert.equal((await read(ranks)).w,0,'hidden after reload');
+        await page.click('#visible');
+        const position=await read(ranks);
+        assert.equal(await page.$eval('#opacity-label',el=>el.textContent),'배경 투명도');
+        near(position.x,initialRank.x+70,'leaderboard x');near(position.y,initialRank.y-40,'leaderboard y');
+        assert.equal((await state()).themeLayoutPlacements[theme][ranks].visible,false);
+        await page.click('#reset');await saveReload();
+        near((await read(ranks)).x,initialRank.x,'leaderboard reset');
+        assert.equal((await state()).themeLayoutPlacements[theme][ranks],undefined);
         const initial={},moved={};
         for(const key of slots){
             const r=initial[key]=await read(key);

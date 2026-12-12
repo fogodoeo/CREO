@@ -31,6 +31,19 @@ test('independent buyer panel positions persist through repeats, restart and gen
  assert.equal(f.sms.length,0);
 });
 
+test('RTB P2 buyer totals keep their position, visibility and background opacity across saves and restart',async t=>{
+ const f=await fixture(t),id='material-rtb-signal';
+ const slot='p2-buyer-amount',geometry={x:3,y:69,width:24,height:19,fontScale:1.1,opacity:100,backgroundOpacity:76,visible:false};
+ const save=visible=>f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:{[slot]:{...geometry,visible}}});
+ const read=async()=> (await f.request('GET','/broadcast?page=2',null,false)).json().state.themeLayoutPlacements[id];
+ for(let i=0;i<2;i++)assert.equal((await save(false)).status,200);
+ await f.request('PUT','/broadcast-state',{layoutThemeId:'material-clab-throne',layoutPlacements:{}});
+ f.restart();
+ assert.deepEqual(await read(),{[slot]:geometry});
+ assert.equal((await save(true)).status,200);
+ assert.deepEqual(await read(),{[slot]:{...geometry,visible:true}});
+});
+
 test('generic settings and stale whole-map payloads cannot erase scoped layouts',async t=>{
  const f=await fixture(t),placements={'p2-info':box(30)};await f.request('PUT','/broadcast-state',{layoutThemeId:ids[0],layoutPlacements:placements});
  const stale=await f.request('PUT','/broadcast-state',{page2NoteOn:false,themeLayoutPlacements:{[ids[0]]:{},[ids[1]]:placements}});
