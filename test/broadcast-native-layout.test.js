@@ -13,6 +13,22 @@ function stage(elements){
 }
 const box={x:50,y:8,width:42,height:19,fontScale:1.4,opacity:65,visible:false,autoWidth:false,rightEdge:96};
 
+test('RTB P2 ignores the initial resize notification of fitted bid panels and responds to later dimension changes',()=>{
+ const slots=['p2-bidders','p2-buyer-amount'];
+ const elements=slots.map(slot=>Object.assign(element(slot),{clientWidth:400,clientHeight:220}));
+ const scene=stage(elements);let callback,scheduled=0;
+ scene.ownerDocument={body:{dataset:{broadcastMaterial:'rtb-signal'}},defaultView:{
+  ResizeObserver:class{constructor(fn){callback=fn;}observe(){}unobserve(){}disconnect(){}},
+  requestAnimationFrame(){scheduled++;}
+ }};
+ native.apply(scene,{layoutPlacements:Object.fromEntries(slots.map(key=>[key,box]))},2);
+ const notify=()=>callback(elements.map(target=>({target})));
+ notify();assert.equal(scheduled,0);
+ elements[0].clientWidth++;elements[1].clientHeight++;
+ notify();notify();assert.equal(scheduled,1);
+ native.release(scene);
+});
+
 test('material background opacity keeps live text and reference photos opaque',()=>{
  for(const slot of ['p2-info','p2-bidders','p2-parents','p2-progress','p2-ticker','p3-board','p1-host-1']){
   const el=element(slot);el.ownerDocument={body:{dataset:{broadcastMaterial:'oled-live'}}};

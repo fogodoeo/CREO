@@ -30,6 +30,7 @@ const { registeredVendorBuyerPhone } = require('./vendor-buyer-contact');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const MATERIAL_LAYOUT_THEME_IDS = new Set(require('./public/broadcast-atelier-presets').materialIds);
 const BroadcastSummary = require('./public/broadcast-summary');
+const BroadcastStandby = require('./public/broadcast-standby');
 
 const {
     DEFAULT_CHANNELS,
@@ -974,14 +975,26 @@ function publicBroadcastWinner(item, channelId, sessionSecret, requireExplicitWi
     };
 }
 
-function publicBuyerLeaders(items, channelId, sessionSecret) {
+function publicBuyerLeaders(items, channelId, sessionSecret, state) {
     // Preserve P2's active-item-only contract. The other lots, bid logs and keys stay on the server.
     const records = items.map(item => ({
         id: item.id, channelId: item.channelId, updatedAt: item.updatedAt, status: item.status, soldPrice: item.soldPrice,
         ...(Number(item.soldPrice) > 0 ? publicBroadcastWinner(item, channelId, sessionSecret, true) : {})
     }));
-    const amount = BroadcastSummary.rankings(records, 'buyer', channelId).slice(0, 3);
-    return { amount: amount.map(({name, total}) => ({name, total})) };
+    let live = null;
+    const active = state?.mode === 'live' && BroadcastStandby.view(state, items, channelId).item;
+    if (active?.status === 'live' && !/(?:^|\|)\s*sale_mode\s*:\s*(?:quiz|buy_now)\s*(?:\||$)/i.test(active.attributes?.checklist || active.checklist || '')) {
+        const top = BroadcastSummary.leadingBid(rawItemBidLog(active));
+        if (top?.won > 0) {
+            const bid = top.bid;
+            // Resolve identity from the leading bid alone, never a previous award on a reopened lot.
+            const identity = publicBroadcastWinner({
+                winnerAlias: bid.name || bid.bidder || bid.winner, bidLog: [bid], winnerPhone: phoneFromBid(bid)
+            }, channelId, sessionSecret, true);
+            if (identity.winnerAlias) live = {id:active.id, channelId, soldPrice:top.won, ...identity};
+        }
+    }
+    return BroadcastSummary.projectedTop(records, channelId, live);
 }
 
 function validateRecord(type, record, workspace) {
@@ -5570,7 +5583,7 @@ function createPlatformApi({
                     audience,
                     itemProgress,
                     ...(requestedPage === 2 && channel.broadcastTheme === 'material-rtb-signal'
-                        ? { buyerLeaders: publicBuyerLeaders(data.items, channelId, sessionSecret) }
+                        ? { buyerLeaders: publicBuyerLeaders(data.items, channelId, sessionSecret, data.broadcast) }
                         : {}),
                     page4Vendors: require('./public/broadcast-p4-vendors').catalog(data.vendors),
                     pricing: { bidUnitManwon: Number.isFinite(bidUnit) && bidUnit >= 0 && bidUnit <= 999999 ? bidUnit : 0 },

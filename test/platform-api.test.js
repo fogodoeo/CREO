@@ -370,6 +370,78 @@ test('public buyer rank identities separate matching names, preserve explicit wi
  api=createPlatformApi(options);assert.equal((await read('alpha')).items.find(i=>i.id==='one').winnerPublicKey,byId.get('one').winnerPublicKey);
 });
 
+test('RTB projections include a fourth buyer, replace a displaced bid and never persist on pass, restart or sale',async()=>{
+ const repository=new MemoryRepository(),id='rtb-20261215';
+ await repository.saveCatalog([...repository.catalog.channels,normalizeChannel({id,name:id,status:'active',broadcastTheme:'material-rtb-signal'})]);
+ const options={repository,adminSessionSecret:'rtb-projection-test'};
+ let api=createPlatformApi(options);
+ const read=async(page=2)=>{
+  const res=await call(api,'GET','/api/platform/channels/'+id+'/broadcast?page='+page,null,'');
+  assert.equal(res.status,200,res.body);return res.json();
+ };
+ const names=['하늘','바다','달빛','새벽'];
+ const phone=i=>'0101111222'+i;
+ const add=(key,record)=>repository.upsertRecord(id,'item',{id:key,name:key,...record});
+ for(const [i,name] of names.entries())await add('A'+i,{status:'sold',winnerName:name,winnerPhone:phone(i),soldPrice:(5-i)*100000});
+ const mode=mode=>repository.upsertRecord(id,'broadcast',{id:'state',mode,activeItemId:'B1'});
+ const update=(bidLog,extra={})=>add('B1',{status:'live',bidLog,...extra});
+ const base=names.slice(0,3).map((name,i)=>({name,total:(5-i)*100000}));
+ const a={name:'새벽 / '+phone(3),bidder_key:'private-example',amount:39};
+ const b={name:'달빛 / '+phone(2),amount_won:410000,amount:1};
+ await mode('live');await update([a,{name:'낮은 입찰',amount:1}]);
+ const unchanged=JSON.stringify([...repository.records]);
+ const [first,duplicate,third]=await Promise.all([read(),read(),read(3)]);
+ assert.deepEqual(first.buyerLeaders.amount,[{name:'새벽',total:590000,provisional:true},...base.slice(0,2)]);
+ assert.deepEqual(first.buyerLeaders,duplicate.buyerLeaders);
+ assert.doesNotMatch(JSON.stringify(first),/private-example|0101111222/);
+ assert.equal(third.buyerLeaders,undefined);
+ assert.deepEqual(require('../public/broadcast-summary').rankings(third.items,'buyer',id).map(r=>r.total),[500000,400000,300000,200000]);
+ assert.equal(JSON.stringify([...repository.records]),unchanged);
+ api=createPlatformApi(options);
+ await update([a,b,b,a],{winnerPhone:phone(0)});
+ assert.deepEqual((await read()).buyerLeaders.amount,[{name:'달빛',total:710000,provisional:true},...base.slice(0,2)]);
+ await update([a]);assert.deepEqual((await read()).buyerLeaders,first.buyerLeaders);
+ await update([a],{attributes:{checklist:'sale_mode:quiz'}});assert.deepEqual((await read()).buyerLeaders.amount,base);
+ await update([{name:'무효',amount:'bad'}]);assert.deepEqual((await read()).buyerLeaders.amount,base);
+ await update([a],{status:'passed'});assert.deepEqual((await read()).buyerLeaders.amount,base);
+ await update([a]);await mode('standby');assert.deepEqual((await read()).buyerLeaders.amount,base);
+ await mode('live');await update([a],{status:'sold',winnerName:'새벽',winnerPhone:phone(3),soldPrice:390000});
+ const final=[{name:'새벽',total:590000},...base.slice(0,2)];
+ assert.deepEqual((await read()).buyerLeaders.amount,final);
+ await mode('sold');assert.deepEqual((await read()).buyerLeaders.amount,final);
+});
+
+test('RTB P2 returns a single bounded projection for rapidly rotating leaders and 100-bid windows',async t=>{
+ const repository=new MemoryRepository(),id='rtb-20261215';
+ await repository.saveCatalog([...repository.catalog.channels,normalizeChannel({id,name:id,status:'active',broadcastTheme:'material-rtb-signal'})]);
+ const api=createPlatformApi({repository,adminSessionSecret:'rtb-burst-test'});
+ const names=['여름','미리내','달빛','시냇물','구름','푸른숲','초록','가을'];
+ for(let n=0;n<80;n++){
+  const name=names[n%8];
+  await repository.upsertRecord(id,'item',{id:'A'+n,name:'A'+n,status:'sold',soldPrice:100000,winnerName:name,
+   bidLog:[{name,amount:10}]});
+ }
+ await repository.upsertRecord(id,'broadcast',{id:'state',mode:'live',activeItemId:'B1'});
+ const samples=[],repeats=Number(process.env.RTB_API_CHECKS)||12;
+ for(let n=0;n<repeats;n++){
+  const bidLog=Array.from({length:100},(_,i)=>({name:names[(i+n)%8],amount:n+i+1}));
+  await repository.upsertRecord(id,'item',{id:'B1',name:'B1',status:'live',bidLog});
+  const start=performance.now();
+  const res=await call(api,'GET','/api/platform/channels/'+id+'/broadcast?page=2',null,'');
+  samples.push(performance.now()-start);
+  assert.equal(res.status,200,res.body);
+  const data=res.json(),rows=data.buyerLeaders.amount;
+  assert.equal(data.items.length,1);assert.equal(data.items[0].bidLog.length,100);
+  assert.equal(rows.length,3);assert.equal(rows.filter(r=>r.provisional).length,1);
+  assert.deepEqual(rows[0],{name:bidLog.at(-1).name,total:1000000+(100+n)*10000,provisional:true});
+  assert.ok(rows.slice(1).every(row=>row.total===1000000));
+ }
+ if(process.env.RTB_API_CHECKS){
+  samples.sort((a,b)=>a-b);
+  t.diagnostic(JSON.stringify({requests:repeats,p95:samples[Math.ceil(repeats*.95)-1],max:samples.at(-1)}));
+ }
+});
+
 test('RTB P2 ranks current-round winners by total with P3 identity, without expanding the active item payload', async () => {
     const repository = new MemoryRepository(), theme = 'material-rtb-signal';
     const id = 'rtb-20261215', sibling = 'rtb-20261222';

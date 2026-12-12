@@ -63,15 +63,47 @@ body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-tic
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-ticker-label{border-radius:.42vw 0 0 .42vw;font:700 calc(1.38vw * var(--layout-font-scale,1))/1.3 Signal,sans-serif;padding:.28vw 1.65vw;color:var(--mat-on-accent);height:100%;display:grid;place-items:center}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-ticker-label::before{clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-ticker-copy{font:500 calc(1.56vw * var(--layout-font-scale,1) * var(--native-fit-scale,1))/1.3 Signal,sans-serif;letter-spacing:-.025em}
-/* Round totals stay below the live bids, pinned to the ticker edge as the
-   first three winners arrive. The entire field is one editable layer. */
-body[data-broadcast-material="rtb-signal"] .mob-scene .rtb-buyers{
- display:flex;flex-direction:column;justify-content:flex-end;
- width:max-content!important;min-width:var(--layout-width)!important;
- max-width:var(--rtb-rank-width,var(--layout-width))!important;
- --rank-size:calc(1.37vw * var(--layout-font-scale,1));
+/* Equal end tracks keep the copy centred independently of the index. */
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-ticker{display:grid;grid-template-columns:8vw minmax(0,1fr) 8vw;padding:0;gap:.75vw}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-ticker-copy{width:100%;text-align:center;white-space:nowrap;display:block;min-width:0}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-ticker-index{justify-self:end;white-space:nowrap;font-size:calc(1.16vw * var(--layout-font-scale,1));font-variant-numeric:tabular-nums;color:var(--mat-secondary);padding-right:1.26vw}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-ticker-index b{color:var(--rtb-mint)}
+/* The table shares the right gutter with the vendor mark. Keep its layout
+   measurable while hidden so the first visible frame is already fitted. */
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers{
+ display:flex;flex-direction:column;justify-content:flex-start;
+ width:var(--layout-width)!important;--rank-size:calc(1.37vw * var(--layout-font-scale,1));
  color:var(--mat-ink);font-size:var(--rank-size);letter-spacing:-.035em;
 }
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers[data-rank-dock]{
+ top:var(--rtb-rank-top)!important;height:var(--rtb-rank-height)!important;
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers:not([data-rank-open],[data-rank-leaving]){visibility:hidden;pointer-events:none}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers[data-rank-leaving] .rtb-standings{animation:rtb-rank-out 160ms ease-in both}
+/* When all three notes and a long morph fill the gap, use the space next
+   to the reference photo. Do not obscure or resize the reference itself. */
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers[data-rank-compact="1"]{
+ left:62.5%!important;width:13.4%!important;--rank-size:calc(1.19vw * var(--layout-font-scale,1));
+}
+.rtb-buyers[data-rank-compact="1"] .rtb-standings{padding:.42vw .63vw}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers[data-rank-compact="0"][data-rank-wide]{
+ left:71%!important;width:26.5%!important;
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers[data-rank-compact="1"] .rtb-standings header{display:block}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers[data-rank-compact="1"] .rtb-standings h2{padding:0}
+.rtb-buyers[data-rank-compact="1"] .rtb-standings li{grid-template-columns:1fr;gap:.2vw;height:auto;align-content:center;padding-block:.12vw}
+.rtb-buyers[data-rank-compact="1"] .rtb-includes-bid{display:block;line-height:1.1}
+.rtb-buyers[data-rank-compact="1"] .rtb-buyer-total{text-align:right}
+body[data-broadcast-material="rtb-signal"]:not([data-atelier-preview]) .mob-scene:has(.mob-sold) .rtb-buyers[data-rank-dock][data-rank-open]{animation:rtb-after-award 1.35s step-end}
+@keyframes rtb-after-award{from{visibility:hidden}to{visibility:visible}}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-buyers .rtb-standings{max-height:100%}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-standings header{display:flex;align-items:center;gap:.48vw}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-standings h2{flex:1;font-size:.89em;white-space:nowrap}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-includes-bid{color:var(--rtb-mint);font-size:.69em;white-space:nowrap}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .rtb-live-lead .rtb-buyer-name{color:var(--rtb-mint)}
+body[data-broadcast-material="rtb-signal"] .mob-scene:has(.rtb-buyers[data-rank-dock]:not([data-layout-hidden="1"]):is([data-rank-open],[data-rank-leaving])) [data-content-dock="auto"]{visibility:hidden}
+@keyframes rtb-rank-out{to{transform:translateX(115%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.rtb-buyers[data-rank-leaving] .rtb-standings{animation:none}}
 .rtb-buyers .rtb-standings{
  position:relative;isolation:isolate;display:flex;flex-direction:column;min-width:0;
  border-radius:.6vw .6vw 1.35vw .6vw;padding:.48vw .94vw .39vw;
@@ -107,7 +139,7 @@ body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bid
  width:120%;max-width:none;transform-origin:left center;transform:scaleX(.83333);
 }
 .rtb-buyers p{font-size:.92em;line-height:2;color:var(--mat-secondary)}
-/* P2: camera-safe, right-aligned specimen title, full terms, three bids. */
+/* P2: right-aligned specimen title and a single compact leading bid. */
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-count{padding:.55vw 1.05vw;gap:.32vw;border-radius:.5vw}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mat-count-head{gap:.5vw;line-height:1.12}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mat-count-head::before{content:"";width:4.3vw;aspect-ratio:3.44;background:url('/assets/broadcast-materials/rtb-mark.webp') center/contain no-repeat;margin-right:auto}
@@ -115,26 +147,38 @@ body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mat-cou
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mat-count-head .mob-count-label{font:500 calc(1.12vw * var(--layout-font-scale,1))/1.2 Signal,sans-serif;color:var(--mat-secondary)}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-count .mat-count-head strong{font:700 calc(1.87vw * var(--layout-font-scale,1))/1.2 Signal,sans-serif;color:var(--mat-accent);margin:0}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mat-count-head strong small{font-size:.73em;color:var(--mat-ink)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids::before,body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids::after{content:none}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids[data-material-bid-block] .mob-bid-list,body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids[data-material-bid-block]{gap:.45vw}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bids-head,body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-empty{position:relative;background:none;border-radius:.55vw;gap:.26vw;padding:.76vw 1.03vw;color:var(--mat-ink)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bids-head::before{background:linear-gradient(100deg,#123b5bd1,#071f35c4),var(--mat-surface-paint)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mat-bid-term-label{font:500 calc(26px * var(--mob-scale))/1.3 Signal,sans-serif;color:#dbecf5;letter-spacing:-.045em}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mat-bid-term-value{font:700 calc(34px * var(--mob-scale) * var(--native-fit-scale,1))/1.22 Signal,sans-serif;color:var(--mat-ink)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mat-bid-term:last-child:not(:only-child) .mat-bid-term-value{color:var(--rtb-mint)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids[data-material-bid-block] .mob-bid-row{
- position:relative;isolation:isolate;background:none;box-shadow:none;border:0;border-radius:.52vw;padding:.52vw 1.03vw;row-gap:.08vw;color:var(--mat-ink);
-}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row .mob-bid-name{color:var(--mat-secondary);font-weight:500;letter-spacing:-.032em}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row .mob-bid-value{font:700 calc(36px * var(--mob-scale) * var(--native-fit-scale,1))/1.2 Signal,sans-serif;justify-content:flex-end;letter-spacing:-.04em;color:var(--mat-ink)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row:first-child{padding-block:.8vw;border-radius:.55vw .55vw 1.62vw .55vw}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row:first-child::before{
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-count{padding:.36vw .96vw;gap:.19vw}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block]{isolation:isolate;gap:0;border-radius:.55vw .55vw 1.3vw .55vw}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block]::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:var(--mat-alpha,1);
  background:var(--rtb-edge) left/4px 100% no-repeat,linear-gradient(110deg,#09274340,#03152591),var(--rtb-rock) right 8%/cover no-repeat,var(--mat-surface);
  box-shadow:var(--rtb-shadow),inset 0 0 0 1px #f2cb7c9c;
 }
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row:first-child .mob-bid-name{color:var(--mat-ink);font-weight:700}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row:first-child .mob-bid-value{font-size:calc(49px * var(--mob-scale) * var(--native-fit-scale,1));color:var(--mat-accent)}
-body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-bids .mob-bid-row .mob-bid-value small{font-size:.64em;align-self:center;margin-left:.15em}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids::after,
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids :is(.mob-bids-head,.mob-bid-row,.mob-empty)::before,
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids :is(.mob-bids-head,.mob-bid-row,.mob-empty)::after{content:none}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block] .mat-bid-terms{
+ display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;gap:.82vw;
+ padding:.48vw .96vw .39vw;background:none;border-radius:0;
+ border-bottom:1px solid rgb(192 221 238 / calc(.24 * var(--mat-alpha,1)));
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mat-bid-term{display:flex;gap:.42vw;align-items:center;white-space:nowrap}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mat-bid-term-label{font:500 calc(24px * var(--mob-scale))/1.3 Signal,sans-serif;color:#dbecf5;letter-spacing:-.045em}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mat-bid-term-value{font:700 calc(31px * var(--mob-scale) * var(--native-fit-scale,1))/1.22 Signal,sans-serif;color:var(--mat-ink)}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mat-bid-term:last-child:not(:only-child) .mat-bid-term-value{color:var(--rtb-mint)}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mob-empty{background:none;padding:.53vw .96vw;color:var(--mat-secondary);font-size:calc(24px * var(--mob-scale))}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block] .mob-bid-row:first-child{
+ display:flex;flex-wrap:wrap;align-items:center;gap:.2vw .72vw;padding:.55vw .96vw .61vw;background:none;
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-name{
+ flex:1 1 max-content;min-width:0;max-width:100%;width:auto;white-space:normal;overflow-wrap:anywhere;
+ font:700 calc(31px * var(--mob-scale))/1.2 Signal,sans-serif;color:var(--mat-ink);letter-spacing:-.032em;
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-value{
+ flex:none;width:max-content;max-width:100%;margin-left:auto;justify-content:flex-end;
+ font:700 calc(41px * var(--mob-scale) * var(--native-fit-scale,1))/1.18 Signal,sans-serif;letter-spacing:-.04em;color:var(--mat-accent);
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row .mob-bid-value small{font-size:.64em;align-self:center;margin-left:.15em}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-info .mob-info-main{border-radius:var(--mat-radius) var(--mat-radius) var(--mat-radius) 1.62vw}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-info .mob-info-main::before{background:var(--rtb-edge) right/4px 100% no-repeat,var(--mat-surface-paint)}
 body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-info .mob-info-head{position:relative;display:flex;justify-content:flex-end;align-items:center;gap:.38vw 1vw;padding:.68vw 1.16vw .64vw .7vw;min-height:0}

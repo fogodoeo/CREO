@@ -155,7 +155,15 @@
    watches.set(stage,watch);
   }
   for(const old of watch.elements)if(!elements.includes(old)){watch.observer.unobserve(old);watch.elements.delete(old);}
-  for(const element of elements)if(!watch.elements.has(element)){watch.observer.observe(element);watch.elements.add(element);}
+  for(const element of elements)if(!watch.elements.has(element)){
+   // RTB replaces the bid and rank nodes on a price change. apply() just
+   // fitted them. Only a different size warrants a second full-scene fit.
+   if(stage.ownerDocument?.body?.dataset?.broadcastMaterial==='rtb-signal'&&
+      ['p2-bidders','p2-buyer-amount'].includes(element.dataset.layoutSlot)){
+    watch.sizes.set(element,element.clientWidth+':'+element.clientHeight);
+   }
+   watch.observer.observe(element);watch.elements.add(element);
+  }
  }
  function apply(stage,state,page){
   const placements=resolve(stage,state,page),prefix='p'+Number(page)+'-';

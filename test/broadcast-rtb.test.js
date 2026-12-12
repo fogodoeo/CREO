@@ -64,7 +64,7 @@ test('RTB P2 rotates all five public references with their own captions and keep
  assert.equal(compact.querySelector('.rtb-parent-morph').textContent,long.morph);
  assert.equal(render(2,{item,parents,state:{page2ParentsOn:false}}).querySelector('.mob-parent'),null);
 });
-test('RTB P2 shows only the three cumulative public totals, independent of the current bid, lot or P3 settings',()=>{
+test('RTB P2 shows only the three supplied totals, independent of the bid panel, lot or P3 settings',()=>{
  const buyerLeaders={amount:[{name:'봄<빛>',total:1280000,key:'private'},...['하루','별','제외'].map((name,i)=>({name,total:810000-i}))],count:[{name:'최다 횟수',count:5}]};
  const selector='[data-layout-slot="p2-buyer-amount"]';
  const layout=Layout.defaults(id);
@@ -86,4 +86,47 @@ test('RTB P2 shows only the three cumulative public totals, independent of the c
  assert.ok(render(2,{editor:true}).querySelector(selector));
  assert.ok(!render(1,{buyerLeaders}).querySelector(selector));
  assert.ok(!render(3,{buyerLeaders}).querySelector(selector));
+});
+test('RTB terms have no currency suffix, one leading row, a timed ticker index and a provisional marker',()=>{
+ const page=render(2,{now:5200,state:{mode:'live',page2Ticker:'하나\n둘\n셋',page2TickerInterval:5},
+  terms:['시작가 1,250만원','입찰단위 5만원'],buyerLeaders:{amount:[{name:'별빛',total:510000,provisional:true}]}});
+ assert.deepEqual([...page.querySelectorAll('.mat-bid-term-value')].map(e=>e.textContent),['1,250','5']);
+ assert.equal(page.querySelectorAll('.mob-bid-row').length,1);
+ assert.equal(page.querySelector('.mob-ticker-copy').textContent,'둘');
+ assert.equal(page.querySelector('.rtb-ticker-index').textContent,'2 / 3');
+ assert.equal(page.querySelector('.rtb-includes-bid').textContent,'입찰 반영 중');
+ assert.equal(page.querySelector('.rtb-live-lead .rtb-buyer-total').textContent,'51만원');
+ const other=render(2,{material:'oled-live'});
+ assert.equal(other.querySelectorAll('.mob-bid-row').length,3);
+ assert.equal(other.querySelector('.rtb-ticker-index'),null);
+ assert.equal(other.querySelector('.mat-bid-term-value').textContent,'5만원');
+ const saved={'p2-buyer-amount':{x:2.5,y:69,width:18.5,height:21.5,opacity:70},'p2-bidders':{x:7,y:15,width:30,height:50}};
+ const actual=Layout.resolve(id,{themeLayoutPlacements:{[id]:saved}});
+ assert.equal(actual['p2-buyer-amount'].x,76);assert.equal(actual['p2-buyer-amount'].opacity,70);
+ assert.deepEqual(actual['p2-bidders'],saved['p2-bidders']);assert.equal(saved['p2-buyer-amount'].x,2.5);
+});
+test('rank cue keeps one timer during a burst and never reopens on a stale tick',()=>{
+ const timers=new Set();let plays=0;
+ const cue=require('../public/broadcast-material-content').createRankCue({
+  setTimeout(fn,delay){const ref={fn,delay};timers.add(ref);return ref;},clearTimeout(ref){timers.delete(ref);}
+ });
+ const run=delay=>{assert.equal(timers.size,1);const [ref]=timers;assert.equal(ref.delay,delay);timers.delete(ref);ref.fn();};
+ const node=()=>({dataset:{},querySelector(){return{animate(){plays++;}};}});
+ let el=node();
+ const model=(total,provisional=true)=>({channel:{id:'live'},buyerLeaders:{amount:[{name:'봄',total,provisional}]}});
+ cue(el,model(1,false));assert.equal(timers.size,0);
+ for(let n=1;n<=500;n++){el=node();cue(el,model(n));assert.equal(timers.size,1);assert.equal(el.dataset.rankOpen,'1');}
+ const [last]=timers;cue(el,model(500));assert.ok(timers.has(last));assert.equal(plays,1);
+ run(5000);assert.equal(el.dataset.rankLeaving,'1');run(170);cue(el,model(500));
+ assert.equal(el.dataset.rankOpen,undefined);assert.equal(timers.size,0);
+ cue(el,model(500,false));assert.equal(plays,2);
+ cue(null);assert.equal(timers.size,0);
+});
+test('leading bid honours exact won, last timestamp ties, duplicates and invalid rows',()=>{
+ const {leadingBid}=require('../public/broadcast-summary');
+ const a={name:'새벽',amount:15,timestamp:'2026-01-01T02:00:00Z'},b={name:'별',price:15,timestamp:'2026-01-01T01:00:00Z'};
+ assert.equal(leadingBid([a,b,b]).bid,a);
+ assert.equal(leadingBid([null,{amount:Infinity},{amount:-5},{amount_won:0,amount:100}]),null);
+ assert.equal(leadingBid([{amount:999,amountWon:35000},a]).won,150000);
+ assert.equal(leadingBid([{amount:50,isQuiz:true}]).won,0);
 });

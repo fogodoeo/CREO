@@ -34,7 +34,7 @@ function fixture(profile, kind, revision) {
     state.page2VendorLogoOn = true;
     item.vendorLogoUrl = '/assets/broadcast-materials/cremine-logo.webp';
     state.page2Ticker = '입찰 시 숫자만 입력해 주세요. 낙찰 후에는 알림톡으로 수령 방법을 선택해 주세요.';
-    data.buyerLeaders = {amount:normal ? [] : leaders};
+    data.buyerLeaders = {amount:normal ? [] : leaders.map((row,i)=>i?row:{...row,total:row.total+revision,provisional:!sold})};
     if (normal) {
         item.bidLog = [{name:'봄',amount:5}];
         item.note = '확인';
@@ -86,7 +86,10 @@ async function inspect({sold, normal}) {
     const safe = {left:innerWidth*.34,right:innerWidth*.62,top:innerHeight*.13,bottom:innerHeight*.89};
     const areas = sold ? {sold:'.mob-sold'} :
         {count:'.mob-count',info:'.mob-info',bids:'.mob-bids',parent:'.mob-parent figure',logo:'.p2-vendor-logo'};
-    if (!normal) areas.leaders = '.rtb-standings';
+    if (!normal) {
+        areas.leaders = '.rtb-standings';
+        if (!visible(q('.p2-vendor-logo'))) delete areas.logo;
+    }
     else if (q('.rtb-standings')) issues.push('stale leaders');
     areas.ticker = '.mob-ticker';
     for (const [key,selector] of Object.entries(areas)) {
@@ -172,8 +175,9 @@ async function main() {
                 }
                 await page.waitForFunction(n=>document.querySelector('.mob-scene') && latestData?.revision===n,{timeout:10000},revision);
                 if (sold) await page.waitForFunction(()=>window.CreoBroadcastCueRuntime.getState().closed,{timeout:6000});
+                if (sold) await page.waitForFunction(()=>getComputedStyle(document.querySelector('.rtb-buyers')).visibility==='visible',{timeout:3000});
                 if (motion) await page.waitForFunction(()=>!document.getAnimations().some(a=>
-                    a.effect?.target?.matches?.('[data-layout-slot]') && a.playState==='running' &&
+                    a.effect?.target?.matches?.('[data-layout-slot],.rtb-standings') && a.playState==='running' &&
                     Number.isFinite(a.effect.getComputedTiming().endTime)),{timeout:6000});
                 const result = report[key] = await page.evaluate(inspect,{normal,sold});
                 const item=data.items[0],rows=data.buyerLeaders.amount;
@@ -185,8 +189,8 @@ async function main() {
                     compare('award',result.award,money(item.soldPrice)+'원');
                 } else {
                     compare('vendor name',await page.$eval('.mob-vendor',el=>el.textContent),item.vendorName);
-                    compare('bid names',result.bids,item.bidLog.map(b=>b.name));
-                    compare('bid amounts',result.values,item.bidLog.map(b=>money(b.amount*10000)+'원'));
+                    compare('bid names',result.bids,[item.bidLog[0].name]);
+                    compare('bid amounts',result.values,[money(item.bidLog[0].amount*10000)+'원']);
                     compare('notes',result.notes,normal?['확인']:[item.category,...item.note.split('\n')]);
                     compare('parent name',result.parentName,item.attributes.parents[0].name);
                     compare('parent morph',result.parentMorph,item.attributes.parents[0].morph);

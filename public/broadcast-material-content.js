@@ -70,10 +70,56 @@
   const dock=logoDock(base,slot('.mob-info'),slot('.mob-parent'),(slot('.mob-ticker')?.y??98)-100/60);
   for(const key of ['x','y','height'])logo.style.setProperty('--content-logo-'+key,dock[key]+'%');
  }
- function hydrate(stage){
+ // One expiry per output. Neither pulses nor ticker/parent rotations trigger
+ // a new entrance. A higher bid replaces the current table in place.
+ const rankCues=new WeakMap();
+ function createRankCue(view){
+  let signature=null,channelId,active=false,timer=null,node=null;
+  const clear=()=>{if(timer!==null)view.clearTimeout(timer);timer=null;};
+  const motion=()=>!view.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function close(){
+   active=false;
+   if(!node)return;
+   delete node.dataset.rankOpen;
+   if(motion()){
+    node.dataset.rankLeaving='1';
+    timer=view.setTimeout(()=>{if(node)delete node.dataset.rankLeaving;timer=null;},170);
+   }
+  }
+  return (element,model,preview=false)=>{
+   const id=model?.channel?.id,rows=model?.buyerLeaders?.amount?.slice(0,3)||[];
+   const next=JSON.stringify(rows.map(r=>[r.name,r.total,!!r.provisional]));
+   if(channelId!==id||!element||preview||!rows.length){
+    clear();active=false;channelId=id;signature=null;
+   }
+   node=element;
+   if(!node){signature='[]';return;}
+   const changed=next!==signature;
+   if(preview){
+    node.dataset.rankOpen='1';
+   }else if(changed&&rows.length&&(signature!==null||rows.some(r=>r.provisional))){
+    clear();
+    delete node.dataset.rankLeaving;
+    node.dataset.rankOpen='1';
+    if(!active&&motion())node.querySelector('.rtb-standings')?.animate?.(
+     [{transform:'translateX(115%)',opacity:0},{transform:'translateX(0)',opacity:1}],
+     {duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+    active=true;timer=view.setTimeout(close,5000);
+   }else if(active)node.dataset.rankOpen='1';
+   else delete node.dataset.rankOpen;
+   signature=next;
+  };
+ }
+ function hydrate(stage,model){
+  const view=stage?.ownerDocument?.defaultView;
+  if(view&&model&&stage.ownerDocument.body.dataset.broadcastMaterial==='rtb-signal'&&model.page===2){
+   if(!rankCues.has(stage))rankCues.set(stage,createRankCue(view));
+   rankCues.get(stage)(stage.querySelector('.rtb-buyers:not([data-layout-hidden="1"])'),model,
+    model.editor||stage.ownerDocument.body.dataset.atelierPreview==='1');
+  }else if(rankCues.has(stage)){rankCues.get(stage)(null);rankCues.delete(stage);}
   if(!stage?.querySelector?.('.mob-scene[data-mobile-page="2"]')||!stage.ownerDocument.body.dataset.broadcastMaterial)return;
   placeLogo(stage);
-  const view=stage.ownerDocument.defaultView;if(!view?.ResizeObserver)return;
+  if(!view?.ResizeObserver)return;
   let watch=watches.get(stage);
   if(!watch){
    watch={nodes:new Set(),pending:false};
@@ -122,11 +168,27 @@
    const width=parseFloat(ranks.style.getPropertyValue('--layout-width'));
    const left=parseFloat(ranks.style.getPropertyValue('--layout-x'));
    const defaults=rtbDefaults||(rtbDefaults=Layout.defaults('material-rtb-signal')),base=defaults['p2-buyer-amount'];
-   const automatic=Math.abs(width-base.width)<.01;
-   ranks.style.setProperty('--rtb-rank-width',(automatic?Math.min(30,98-left):width)+'%');
-   // Lift a multi-line default award instead of letting it cover the standings.
-   if(sold&&ranks.offsetTop>scene.clientHeight*.6&&Math.abs(parseFloat(sold.style.getPropertyValue('--layout-y'))-defaults['p2-sold'].y)<.01){
-    sold.style.setProperty('--rtb-award-limit',Math.max(0,ranks.offsetTop-sold.offsetHeight-12*scale)+'px');
+   const y=parseFloat(ranks.style.getPropertyValue('--layout-y'));
+   const automatic=Math.abs(width-base.width)<.01&&Math.abs(left-base.x)<.01&&Math.abs(y-base.y)<.01&&
+    Math.abs(parseFloat(ranks.style.getPropertyValue('--layout-height'))-base.height)<.01;
+   if(automatic){
+    const info=scene.querySelector('.mob-info:not([data-layout-hidden="1"])');
+    const photo=scene.querySelector('.mob-parent:not([data-layout-hidden="1"])');
+    const gap=10*scale;
+    const min=info?info.offsetTop+info.offsetHeight+gap:0;
+    const max=(photo?.offsetTop||scene.clientHeight*.92)-gap;
+    const compact=!sold&&photo&&max-min<190*scale;
+    const height=(sold?base.height:compact?defaults['p2-parents'].height:Math.min(base.height,100*(max-min)/scene.clientHeight))*scene.clientHeight/100;
+    const top=sold?scene.clientHeight*.025:compact?photo.offsetTop:Math.max(min,Math.min(scene.clientHeight*y/100,max-height));
+    ranks.style.setProperty('--rtb-rank-top',top+'px');
+    ranks.style.setProperty('--rtb-rank-height',height+'px');
+    ranks.dataset.rankDock='1';
+    ranks.dataset.rankCompact=compact?'1':'0';
+   }else{
+    delete ranks.dataset.rankDock;delete ranks.dataset.rankCompact;
+   }
+   if(sold&&Math.abs(parseFloat(sold.style.getPropertyValue('--layout-y'))-defaults['p2-sold'].y)<.01){
+    sold.style.setProperty('--rtb-award-limit',Math.max(0,scene.clientHeight*.91-sold.offsetHeight)+'px');
    }else sold?.style.removeProperty('--rtb-award-limit');
   }
   if(!ranks)sold?.style.removeProperty('--rtb-award-limit');
@@ -155,5 +217,5 @@
    }
   }
  }
- return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,logoDock});
+ return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,logoDock,createRankCue});
 });

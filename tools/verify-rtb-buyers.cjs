@@ -88,6 +88,7 @@ async function main() {
             await page.goto(origin + '/auction-live.html?channel=' + id + '&page=2',{waitUntil:'load'});
             const check = async (label, expected) => {
                 await page.waitForFunction(revision=>window.document.querySelector('.mob-scene') && latestData?.revision === revision, {timeout:6000}, data.revision);
+                if (data.state.mode==='sold') await page.waitForFunction(()=>getComputedStyle(document.querySelector('.rtb-buyers')).visibility==='visible',{timeout:3000});
                 const result = await page.evaluate(measure);
                 const context = width+' '+label+' '+JSON.stringify(result);
                 assert.equal(result.visible,expected.length > 0,context);
