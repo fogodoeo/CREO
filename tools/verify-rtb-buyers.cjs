@@ -88,7 +88,7 @@ async function main() {
                 const context = width+' '+label+' '+JSON.stringify(result);
                 assert.equal(result.visible,expected.length > 0,context);
                 assert.deepEqual(result.issues,[],context);
-                assert.deepEqual(result.rows,expected.map(({name,total})=>[name,total.toLocaleString('ko-KR')+'원']),context);
+                assert.deepEqual(result.rows,expected.map(({name,total})=>[name,(total/10000).toLocaleString('ko-KR',{maximumFractionDigits:4})+'만원']),context);
                 return result;
             };
             const update = async (label, amount, hidden=false) => {
@@ -97,6 +97,7 @@ async function main() {
                 return check(label,hidden ? [] : amount);
             };
             await check('no sales',[]);
+            await update('short amounts',[{name:'여름손님',total:35000},{name:'달빛손님',total:30000}]);
             const first = {name:'달빛손님',total:1200000};
             const leaders = [{name:'초록숲',total:2350000}, first, {name:'은하수',total:590000}];
             await update('first sale',[first]);

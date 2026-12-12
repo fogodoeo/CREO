@@ -78,7 +78,7 @@
   const rows=(m.buyerLeaders?.amount||[]).slice(0,3);
   if(!rows.length&&!m.editor)return '';
   const trophy='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 2v5m-4 2h8"/></svg>';
-  const list=rows.map(({name,total},index)=>`<li><b class="rtb-rank">${index+1}</b><span class="rtb-buyer-name">${esc(name)}</span><strong class="rtb-buyer-total">${money(total)}<small>원</small></strong></li>`).join('');
+  const list=rows.map(({name,total},index)=>`<li><b class="rtb-rank">${index+1}</b><span class="rtb-buyer-name">${esc(name)}</span><strong class="rtb-buyer-total">${money(total/10000)}<small>만원</small></strong></li>`).join('');
   const body=list?`<ol aria-label="낙찰자별 누적 낙찰액 상위 3명">${list}</ol>`:'<p>첫 낙찰 후 표시됩니다</p>';
   return slot('p2-buyer-amount','rtb-buyers',`<div class="rtb-standings"><h2>${trophy}누적 낙찰액</h2>${body}</div>`);
  }

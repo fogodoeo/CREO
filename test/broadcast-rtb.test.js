@@ -48,9 +48,12 @@ test('RTB P2 shows only the three cumulative public totals, independent of the c
  for(const mode of ['standby','live','sold']){
   const page=render(2,{buyerLeaders,state:{mode,page3BuyerRankingOn:false,page2BiddersOn:false},...(mode==='standby'?{item:null}:{})});
   const panel=page.querySelector(selector);
-  assert.deepEqual([...panel.querySelectorAll('li')].map(row=>row.textContent),['1봄<빛>1,280,000원','2하루810,000원','3별809,999원']);
+  assert.deepEqual([...panel.querySelectorAll('li')].map(row=>row.textContent),['1봄<빛>128만원','2하루81만원','3별80.9999만원']);
   assert.doesNotMatch(panel.innerHTML,/private|최다 횟수|제외|<빛>/);
  }
+ const compact=render(2,{buyerLeaders:{amount:[35000,30000,9500].map(total=>({name:'예시',total}))}});
+ assert.deepEqual([...compact.querySelectorAll('.rtb-buyer-total')].map(row=>row.textContent),['3.5만원','3만원','0.95만원']);
+ assert.equal(layout['p2-buyer-amount'].width,layout['p2-bidders'].width);
  assert.ok(!render(2,{buyerLeaders:{amount:[]}}).querySelector(selector));
  assert.ok(!render(2,{buyerLeaders,material:'oled-live'}).querySelector(selector));
  assert.ok(render(2,{editor:true}).querySelector(selector));

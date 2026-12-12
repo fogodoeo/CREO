@@ -8,7 +8,7 @@
    'p1-ticker':box(2.5,92,95,5.7),'p1-progress':box(2.5,3.5,18.5,10),
    'p2-progress':box(2.5,3,18.5,8),'p2-info':{...box(71,3,26.5,24),rightEdge:97.5,autoWidth:true},
    'p2-bidders':{...box(2.5,13,18.5,65),autoWidth:true},'p2-price':box(2.5,13,23,16),
-   'p2-buyer-amount':box(2.5,69,22,21.5),
+   'p2-buyer-amount':box(2.5,69,18.5,21.5),
    'p2-parents':box(76.5,61,21,29),'p2-vendor-logo':box(87,39,10.5,16),
    'p2-ticker':box(2.5,92.8,95,5.2),'p2-sold':{...box(25,28,50,40),autoWidth:true},'p3-board':box(5,6,90,88)
   },
