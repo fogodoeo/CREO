@@ -88,6 +88,12 @@ async function inspect({sold, normal}) {
         {count:'.mob-count',info:'.mob-info',bids:'.mob-bids',parent:'.mob-parent figure',logo:'.p2-vendor-logo'};
     if (!normal) {
         areas.leaders = '.rtb-standings';
+        const heading=q('.rtb-standings h2'),total=q('.rtb-buyer-total');
+        const title=document.createRange();
+        title.selectNodeContents(heading.lastChild);
+        const edge=rect(title);
+        if (Math.abs(edge.right-rect(total).right)>2 || edge.left<rect(heading).left-1) issues.push('ranking title alignment');
+        if (q('.rtb-standings').textContent.includes('입찰 반영 중')) issues.push('duplicate ranking label');
         if (!visible(q('.p2-vendor-logo'))) delete areas.logo;
     }
     else if (q('.rtb-standings')) issues.push('stale leaders');

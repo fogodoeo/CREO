@@ -87,14 +87,15 @@ test('RTB P2 shows only the three supplied totals, independent of the bid panel,
  assert.ok(!render(1,{buyerLeaders}).querySelector(selector));
  assert.ok(!render(3,{buyerLeaders}).querySelector(selector));
 });
-test('RTB terms have no currency suffix, one leading row, a timed ticker index and a provisional marker',()=>{
+test('RTB terms have no currency suffix, one leading row, a timed ticker index and no extra live ranking label',()=>{
  const page=render(2,{now:5200,state:{mode:'live',page2Ticker:'하나\n둘\n셋',page2TickerInterval:5},
   terms:['시작가 1,250만원','입찰단위 5만원'],buyerLeaders:{amount:[{name:'별빛',total:510000,provisional:true}]}});
  assert.deepEqual([...page.querySelectorAll('.mat-bid-term-value')].map(e=>e.textContent),['1,250','5']);
  assert.equal(page.querySelectorAll('.mob-bid-row').length,1);
  assert.equal(page.querySelector('.mob-ticker-copy').textContent,'둘');
  assert.equal(page.querySelector('.rtb-ticker-index').textContent,'2 / 3');
- assert.equal(page.querySelector('.rtb-includes-bid').textContent,'입찰 반영 중');
+ assert.equal(page.querySelector('.rtb-standings h2').textContent,'실시간 누적 낙찰액');
+ assert.doesNotMatch(page.querySelector('.rtb-standings').textContent,/입찰 반영 중/);
  assert.equal(page.querySelector('.rtb-live-lead .rtb-buyer-total').textContent,'51만원');
  const other=render(2,{material:'oled-live'});
  assert.equal(other.querySelectorAll('.mob-bid-row').length,3);

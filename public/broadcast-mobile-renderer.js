@@ -91,9 +91,8 @@
   const trophy='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 2v5m-4 2h8"/></svg>';
   const list=rows.map(({name,total,provisional})=>`<li${provisional?' class="rtb-live-lead"':''}><span class="rtb-buyer-name">${esc(name)}</span><strong class="rtb-buyer-total">${money(total/10000)}<small>만원</small></strong></li>`).join('');
   const body=list?`<ol aria-label="낙찰자별 누적 낙찰액 상위 3명">${list}</ol>`:'<p>첫 낙찰 후 표시됩니다</p>';
-  const flag=rows.some(row=>row.provisional)?'<span class="rtb-includes-bid">입찰 반영 중</span>':'';
   const wide=rows.some(row=>row.name?.length>12)?' data-rank-wide="1"':'';
-  return slot('p2-buyer-amount','rtb-buyers',`<div class="rtb-standings"><header><h2>${trophy}실시간 누적 낙찰액</h2>${flag}</header>${body}</div>`,wide);
+  return slot('p2-buyer-amount','rtb-buyers',`<div class="rtb-standings"><h2>${trophy}실시간 누적 낙찰액</h2>${body}</div>`,wide);
  }
  function two(m){
   const common=progress(m,2)+ticker(m,2)+banner(m,2)+buyerAmounts(m),i=m.item,s=m.state;
