@@ -244,7 +244,9 @@ async function main(){
   await vendorLink.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await openDocument(vendorLink,'vendor');
   await page.goto(fixture.origin+fixture.routes.promo,{waitUntil:'networkidle0'});
-  const band='https://band.us/n/aba7bax9XdB1b', greeting='안녕하세요, 파사모 회원님들! 크레마인입니다.';
+  const band='https://band.us/n/aba7bax9XdB1b', greeting='안녕하세요, 크레마인입니다.';
+  const common='안녕하세요, 파사모 회원님들.';
+  assert.equal(await page.$eval('#greeting',e=>e.textContent),common);
   await page.select('#vendor','크레마인');
   assert.equal(await page.$eval('#greeting',e=>e.textContent),greeting);
   assert.deepEqual(await page.$$eval('#draft-body img',imgs=>imgs.map(img=>img.naturalWidth && img.src.split('/').pop().split('-')[0])),['launch','event','partners']);
@@ -275,17 +277,22 @@ async function main(){
   assert.ok(post && plain);
   assert.equal(post.plain,plain);
   assert.match(plain,/12월 15일.*밤 8시/);
-  assert.match(plain,/상위 50명/);
-  assert.match(plain,/5,000원씩.*중복 가능/);
+  assert.match(plain,/1부·2부 각각 시청 시간 상위 50분께/);
+  assert.match(plain,/5,000원씩[\s\S]*두 번 다 50위 안에 드시면/);
   assert.match(plain,/개체당 네이버페이 1만 원/);
   assert.match(plain,/신세계상품권 50만 원/);
+  assert.match(plain,/1·2부 합산 낙찰액 1위/);
+  assert.ok(plain.endsWith('화요일 밤 8시, RTB 첫 방송에서 뵙겠습니다.'));
   for(const body of [post.text,plain]){
    assert.equal(body.split(band).length-1,1);
    assert.ok(body.includes(greeting));
+   assert.ok(!body.includes(common));
   }
   assert.deepEqual(post.links.filter(([href])=>href===band),[[band,band]]);
   assert.equal(post.posters.length,3);
   assert.equal(new Set(roster).size,10);
+  await page.select('#vendor','');
+  assert.equal(await page.$eval('#greeting',e=>e.textContent),common);
   for(const name of roster)assert.ok(plain.includes(name) && post.posters.at(-1).includes(name));
   await page.click('#downloads summary');
   for(const width of [320,390,820]){await page.setViewport({width,height:844,deviceScaleFactor:1});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:path.join(dir,'promo-'+width+'.png'),fullPage:true});}

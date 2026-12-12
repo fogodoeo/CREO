@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const draft = $('draft-body');
   const vendor = $('vendor');
+  const commonGreeting = $('greeting').textContent;
   const names = [...vendor.options].slice(1).map(o => o.text).join(', ');
   const images = [...draft.querySelectorAll('img')];
   const posters = images.map(img => ({src:img.src, alt:img.alt}));
@@ -16,7 +17,7 @@
     status.dataset.state = state;
   };
   function updateGreeting(){
-    $('greeting').textContent = '안녕하세요, 파사모 회원님들!' + (vendor.value ? ' '+vendor.value+'입니다.' : '');
+    $('greeting').textContent = vendor.value ? '안녕하세요, ' + vendor.value + '입니다.' : commonGreeting;
     $('copy-fallback').hidden = true;
     setStatus(help);
   }
