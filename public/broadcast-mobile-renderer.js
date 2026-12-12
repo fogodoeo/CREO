@@ -33,7 +33,16 @@
   const rows=String(m.state[`page${page}Ticker`]||m.channel.description||'').split(/\r?\n/).map(t=>t.trim()).filter(Boolean);if(!rows.length)return '';
   const interval=Math.max(1,Math.min(30,+m.state[`page${page}TickerInterval`]||5));
   const index=Math.floor(m.now/(interval*1000))%rows.length;
-  const counter=page===2&&m.material==='rtb-signal'?`<span class="rtb-ticker-index" aria-label="자막 ${rows.length}개 중 ${index+1}번째"><b>${index+1}</b> / ${rows.length}</span>`:'';
+  let counter='';
+  if(m.material==='rtb-signal'&&rows.length>1){
+   // Limit the indicator to the end track, even for a long list of notices.
+   const size=Math.min(7,rows.length),first=Math.max(0,Math.min(index-3,rows.length-size));
+   const dots=Array.from({length:size},(_,n)=>{
+    const position=first+n,more=n===0&&first>0||n===size-1&&position<rows.length-1;
+    return `<i${position===index?' class="is-current"':more?' class="is-edge"':''}></i>`;
+   }).join('');
+   counter=`<span class="rtb-ticker-index" role="img" aria-label="자막 ${rows.length}개 중 ${index+1}번째">${dots}</span>`;
+  }
   return slot(`p${page}-ticker`,'mob-ticker',`${skin(m)}<span class="mob-ticker-label">안내</span><span class="mob-ticker-copy" data-native-fit="box">${esc(rows[index])}</span>${counter}`);
  }
  function banner(m,page){

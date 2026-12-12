@@ -93,7 +93,8 @@ test('RTB terms have no currency suffix, one leading row, a timed ticker index a
  assert.deepEqual([...page.querySelectorAll('.mat-bid-term-value')].map(e=>e.textContent),['1,250','5']);
  assert.equal(page.querySelectorAll('.mob-bid-row').length,1);
  assert.equal(page.querySelector('.mob-ticker-copy').textContent,'둘');
- assert.equal(page.querySelector('.rtb-ticker-index').textContent,'2 / 3');
+ assert.equal(page.querySelector('.rtb-ticker-index').textContent,'');
+ assert.equal(page.querySelector('.rtb-ticker-index .is-current'),page.querySelector('.rtb-ticker-index').children[1]);
  assert.equal(page.querySelector('.rtb-standings h2').textContent,'실시간 누적 낙찰액');
  assert.doesNotMatch(page.querySelector('.rtb-standings').textContent,/입찰 반영 중/);
  assert.equal(page.querySelector('.rtb-live-lead .rtb-buyer-total').textContent,'51만원');
@@ -106,6 +107,25 @@ test('RTB terms have no currency suffix, one leading row, a timed ticker index a
  assert.equal(actual['p2-buyer-amount'].x,76);assert.equal(actual['p2-buyer-amount'].opacity,70);
  assert.deepEqual(actual['p2-bidders'],saved['p2-bidders']);assert.equal(saved['p2-buyer-amount'].x,2.5);
 });
+test('RTB P1 and P2 light only the current caption dot and hide single-caption indicators',()=>{
+ for(const page of [1,2]){
+  const key='page'+page+'Ticker';
+  const show=(value,now)=>render(page,{now,state:{[key]:value,[key+'Interval']:1}});
+  assert.equal(show('한 줄',0).querySelector('.rtb-ticker-index'),null);
+  for(const [step,expected] of [[0,'가'],[1,'나'],[2,'다'],[3,'가']]){
+   const doc=show('가\n나\n  \n다',step*1000),dots=doc.querySelector('.rtb-ticker-index');
+   assert.equal(doc.querySelector('.mob-ticker-copy').textContent,expected);
+   assert.equal(dots.children.length,3);assert.equal(dots.textContent,'');
+   assert.equal(dots.querySelectorAll('.is-current').length,1);
+   assert.equal(dots.children[step%3],dots.querySelector('.is-current'));
+  }
+  const many=show(Array.from({length:20},(_,i)=>'문구 '+i).join('\n'),16000);
+  const dots=many.querySelector('.rtb-ticker-index');
+  assert.equal(dots.children.length,7);assert.equal(dots.getAttribute('aria-label'),'자막 20개 중 17번째');
+  assert.equal(dots.querySelectorAll('.is-current').length,1);
+ }
+});
+
 test('rank cue keeps one timer during a burst and never reopens on a stale tick',()=>{
  const timers=new Set();let plays=0;
  const cue=require('../public/broadcast-material-content').createRankCue({
