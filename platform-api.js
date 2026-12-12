@@ -15,7 +15,8 @@ const { refreshShippingRate } = require('./shipping-rate-refresh');
 const { rankingsForChannel } = require('./public/ranking-engine');
 const BasicDice = require('./public/basic-dice-core');
 const { normalizePhone } = require('./band-membership');
-const { extractMobilePhone, redactPhoneText, buyerDisplayName: contactDisplayName } = require('./public/mobile-phone');
+const { extractMobilePhone, buyerDisplayName: contactDisplayName } = require('./public/mobile-phone');
+const BroadcastIdentity = require('./public/broadcast-identity');
 const SettlementDiscount = require('./public/settlement-discount');
 const FALLBACK_PARGE_RATES = require('./public/parge_data.json');
 const Checkout = require('./checkout-core');
@@ -38,6 +39,7 @@ const {
     normalizeChannel,
     normalizeChannelId,
     publicItem,
+    publicBidderName,
     recordId,
     validateChannel
 } = require('./platform-core');
@@ -955,10 +957,6 @@ function publicBidderKey(value) {
     return raw ? `bidder_${crypto.createHash('sha256').update(raw).digest('base64url').slice(0, 18)}` : '';
 }
 
-function publicBidderName(value) {
-    return redactPhoneText(cleanText(value,120)).slice(0,80);
-}
-
 // P2 and P3 must distinguish namesakes using the same channel-scoped identity.
 function publicBroadcastWinner(item, channelId, sessionSecret, requireExplicitWinner = false) {
     const winner = winningBid(item);
@@ -971,7 +969,7 @@ function publicBroadcastWinner(item, channelId, sessionSecret, requireExplicitWi
     const name = [item.winnerName, matchingBid?.name, matchingBid?.bidder, item.winnerAlias]
         .find(value => value && cleanText(value, 160) !== privateKey);
     return {
-        winnerAlias: publicBidderName(name),
+        winnerAlias: name ? BroadcastIdentity.label(publicBidderName(name), publicBidderName(matchingBid?.region)).slice(0,80) : '',
         winnerPublicKey: buyerIdentity ? 'buyer_' + crypto.createHmac('sha256', sessionSecret).update(channelId + ':' + buyerIdentity).digest('base64url').slice(0,24) : ''
     };
 }
@@ -3784,7 +3782,7 @@ function createPlatformApi({
                 sequence: Math.max(0, Number.parseInt(event.sequence, 10) || 0),
                 bidderKey: cleanText(event.bidderKey, 64),
                 name: publicBidderName(event.name),
-                region: cleanText(event.region, 40),
+                region: publicBidderName(event.region).slice(0,40),
                 amount: Math.max(0, Number(event.amount) || 0),
                 houseKey: ['R', 'G', 'B', 'Y'].includes(cleanText(event.houseKey, 8).toUpperCase())
                     ? cleanText(event.houseKey, 8).toUpperCase()

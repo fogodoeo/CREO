@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../public/auction-live.html'),'utf8');
 const context=vm.createContext({esc:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')});
+context.CreoBroadcastIdentity=require('../public/broadcast-identity');
 vm.runInContext(source.slice(source.indexOf('function bidSortValue('),source.indexOf('function pageTwoProgress(')),context);
 const rows=item=>context.pageTwoBidRows(item),render=(item,state={})=>context.pageTwoBidders(item,state);
 test('only the highest two distinct bidders are shown, without changing bid history',()=>{
@@ -57,4 +58,19 @@ test('display cleanup preserves bidder identity and highest-bid ordering',()=>{
 test('multiple slash-separated name parts remain visible and separator-only names have a fallback',()=>{
     assert.equal(rows({bidLog:[{name:'크레집사 / 민수 /// 경기 / 수원',amount:5}]})[0].name,'크레집사 민수 경기 수원');
     assert.equal(rows({bidLog:[{name:' / ／ / ',bidder_key:'member',amount:5}]})[0].name,'입찰자');
+});
+
+test('P2 uses the same private-safe name for the text and title without displaying an internal key',()=>{
+    const {parseHTML}=require('linkedom');
+    const item={bidLog:[
+        {name:'구미 / / [가상게코] 예시 // 010둘둘0',region:'구미시',bidder_key:'u1',amount:15},
+        {name:'010둘둘0',bidder_key:'u2',amount:23},
+        {name:'',bidder_key:'u3',amount:31}
+    ]};
+    const check=()=>Array.from(parseHTML(render(item)).document.querySelectorAll('.live-bid-name'),
+        node=>[node.textContent,node.getAttribute('title')]);
+    assert.deepEqual(check(),[['입찰자','입찰자'],['입찰자','입찰자']]);
+    item.bidLog[0].amount=40;
+    assert.deepEqual(check()[0],['[가상게코] 예시 구미','[가상게코] 예시 구미']);
+    assert.doesNotMatch(render(item),/010둘둘0/);
 });

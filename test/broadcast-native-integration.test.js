@@ -21,6 +21,8 @@ function harness(options={}){
  window.parent={postMessage:(message,origin)=>calls.messages.push({message,origin})};window.CreoBannerPlayer={release:node=>calls.releases.push(node),hydrate:legacy};window.CreoParentPhotos={release(){},hydrate:legacy};window.CreoBroadcastTextLayout={apply:legacy};window.CreoBroadcastItemNotes={hydrate:legacy};window.CreoAirportLayout={schedule:legacy};window.CreoClabCompat={schedule:legacy};window.CreoBroadcastAtelierLayout={schedule:legacy};
  const context=vm.createContext({document,window,stage,Date:Clock,channelId:'unrelated-preview-channel',page:options.page||2,editorMode:!!options.editor,editorP2Scene:'item',previewExamples:false,summaryStartedAt:0,lastP2View:null,lastRevision:null,location:{origin:'http://test.invalid'},CreoBroadcastProfiles:Profiles,CreoBroadcastStandby:Standby,CreoBroadcastItemNotes:Notes,CreoBroadcastSummary:Summary,CreoAuctionContract:Contract,CreoVendorOrder:Order,CreoBroadcastNative:Native,CreoBroadcastVendorMark:{hydrate(){}},CreoBroadcastSignature:Signature,CreoBroadcastThemes:Themes,CreoBroadcastNativeLayout:{apply:(_stage,state)=>{calls.native++;return state.layoutPlacements||{};},release:legacy},CreoContributionResult:{visible:()=>false},theme:channel=>Themes.apply(document,channel.broadcastTheme),applyLayoutPlacements:()=>{calls.legacy++;return {};},syncParentCaptionFont:legacy,hydrateOdometers:legacy,hydrateContributionCounters:legacy,matchMedia:()=>({matches:true}),pageOne:()=>{calls.legacy++;return '<section class="layer"></section>';},pageTwo:()=>{calls.legacy++;return '<section class="layer"><div class="item-copy">Legacy</div></section>';},profilePageThree:()=>{calls.legacy++;return '<section class="layer"></section>';},CREWART_DEFAULT_ASSETS:[]});
  context.CreoBroadcastMobile=require('../public/broadcast-mobile-renderer');
+ context.CreoBroadcastIdentity=require('../public/broadcast-identity');
+ context.atelierPreviewRequested=false;
  context.CreoBroadcastVendorMark={...require('../public/broadcast-vendor-mark'),hydrate(){}};
  for(const name of ['activeItem','bidSortValue','pageTwoBidRows','pageTwoInfoTraits','scoreboardRows','summaryScene','pageAssets']){assert.ok(single(name),name);vm.runInContext(single(name),context);}
  vm.runInContext(adapterSource+reconcileSource+renderSource+revisionSource,context);
@@ -32,6 +34,19 @@ test('native adapter scopes the active item to payload channel and reuses shared
  assert.equal(model.item,data.items[1]);assert.equal(model.channel,data.channel);assert.equal(model.state,data.state);assert.equal(model.assets,data.assets);assert.equal(model.progress,data.itemProgress);
  assert.deepEqual(plain(model.bids).map(row=>[row.name,row.amount]),[['반복 입찰자',25],['두 번째',23]]);assert.deepEqual(plain(model.traits).map(row=>row.text),['암컷','35g','2025-04-12']);assert.equal(model.note,'릴리화이트 · 먹이 반응 좋음');assert.deepEqual(plain(model.terms),['시작가 5만원','입찰단위 2만원']);
  assert.deepEqual(plain(model.parents).map(p=>[p.label,p.name,p.url]),[['부','아칸','/fixtures/sire.webp'],['모','스텔라','/fixtures/dam.webp'],['동배','동배 예시','/fixtures/sibling.webp']]);assert.equal(model.priceEnabled,true);assert.equal(model.soldEnabled,true);assert.equal(model.now,0);assert.equal(JSON.stringify(data),before);
+});
+
+test('RTB P2 formats bids, sale result and cumulative buyer names from the same profile without mutating the model',()=>{
+ const h=harness(), data=fixture(), item=data.items[0], raw='부평//가상닉네임//010둘둘0';
+ item.bidLog=[{name:raw,bidder_key:'p1',amount:20,region:'부평구'}];
+ item.winnerAlias=raw;
+ data.buyerLeaders={amount:[{name:raw,total:200000}]};
+ frozen(data);
+ const view=h.context.nativeBroadcastModel(data,data.state,data.items,[],data.itemProgress,Profiles.resolve(data.channel),'rtb-signal');
+ assert.equal(view.bids[0].name,'가상닉네임 부평');
+ assert.equal(view.item.winnerAlias,view.bids[0].name);
+ assert.deepEqual(plain(view.buyerLeaders.amount),[{name:'가상닉네임 부평',total:200000}]);
+ assert.equal(item.winnerAlias,raw);
 });
 
 test('standby adapter excludes every stale item detail and honors profile price/result restrictions',()=>{

@@ -438,6 +438,32 @@ test('public broadcast strips attached phones from live bids and sold names whil
  }
 });
 
+test('public P2 hides written-out contacts in bid profiles, regions and RTB sold totals while preserving identities',async()=>{
+ const repository=new MemoryRepository(), id='rtb-20261215';
+ await repository.saveCatalog([...repository.catalog.channels,normalizeChannel({id,name:id,status:'active',broadcastTheme:'material-rtb-signal'})]);
+ const names=['구미//가상//010둘둘0','[시험] 별빛 / 보령 / 0000 1111','가상.구미.공일공다섯여섯일곱여덟0000'];
+ for(const [index,name] of names.entries()){
+  const item={id:'lot'+index,lotNumber:index+1,name:'A0'+(index+1),status:'sold',soldPrice:100000*(index+1),
+   winnerAlias:'internal-'+index,attributes:{bid_log:[{name,region:index===1?'보령':'구미//010둘둘0',bidder_key:'internal-'+index,amount:10*(index+1)}]}};
+  await repository.upsertRecord(id,'item',item);
+ }
+ await repository.upsertRecord(id,'broadcast',{id:'state',activeItemId:'lot0',mode:'sold',page:2});
+ const before=JSON.stringify([...repository.records]);
+ const read=async page=>{
+  const response=await call(createPlatformApi({repository,adminSessionSecret:'private-test'}),'GET','/api/platform/channels/'+id+'/broadcast?page='+page,null,'');
+  assert.equal(response.status,200);
+  assert.doesNotMatch(JSON.stringify(response.json()),/010둘|공일공|다섯여섯|0000 1111|internal-/);
+  return response.json();
+ };
+ const [p2,p3,reload]=await Promise.all([read(2),read(3),read(2)]);
+ assert.equal(p2.items[0].winnerAlias,'가상 구미');
+ assert.equal(p2.items[0].bidLog[0].region,'구미');
+ assert.deepEqual(p2.buyerLeaders.amount,[{name:'가상 구미',total:300000},{name:'[시험] 별빛 보령',total:200000},{name:'가상 구미',total:100000}]);
+ assert.deepEqual(reload.buyerLeaders,p2.buyerLeaders);
+ assert.equal(new Set(p3.items.map(i=>i.winnerPublicKey)).size,3);
+ assert.equal(JSON.stringify([...repository.records]),before);
+});
+
 test('organizer link is durable, channel scoped and cannot grant auction or vendor management access',async()=>{
  const repository=new MemoryRepository(),route='/api/platform/channels/alpha/organizer-link';
  let api=createPlatformApi({repository});

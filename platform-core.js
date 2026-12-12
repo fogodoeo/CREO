@@ -560,7 +560,7 @@ function publicItemAttributes(item = {}) {
 }
 
 function publicBidderName(value) {
-    return require('./public/mobile-phone').redactPhoneText(cleanText(value,120)).slice(0,80);
+    return require('./public/broadcast-identity').redact(cleanText(value,160)).slice(0,80);
 }
 
 function publicBidLog(item = {}) {
@@ -588,7 +588,7 @@ function publicBidLog(item = {}) {
         return {
             name: bidderName,
             bidder_key: bidderKey,
-            region: cleanText(bid?.region || '', 40),
+            region: publicBidderName(bid?.region).slice(0,40),
             amount,
             amount_won: amountWon,
             time: cleanText(bid?.time || '', 40),
@@ -655,6 +655,7 @@ module.exports = {
     normalizeShippingDefaults,
     publicChecklist,
     publicItem,
+    publicBidderName,
     publicItemAttributes,
     publicBidLog,
     recordId,

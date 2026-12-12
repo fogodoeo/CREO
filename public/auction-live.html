@@ -7,6 +7,7 @@
     <title>CREO 공용 송출</title>
     <script src="broadcast-output-route.js?v=20261130-rebuilt"></script>
     <script src="auction-contract.js?v=20260819-contract-v1"></script>
+    <script src="broadcast-identity.js?v=20261212-bidders"></script>
     <script src="broadcast-palette.js?v=20260915-retro-console"></script>
     <script src="broadcast-summary.js?v=20261212-reference"></script>
     <script src="broadcast-atelier-presets.js?v=20261212-rtb-signal"></script>
@@ -269,7 +270,7 @@ function pageOne(c,s,assets,progress){const national=c.broadcastTheme==='nationa
 function activeItem(s,items){return s.activeItemId?items.find(i=>i.id===s.activeItemId)||null:s.mode==='live'?items.find(i=>String(i.status).toLowerCase()==='live')||null:null}
 function vendorLogo(item,assets){if(item.vendorLogoUrl)return item.vendorLogoUrl;const target=String(item.vendorName||'').trim().toLocaleLowerCase('ko');if(!target)return'';const exact=(assets||[]).find(asset=>asset.kind==='vendor'&&String(asset.targetName||'').trim().toLocaleLowerCase('ko')===target);if(exact)return exact.imageUrl;const partial=(assets||[]).find(asset=>asset.kind==='vendor'&&(target.includes(String(asset.targetName||'').trim().toLocaleLowerCase('ko'))||String(asset.targetName||'').trim().toLocaleLowerCase('ko').includes(target)));return partial?.imageUrl||''}
 function bidSortValue(bid,index){for(const value of [bid?.timestamp,bid?.created_at,bid?.time]){const parsed=Date.parse(String(value||''));if(Number.isFinite(parsed))return parsed}return index}
-function pageTwoBidRows(item,limit=2){const rows=Array.isArray(item?.bidLog)?item.bidLog:[],top=new Map;rows.forEach((bid,index)=>{const name=String(bid?.name||bid?.bidder_key||'입찰자').trim(),key=String(bid?.bidder_key||name).trim(),amount=Number(bid?.amount)||0,current=top.get(key);if(!current||amount>current.amount||(amount===current.amount&&bidSortValue(bid,index)>current.sort))top.set(key,{...bid,name,key,amount,sort:bidSortValue(bid,index)})});return[...top.values()].sort((a,b)=>b.amount-a.amount||b.sort-a.sort).slice(0,limit).map(bid=>({...bid,name:bid.name.replace(/[\/／\s]+/gu,' ').trim()||'입찰자'}))}
+function pageTwoBidRows(item,limit=2){const rows=Array.isArray(item?.bidLog)?item.bidLog:[],top=new Map;rows.forEach((bid,index)=>{const name=String(bid?.name||'').trim(),key=String(bid?.bidder_key||name||'입찰자').trim(),amount=Number(bid?.amount)||0,current=top.get(key);if(!current||amount>current.amount||(amount===current.amount&&bidSortValue(bid,index)>current.sort))top.set(key,{...bid,name,key,amount,sort:bidSortValue(bid,index)})});return[...top.values()].sort((a,b)=>b.amount-a.amount||b.sort-a.sort).slice(0,limit).map(bid=>({...bid,name:CreoBroadcastIdentity.label(bid.name,bid.region)||'입찰자'}))}
 function bidAmountLabel(value){const amount=Number(value)||0;return`${amount.toLocaleString('ko-KR',{maximumFractionDigits:1})}만`}
 function pageTwoBidders(item,s,pricingMarkup=''){
     if(s.page2BiddersOn===false)return'';
@@ -418,7 +419,11 @@ function nativeBroadcastModel(data,state,items,assets,progress,profile,material=
             ?CreoBroadcastSummary.buyerLeaders(examples?CreoBroadcastSummary.samples():items,channel.id)
             :data.buyerLeaders;
     }
-    return {page,now:Date.now(),editor:editorMode,channel,state,assets,progress,item,contract,vendorMarks,featuredSold,
+    if(page===2 && buyerLeaders?.amount) {
+        buyerLeaders={...buyerLeaders,amount:buyerLeaders.amount.map(row=>({...row,name:CreoBroadcastIdentity.label(row.name)||'낙찰자'}))};
+    }
+    const displayItem=page===2 && item?.winnerAlias ? {...item,winnerAlias:CreoBroadcastIdentity.label(item.winnerAlias)||'낙찰자'} : item;
+    return {page,now:Date.now(),editor:editorMode,channel,state,assets,progress,item:displayItem,contract,vendorMarks,featuredSold,
         traits:item?pageTwoInfoTraits(item):[],bids:item?pageTwoBidRows(item,material?3:2):[],
         note:item?CreoBroadcastItemNotes.itemText(item,CreoAuctionContract.parseChecklist(item.attributes?.checklist||item.checklist||''),{preserveLines:!!material}):'',
         terms:item?CreoBroadcastItemNotes.pricingTerms(item,data.pricing||{},{showZeroUnit:!!material}):[],parents:item?CreoBroadcastSummary.parentPhotos(item):[],
