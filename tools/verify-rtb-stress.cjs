@@ -25,6 +25,9 @@ function fixture(profile, kind, revision) {
     data.broadcastEpoch = 'rtb-stress';
     const state = data.state, sold = kind.startsWith('sold'), normal = kind==='short'||kind==='reset';
     const item = data.items[0];
+    if (kind==='wide-live'||kind==='sold-wide') {
+        item.id='rtb-wide-bid';item.name='A02';state.activeItemId=item.id;
+    }
     data.items = [item];
     item.channelId = channel;
     if (profile==='default') {
@@ -62,7 +65,7 @@ function fixture(profile, kind, revision) {
         item.bidLog=[{name:'달빛아래크레스티드게코를키우는사람',amount:58},{name:'초록숲',amount:55},{name:'겨울정원',amount:53}];
         data.buyerLeaders.amount=[{name:'크레를 사랑하는 여름',total:1590000},{name:'겨울정원',total:960000},{name:'초록숲',total:345000}];
     }
-    if (kind==='wide'||kind==='mixed'||kind==='sold-wide') {
+    if (kind==='wide'||kind==='wide-live'||kind==='mixed'||kind==='sold-wide') {
         const pattern=kind==='mixed'?'WWWW밍키M#M카페WW':'W';
         item.bidLog.forEach((bid,i)=>{bid.name=String.fromCharCode(65+i)+pattern.repeat(80).slice(0,79);});
         item.vendorName=(kind==='mixed'?'아주긴상점한글이름입니다':'W').repeat(80).slice(0,80);
@@ -83,16 +86,14 @@ async function inspect({sold, normal}) {
     const rect = e=>e.getBoundingClientRect();
     const visible = e=>e && e.offsetWidth && e.offsetHeight && e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
     const crosses = (a,b)=>a.left<b.right-1 && a.right>b.left+1 && a.top<b.bottom-1 && a.bottom>b.top+1;
-    const safe = {left:innerWidth*.34,right:innerWidth*.62,top:innerHeight*.13,bottom:innerHeight*.89};
+    const safe = {left:innerWidth*.23,right:innerWidth*.62,top:innerHeight*.13,bottom:innerHeight*.80};
     const areas = sold ? {sold:'.mob-sold'} :
-        {count:'.mob-count',info:'.mob-info',bids:'.mob-bids',parent:'.mob-parent figure',logo:'.p2-vendor-logo'};
+        {count:'.mob-count',info:'.mob-info',bids:'.mob-bids',terms:'.rtb-terms',parent:'.mob-parent figure',logo:'.p2-vendor-logo'};
     if (!normal) {
         areas.leaders = '.rtb-standings';
-        const heading=q('.rtb-standings h2'),total=q('.rtb-buyer-total');
-        const title=document.createRange();
-        title.selectNodeContents(heading.lastChild);
-        const edge=rect(title);
-        if (Math.abs(edge.right-rect(total).right)>2 || edge.left<rect(heading).left-1) issues.push('ranking title alignment');
+        if(rect(q('.rtb-standings h2')).height>1)issues.push('standings header takes up camera space');
+        const podium=[...document.querySelectorAll('.rtb-standings li')].map(rect);
+        if(podium.length===3&&!(podium[1].left<podium[0].left&&podium[0].right<podium[2].right&&podium[0].width>podium[1].width))issues.push('lead is not centred');
         if (q('.rtb-standings').textContent.includes('입찰 반영 중')) issues.push('duplicate ranking label');
         if (!visible(q('.p2-vendor-logo'))) delete areas.logo;
     }
@@ -103,7 +104,12 @@ async function inspect({sold, normal}) {
         if (!visible(el)) {issues.push('missing '+key);continue;}
         const r = rect(el);
         if (r.left<-1 || r.right>innerWidth+1 || r.top<-1 || r.bottom>innerHeight+1) issues.push('outside viewport '+key);
-        if (key!=='sold' && crosses(r,safe)) issues.push('camera covered by '+key);
+        if(key==='leaders' && (r.left<innerWidth*.228-1 || r.right>innerWidth*.772+1 || r.top<innerHeight*.80||r.bottom>innerHeight*.92+1)) issues.push('ranking outside lower strip');
+        if((key==='bids'||key==='count') && (r.right>innerWidth*.225||r.bottom>innerHeight*.243)) issues.push('chat covered by '+key);
+        // The terms and standings now coexist on opposite edges.
+        if (key==='terms') {
+            if (r.top<0 || r.bottom>innerHeight*.08 || Math.abs((r.left+r.right)/2-innerWidth/2)>1) issues.push('terms outside upper centre');
+        }else if (key!=='sold' && crosses(r,safe)) issues.push('camera covered by '+key);
         for (const [other,b] of Object.entries(boxes)) if (crosses(r,b)) issues.push('overlap '+other+'/'+key);
         boxes[key] = r.toJSON();
     }
@@ -128,8 +134,18 @@ async function inspect({sold, normal}) {
             if (!visible(el)) {issues.push('hidden '+selector);continue;}
             const range = document.createRange();
             range.selectNodeContents(el);
-            const text = range.getBoundingClientRect(), b = rect(el);
-            const card = rect(el.closest('.mob-bid-row,.mob-bids-head,.mob-info,.mob-sold,.rtb-standings,figcaption,.mob-ticker'));
+            const b=rect(el),css=getComputedStyle(el);
+            const overflowingName=selector==='.rtb-buyer-name'&&el.scrollWidth>el.clientWidth;
+            if(overflowingName&&(css.whiteSpace!=='nowrap'||css.textOverflow!=='clip'||css.overflow!=='hidden'||css.clipPath==='none'))issues.push('ranking name not clipped at glyph boundary');
+            const text=overflowingName?b:range.getBoundingClientRect();
+            const card = rect(el.closest('.mob-bid-row,.mob-bids-head,.rtb-terms,.mob-info,.mob-sold,.rtb-standings,figcaption,.mob-ticker'));
+            if(selector==='.mob-bid-name'){
+                const style=getComputedStyle(el);
+                if(style.whiteSpace!=='nowrap'||style.textOverflow!=='clip'||style.overflow!=='hidden'||
+                   b.bottom>card.bottom+1||b.right>card.right+1||b.top<rect(q('.mob-bid-value')).bottom-1||
+                   el.scrollWidth>el.clientWidth&&style.clipPath==='none')issues.push('leading name must end on a glyph below the price');
+                texts.push({text:b,selector});continue;
+            }
             if (text.left<Math.max(b.left,card.left)-3 || text.right>Math.min(b.right,card.right)+3 ||
                 text.top<Math.max(b.top,card.top)-3 || text.bottom>Math.min(b.bottom,card.bottom)+3 ||
                 el.clientHeight && el.scrollHeight>el.clientHeight+2 && getComputedStyle(el).overflowY==='hidden') issues.push('clipped '+selector);
@@ -174,6 +190,12 @@ async function main() {
             let initial;
             for (const kind of ['short','example','long','dense','caption','wide','mixed','sold','sold-wide','reset']) {
                 const key = [width,profile,kind].join('-'), normal=kind==='short'||kind==='reset', sold=kind.startsWith('sold');
+                // Each award has a real live predecessor. A second "sold"
+                // snapshot of the same lot must not restart the expiry timer.
+                if(kind==='sold-wide'){
+                    data=fixture(profile,'wide-live',++revision);
+                    await page.waitForFunction(n=>latestData?.revision===n&&document.querySelector('.mob-lot')?.textContent==='A02'&&window.CreoBroadcastCueRuntime.getState().phase==='live',{timeout:6000},revision);
+                }
                 data = fixture(profile,kind,++revision);
                 if (kind==='short') {
                     await page.goto(origin+'/auction-live.html?channel='+channel+'&page=2',{waitUntil:'load'});
@@ -189,7 +211,7 @@ async function main() {
                 const item=data.items[0],rows=data.buyerLeaders.amount;
                 const compare = (label,actual,expected)=>{if (JSON.stringify(actual)!==JSON.stringify(expected)) result.issues.push(label);};
                 compare('leader names',result.names,rows.map(r=>r.name));
-                compare('leader amounts',result.totals,rows.map(r=>money(r.total/10000)+'만원'));
+                compare('leader amounts',result.totals,rows.map(r=>money(r.total/10000)));
                 if (sold) {
                     compare('winner',result.winner,item.winnerAlias);
                     compare('award',result.award,money(item.soldPrice)+'원');

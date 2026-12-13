@@ -52,7 +52,7 @@
   ['coral-collective','코랄 컬렉티브','차콜 · 코랄 포인트 · 비대칭 엣지'],
   ['signature-duet','시그니처 듀엣','블랙과 그린 · 두 브랜드 · 크림 명판'],
   ['clab-throne','씨랩 · 열성의 왕좌','생성 스틸 명판 · 검날 문양 · 내용에 따라 펼쳐지는 정보'],
-  ['rtb-signal','RTB · 시그널','네이비 스톤 · 금빛 경계선 · 내용에 맞춰 펼쳐지는 자막']
+  ['rtb-signal','RTB · 시그널','블랙 · 샴페인 골드 기본, P2에서 블랙 · 화이트로 전환']
  ];
  const selectedNumbers=new Set([2,5,9,14,16,17,18,21,22]);
  const availableNumbers=new Set([5,9,16,18,21,22]);

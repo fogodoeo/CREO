@@ -69,7 +69,7 @@ async function burst({n,candidate}){
   times.push(performance.now()-t0);
   if(candidate){
    check(document.querySelectorAll('.mob-bid-row').length===1&&el('.mob-bid-name').textContent===name,'wrong leading bid '+i);
-   check(el('.rtb-live-lead .rtb-buyer-total')?.textContent===(total/10000).toLocaleString('ko-KR')+'만원','stale rank '+i);
+   check(el('.rtb-live-lead .rtb-buyer-total')?.textContent===(total/10000).toLocaleString('ko-KR'),'stale rank '+i);
    check(el('.rtb-buyers')?.dataset.rankOpen==='1','missed cue '+i);
    check(el('.mob-bid-value')?.textContent===(amount*10000).toLocaleString('ko-KR')+'원','stale bid price '+i);
    if(i%10===0){
@@ -131,7 +131,7 @@ async function run(){
     report.push({kind,...result,full,pulses});
     console.log(JSON.stringify(report.at(-1)));
     assert.deepEqual(result.faults,[]);assert.equal(full,1);assert.equal(result.peakNodes,result.initialNodes);
-    if(!old)assert.equal(result.entrances,1);
+    if(!old)assert.equal(result.entrances,0,'pinned podium should never restart its entrance per bid');
    }else{
     const check=async()=>page.waitForFunction(n=>latestData?.revision===n&&!fullRefreshInFlight,{timeout:5000,polling:40},data.revision);
     await page.evaluate(()=>{document.body.style.background='#fafaf8';window.slow=[];
@@ -155,9 +155,9 @@ async function run(){
     assert.equal(await page.evaluate(()=>latestData.revision),last);
     stale=false;await check();
     const stable=full;
-    await page.waitForFunction(()=>!document.querySelector('[data-rank-open],[data-rank-leaving]'),{timeout:6500});
+    await page.waitForSelector('.rtb-buyers[data-rank-open][data-rank-dock="strip"]',{visible:true,timeout:2500});
     await sleep(1800);assert.equal(full,stable);
-    assert.equal(await page.evaluate(()=>document.querySelector('.rtb-buyers').checkVisibility({checkVisibilityCSS:true})),false);
+    assert.equal(await page.evaluate(()=>document.querySelector('.rtb-buyers').checkVisibility({checkVisibilityCSS:true})),true);
     await page.screenshot({path:path.join(out,'settled.png')});
     const long=await page.evaluate(()=>slow);
     await page.reload({waitUntil:'load'});await check();

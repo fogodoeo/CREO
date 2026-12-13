@@ -73,50 +73,166 @@
  // One expiry per output. Neither pulses nor ticker/parent rotations trigger
  // a new entrance. A higher bid replaces the current table in place.
  const rankCues=new WeakMap();
- function createRankCue(view){
-  let signature=null,channelId,active=false,timer=null,node=null;
-  const clear=()=>{if(timer!==null)view.clearTimeout(timer);timer=null;};
+ // The strip stays anchored. Only the copy inside a changed cell rolls.
+ // Keep the previous rendered labels local to this scene, never to a buyer ID.
+ const rankTurns=new WeakMap();
+ function makeStripTurn(view){
+  const doc=view.document,media=view.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const effects=new Set(),copies=new Set();
+  let last=null,lastChange=-Infinity,active=true,visible=true;
+  function stop(){
+   for(const fx of effects)fx.cancel();
+   effects.clear();
+   for(const copy of copies)copy.remove();
+   copies.clear();
+  }
+  function reset(){stop();last=null;lastChange=-Infinity;}
+  function source(e){
+   if(e.type==='pageshow'&&!e.persisted)return;
+   if(e.type==='resize'){stop();return;}
+   if(e.type==='obsSourceActiveChanged'){
+    if(typeof e.detail?.active!=='boolean'||active===e.detail.active)return;
+    active=e.detail.active;
+   }
+   if(e.type==='obsSourceVisibleChanged'){
+    if(typeof e.detail?.visible!=='boolean'||visible===e.detail.visible)return;
+    visible=e.detail.visible;
+   }
+   reset();
+  }
+  const events=['obsSourceActiveChanged','obsSourceVisibleChanged','pagehide','pageshow','resize'];
+  for(const name of events)view.addEventListener?.(name,source);
+  doc.addEventListener?.('visibilitychange',reset);
+  media?.addEventListener?.('change',reset);
+  function release(){
+   reset();
+   for(const name of events)view.removeEventListener?.(name,source);
+   doc.removeEventListener?.('visibilitychange',reset);
+   media?.removeEventListener?.('change',reset);
+  }
+  function roll(el,from,to,out=false){
+   const fx=el.animate([
+    {transform:'translateY('+from+'px)',opacity:out?1:0},
+    {opacity:out ? .56 : .96,offset:out ? .55 : .42},
+    {transform:'translateY('+to+'px)',opacity:out?0:1}
+   ],{id:'rtb-cell-turn',duration:300,easing:'cubic-bezier(.25,.64,.26,1)',fill:'backwards'});
+   effects.add(fx);
+   fx.onfinish=fx.oncancel=()=>{effects.delete(fx);if(out){el.remove();copies.delete(el);}};
+  }
+  function update(panel,m){
+   if(!panel||panel.dataset.rankDock!=='strip'||!panel.hasAttribute('data-rank-open')||
+     !active||!visible||doc.hidden||media?.matches||m.item?.soldPrice||m.state?.mode==='sold'){
+    reset();return;
+   }
+   const list=panel.querySelector('ol');
+   if(!list?.children.length||typeof list.animate!=='function'){reset();return;}
+   const key=JSON.stringify([m.channel?.id,m.item?.id,m.state?.mode]);
+   if(last?.panel===panel&&last.key===key)return;
+   const before=last,rows=Array.from(list.children);
+   const names=rows.map(li=>li.querySelector('.rtb-buyer-name')?.textContent);
+   last={panel,key,rows,names};
+   stop();
+   if(!before||before.key!==key||before.rows.length!==rows.length)return;
+   const now=view.performance.now(),rapid=now-lastChange<300;
+   lastChange=now;
+   if(!rapid)for(const [index,li] of rows.entries()){
+    const bar=li.querySelector('.rtb-share');
+    if(!bar?.animate)continue;
+    const old=Number(before.rows[index].style.getPropertyValue('--rtb-ratio'));
+    const next=Number(li.style.getPropertyValue('--rtb-ratio'));
+    if(!Number.isFinite(old+next)||old===next)continue;
+    const fx=bar.animate([{transform:'scaleX('+old+')'},{transform:'scaleX('+next+')'}],
+     {duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
+    effects.add(fx);fx.onfinish=fx.oncancel=()=>effects.delete(fx);
+   }
+   if(rapid||!names.some((name,i)=>name!==before.names[i]))return;
+   const height=rows[0].offsetHeight;
+   if(!height)return;
+   try{
+    rows.forEach((li,i)=>{
+     if(names[i]===before.names[i])return;
+     const previous=before.names.indexOf(names[i]);
+     const dir=previous<0||previous>i?1:-1;
+     const outgoing=doc.createElement('div');
+     outgoing.className='rtb-outgoing';
+     outgoing.setAttribute('aria-hidden','true');
+     for(const selector of ['.rtb-buyer-name','.rtb-buyer-total']){
+      const prev=before.rows[i].querySelector(selector),next=li.querySelector(selector);
+      if(!prev||!next)continue;
+      outgoing.append(prev.cloneNode(true));
+      roll(next,dir*height,0);
+     }
+     li.append(outgoing);copies.add(outgoing);
+     roll(outgoing,0,-dir*height,true);
+    });
+   }catch{stop();} // A source that cannot animate still shows the current result.
+  }
+  return {update,release};
+ }
+ function createRankCue(view,effects){
+  const clock=effects?.clock||view;
+  let signature=null,channelId,active=false,timer=null,node=null,muted=false;
+  const clear=()=>{if(timer!==null)clock.clearTimeout(timer);timer=null;};
   const motion=()=>!view.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function close(){
-   active=false;
+   active=false;timer=null;
    if(!node)return;
    delete node.dataset.rankOpen;
    if(motion()){
     node.dataset.rankLeaving='1';
-    timer=view.setTimeout(()=>{if(node)delete node.dataset.rankLeaving;timer=null;},170);
+    const delay=effects?.leave?.(node)||170;
+    timer=clock.setTimeout(()=>{if(node)delete node.dataset.rankLeaving;timer=null;},delay);
    }
   }
   return (element,model,preview=false)=>{
    const id=model?.channel?.id,rows=model?.buyerLeaders?.amount?.slice(0,3)||[];
+   // Manual hiding owns the transition. Don't spin a second cue timer or
+   // run rank-change effects behind it. Keep the open marker for the exit.
+   const revealing=muted&&channelId===id;
+   muted=!!element&&model?.state?.page2BuyerAmountOn===false;
+   if(muted){
+    clear();
+    if(node&&(active||node.dataset.rankLeaving))effects?.cancel?.(node);
+    node=element;channelId=id;active=false;signature=null;
+    delete node.dataset.rankLeaving;
+    return;
+   }
    const next=JSON.stringify(rows.map(r=>[r.name,r.total,!!r.provisional]));
    if(channelId!==id||!element||preview||!rows.length){
     clear();active=false;channelId=id;signature=null;
+    if(effects&&node){effects.cancel?.(node);delete node.dataset.rankLeaving;delete node.dataset.rankOpen;}
    }
    node=element;
    if(!node){signature='[]';return;}
    const changed=next!==signature;
    if(preview){
     node.dataset.rankOpen='1';
-   }else if(changed&&rows.length&&(signature!==null||rows.some(r=>r.provisional))){
+   }else if(changed&&rows.length&&(revealing||signature!==null||rows.some(r=>r.provisional))){
     clear();
     delete node.dataset.rankLeaving;
     node.dataset.rankOpen='1';
-    if(!active&&motion())node.querySelector('.rtb-standings')?.animate?.(
-     [{transform:'translateX(115%)',opacity:0},{transform:'translateX(0)',opacity:1}],
+    if(!active&&!revealing&&motion()&&!effects?.enter?.(node))node.querySelector('.rtb-standings')?.animate?.(
+     [{transform:'translateY(10%)',opacity:0},{transform:'translateX(0)',opacity:1}],
      {duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
-    active=true;timer=view.setTimeout(close,5000);
+    active=true;timer=clock.setTimeout(close,5000);
    }else if(active)node.dataset.rankOpen='1';
    else delete node.dataset.rankOpen;
    signature=next;
   };
  }
- function hydrate(stage,model){
+ function hydrate(stage,model,rankEffects){
   const view=stage?.ownerDocument?.defaultView;
   if(view&&model&&stage.ownerDocument.body.dataset.broadcastMaterial==='rtb-signal'&&model.page===2){
-   if(!rankCues.has(stage))rankCues.set(stage,createRankCue(view));
-   rankCues.get(stage)(stage.querySelector('.rtb-buyers:not([data-layout-hidden="1"])'),model,
-    model.editor||stage.ownerDocument.body.dataset.atelierPreview==='1');
-  }else if(rankCues.has(stage)){rankCues.get(stage)(null);rankCues.delete(stage);}
+   if(!rankCues.has(stage))rankCues.set(stage,createRankCue(view,rankEffects));
+   const panel=stage.querySelector('.rtb-buyers:not([data-layout-hidden="1"])');
+   const pinned=panel?.dataset.rankDock==='strip'&&!panel.hasAttribute('data-rank-swap');
+   rankCues.get(stage)(panel,model,pinned||model.editor||stage.ownerDocument.body.dataset.atelierPreview==='1');
+   if(!rankTurns.has(stage))rankTurns.set(stage,makeStripTurn(view));
+   rankTurns.get(stage).update(model.state?.page2BuyerAmountOn===false?null:panel,model);
+  }else if(rankCues.has(stage)){
+   rankCues.get(stage)(null);rankCues.delete(stage);
+   rankTurns.get(stage)?.release();rankTurns.delete(stage);
+  }
   if(!stage?.querySelector?.('.mob-scene[data-mobile-page="2"]')||!stage.ownerDocument.body.dataset.broadcastMaterial)return;
   placeLogo(stage);
   if(!view?.ResizeObserver)return;
@@ -152,6 +268,33 @@
    if(info.offsetTop+info.offsetHeight>limit)info.dataset.vendorDense='2';
   }
  }
+ // End the single-line leader at a complete glyph, without an ellipsis.
+ // Keep the full public alias for the result card and accessibility tree.
+ let glyphs;
+ function clipLeader(name){
+  if(!name?.firstChild||!name.clientWidth)return;
+  const text=name.textContent;
+  if(name.scrollWidth<=name.clientWidth){name.style.removeProperty('clip-path');return;}
+  const box=name.getBoundingClientRect(),range=name.ownerDocument.createRange();
+  if(!box.width)return;
+  const stops=typeof Intl.Segmenter==='function'?
+   Array.from((glyphs||=new Intl.Segmenter('ko',{granularity:'grapheme'})).segment(text),s=>s.index):Array.from(text.matchAll(/./gu),s=>s.index);
+  let a=0,b=stops.length,edge=0;
+  range.setStart(name.firstChild,0);
+  while(a<b){
+   const mid=(a+b)>>1;
+   range.setEnd(name.firstChild,stops[mid]);
+   const w=range.getBoundingClientRect().width;
+   if(w<=box.width-.5){edge=w;a=mid+1;}else b=mid;
+  }
+  const end=stops[a-1]||0,breakAt=text.lastIndexOf(' ',end);
+  if(breakAt>0&&end-breakAt<=3){
+   range.setEnd(name.firstChild,breakAt);
+   const w=range.getBoundingClientRect().width;
+   if(w>box.width*.72)edge=w;
+  }
+  name.style.clipPath='inset(0 '+(100*(1-edge/box.width))+'% 0 0)';
+ }
  // Use intrinsic CSS widths. The browser measures the actual shaped glyphs,
  // tracking, currency unit, gaps and each theme's padding in the same pass.
  // Recalculate limits on live updates, editor drags, resize and font load.
@@ -165,34 +308,33 @@
   const ranks=scene.querySelector('.rtb-buyers:not([data-layout-hidden="1"])');
   const sold=scene.querySelector('.mob-sold');
   if(ranks){
-   const width=parseFloat(ranks.style.getPropertyValue('--layout-width'));
-   const left=parseFloat(ranks.style.getPropertyValue('--layout-x'));
-   const defaults=rtbDefaults||(rtbDefaults=Layout.defaults('material-rtb-signal')),base=defaults['p2-buyer-amount'];
-   const y=parseFloat(ranks.style.getPropertyValue('--layout-y'));
-   const automatic=Math.abs(width-base.width)<.01&&Math.abs(left-base.x)<.01&&Math.abs(y-base.y)<.01&&
-    Math.abs(parseFloat(ranks.style.getPropertyValue('--layout-height'))-base.height)<.01;
-   if(automatic){
-    const info=scene.querySelector('.mob-info:not([data-layout-hidden="1"])');
-    const photo=scene.querySelector('.mob-parent:not([data-layout-hidden="1"])');
-    const gap=10*scale;
-    const min=info?info.offsetTop+info.offsetHeight+gap:0;
-    const max=(photo?.offsetTop||scene.clientHeight*.92)-gap;
-    const compact=!sold&&photo&&max-min<190*scale;
-    const height=(sold?base.height:compact?defaults['p2-parents'].height:Math.min(base.height,100*(max-min)/scene.clientHeight))*scene.clientHeight/100;
-    const top=sold?scene.clientHeight*.025:compact?photo.offsetTop:Math.max(min,Math.min(scene.clientHeight*y/100,max-height));
-    ranks.style.setProperty('--rtb-rank-top',top+'px');
-    ranks.style.setProperty('--rtb-rank-height',height+'px');
-    ranks.dataset.rankDock='1';
-    ranks.dataset.rankCompact=compact?'1':'0';
-   }else{
-    delete ranks.dataset.rankDock;delete ranks.dataset.rankCompact;
+   const defaults=rtbDefaults||(rtbDefaults=Layout.defaults('material-rtb-signal'));
+   // Wide rectangles show a horizontal strip. Preserve an operator's narrow
+   // layout as a vertical table. Measure slots, not the entrance transforms.
+   const strip=parseFloat(ranks.style.getPropertyValue('--layout-width'))>=45;
+   ranks.dataset.rankDock=strip?'strip':'side';
+   if(strip){
+    const totals=Array.from(ranks.querySelectorAll('li > .rtb-buyer-total'));
+    for(const el of totals)el.style.removeProperty('font-size');
+    const sizes=totals.map(el=>el.clientWidth&&el.scrollWidth>el.clientWidth?
+     Math.floor(parseFloat(el.ownerDocument.defaultView.getComputedStyle(el).fontSize)*el.clientWidth/el.scrollWidth*10)/10:0);
+    totals.forEach((el,i)=>{if(sizes[i])el.style.fontSize=sizes[i]+'px';});
+    for(const el of ranks.querySelectorAll('li > .rtb-buyer-name'))clipLeader(el);
+   }else for(const el of ranks.querySelectorAll('li > .rtb-buyer-total,li > .rtb-buyer-name')){
+    el.style.removeProperty('font-size');el.style.removeProperty('clip-path');
    }
+   const terms=!scene.hasAttribute('data-rtb-terms-off')&&scene.querySelector('.rtb-terms:not([data-layout-hidden="1"])');
+   const swap=terms&&ranks.offsetTop<terms.offsetTop+terms.offsetHeight&&terms.offsetTop<ranks.offsetTop+ranks.offsetHeight&&
+    ranks.offsetLeft<terms.offsetLeft+terms.offsetWidth&&terms.offsetLeft<ranks.offsetLeft+ranks.offsetWidth;
+   if(swap)ranks.dataset.rankSwap='1';else delete ranks.dataset.rankSwap;
    if(sold&&Math.abs(parseFloat(sold.style.getPropertyValue('--layout-y'))-defaults['p2-sold'].y)<.01){
-    sold.style.setProperty('--rtb-award-limit',Math.max(0,scene.clientHeight*.91-sold.offsetHeight)+'px');
+    const bottom=strip&&ranks.offsetTop>scene.clientHeight*.68?ranks.offsetTop-12*scale:scene.clientHeight*.91;
+    sold.style.setProperty('--rtb-award-limit',Math.max(0,bottom-sold.offsetHeight)+'px');
    }else sold?.style.removeProperty('--rtb-award-limit');
   }
   if(!ranks)sold?.style.removeProperty('--rtb-award-limit');
   const block=scene.querySelector('[data-material-bid-block="1"]');if(!block)return;
+  if(rtb)clipLeader(block.querySelector('.mob-bid-name'));
   const number=(key,fallback)=>{const n=parseFloat(block.style.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
   const {base,ceiling}=bidWidthLimits(100,number('--layout-x',2.5),number('--layout-width',18.5));
   block.style.setProperty('--mat-bids-min',base+'%');

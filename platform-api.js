@@ -229,7 +229,7 @@ function sanitizeBroadcastState(input = {}) {
     const itemFontSize = Number.isFinite(itemFontSizeRaw) ? Math.max(16, Math.min(96, itemFontSizeRaw)) : 33;
     const allowedLayoutSlots = new Set([
         'p1-progress', 'p1-hosts', 'p1-host-1', 'p1-host-2', 'p1-host-3', 'p1-banner', 'p1-ticker', 'p1-brand',
-        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-buyer-amount', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
+        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-bid-terms', 'p2-buyer-amount', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
         'p3-board', 'p3-buyer-amount', 'p3-buyer-count', 'p3-effect', 'p1-frame', 'p2-frame', 'p3-frame', 'p2-waiting'
     ]);
     const clampLayoutNumber = (value, min, max, fallback) => {
@@ -321,6 +321,11 @@ function sanitizeBroadcastState(input = {}) {
         page2VendorLogoOn: booleanValue(input.page2VendorLogoOn),
         page2VendorLogoOpacity: vendorLogoOpacity,
         page2BiddersOn: booleanValue(input.page2BiddersOn),
+        page2BidTermsOn: booleanValue(input.page2BidTermsOn),
+        page2BuyerAmountOn: booleanValue(input.page2BuyerAmountOn),
+        page2ParentRole: ['sire','dam','sibling','hatchling','mating'].includes(input.page2ParentRole)
+            ? input.page2ParentRole : 'all',
+        rtbFinish: input.rtbFinish === 'mono' ? 'mono' : 'champagne',
         page2BiddersOpacity: bidderOpacity,
         page2BiddersFontSize: bidderFontSize,
         page2BiddersPosition: position(input.page2BiddersPosition, 'top-left'),

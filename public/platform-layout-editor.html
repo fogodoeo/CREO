@@ -3,17 +3,34 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>송출 배치 · 옹동2</title>
-  <link rel="stylesheet" href="studio-layout-editor.css?v=20261212-rtb-signal">
+  <link rel="stylesheet" href="studio-layout-editor.css?v=20261213-rtb-switch">
   <script defer src="platform-client.js?v=20260803-admin-session-v2"></script>
   <script defer src="studio-layout-draft.js?v=20260915-studio"></script>
   <script defer src="broadcast-text-layout.js?v=20261126-boxing"></script>
   <script defer src="broadcast-native-layout.js?v=20261212-rtb-signal"></script>
-  <script defer src="studio-layout-editor.js?v=20261212-rtb-buyers"></script>
+  <script defer src="studio-layout-editor.js?v=20261213-rtb-switch"></script>
 </head>
 <body>
 <main class="editor">
   <header class="editor-head">
     <div class="editor-title"><span class="page-chip" id="page-chip">P1</span><div><h1 id="editor-title">진행 화면 배치</h1><p>수정 후 배치 저장을 누르면 송출에 반영됩니다.</p></div></div>
+    <div class="rtb-quick" id="rtb-quick" role="group" aria-label="실시간 송출 표시" hidden>
+      <span role="status" id="rtb-quick-status">즉시 반영</span>
+      <label title="시작가와 입찰단위 표시 전환 (Alt+1)"><input type="checkbox" role="switch" data-display="page2BidTermsOn" aria-keyshortcuts="Alt+1">시작가·입찰단위</label>
+      <label title="누적 낙찰액 순위 표시 전환 (Alt+2)"><input type="checkbox" role="switch" data-display="page2BuyerAmountOn" aria-keyshortcuts="Alt+2">누적 순위</label>
+      <label title="참고 사진 표시 전환 (Alt+3)"><input type="checkbox" role="switch" data-display="page2ParentsOn" aria-keyshortcuts="Alt+3">사진</label>
+      <select data-display="page2ParentRole" aria-label="참고 사진 선택" title="선택한 사진이 없으면 송출에서 숨겨집니다">
+        <option value="all">전체 순환</option><option value="sire">부만</option><option value="dam">모만</option><option value="sibling">동배만</option><option value="hatchling">해츨링만</option><option value="mating">메이팅만</option>
+      </select>
+      <select data-display="rtbFinish" aria-label="P1~P3 테마" title="RTB P1~P3 전체에 적용">
+        <option value="champagne">블랙 · 샴페인 골드</option><option value="mono">블랙 · 화이트</option>
+      </select>
+      <details class="rtb-keys"><summary>단축키</summary><div>
+        <p>Alt + 숫자</p>
+        <dl><dt>1</dt><dd>시작가·입찰단위</dd><dt>2</dt><dd>누적 순위</dd><dt>3</dt><dd>사진 켜기·끄기</dd><dt>4</dt><dd>부만</dd><dt>5</dt><dd>모만</dd><dt>6</dt><dd>동배만</dd><dt>0</dt><dd>전체 순환</dd></dl>
+        <small>등록된 사진이 없으면 표시하지 않아요.</small>
+      </div></details>
+    </div>
     <div class="head-actions"><span class="save-status" id="save-status" role="status">불러오는 중…</span><button class="action primary" id="save" type="button" disabled>배치 저장</button></div>
   </header>
   <p class="save-error" id="save-error" role="alert" tabindex="-1" hidden></p>

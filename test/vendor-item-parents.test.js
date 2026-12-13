@@ -65,6 +65,18 @@ test('approved library photos can be replaced, removed and restored without reap
  assert.deepEqual((await f.service.read(f.context)).entries[0],entryBefore);
 });
 
+test('an existing long sibling caption survives photo replacement, but new captions are limited to ten',async()=>{
+ const f=fixture(),name='가나다라마바사아자차',old=name+'카타파',id=await f.media();
+ f.item.attributes.parents=[{role:'sibling',name:old,media:[]}];f.put('item',f.item);
+ await assert.rejects(f.service.updateItemParents(f.context,f.command(id,{side:'sibling',name:name+'카'})),e=>e.status===422&&/10자/.test(e.message));
+ assert.deepEqual(await f.repository.getRecord('national-cre','item',f.item.id),f.item);
+ await f.service.updateItemParents(f.context,f.command(id,{side:'sibling',name:old}));
+ const saved=await f.repository.getRecord('national-cre','item',f.item.id);
+ assert.equal(saved.attributes.parents[0].name,old);assert.equal(saved.attributes.parents[0].media.length,1);
+ await f.service.updateItemParents(f.context,f.command(id,{side:'sibling',name,expectedUpdatedAt:saved.updatedAt}));
+ assert.equal((await f.repository.getRecord('national-cre','item',f.item.id)).attributes.parents[0].name,name);
+});
+
 test('parent names save without photos, survive restart and do not change auction facts',async()=>{
  const f=fixture(),body=f.command(undefined,{name:'헐크'});delete body.photoId;
  const results=await Promise.all([f.service.updateItemParents(f.context,body),f.service.updateItemParents(f.context,body)]);

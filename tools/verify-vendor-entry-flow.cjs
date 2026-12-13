@@ -32,35 +32,43 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   await input('#entry-note','초초 100헷');await tap('#submit-entry');assert.equal(await page.evaluate(()=>document.activeElement.id),'entry-note');assert.match(await page.$eval('#entry-error',e=>e.textContent),/모프/);
   report.checks.push('policy persists; unsupported policy rejected; legacy confirmation required; reload preserves selection; conflicting morph note is blocked');
   await page.$$eval('.morph-state-button[aria-pressed="true"]',els=>els.forEach(e=>e.click()));await page.$$eval('[data-morph-combo]:checked',els=>els.forEach(e=>e.click()));
-  assert.equal(await page.$eval('#entry-morph-result',e=>e.textContent),'노말');
+  assert.equal(await page.$eval('#entry-morph',e=>e.value),'');
+  assert.equal(await page.$eval('#entry-air-morph',e=>e.checkVisibility()),false);
+  await tap('#entry-morph-normal');assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),'노말');
+  await tap('#entry-morph-reset');assert.equal(await page.evaluate(()=>document.activeElement.id),'entry-note');
+  assert.equal(await page.$eval('#entry-morph',e=>e.value),'');
   await tap('[data-morph-trait="아잔틱"][data-morph-state="het100"]');await tap('[data-morph-trait="초초"][data-morph-state="het66"]');await tap('label:has([data-morph-combo="세이블"])');
   const expected='헷100 아잔틱 헷66 초초 세이블';assert.equal(await page.$eval('#entry-morph',e=>e.value),expected);
   assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),expected);
-  report.checks.push('sex/weight/hatch date precede morph; no specimen photo input; four reference slots; empty selection is normal; compact choice order');
+  report.checks.push('empty selection omits the morph, normal requires an explicit choice, reset offers note-only mode');
   await input('#entry-note','');await tap('#entry-note');await page.keyboard.type('1234567890ABCDEFGHIJabcdefghijX');assert.equal(await page.$eval('#entry-note',e=>e.value),'1234567890\nABCDEFGHIJ\nabcdefghij');assert.match(await page.$eval('#entry-note-count',e=>e.textContent),/30\/30자.*3\/3줄/);
   await page.$eval('#entry-note',e=>e.setSelectionRange(11,11));await page.keyboard.press('Backspace');assert.equal(await page.$eval('#entry-note',e=>e.value.replace(/\n/g,'')),'123456789ABCDEFGHIJabcdefghij');
   await input('#entry-note','첫째\n둘째\n셋째\n넷째');await tap('#submit-entry');assert.equal(await page.$('#entry-review-dialog'),null);assert.match(await page.$eval('#entry-error',e=>e.textContent),/3줄/);
   const note='먹이 반응 매우좋음\n탈피 직후 사진촬영\n추가 특징 확인요망';await input('#entry-note',note);
-  await tap('#reference-tab-sire');await input('#reference-name','코튼');await input('#reference-morph','아잔틱 릴리');
+  await tap('#reference-tab-sire');await input('#reference-name','');await page.focus('#reference-name');
+  assert.deepEqual(await page.$$eval('.reference-identity-row label',els=>els.map(e=>[e.textContent.trim(),e.querySelector('input').maxLength])),[['이름 · 최대 10자',10],['정보 · 최대 60자',60]]);
+  await page.keyboard.sendCharacter('가나다라마바사아자차카타');
+  assert.equal(await page.$eval('#reference-name',e=>e.value),'가나다라마바사아자차');
+  await input('#reference-name','코튼');await input('#reference-morph','6개월 때 모습');
   await page.focus('#reference-tab-sire');await page.keyboard.press('ArrowRight');assert.equal(await page.$eval('#reference-tab-dam',e=>e.getAttribute('aria-selected')),'true');
   await input('#reference-name','스노우');await input('#reference-morph','초초');
   await page.reload({waitUntil:'networkidle0'});await page.waitForSelector('#entry-form');await tap('#reference-tab-sire');assert.equal(await page.$eval('#reference-name',e=>e.value),'코튼');await tap('#reference-tab-dam');assert.equal(await page.$eval('#reference-morph',e=>e.value),'초초');
   f.failNextSave();await tap('#save-draft');await page.waitForFunction(()=>document.querySelector('#entry-error').textContent.includes('로컬 검수'));assert.equal(await page.$eval('#entry-morph',e=>e.value),expected);await tap('#save-draft');await page.waitForFunction(()=>!document.querySelector('#entry-form'));f.restart();assert.equal((await f.read()).state.entries[0].morph,expected);await open();
-  await tap('#reference-tab-sire');assert.equal(await page.$eval('#reference-name',e=>e.value),'코튼');await tap('#reference-tab-dam');assert.equal(await page.$eval('#reference-morph',e=>e.value),'초초');report.checks.push('compact reference tabs support keyboard navigation; names and morphs survive reload, failed save, retry and restart');
+  await tap('#reference-tab-sire');assert.equal(await page.$eval('#reference-name',e=>e.value),'코튼');await tap('#reference-tab-dam');assert.equal(await page.$eval('#reference-morph',e=>e.value),'초초');report.checks.push('compact reference tabs support keyboard navigation; names and details survive reload, failed save, retry and restart');
   if(photoPath){
    await tap('#reference-tab-hatchling');await tap('#reference-remove');f.failNextPhoto();
    await (await page.$('#reference-add-file')).uploadFile(photoPath);await page.waitForSelector('#reference-tab-candidate');await page.waitForFunction(()=>!document.querySelector('#submit-entry').disabled);
    await tap('#submit-entry');assert.match(await page.$eval('#entry-error',e=>e.textContent),/구분/);
    assert.equal(await page.$$eval('[data-pick-role]:enabled',els=>els.map(e=>e.dataset.pickRole).join(',')),'hatchling');
-   await tap('[data-pick-role="hatchling"]');await input('#reference-name','해츨링 예시');await input('#reference-morph','세이블');
+   await tap('[data-pick-role="hatchling"]');await input('#reference-name','해츨링 예시');await input('#reference-morph','생후 한 달');
    await tap('#submit-entry');assert.match(await page.$eval('#entry-error',e=>e.textContent),/업로드/);
    await page.reload({waitUntil:'networkidle0'});await page.waitForSelector('#reference-retry');await tap('#reference-retry');await page.waitForFunction(()=>!document.querySelector('#reference-retry')&&!document.querySelector('#submit-entry').disabled);
    assert.equal(await page.$eval('#reference-name',e=>e.value),'해츨링 예시');assert.equal(await page.$('#parent-dialog[open]'),null);
-   report.checks.push('photo-first add requires a role; failed upload preserves name and morph through reload and explicit retry');
+   report.checks.push('photo-first add requires a role; failed upload preserves name and details through reload and explicit retry');
   }else{
    // Keep the seeded photo and exercise the same caption edits as the replacement-photo flow.
    await tap('#reference-tab-hatchling');
-   await input('#reference-name','해츨링 예시');await input('#reference-morph','세이블');
+   await input('#reference-name','해츨링 예시');await input('#reference-morph','생후 한 달');
   }
   await page.waitForFunction(()=>[...document.querySelectorAll('#entry-parents img')].every(e=>e.complete&&e.naturalWidth));
   for(const width of [320,390,820,1440]){
@@ -85,7 +93,7 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
    roles.push(await preview.$eval(parent+' figcaption>span',e=>e.textContent));
   }
   assert.deepEqual(roles,['부','모','동배','해츨링']);assert.deepEqual(iframeApi,[]);
-  await preview.evaluate(()=>{const real=Date.now;Date.now=()=>0;render(latestData);Date.now=real;});assert.equal(await preview.$eval(parent+' strong',e=>e.textContent),'코튼');assert.equal(await preview.$eval(launch?'.rtb-parent-morph':'.sig-parent-morph',e=>e.textContent),'아잔틱 릴리');
+  await preview.evaluate(()=>{const real=Date.now;Date.now=()=>0;render(latestData);Date.now=real;});assert.equal(await preview.$eval(parent+' strong',e=>e.textContent),'코튼');assert.equal(await preview.$eval(launch?'.rtb-parent-morph':'.sig-parent-morph',e=>e.textContent),'6개월 때 모습');
   report.modal=await page.$eval('#entry-review-dialog',e=>{const r=e.getBoundingClientRect(),h=e.querySelector('header').getBoundingClientRect(),s=getComputedStyle(e);return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},header:{y:h.y,h:h.height},scroll:e.scrollTop,css:{position:s.position,top:s.top,bottom:s.bottom,transform:s.transform},viewport:innerHeight};});
   await page.screenshot({path:path.join(out,'review-viewport-390.png')});
   // Mobile must show a readable, completely visible box even after the normal P2 entrance duration.
@@ -114,11 +122,24 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   let saved=(await f.read()).state.entries[0];assert.equal(saved.status,'submitted');assert.equal(saved.morph,expected);assert.equal(saved.note,note);assert.equal(saved.photoIds.length,0);assert.ok(saved.hatchlingId);
   f.restart();saved=(await f.read()).state.entries[0];assert.equal(saved.status,'submitted');
   await f.admin('entries/review',{type:'approve',requestId:randomUUID(),id:saved.id,vendorId:'fixture-vendor',expectedVersion:saved.version,lot:'A01',order:1,startPrice:100000});await f.admin('broadcast-state',{mode:'live',activeItemId:'entry-'+saved.id},'PUT');
-  const live=await f.admin('broadcast',undefined,'GET'),item=live.items[0];assert.equal(item.attributes.morph_standard,'rtb-v1');assert.ok(item.attributes.photo_hatchling);assert.ok(item.attributes.photo_sibling);assert.equal(item.attributes.photo_hatchling_morph,'세이블');assert.equal(item.attributes.photo_hatchling_name,'해츨링 예시');
+  const live=await f.admin('broadcast',undefined,'GET'),item=live.items[0];assert.equal(item.attributes.morph_standard,'rtb-v1');assert.ok(item.attributes.photo_hatchling);assert.ok(item.attributes.photo_sibling);assert.equal(item.attributes.photo_hatchling_morph,'생후 한 달');assert.equal(item.attributes.photo_sire_morph,'6개월 때 모습');assert.equal(item.attributes.photo_hatchling_name,'해츨링 예시');
   assert.equal(require('../public/broadcast-item-notes').itemText(item,require('../public/auction-contract').parseChecklist(item.attributes.checklist)),expected+'\n'+note);
   report.checks.push('explicit confirmation alone submits; failed submit is retryable; restart/approval/public P2 preserve note lines and reference photos while specimen photo list stays empty');
   await tap('#add-entry');
   await tap('label:has(input[value="male"])');await input('#entry-weight','32');await input('#entry-hatch','2026-03-16');
+  assert.equal(await page.$eval('#entry-morph',e=>e.value),'');
+  const directNote='릴리화이트\n헷100 아잔틱\n첫 산란 전';
+  await input('#entry-note',directNote);
+  const directFrame=await review();
+  if(launch){
+   await directFrame.waitForSelector('.mob-info .mat-note-static');
+   assert.deepEqual(await directFrame.$$eval('.mob-info .mat-note-static>span',els=>els.map(e=>e.textContent)),directNote.split('\n'));
+  }else{
+   await directFrame.waitForSelector('.sig-entry-standard');
+   assert.equal(await directFrame.$eval('.sig-entry-standard',e=>e.textContent),directNote);
+  }
+  await capture('note-only-390','#entry-review-dialog');await tap('#entry-review-edit');
+  report.checks.push('P2 shows the three note lines without normal or an empty morph row; paste is capped at ten characters');
   await tap('[data-morph-trait="아잔틱"][data-morph-state="het100"]');await tap('label:has([data-morph-combo="릴리화이트"])');
   await input('#entry-note','먹이 반응 좋음');
   await page.evaluate(()=>window.scrollTo(0,0));await capture('new-entry-390');

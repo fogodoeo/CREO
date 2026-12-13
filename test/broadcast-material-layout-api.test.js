@@ -31,6 +31,43 @@ test('independent buyer panel positions persist through repeats, restart and gen
  assert.equal(f.sms.length,0);
 });
 
+test('RTB live switches persist independently of each other, layouts, other settings and rounds',async t=>{
+ const f=await fixture(t),id='material-rtb-signal';
+ const read=async()=> (await f.request('GET','/broadcast?page=2',null,false)).json().state;
+ const put=async patch=>{const r=await f.request('PUT','/broadcast-state',patch);assert.equal(r.status,200,r.body);return r.json().state;};
+ const flags=s=>[s.page2BidTermsOn,s.page2BuyerAmountOn];
+ const layout={'p2-bid-terms':{x:36,y:5,width:28,height:6,fontScale:1,visible:true,opacity:90}};
+ const first=await put({layoutThemeId:id,layoutPlacements:layout});
+ assert.deepEqual(flags(first),[true,true]);assert.equal(first.rtbFinish,'champagne');assert.equal(first.page2ParentRole,'all');
+ const reset=await put({rtbFinish:'unknown',page2ParentRole:'invalid'});
+ assert.equal(reset.rtbFinish,'champagne');assert.equal(reset.page2ParentRole,'all');
+ await put({rtbFinish:'mono',page2ParentRole:'sire',page2ParentsOn:true});
+ for(let i=0;i<2;i++)assert.deepEqual(flags(await put({page2BidTermsOn:false})),[false,true]);
+ await Promise.all([put({page2BuyerAmountOn:false}),put({page2Ticker:'저장된 자막'})]);
+ f.restart();
+ const saved=await read();
+ assert.deepEqual(flags(saved),[false,false]);assert.equal(saved.page2Ticker,'저장된 자막');
+ assert.equal(saved.rtbFinish,'mono');assert.equal(saved.page2ParentRole,'sire');
+ assert.deepEqual(saved.themeLayoutPlacements[id],layout);
+ assert.equal((await f.request('PUT','/broadcast-state',{page2BuyerAmountOn:true},false)).status,401);
+ assert.deepEqual(flags(await put({page2BidTermsOn:true})),[true,false]);
+ await f.repository.saveCatalog([...(await f.repository.getCatalog()).channels,{id:'other',name:'Other',status:'active',dataAdapter:'platform'}]);
+ const other=await f.call(f.client(),'GET','/api/platform/channels/other/broadcast?page=2');
+ assert.notEqual(other.json().state?.page2BuyerAmountOn,false);
+ assert.deepEqual(flags(await put({page2BuyerAmountOn:true})),[true,true]);
+ assert.equal(f.sms.length,0);
+});
+
+test('RTB P2 terms and bids can move and hide independently after restart',async t=>{
+ const f=await fixture(t),id='material-rtb-signal';
+ const boxes={'p2-bid-terms':{x:36,y:84,width:28,height:6.5,fontScale:1,visible:true,opacity:100,backgroundOpacity:55},'p2-bidders':{x:3,y:12,width:21.5,height:17,visible:false,fontScale:1,opacity:100,autoWidth:false}};
+ const put=()=>f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:boxes});
+ assert.equal((await put()).status,200);
+ assert.equal((await put()).status,200);
+ f.restart();
+ const result=(await f.request('GET','/broadcast?page=2',null,false)).json().state.themeLayoutPlacements[id];
+ assert.deepEqual(result,boxes);
+});
 test('RTB P2 buyer totals keep their position, visibility and background opacity across saves and restart',async t=>{
  const f=await fixture(t),id='material-rtb-signal';
  const slot='p2-buyer-amount',geometry={x:3,y:69,width:24,height:19,fontScale:1.1,opacity:100,backgroundOpacity:76,visible:false};

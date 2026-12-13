@@ -8,7 +8,7 @@
   for(const item of items||[]){if(channelId&&item.channelId&&item.channelId!==channelId)continue;const key=String(item.id||'');if(!key)continue;const previous=records.get(key);if(!previous||String(item.updatedAt||'')>=String(previous.updatedAt||''))records.set(key,item)}
   for(const item of records.values()){
    const amount=Number(item.soldPrice);if(!sold(item)||!Number.isFinite(amount)||amount<=0)continue;
-   const name=String(kind==='buyer'?item.winnerAlias:item.vendorName||'업체 미지정').trim();if(!name)continue;
+   const name=String(kind==='buyer'?(item.winnerAlias??''):item.vendorName||'업체 미지정').trim();if(!name)continue;
    const key=String(kind==='buyer'?item.winnerPublicKey||name:item.vendorId||name);
    const row=rows.get(key)||{key,name,total:0,count:0};row.total+=amount;row.count++;rows.set(key,row);
   }

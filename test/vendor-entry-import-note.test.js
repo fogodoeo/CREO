@@ -17,6 +17,14 @@ function setup({note='원문',pending=null,rtb=false}={}){
  return{ctx,document,window,info,calls,pending,run:()=>ctx.importFeedle({preventDefault(){}}),images:()=>images,metadata:()=>metadata,opened:()=>opened,fail:value=>fail=value,change:value=>{const input=document.getElementById('import-note');input.value=value;input.dispatchEvent(new window.Event('input'));}};
 }
 
+test('a long imported parent name is editable before any uploads, without silently dropping characters',async()=>{
+ const f=setup({rtb:true});f.info.sire.name='가나다라마바사아자차카타';
+ await f.run();const input=f.document.getElementById('import-sire');
+ assert.equal(input.value,f.info.sire.name);assert.equal(f.calls.length,0);assert.equal(f.images(),0);
+ input.value='가나다라마바사아자차';await f.run();
+ assert.equal(f.calls[0].parents.sire.name,input.value);assert.ok(f.calls[0].parents.sire.photoId);
+});
+
 test('oversized imported text is editable before saving; corrected import keeps all photo and parent information',async()=>{
  const original='긴 설명 '.repeat(15)+'<script>끝</script>',f=setup({note:original});
  await f.run();assert.equal(f.calls.length,0);assert.equal(f.images(),0);assert.equal(f.document.getElementById('import-note').value,original);assert.equal(f.document.querySelector('script'),null);assert.equal(f.document.getElementById('import-note').hasAttribute('maxlength'),false);

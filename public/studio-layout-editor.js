@@ -2,12 +2,49 @@
  'use strict';
  const params=new URLSearchParams(location.search),channelId=String(params.get('channel')||'').replace(/[^a-z0-9-]/g,''),page=Math.max(1,Math.min(3,Number(params.get('page'))||1));
  const $=id=>document.getElementById(id),frame=$('frame'),settingsFrame=$('settings-frame'),drafts=new Map();let model=CreoLayoutDraft.create(),layoutThemeId='';
- function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);}
+ const quick=$('rtb-quick');
+ let displayReady=false;
+ function showQuick(){quick.hidden=page!==2||layoutThemeId!=='material-rtb-signal'||!displayReady;}
+ function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);showQuick();}
+ for(const input of quick.querySelectorAll('[data-display]'))input.onchange=()=>{
+  if(!quick.hidden)settingsFrame.contentWindow.postMessage({type:'creo-rtb-toggle',channelId,name:input.dataset.display,value:input.type==='checkbox'?input.checked:input.value},location.origin);
+ };
+ function quickKey(event){
+  if(quick.hidden||event.defaultPrevented||event.repeat||event.isComposing||!event.altKey||event.ctrlKey||event.shiftKey||event.metaKey||
+      event.target?.isContentEditable||event.target?.closest?.('textarea,select:not([data-display]),input:not([type="checkbox"]),[contenteditable]'))return;
+  const key=event.code?.replace(/^(?:Digit|Numpad)/,'');
+  const role=({0:'all',4:'sire',5:'dam',6:'sibling'})[key];
+  const field=role?'page2ParentRole':({1:'page2BidTermsOn',2:'page2BuyerAmountOn',3:'page2ParentsOn'})[key];
+  if(!field)return;
+  event.preventDefault();
+  const control=quick.querySelector('[data-display="'+field+'"]');
+  if(role)control.value=role;else control.checked=!control.checked;
+  control.onchange();
+ }
+ window.addEventListener('keydown',quickKey);
+ if(page===2)window.CreoP2Shortcut=quickKey;
+ frame.addEventListener('load',()=>{if(page===2)frame.contentWindow.addEventListener?.('keydown',quickKey);});
+ settingsFrame.addEventListener('load',()=>{if(page===2)settingsFrame.contentWindow.addEventListener?.('keydown',quickKey);});
+ window.addEventListener('click',event=>{if(!quick.contains(event.target))quick.querySelector('details').open=false;});
+ function syncQuick(data){
+  if(page!==2||!data.display)return;
+  for(const input of quick.querySelectorAll('[data-display]')){
+   const value=data.display[input.dataset.display];
+   if(input.type==='checkbox')input.checked=value!==false;
+   else if(value)input.value=value;
+  }
+  const label=$('rtb-quick-status');
+  label.textContent=data.settingsError?'저장 실패 · 아래 설정 확인':data.saving?'저장 중…':'즉시 반영';
+  label.toggleAttribute('data-error',!!data.settingsError);
+  displayReady=true;
+  showQuick();
+ }
  const anyLayoutDirty=()=>model.dirty()||[...drafts.values()].some(draft=>draft.dirty());
  const labels={'p1-host-1':'네임택 1','p1-host-2':'네임택 2','p1-host-3':'네임택 3','p1-banner':'배너','p1-ticker':'자막','p2-progress':'경매 진행률','p2-info':'개체 정보','p2-waiting':'개체 대기 화면','p2-bidders':'실시간 입찰자','p2-photo':'개체 사진','p2-parents':'부모 사진','p2-price':'가격','p2-sold':'낙찰 알림','p2-banner':'배너','p2-ticker':'자막','p3-board':'집계판','p3-effect':'낙찰·결과 연출'};
  labels['p1-progress']='경매 진행 상황';
  labels['p2-vendor-logo']='업체 로고';
  labels['p2-buyer-amount']='낙찰자별 누적 낙찰액';
+ labels['p2-bid-terms']='시작가 · 입찰단위';
  labels['p3-buyer-amount']='최다 낙찰자·누적 낙찰액';
  labels['p3-buyer-count']='최다 낙찰자 TOP 3';
  const buyerPanel=slot=>slot==='p3-buyer-amount'||slot==='p3-buyer-count';
@@ -130,10 +167,16 @@
     frame.contentWindow?.CreoBroadcastThrone?.hydrate(previewDoc.querySelector('.th-scene')?.parentElement);
     for(const el of previewDoc.querySelectorAll('.th-buyer-panel,.th-parent')){const slot=el.dataset.layoutSlot;if(el.dataset[placedKey(slot)]!=='1')event.data.placements[slot]={...event.data.placements[slot],...currentBox(el)};}
    }model.receive(event.data.placements);requestAnimationFrame(install);return;}
-  if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-settings-draft'&&event.data.channelId===channelId&&Number(event.data.page)===page){settingsDirty=event.data.dirty===true;settingsSaving=event.data.saving===true;status();return;}
+  if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-settings-draft'&&event.data.channelId===channelId&&Number(event.data.page)===page){settingsDirty=event.data.dirty===true;settingsSaving=event.data.saving===true;syncQuick(event.data);status();return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-admin-required'){window.parent.postMessage({type:'creo-admin-required'},location.origin);return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-asset-manager'){const open=event.data.open===true;settingsFrame.classList.toggle('assets-open',open);document.querySelectorAll('.editor-head,.workspace,.settings-head').forEach(element=>{element.inert=open});window.parent.postMessage({type:'creo-asset-manager',channelId,page,open},location.origin);if(!open&&assetTrigger){assetTrigger.focus();assetTrigger=null}return;}
-  if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-broadcast-settings-saved'){loadPreview();toast(model.dirty()?'문구 설정 반영됨 · 배치 수정은 아직 저장 전이에요':'문구·표시 설정을 반영했어요');}
+  if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-broadcast-settings-saved'&&event.data.channelId===channelId){
+   if(page===2&&ready&&layoutThemeId==='material-rtb-signal'&&event.data.rtbDisplay){
+    frame.contentWindow.postMessage({type:'creo-rtb-display',channelId,patch:event.data.rtbDisplay},location.origin);
+    return;
+   }
+   loadPreview();toast(model.dirty()?'문구 설정 반영됨 · 배치 수정은 아직 저장 전이에요':'문구·표시 설정을 반영했어요');
+  }
  });
  $('slot').onchange=()=>select($('slot').value);
  for(const name of ['x','y','width','height','opacity'])$(name).oninput=()=>{if(box()&&$(name).value!=='')change(selected,{...(['width','height'].includes(name)?manualBox():box()),[name==='opacity'&&backgroundOnly(selected)?'backgroundOpacity':name==='x'&&textLayout.rightAnchored(theme(),selected)?'rightEdge':name]:name==='opacity'&&usesTransparency(selected)?100-Number($(name).value):$(name).value})};

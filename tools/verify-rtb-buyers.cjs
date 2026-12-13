@@ -39,7 +39,9 @@ async function measure() {
     }
     const texts = [];
     const heading = panel.querySelector('h2');
-    if (heading?.textContent.trim() !== '실시간 누적 낙찰액' ||
+    if (panel.dataset.rankDock === 'strip' && (heading?.offsetHeight > 1 || heading?.offsetWidth > 1))
+        issues.push('visible heading on horizontal ranking strip');
+    if (heading?.textContent.trim() !== '실시간 누적 낙찰액 (단위: 만)' ||
         heading.offsetHeight > parseFloat(getComputedStyle(heading).lineHeight)*1.4) issues.push('incorrect or wrapped heading');
     for (const li of panel.querySelectorAll('li')) {
         const read = selector => {
@@ -47,16 +49,20 @@ async function measure() {
             if (!visible(el)) {issues.push('missing ' + selector);return '';}
             const range = document.createRange();
             range.selectNodeContents(el);
-            const t = range.getBoundingClientRect(), r = el.getBoundingClientRect();
+            const r = el.getBoundingClientRect(),style=getComputedStyle(el);
+            const clipped=el.matches('.rtb-buyer-name')&&style.whiteSpace==='nowrap'&&style.textOverflow==='clip'&&style.overflow==='hidden'&&style.clipPath!=='none';
+            const t = clipped?r:range.getBoundingClientRect();
             if (t.left < Math.max(p.left,r.left)-3 || t.right > Math.min(p.right,r.right)+3 ||
                 t.top < Math.max(p.top,r.top)-3 || t.bottom > Math.min(p.bottom,r.bottom)+3 ||
-                el.scrollHeight > el.clientHeight+2 && el.clientHeight) issues.push('clipped ' + el.textContent);
+                el.scrollHeight > el.clientHeight+2 && el.clientHeight) issues.push('clipped ' + el.textContent+' '+[r.left,r.top,r.right,r.bottom,t.left,t.top,t.right,t.bottom,el.scrollHeight,el.clientHeight].map(Math.round).join('/'));
             if (texts.some(b => t.left < b.right-1 && b.left < t.right-1 && t.top < b.bottom-1 && b.top < t.bottom-1)) issues.push('text collision ' + el.textContent);
             texts.push(t);
             return el.textContent.trim();
         };
-        if (li.children.length !== 2 || li.querySelector('.rtb-rank') ||
-            getComputedStyle(li).gridTemplateColumns.split(' ').length !== 2) issues.push('unexpected ranking column');
+        const strip=panel.dataset.rankDock==='strip';
+        if (!li.querySelector('.rtb-place') || !li.querySelector('.rtb-share') ||
+            getComputedStyle(li).gridTemplateColumns.split(' ').length !== (strip?1:2)) issues.push('unexpected ranking column');
+        if(strip&&li.querySelector('.rtb-place').getBoundingClientRect().right>li.querySelector('.rtb-buyer-total').getBoundingClientRect().left+1)issues.push('amount overlaps place');
         rows.push([read('.rtb-buyer-name'),read('.rtb-buyer-total').replace(/\s/g,'')]);
     }
     return {visible:true, rows, issues, x:p.left/innerWidth*100, y:p.top/innerHeight*100};
@@ -93,7 +99,7 @@ async function main() {
                 const context = width+' '+label+' '+JSON.stringify(result);
                 assert.equal(result.visible,expected.length > 0,context);
                 assert.deepEqual(result.issues,[],context);
-                assert.deepEqual(result.rows,expected.map(({name,total})=>[name,(total/10000).toLocaleString('ko-KR',{maximumFractionDigits:4})+'만원']),context);
+                assert.deepEqual(result.rows,expected.map(({name,total})=>[name,(total/10000).toLocaleString('ko-KR',{maximumFractionDigits:4})]),context);
                 return result;
             };
             const update = async (label, amount, hidden=false) => {
@@ -131,6 +137,31 @@ async function main() {
             const moved = await update('custom position',sold);
             assert.ok(Math.abs(moved.x-6)<0.3 && Math.abs(moved.y-18)<0.3,JSON.stringify(moved));
             await update('cleared',[]);
+            // Drive the actual reconciliation code. First pageshow/resize can
+            // arrive after the stream has painted its initial list in CEF.
+            await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+            const turns=await page.evaluate((fixture,leaders)=>{
+                const draw=rows=>render({...fixture,buyerLeaders:{amount:rows}});
+                const list=()=>[...document.querySelectorAll('.rtb-buyers li')];
+                const copies=()=>document.querySelectorAll('.rtb-outgoing').length;
+                const flip=[{...leaders[1],total:2700000},leaders[0],leaders[2]];
+                draw(leaders);
+                dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false}));
+                dispatchEvent(new Event('resize'));
+                dispatchEvent(new CustomEvent('obsSourceActiveChanged',{detail:{active:true}}));
+                draw(flip);
+                const turned=copies();
+                const current=list().map(el=>el.querySelector('.rtb-buyer-name').textContent);
+                draw(flip);
+                const duplicate=copies();
+                draw(leaders);
+                const interrupted=copies();
+                const hide=visible=>dispatchEvent(new CustomEvent('obsSourceVisibleChanged',{detail:{visible}}));
+                hide(false);draw(flip);hide(true);draw(leaders);
+                return {turned,current,duplicate,interrupted,resume:copies()};
+            },fixture(),leaders);
+            assert.deepEqual(turns,{turned:2,current:['달빛손님','초록숲','은하수'],duplicate:2,interrupted:0,resume:0});
+            await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
             console.log(width, 'RTB P2 buyer ranks, revisions, layout and reset passed');
         }
         assert.deepEqual(errors,[]);

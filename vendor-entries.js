@@ -14,6 +14,13 @@ const locks = new WeakMap();
 const KEY = 'vendor_entries_v1::';
 const uuid = value => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(value || ''));
 const fail = (text, status = 409) => Object.assign(new Error(text), { status });
+// Keep historical captions intact when the vendor only replaces the picture.
+function referenceName(value, previous = '') {
+    if (typeof value !== 'string' || /[\r\n]/.test(value)) throw fail('참고 개체 이름은 한 줄로 입력해 주세요.', 422);
+    const name = cleanText(value, value.length);
+    if (name.length > 10 && name !== previous) throw fail('참고 개체 이름은 10자까지 입력해 주세요.', 422);
+    return name;
+}
 const copy = value => structuredClone(value);
 const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const empty = ownerId => ({ schema:1, version:0, ownerId, entries:[], parents:[], parentHistory:[], media:[], requests:[] });
@@ -116,9 +123,9 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             if(!Object.hasOwn(details,role))continue;
             const raw=details[role];
             if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(key=>!['name','morph','photoId'].includes(key)))throw fail('부모·참고 정보를 다시 확인해 주세요.',422);
-            for(const [key,max] of [['name',40],['morph',60]])if(typeof raw[key]!=='string'||raw[key].length>max||/[\r\n]/.test(raw[key]))throw fail(key==='name'?'참고 개체 이름은 한 줄 40자까지 입력해 주세요.':'참고 개체 모프는 한 줄 60자까지 입력해 주세요.',422);
+            if(typeof raw.morph!=='string'||raw.morph.length>60||/[\r\n]/.test(raw.morph))throw fail('참고 개체 정보는 한 줄로 60자까지 입력해 주세요.',422);
             if(Object.hasOwn(raw,'photoId')&&(typeof raw.photoId!=='string'||raw.photoId.length>80))throw fail('참고 사진을 다시 선택해 주세요.',422);
-            const existing=parent(state,entry[role+'Id'],role),name=cleanText(raw.name,40),morph=cleanText(raw.morph,60),photoId=Object.hasOwn(raw,'photoId')?cleanText(raw.photoId,80):existing?.photoId||'';
+            const existing=parent(state,entry[role+'Id'],role),name=referenceName(raw.name,existing?.name),morph=cleanText(raw.morph,60),photoId=Object.hasOwn(raw,'photoId')?cleanText(raw.photoId,80):existing?.photoId||'';
             photos(state,[photoId]);
             if(existing&&existing.name===name&&(existing.morph||'')===morph&&(existing.photoId||'')===photoId)continue;
             if(!name&&!morph&&!photoId){entry[role+'Id']='';continue;}
@@ -235,7 +242,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                     if(existing&&existing.sex!==sex)throw fail('등록한 부모의 성별이 달라요. 부모 목록을 확인해 주세요.',422);
                     if(!existing){
                         if(state.parents.some(parent=>parent.id===raw.id))throw fail('부모 정보가 변경됐어요. 다시 불러와 주세요.');
-                        const value={id:raw.id,vendorId:ownerId,name:cleanText(raw.name,40),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex,photoId:cleanText(raw.photoId,80),sourceId:raw.sourceId.toLowerCase(),version:1,updatedAt:now};
+                        const value={id:raw.id,vendorId:ownerId,name:referenceName(raw.name??''),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex,photoId:cleanText(raw.photoId,80),sourceId:raw.sourceId.toLowerCase(),version:1,updatedAt:now};
                         if(!value.name&&!value.code)throw fail('부모 이름을 입력해 주세요.',422);
                         if(value.code&&state.parents.some(parent=>parent.code.toLowerCase()===value.code.toLowerCase()))throw fail('같은 관리번호의 부모가 있어요. 기존 부모를 선택해 주세요.');
                         photos(state,[value.photoId]);state.parents.push(value);existing=value;
@@ -249,7 +256,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 const raw=input.parent||{},id=cleanText(raw.id,80),current=state.parents.find(parent=>parent.id===id);
                 if(!uuid(id))throw fail('부모 정보를 다시 열어 주세요.',422);
                 if(current&&current.version!==input.expectedVersion)throw fail('다른 화면에서 부모 정보가 변경됐어요. 다시 확인해 주세요.');
-                const value={id,vendorId:ownerId,name:cleanText(raw.name,40),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex:raw.sex,photoId:cleanText(raw.photoId,80),sourceId:current?.sourceId||(uuid(raw.sourceId)?raw.sourceId.toLowerCase():''),version:(current?.version||0)+1,updatedAt:now};
+                const value={id,vendorId:ownerId,name:referenceName(raw.name??'',current?.name),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex:raw.sex,photoId:cleanText(raw.photoId,80),sourceId:current?.sourceId||(uuid(raw.sourceId)?raw.sourceId.toLowerCase():''),version:(current?.version||0)+1,updatedAt:now};
                 if((!value.name&&!value.code)||!['male','female','unknown'].includes(value.sex))throw fail('부모 이름 또는 관리번호와 성별을 입력해 주세요.',422);
                 if(current&&current.sex!==value.sex)throw fail('연결된 개체를 위해 부모의 성별은 변경할 수 없습니다.');
                 if(state.parents.some(parent=>parent.id!==id&&((value.code&&parent.code.toLowerCase()===value.code.toLowerCase())||(value.sourceId&&parent.sourceId===value.sourceId))))throw fail('같은 부모가 이미 등록돼 있어요. 목록에서 선택해 주세요.');
@@ -294,7 +301,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                         const parentId=digest.slice(0,8)+'-'+digest.slice(8,12)+'-4'+digest.slice(13,16)+'-a'+digest.slice(17,20)+'-'+digest.slice(20,32);
                         const old=state.parents.find(p=>p.id===parentId);
                         const previous=state.parents.find(p=>p.id===current?.[role+'Id']),patch=input.parents?.[role]||{};
-                        const name=cleanText(Object.hasOwn(patch,'name')?patch.name:previous?.name,40);
+                        const name=Object.hasOwn(patch,'name')?referenceName(patch.name,previous?.name):previous?.name||'';
                         const photoId=cleanText(Object.hasOwn(patch,'photoId')?patch.photoId:previous?.photoId,80);
                         if(!photoId&&!name)continue;
                         photos(state,[photoId]);
@@ -553,7 +560,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             let parents=item.attributes?.parents||[];
             if(entry)parents=mergedParents(item,parentPhotos(state,entry.approved));
             const existing=parents.find(p=>p.role===side)||{role:side,name:'',morph:''};
-            const replacement={...existing,...(hasName?{name}:{}),media:hasPhoto?photos(state,[photoId]):existing.media||[]};
+            const replacement={...existing,...(hasName?{name:referenceName(input.name,existing.name)}:{}),media:hasPhoto?photos(state,[photoId]):existing.media||[]};
             const saved={...item,updatedAt:nextItemTimestamp(item),attributes:{...item.attributes,
                 parents:parents.filter(p=>p.role!==side).concat(replacement),
                 parentPhotoOverrides:[...new Set([...(Array.isArray(item.attributes?.parentPhotoOverrides)?item.attributes.parentPhotoOverrides:[]),side])]

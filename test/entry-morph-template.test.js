@@ -74,6 +74,23 @@ test('the editor preserves an unconfirmed import and only changes its label on a
     assert.equal(input.value, standard ? '헷100 아잔틱 헷50 초초 릴리 카푸치노' : '릴리 / 카푸치노 / 헷100 아잔틱 / 헷50 초초');
   }
 });
+test('RTB starts without a morph and can switch between an explicit normal, selected traits and notes only', () => {
+  const { parseHTML } = require('linkedom');
+  const { document } = parseHTML('<html><body><button id="entry-morph-mode"></button><input><div></div><output id="entry-morph-result"></output><textarea id="entry-note"></textarea></body></html>');
+  const input=document.querySelector('input'),host=document.querySelector('div');
+  const note=document.getElementById('entry-note');note.value='릴리화이트\n헷100 아잔틱';
+  morph.bind(input,host,{standard:morph.STANDARD});
+  const validate=()=>morph.submissionError({morphSelection:input.morphSelection,note:note.value});
+  assert.equal(input.value,'');assert.equal(validate(),'');
+  const normal=host.querySelector('#entry-morph-normal'),reset=host.querySelector('#entry-morph-reset');
+  const trait=host.querySelector('[data-morph-trait="아잔틱"][data-morph-state="visual"]');
+  normal.click();assert.equal(input.value,'노말');assert.equal(normal.getAttribute('aria-pressed'),'true');
+  assert.match(validate(),/비고만 표시/);assert.equal(reset.hidden,false);
+  trait.click();assert.equal(input.value,'아잔틱');assert.equal(normal.getAttribute('aria-pressed'),'false');
+  trait.click();assert.equal(input.value,'');assert.equal(validate(),'');
+  normal.click();reset.click();assert.equal(reset.hidden,true);assert.equal(validate(),'');
+  assert.equal(note.value,'릴리화이트\n헷100 아잔틱');assert.equal(input.morphSelection.omitted,true);
+});
 test('ambiguous legacy, duplicate or contradictory text is never guessed', () => {
   for (const text of ['아잔틱 66헷', '66% 아잔틱?', '세이블 / 세이블', '아잔틱 / 100% 헷 아잔틱', '기존 사장님 문구', '아잔틱/초초']) assert.equal(morph.parse(text), null);
 });

@@ -64,6 +64,17 @@ async function main() {
         await page.goto(origin+'/platform-layout-editor.html?channel='+id+'&page=2',{waitUntil:'domcontentloaded'});
         await ready();
         const ranks='p2-buyer-amount';
+        const guide='p2-bid-terms',startBids=await read('p2-bidders'),startGuide=await read(guide);
+        assert.equal(await page.$eval('#slot',el=>el.selectedOptions[0].textContent),'시작가 · 입찰단위');
+        await page.mouse.move(startGuide.px,startGuide.py);await page.mouse.down();
+        await page.mouse.move(startGuide.px-120*startGuide.scale,startGuide.py+95*startGuide.scale,{steps:6});await page.mouse.up();
+        await saveReload();
+        const movedGuide=await read(guide);
+        near(movedGuide.x,startGuide.x-120,'terms x');near(movedGuide.y,startGuide.y+95,'terms y');
+        const kept=await read('p2-bidders');
+        near(kept.x,startBids.x,'bidders independent x');near(kept.y,startBids.y,'bidders independent y');
+        await read(guide);await page.click('#reset');await saveReload();
+        near((await read(guide)).y,startGuide.y,'terms reset');
         assert.equal(await page.$eval('#example-option',el=>el.hidden),false);
         const initialRank=await read(ranks);
         assert.equal(await page.$eval('#slot',el=>el.selectedOptions[0].textContent),'낙찰자별 누적 낙찰액');

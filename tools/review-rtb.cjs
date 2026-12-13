@@ -58,7 +58,9 @@ async function main(){
     const issues=[];
     for(const e of document.querySelectorAll('.mob-vendor,.mob-lot,.mat-bid-term-value,.mob-bid-name,.mob-bid-value,.mob-sold-winner,.mob-note>span,.mat-summary-name,.mat-summary-amount,.mob-host-name,.mob-ticker-copy')){
      const b=e.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(e);const t=r.getBoundingClientRect();
-     if(t.width&&(t.left< -1||t.top< -1||t.right>innerWidth+1||t.bottom>innerHeight+2||t.left<b.left-3||t.right>b.right+3))issues.push(e.className);
+     const css=getComputedStyle(e);
+     const clippedName=e.matches('.mob-bid-name')&&css.whiteSpace==='nowrap'&&css.overflow==='hidden'&&css.textOverflow==='clip'&&css.clipPath!=='none';
+     if(t.width&&(t.left< -1||t.top< -1||t.bottom>innerHeight+2||t.left<b.left-3||(!clippedName&&(t.right>innerWidth+1||t.right>b.right+3))))issues.push(e.className);
     }
     return {p,kind,width:innerWidth,boxes,issues};
    },p,kind,logos);

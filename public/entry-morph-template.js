@@ -16,7 +16,7 @@
     const recessives = traits.filter(name => states.some(([key]) => key && key === value.traits?.[name]))
       .map(name => phrase(name, value.traits[name]));
     const additions = combos.filter(name => value.combos?.includes(name)).map(comboLabel);
-    if (standard === STANDARD) return [...recessives, ...additions].join(' ') || '노말';
+    if (standard === STANDARD) return [...recessives, ...additions].join(' ') || (value.omitted ? '' : '노말');
     return [...additions, ...recessives, String(value.extra || '').trim()].filter(Boolean).join(' / ') || '노말';
   }
   const labels = new Map();
@@ -60,10 +60,17 @@
   }
   function selection(value) {
     if (!value || value.version !== 1 || !Array.isArray(value.combos) || !value.traits || typeof value.traits !== 'object') return null;
-    if (Object.keys(value).some(key=>!['version','combos','traits'].includes(key)) || Object.keys(value.traits).some(name=>!traits.includes(name))) return null;
+    if (Object.keys(value).some(key=>!['version','combos','traits','omitted'].includes(key)) || Object.keys(value.traits).some(name=>!traits.includes(name))) return null;
     if (value.combos.some(name=>!combos.includes(name)) || new Set(value.combos).size!==value.combos.length) return null;
     if (traits.some(name=>!states.some(([key])=>key===value.traits[name]))) return null;
-    return {version:1,combos:combos.filter(name=>value.combos.includes(name)),traits:Object.fromEntries(traits.map(name=>[name,value.traits[name]]))};
+    // Historical v1 selections without traits represent 노말. Only the new
+    // explicit omission can skip the morph line, never a malformed selection.
+    if (Object.hasOwn(value,'omitted') && (value.omitted!==true || value.combos.length || traits.some(name=>value.traits[name]))) return null;
+    return {version:1,combos:combos.filter(name=>value.combos.includes(name)),traits:Object.fromEntries(traits.map(name=>[name,value.traits[name]])),...(value.omitted?{omitted:true}:{})};
+  }
+  function editorSelection(value, normal=false) {
+    const omit=!normal && !value.combos.length && !traits.some(name=>value.traits[name]);
+    return selection({version:1,combos:value.combos,traits:value.traits,...(omit?{omitted:true}:{})});
   }
   // Import suggestions are never confirmed automatically. Unbound percentages,
   // duplicate loci and unsupported text remain visible for vendor review.
@@ -92,9 +99,9 @@
   }
   function submissionError(entry) {
     const value=selection(entry?.morphSelection);
-    if(!value || !format(value))return '모프·헷 선택값을 확인해 주세요. 기존 문구는 확인 후 제출할 수 있어요.';
+    if(!value)return '모프·헷 선택값을 확인해 주세요. 기존 문구는 확인 후 제출할 수 있어요.';
     const note=Note.validate(entry.note,undefined,Note.RTB_LIMITS);if(!note.valid)return note.message;
-    if(/헷|het(?:\b|(?=\d))|아잔틱|초초|프라푸치노|세이블|카푸치노|릴리화이트/i.test(String(entry.note||'').replace(/\s/g,'')))return '모프·헷 정보는 위에서 선택해 주세요. 비고에는 개체 특이사항만 입력해 주세요.';
+    if(!value.omitted && /헷|het(?:\b|(?=\d))|아잔틱|초초|프라푸치노|세이블|카푸치노|릴리화이트/i.test(String(entry.note||'').replace(/\s/g,'')))return '모프·헷 정보를 비고에 직접 쓰려면 위에서 ‘비고만 표시’를 눌러 주세요.';
     return '';
   }
   function broadcastCopy(entry) {
@@ -104,7 +111,7 @@
   function bind(input, host, options={}) {
     if (!input || !host) return;
     const doc=input.ownerDocument, toggle=doc.getElementById('entry-morph-mode'), result=doc.getElementById('entry-morph-result');
-    const strict=options.standard===STANDARD, original=input.value, saved=selection(options.selection)||(strict&&!original.trim()?selection({version:1,combos:[],traits:empty().traits}):null);
+    const strict=options.standard===STANDARD, original=input.value, saved=selection(options.selection)||(strict&&!original.trim()?editorSelection(empty()):null);
     const standard=options.standard||null, suggested=suggest(original,standard);
     let value=saved||suggested||empty(), manual=!strict&&suggested===null, applying=false;
     if(strict){input.morphSelection=saved;if(saved)input.value=format(saved);toggle.hidden=true;input.readOnly=true;}
@@ -114,15 +121,23 @@
       <fieldset class="morph-combo-group"><legend>추가 모프 <span class="optional">복수 선택</span></legend><div class="morph-inline-combos">${combos.map(name=>`<label class="morph-chip"><input type="checkbox" data-morph-combo="${name}"><span>${comboLabel(name)}</span></label>`).join('')}</div></fieldset><p class="morph-tap-hint">선택한 항목을 다시 누르면 해제돼요.</p>
       <p id="morph-legacy-hint" class="morph-inline-hint" hidden>선택하면 기존 모프 문구가 바뀌어요.</p><p id="morph-inline-error" class="inline-error" role="alert" hidden></p>`;
     if(strict){
-      host.querySelector('.morph-tap-hint').remove();
+      const actions=host.querySelector('.morph-tap-hint');
+      actions.className='morph-actions';
+      actions.innerHTML='<button type="button" class="morph-state-button" id="entry-morph-normal" aria-pressed="false">노말</button><button type="button" class="text-button" id="entry-morph-reset">비고만 표시</button><span>모프를 비우면 비고에 직접 쓸 수 있어요.</span>';
       if(original&&!saved){
         const review=doc.createElement('div');review.id='morph-source-review';review.className='morph-source-review';
-        if(suggested){const button=doc.createElement('button');button.type='button';button.className='text-button';button.textContent='기존 정보를 선택값으로 적용';button.onclick=()=>apply(value);review.append(button);}
+        if(suggested){const button=doc.createElement('button');button.type='button';button.className='text-button';button.textContent='기존 정보를 선택값으로 적용';button.onclick=()=>apply(value,original.trim()==='노말');review.append(button);}
         else {const help=doc.createElement('p');help.textContent='기존 정보는 위에 표시돼요. 모프를 다시 선택해 주세요.';review.append(help);}
         host.append(review);
       }
     }
     const fill=()=>{
+      if(strict){
+        const omitted=input.morphSelection?.omitted===true;
+        host.querySelector('#entry-morph-normal').setAttribute('aria-pressed',String(Boolean(input.morphSelection)&&input.value==='노말'));
+        host.querySelector('#entry-morph-reset').hidden=omitted;
+        host.querySelector('.morph-actions span').hidden=!omitted;
+      }
       host.querySelectorAll('[data-morph-combo]').forEach(el=>el.checked=value.combos.includes(el.dataset.morphCombo));
       host.querySelectorAll('[data-morph-trait]').forEach(el=>el.setAttribute('aria-pressed',String(value.traits[el.dataset.morphTrait]===el.dataset.morphState)));
     };
@@ -133,12 +148,13 @@
       result.textContent=input.value||'선택하면 모프 문구가 완성돼요';
       host.querySelector('#morph-legacy-hint').hidden=strict||!!parse(input.value,standard);
     };
-    const apply=next=>{
+    const apply=(next,normal=false)=>{
+      if(strict)next=editorSelection(next,normal);
       const text=format(next,standard), error=host.querySelector('#morph-inline-error');
       if(text.length>60){fill();error.textContent=validate(next);error.hidden=false;return;}
-      error.hidden=true;value=next;fill();
-      if(strict){input.morphSelection=selection({version:1,combos:value.combos,traits:value.traits});host.querySelector('#morph-source-review')?.remove();}
-      applying=true;input.value=text;input.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));applying=false;
+      error.hidden=true;value=next;
+      if(strict){input.morphSelection=value;host.querySelector('#morph-source-review')?.remove();}
+      applying=true;input.value=text;fill();input.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));applying=false;
       show();
     };
     const updateCombos=event=>{
@@ -160,7 +176,8 @@
       manual=!manual;value=suggest(input.value,standard)||empty();fill();show();
       if(manual)input.focus();
     };
-    const reset=doc.getElementById('entry-morph-reset');if(reset)reset.onclick=()=>apply(empty());
+    if(strict)host.querySelector('#entry-morph-normal').onclick=()=>apply(empty(),input.value!=='노말'||!input.morphSelection);
+    const reset=doc.getElementById('entry-morph-reset');if(reset)reset.onclick=()=>{apply(empty());if(strict)doc.getElementById('entry-note')?.focus();};
     fill();show();
   }
   return { STANDARD, combos, traits, states, empty, format, parse, suggest, selection, submissionError, broadcastCopy, validate, bind };

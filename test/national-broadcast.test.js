@@ -498,6 +498,17 @@ test('entry and parent photos enter the existing approval queue; approval create
  assert.equal((await f.command({...body,requestId:randomUUID(),expectedVersion:e.version+1})).status,409);
  const direct=await f.call(f.client,'POST','/api/platform/vendor-entries',{type:'save',entry:{id:randomUUID()},requestId:randomUUID(),token:f.token,event:'national-cre'});assert.equal(direct.status,409);
 });
+test('national entry creation limits parent and sibling captions before saving any row',async t=>{
+ const f=await fixture(t),r=(await f.command({type:'reserve',date:'2026-10-14',quantity:4})).json().reservations[0];
+ const body={type:'save-entry',id:r.id,slot:0,expectedVersion:0,submit:true,entry:{sex:'female',weight:'12',hatchDate:'2026-09-01'}};
+ const name='가나다라마바사아자차';
+ for(const role of ['sire','dam','sibling']){
+  const res=await f.command({...body,parents:{[role]:{name:name+'카'}}});
+  assert.equal(res.status,422,res.body);assert.match(res.body,/10자/);
+ }
+ const res=await f.command({...body,parents:{sibling:{name}}});
+ assert.equal(res.status,200,res.body);assert.equal(res.json().reservations[0].entries[0].submission.parents.find(p=>p.role==='sibling').name,name);
+});
 test('concurrent edits, invalid parents and failed persistence fail without partial submission; entry time is unrestricted',async t=>{
  const f=await fixture(t),r=(await f.command({type:'reserve',date:'2026-10-14',quantity:4})).json().reservations[0];
  const incomplete=await f.command({type:'save-entry',id:r.id,slot:1,expectedVersion:0,entry:{weight:'3.2'}});assert.equal(incomplete.status,200,incomplete.body);assert.equal(incomplete.json().reservations[0].entries[1].sex,'');assert.equal(incomplete.json().reservations[0].entries[1].code,'개체 2');

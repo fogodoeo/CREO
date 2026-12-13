@@ -5,12 +5,12 @@
  const rows={
   'rtb-signal':{
    'p1-host-1':box(10,76,26,11.5),'p1-host-2':box(64,76,26,11.5),'p1-host-3':box(38,76,24,11.5),
-   'p1-ticker':box(2.5,92,95,5.7),'p1-progress':box(2.5,3.5,18.5,10),
-   'p2-progress':box(2.5,2.5,21.5,6.4),'p2-info':{...box(71,3,26.5,24),rightEdge:97.5,autoWidth:true},
-   'p2-bidders':{...box(2.5,9.8,21.5,17),autoWidth:true},'p2-price':box(2.5,9.8,23,12),
-   'p2-buyer-amount':box(76,38,21.5,20.5),
-   'p2-parents':box(76.5,61,21,29),'p2-vendor-logo':box(87,39,10.5,16),
-   'p2-ticker':box(2.5,92.8,95,5.2),'p2-sold':{...box(25,28,50,40),autoWidth:true},'p3-board':box(5,6,90,88)
+   'p1-ticker':box(.6,93.1,98.8,5.85),'p1-progress':box(2.5,3.5,18.5,10),
+   'p2-progress':box(.6,1.05,19.8,6.2),'p2-info':{...box(72.9,1.05,26.5,24),rightEdge:99.4,autoWidth:true},
+   'p2-bidders':{...box(.6,7.9,19.8,12),autoWidth:true},'p2-price':box(.6,8.35,23,12),
+   'p2-bid-terms':box(37.7,1.05,24.6,5.6),'p2-buyer-amount':box(22.8,80.8,54.4,11.2),
+   'p2-parents':box(78.4,63,21,29),'p2-vendor-logo':box(88.9,39,10.5,16),
+   'p2-ticker':box(.6,93.1,98.8,5.85),'p2-sold':{...box(25,28,50,40),autoWidth:true},'p3-board':box(5,6,90,88)
   },
   'clab-throne':{'p1-host-1':box(11,77,26,12),'p1-host-2':box(61,77,26,12),'p1-host-3':box(39,77,22,12),'p1-ticker':box(3,93,94,5),'p1-progress':box(2.5,3.5,17,9),'p2-progress':box(2.5,3,17,9),'p2-info':{...box(71,3,26.5,24),rightEdge:97.5,autoWidth:true},'p2-bidders':{...box(2.5,15,18.5,65),autoWidth:true},'p2-price':box(2.5,15,27,24),'p2-parents':box(75.5,55,22,24),'p2-vendor-logo':box(86,40,11.5,10),'p2-ticker':box(2.5,94,95,4.5),'p2-sold':box(25,28,50,40),'p3-board':box(5,5,90,90)},
   'porcelain-native':{'p1-host-1':box(12,76,19,9),'p1-host-2':box(69,76,19,9),'p2-info':{...box(75,4,23,25),rightEdge:98},'p2-bidders':box(2.5,12,23,51),'p2-price':box(2.5,72,28,23)},
@@ -43,9 +43,36 @@
   const base=defaults(id),saved=state.themeLayoutPlacements?.[id]||{};
   const result=copy(base?{...base,...saved}:{...(state.layoutPlacements||{})});
   if(id==='material-rtb-signal'){
-   const previous={'p2-progress':[2.5,3,18.5,8],'p2-bidders':[2.5,13,18.5,65],'p2-buyer-amount':[2.5,69,18.5,21.5]};
-   for(const [slot,rect] of Object.entries(previous)){
+   const previous=[
+    ['p1-ticker',[2.5,92,95,5.7]],['p2-ticker',[2.5,92.8,95,5.2]],
+    ['p2-progress',[2.5,2.5,19.8,6.2]],['p2-bidders',[2.5,9.35,19.8,12]],
+    ['p2-bid-terms',[38,85.25,24,5.75]],['p2-buyer-amount',[24.5,80.75,51,10.25]],
+    ['p2-buyer-amount',[24.5,81.75,51,10.25]],
+    ['p2-parents',[76.5,61,21,29]],['p2-vendor-logo',[87,39,10.5,16]],
+    ['p2-price',[2.5,9.8,23,12]],['p2-info',[71,3,26.5,24]],
+    ['p2-progress',[2.5,3,18.5,8]],['p2-progress',[2.5,2.5,21.5,6.4]],
+    ['p2-bidders',[2.5,13,18.5,65]],['p2-bidders',[2.5,9.8,21.5,17]],
+    ['p2-buyer-amount',[2.5,69,18.5,21.5]],['p2-buyer-amount',[76,38,21.5,20.5]]
+   ];
+   // Pre-strip launch layout. Identify the old block set before migrating it.
+   // Any intentional edits, including a later move back to a side table, win.
+   const oldRank=saved['p2-buyer-amount'];
+   if(!saved['p2-bid-terms']&&oldRank?.width===21.5&&oldRank.height===20.5&&
+      Math.abs(oldRank.x-78.63354)<.001&&Math.abs(oldRank.y-31.69748)<.001){
+    previous.push(
+     ['p2-buyer-amount',[oldRank.x,oldRank.y,21.5,20.5]],
+     ['p2-progress',[.271608829498291,1.2394961604365595,21.5,6.4]],
+     ['p2-bidders',[.06902774175008153,9.079711688006366,21.5,17]],
+     ['p2-parents',[79.53872426350912,62.800729257089124,21,29]],
+     ['p2-info',[71,.6590643988715268,26.5,24]]
+    );
+   }
+   for(const [slot,rect] of previous){
     if(saved[slot]&&['x','y','width','height'].every((key,i)=>saved[slot][key]===rect[i])){
+     if(slot==='p2-info'){
+      if(saved[slot].rightEdge!=null&&saved[slot].rightEdge!==97.5)continue;
+      result[slot].rightEdge=base[slot].rightEdge;
+     }
      for(const key of ['x','y','width','height'])result[slot][key]=base[slot][key];
     }
    }

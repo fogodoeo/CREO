@@ -32,6 +32,30 @@ test('whole settings save only changed config, preserving a newer auction and la
  await f.save();f.reload({});await f.save();assert.equal(f.writes.length,1);assert.equal(f.value('hostName1'),'새 진행자');assert.equal(f.status().dirty,false);
 });
 
+test('P2 display switches write immediately in order without saving other drafts and recover from a failed write',async()=>{
+ const f=setup({compact:true,page:2});
+ f.document.getElementById('rtb-live-controls').hidden=false;
+ f.context.updatePositionWarnings=()=>{};
+ vm.runInContext(between("form.addEventListener('change',event=>{","form.addEventListener('input',event=>{"),f.context);
+ function flip(name,on){
+  const el=f.document.querySelector('[name="'+name+'"]');el.checked=on;
+  el.dispatchEvent(new f.window.Event('change',{bubbles:true}));
+ }
+ f.edit('page2Ticker','아직 저장 전');
+ let finish;f.hold(new Promise(resolve=>{finish=resolve}));
+ flip('page2BidTermsOn',false);await tick();
+ flip('page2BuyerAmountOn',false);flip('page2BidTermsOn',true);
+ assert.equal(f.writes.length,1);finish();await tick();
+ const expected=[{page2BidTermsOn:false},{page2BuyerAmountOn:false},{page2BidTermsOn:true}];
+ assert.deepEqual(f.writes.map(([,body])=>body),expected);
+ assert.deepEqual(f.messages.filter(m=>m.rtbDisplay).map(m=>m.rtbDisplay),expected);
+ assert.equal(f.value('page2Ticker'),'아직 저장 전');assert.equal(f.status().dirty,true);
+ f.fail();flip('page2BuyerAmountOn',true);await tick();
+ assert.equal(f.server().page2BuyerAmountOn,false);assert.equal(f.document.getElementById('settings-error').hidden,false);
+ f.fail(null);await f.save();assert.equal(f.server().page2BuyerAmountOn,true);
+ assert.equal(f.server().page2Ticker,'아직 저장 전');assert.equal(f.status().dirty,false);
+});
+
 test('P2 logo draft has independent show and zero opacity, survives failed save and refresh, and submits only changed settings',async()=>{
  const f=setup({compact:true,page:2});assert.equal(f.document.querySelector('[name="page2VendorLogoOn"]').checked,true);assert.equal(f.value('page2VendorLogoOpacity'),'100');
  const slider=f.document.getElementById('page2-vendor-logo-opacity');assert.equal(f.document.querySelector('label[for="page2-vendor-logo-opacity"]').textContent.includes('로고 진하기'),true);

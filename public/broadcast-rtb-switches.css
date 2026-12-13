@@ -1,0 +1,17 @@
+/* Slide only the two score rails. The common caption stays in front. */
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] .mob-ticker{z-index:3}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"] :is(.rtb-terms,.rtb-buyers){
+ transition:translate 300ms cubic-bezier(.18,.8,.24,1),opacity 210ms ease-out;
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"][data-rtb-terms-off] .rtb-terms,
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page="2"][data-rtb-rank-off] .rtb-buyers{
+ opacity:0!important;
+ visibility:hidden!important;
+ pointer-events:none;
+ transition:translate 215ms cubic-bezier(.45,0,.8,.35),opacity 190ms ease-in,visibility 0s linear 215ms;
+}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-rtb-terms-off] .rtb-terms{translate:0 -118%}
+body[data-broadcast-material="rtb-signal"] .mob-scene[data-rtb-rank-off] .rtb-buyers{translate:0 108%}
+@media(prefers-reduced-motion:reduce){
+ body[data-broadcast-material="rtb-signal"] .mob-scene :is(.rtb-terms,.rtb-buyers){transition:none!important}
+}

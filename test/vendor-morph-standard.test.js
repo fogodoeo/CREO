@@ -115,6 +115,25 @@ test('sibling photos and captions follow the same public projection as parents w
  assert.equal(publicItem({attributes:{photo_sibling:'/legacy.webp'}}).attributes.photo_sibling,'/legacy.webp');
 });
 
+test('RTB can put morph text in the note only, from draft through approval and P2, including reload',async()=>{
+ const f=fixture(),morphSelection={version:1,combos:[],traits:{아잔틱:'',초초:''},omitted:true};
+ const e={...entry(),morphSelection,morph:'',note:'릴리화이트\n헷100 아잔틱\n첫 산란 전'};
+ assert.equal(Morph.broadcastCopy(e).morph,'');
+ assert.equal(Morph.selection({...selection(),omitted:true}),null);
+ assert.equal(Morph.selection({...morphSelection,omitted:'yes'}),null);
+ await f.service.command(f.context,command('save',{entry:e}));
+ const restarted=createVendorEntries(f.repository),draft=(await restarted.read(f.context)).entries[0];
+ assert.equal(draft.morph,'');assert.deepEqual(draft.morphSelection,morphSelection);
+ const req=command('submit',{expectedVersion:draft.version,entry:draft});
+ await restarted.command(f.context,req);
+ assert.equal((await restarted.command(f.context,req)).duplicate,true);
+ await restarted.command(f.context,command('approve',{id:e.id,expectedVersion:2,lot:'A01',order:1}),{operator:true});
+ const item=publicItem((await f.repository.listRecords('rtb-test','item'))[0]);
+ assert.equal(item.category,'');assert.equal(item.note,e.note);
+ assert.equal(Notes.itemText(item,Contract.parseChecklist(item.attributes.checklist)),e.note);
+ assert.equal((await createVendorEntries(f.repository).read(f.context)).entries[0].approved.morph,'');
+});
+
 test('normal selection and three-line notes survive submit, approval and P2 projection without flattening',async()=>{
  const f=fixture(),e={...entry(),morphSelection:{version:1,combos:[],traits:{아잔틱:'',초초:''}},note:'먹이 반응 좋음\n탈피 직후 촬영\n추가 특징 확인'};
  const before=JSON.stringify([...f.repository.rows]);await assert.rejects(f.service.command(f.context,command('submit',{entry:{...e,note:'가'.repeat(31)}})),error=>error.status===422);assert.equal(JSON.stringify([...f.repository.rows]),before);
@@ -151,6 +170,27 @@ test('editing one reference copies its facts and never changes shared or approve
  assert.notEqual(changed.sireId,id);assert.equal(changed.approved.sireId,id);assert.equal(changed.submission.parents[0].morph,'수정 모프');assert.equal(state.parents.find(row=>row.id===id).morph,'원래 모프');assert.equal(state.entries.find(row=>row.id===second.id).sireId,id);assert.deepEqual((await f.repository.listRecords('rtb-test','item'))[0],before);
  await f.service.command(f.context,command('approve',{id:e.id,expectedVersion:changed.version,lot:'A01',order:1}),{operator:true});
  assert.equal(publicItem((await f.repository.listRecords('rtb-test','item'))[0]).attributes.photo_sire_morph,'수정 모프');
+});
+
+test('all four caption roles accept ten Korean characters, reject eleven and preserve an existing longer name',async()=>{
+ const f=fixture(),name='가나다라마바사아자차',roles=['sire','dam','sibling','hatchling'];
+ const e={...entry(),referenceDetails:Object.fromEntries(roles.map(role=>[role,{name,morph:''}]))};
+ const invalid=error=>error.status===422 && /10자/.test(error.message);
+ for(const role of roles){
+  await assert.rejects(f.service.command(f.context,command('save',{entry:{...e,referenceDetails:{...e.referenceDetails,[role]:{name:name+'카',morph:''}}}})),invalid);
+ }
+ await assert.rejects(f.service.command(f.context,command('parent',{parent:{id:randomUUID(),sex:'male',name:name+'카'}})),invalid);
+ assert.equal((await f.service.read(f.context)).parents.length,0);
+ await f.service.command(f.context,command('save',{entry:e}));
+ const row=[...f.repository.rows.values()].find(r=>r.key.startsWith('vendor_entries_v1::')),state=JSON.parse(row.value);
+ assert.deepEqual(state.parents.map(p=>p.name),roles.map(()=>name));
+ const old=name+'카타파하';state.parents.find(p=>p.id===state.entries[0].siblingId).name=old;
+ row.value=JSON.stringify(state);
+ const restarted=createVendorEntries(f.repository),draft=(await restarted.read(f.context)).entries[0];
+ const save=n=>restarted.command(f.context,command('save',{entry:{...draft,referenceDetails:{sibling:{name:n,morph:'다른 정보'}}},expectedVersion:draft.version}));
+ await assert.rejects(save(old+'추가'),invalid);await save(old);
+ const saved=await restarted.read(f.context);
+ assert.equal(saved.parents.find(p=>p.id===saved.entries[0].siblingId).name,old);
 });
 
 test('reference metadata rejects unknown roles, excess text and foreign parent IDs without partial writes',async()=>{

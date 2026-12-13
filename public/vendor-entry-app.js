@@ -398,7 +398,7 @@
       $('entry-hatch').closest('label').querySelector('.optional').textContent='';
       $('entry-photos').closest('section').remove();
       $('entry-morph').closest('section').querySelector('.optional').textContent='';
-      $('entry-note').rows=3;$('entry-note').classList.add('entry-note-standard');$('entry-note').placeholder='예) 먹이 반응 좋음';
+      $('entry-note').rows=3;$('entry-note').classList.add('entry-note-standard');
       const noteLabel=$('entry-note').closest('label');
       noteLabel.querySelector('.optional').textContent='한 줄 10자, 최대 3줄';
       noteLabel.querySelector('span').append($('entry-note-count'));
@@ -420,7 +420,9 @@
     if($('entry-air-morph')){
       const copy=window.CreoMorphTemplate.broadcastCopy(current);
       $('entry-air-traits').textContent=copy.traits.join(' ');
-      $('entry-air-morph').textContent=copy.morph||'노말';
+      $('entry-air-morph').textContent=copy.morph;
+      $('entry-air-morph').hidden=!copy.morph;
+      $('entry-note').placeholder=copy.morph?'예) 먹이 반응 좋음':'예) 릴리화이트\n첫 산란 전';
       $('entry-air-note').textContent=copy.note;
       $('entry-air-note').hidden=!copy.note;
       return;
@@ -456,15 +458,23 @@
       focusReferenceRole();
       return false;
     }
-    if(submit&&state.entryRules?.morphStandard==='rtb-v1'){
+    if(state.entryRules?.morphStandard==='rtb-v1'){
+      const overLimit=referenceSlots().find(slot=>{
+        const name=referenceValue(slot).name.trim();
+        return name.length>10 && name!==parents().find(p=>p.id===draft[slot+'Id'])?.name;
+      });
+      if(overLimit){
+        draft.referenceActive=overLimit;renderParents(false);
+        errorAt('reference-error','이름은 10자까지 입력해 주세요.');$('reference-name').focus();return false;
+      }
       const pending=referenceSlots().find(slot=>state.media.find(m=>m.id===referenceValue(slot).photoId)?.pending);
-      if(pending){draft.referenceActive=pending;renderParents(false);errorAt('entry-error','참고사진 업로드를 다시 시도해 주세요.');$('reference-retry')?.focus();return false;}
+      if(submit&&pending){draft.referenceActive=pending;renderParents(false);errorAt('entry-error','참고사진 업로드를 다시 시도해 주세요.');$('reference-retry')?.focus();return false;}
     }
     const noteValidation = $('entry-note').entryNoteField.validate();
     if (!noteValidation.valid) { if($('entry-extras'))$('entry-extras').open = true; errorAt('entry-error', noteValidation.message); $('entry-note').focus(); return false; }
     if(submit&&state.entryRules?.morphStandard==='rtb-v1'){
       const message=window.CreoMorphTemplate?.submissionError(draft)||(!window.CreoMorphTemplate?'모프 입력 화면을 다시 불러와 주세요.':'');
-      if(message){errorAt('entry-error',message);if(message.startsWith('모프·헷 정보는')||message.startsWith('비고')){$('entry-note').focus();}else ($('morph-source-review')?.querySelector('button')||$('entry-morph-controls').querySelector('button'))?.focus();return false;}
+      if(message){errorAt('entry-error',message);if(message.startsWith('모프·헷 정보')||message.startsWith('비고')){$('entry-note').focus();}else ($('morph-source-review')?.querySelector('button')||$('entry-morph-controls').querySelector('button'))?.focus();return false;}
       if(draft.weight&&(!/^\d+(\.\d{1,2})?$/.test(draft.weight)||Number(draft.weight)<=0||Number(draft.weight)>1000)){errorAt('entry-error','체중은 0보다 크고 1,000g 이하로 입력해 주세요.');$('entry-weight').focus();return false;}
       if($('entry-hatch').validity&&!$('entry-hatch').validity.valid){errorAt('entry-error','해칭일을 다시 확인해 주세요.');$('entry-hatch').focus();return false;}
       if(!previewConfirmed){
@@ -548,8 +558,30 @@
     errorAt('import-error', ''); $('import-progress').textContent = ''; $('import-dialog').showModal();
   }
   function resetImportedNote() {
-    const review = $('import-note-review');
-    if (review && review.dataset.source !== $('feedle-url').value.trim()) { review.remove(); $('import-submit').textContent = '가져오기'; errorAt('import-error', ''); }
+    for (const review of [$('import-note-review'),$('import-sire-review'),$('import-dam-review')]) {
+      if (review && review.dataset.source !== $('feedle-url').value.trim()) { review.remove(); $('import-submit').textContent = '가져오기'; errorAt('import-error', ''); }
+    }
+  }
+  function reviewImportedNames(info,url) {
+    resetImportedNote();
+    let invalid;
+    for (const slot of ['sire','dam']) {
+      const parent=info?.[slot];
+      if (!parent || !parent.name || parent.name.length<=10 || parents().some(p=>p.sourceId===parent.sourceId)) continue;
+      const id='import-'+slot;
+      if (!$(id)) {
+        const label=document.createElement('label');
+        label.id=id+'-review';label.className='field';label.dataset.source=url;
+        label.innerHTML='<span>'+(slot==='sire'?'부':'모')+' 이름 · 최대 10자</span><input id="'+id+'" maxlength="10" autocomplete="off">';
+        $('import-form').append(label);$(id).value=parent.name;
+        $('import-submit').textContent='수정하고 가져오기';
+      }
+      const input=$(id),name=input.value.trim();
+      if (!name || name.length>10) invalid||=input;
+      else parent.name=name;
+    }
+    if (invalid) {errorAt('import-error','가져온 부모 이름을 10자 이내로 수정해 주세요.');invalid.focus();return false;}
+    return true;
   }
   function importedNote(note, url) {
     const rtb = state.entryRules?.morphStandard === 'rtb-v1';
@@ -579,6 +611,7 @@
       if (url !== $('feedle-url').value.trim()) return;
       if (pending) {
         const note = importedNote(pending.entry?.note, url); if (note === null) return;
+        if (!reviewImportedNames(pending.parents,url)) return;
         const id = await send({ ...pending, entry: { ...pending.entry, note } });
         dirty = false; $('import-dialog').close(); editEntry(entries().find(e => e.id === id)); toast('피들 정보를 가져왔어요'); return;
       }
@@ -595,6 +628,7 @@
       }
       if (info.species !== '크레스티드 게코') throw new Error('크레스티드 게코 링크를 선택해 주세요.');
       const note = importedNote(info.note, url); if (note === null) return;
+      if (!reviewImportedNames(info,url)) return;
       info = { ...info, note };
       const media = [], mappedParents = {}, photoIds = [], warnings = [];
       const loadPhoto = async url => {
@@ -698,8 +732,8 @@
           <legend>어떤 개체인가요?</legend>${slots.map(roleOption).join('')}
         </fieldset>
         <div class="reference-identity-row">
-          <label class="reference-text-field" for="reference-name"><span>개체명</span><input id="reference-name" maxlength="40" autocomplete="off" value="${esc(p.name)}" placeholder="선택 입력"></label>
-          <label class="reference-text-field" for="reference-morph"><span>모프</span><input id="reference-morph" maxlength="60" autocomplete="off" value="${esc(p.morph)}" placeholder="선택 입력"></label>
+          <label class="reference-text-field" for="reference-name"><span>이름 · 최대 10자</span><input id="reference-name" maxlength="10" autocomplete="off" value="${esc(p.name)}" placeholder="예) 코튼"></label>
+          <label class="reference-text-field" for="reference-morph"><span>정보 · 최대 60자</span><input id="reference-morph" maxlength="60" autocomplete="off" value="${esc(p.morph)}" placeholder="예) 6개월 때 모습"></label>
         </div>
         <div class="reference-tools"><button type="button" class="text-button" id="reference-change">${p.photoId?'사진 변경':'사진 추가'}</button>${pending?'<button type="button" class="text-button" id="reference-retry">업로드 재시도</button>':''}<button type="button" class="text-button" id="reference-remove">삭제</button></div>
       </div>`;
@@ -771,7 +805,7 @@
     parentDraft = null; parentDirty = false;
     $('parent-title').textContent = parentManage ? '부모·혈통 관리' : `${slotLabel[parentRole] || '부모'} 선택`;
     $('parent-back').hidden = true; errorAt('parent-error', '');
-    $('parent-content').innerHTML = '<label class="field" for="parent-search"><span class="muted">등록한 개체·혈통</span><input class="search-input" id="parent-search" type="search" placeholder="이름·관리번호·모프 검색" autocomplete="off"></label><div id="parent-results" class="parent-results"></div>';
+    $('parent-content').innerHTML = '<label class="field" for="parent-search"><span class="muted">등록한 개체·혈통</span><input class="search-input" id="parent-search" type="search" placeholder="이름·관리번호·정보 검색" autocomplete="off"></label><div id="parent-results" class="parent-results"></div>';
     $('parent-actions').innerHTML = `<button type="button" class="secondary full" id="new-parent">＋ 새 ${parentManage ? '혈통 개체' : (slotLabel[parentRole] || '부모')} 등록</button>`;
     $('new-parent').onclick = () => parentForm();
     $('parent-search').oninput = filterParents; filterParents();
@@ -796,9 +830,9 @@
     $('parent-content').innerHTML = `<form id="parent-form" novalidate>
       <div id="parent-photo-editor" class="parent-photo-editor"></div><input id="parent-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
       ${flexibleSex && !existing ? radioGroup('parentSex', '성별', [['unknown', '미구분'], ['male', '수컷'], ['female', '암컷']], selectedSex) : ''}
-      <label class="field" for="parent-name"><span>이름</span><input id="parent-name" maxlength="40" placeholder="예: 코튼 / 25년 해츨링" value="${esc(parentDraft.name)}" autocomplete="off" aria-describedby="parent-identity-error"></label>
+      <label class="field" for="parent-name"><span>이름 · 최대 10자</span><input id="parent-name" maxlength="10" placeholder="예) 코튼" value="${esc(parentDraft.name)}" autocomplete="off" aria-describedby="parent-identity-error"></label>
       <label class="field" for="parent-code"><span>관리번호 <span class="optional">선택</span></span><input id="parent-code" maxlength="30" placeholder="예: M-01" value="${esc(parentDraft.code)}" autocomplete="off" aria-describedby="parent-identity-error"><span class="field-error" id="parent-identity-error" hidden></span></label>
-      <label class="field" for="parent-morph"><span>모프 <span class="optional">선택</span></span><input id="parent-morph" maxlength="60" placeholder="예: 화이트월" value="${esc(parentDraft.morph)}" autocomplete="off"></label>
+      <label class="field" for="parent-morph"><span>정보 <span class="optional">선택 · 최대 60자</span></span><input id="parent-morph" maxlength="60" placeholder="예) 6개월 때 모습" value="${esc(parentDraft.morph)}" autocomplete="off"></label>
       ${existing ? '<p class="muted">연결된 모든 개체에 함께 반영돼요.</p>' : ''}</form>`;
     $('parent-actions').innerHTML = `<button type="submit" form="parent-form" class="primary full" id="save-parent">${existing ? '저장' : parentManage ? '부모 등록' : '등록하고 선택'}</button>`;
     $('parent-form').oninput = () => { parentDirty = true; keepDraft(); };
@@ -826,9 +860,10 @@
     if (busy || uploading) return;
     for (const key of ['name', 'code', 'morph']) parentDraft[key] = $('parent-' + key).value.trim();
     const parentSex = document.querySelector('[name=parentSex]:checked'); if (parentSex) parentDraft.sex = parentSex.value;
-    const invalid = !parentDraft.name && !parentDraft.code;
+    const tooLong = parentDraft.name.length>10 && parentDraft.name!==parents().find(p=>p.id===parentDraft.id)?.name;
+    const invalid = tooLong || (!parentDraft.name && !parentDraft.code);
     $('parent-name').setAttribute('aria-invalid', String(invalid));
-    errorAt('parent-identity-error', invalid ? '이름 또는 관리번호를 입력해 주세요.' : '');
+    errorAt('parent-identity-error', tooLong ? '이름은 10자까지 입력해 주세요.' : invalid ? '이름 또는 관리번호를 입력해 주세요.' : '');
     if (invalid) return $('parent-name').focus();
     busy = true; $('save-parent').disabled = true; errorAt('parent-error', '');
     try {

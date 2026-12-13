@@ -10,14 +10,49 @@ function harness(options={}){
  const make=(slot,left,top,width=300,opacity=1)=>({dataset:{layoutSlot:slot},isConnected:true,opacity,getBoundingClientRect:()=>({left,top,right:left+width,bottom:top+100,width,height:100}),animate(frames,settings){const animation={el:this,frames,settings,cancelled:false,cancelCount:0,cancel(){this.cancelled=true;this.cancelCount++;},finished:new Promise(()=>{})};animations.push(animation);return animation;}});
  const info=make('p2-info',1450,60),bidders=make('p2-bidders',50,120),price=make('p2-price',50,600),parents=make('p2-parents',1500,700),logo=make('p2-vendor-logo',1600,400,200,options.logoOpacity??1),sold=make('p2-sold',600,400),ignored=make('p1-host-1',50,900);
  let elements=[info,bidders,price,parents,logo,sold,ignored];
- const stage={ownerDocument:doc,getBoundingClientRect:()=>({left:0,top:0,right:1920,bottom:1080,width:1920,height:1080}),querySelectorAll:()=>elements,querySelector:selector=>elements.find(el=>selector===`[data-layout-slot="${el.dataset.layoutSlot}"]`)};
- const api=Motion.create(stage,{window:win,setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,at:now+ms});return id;},clearTimeout:id=>timers.delete(id)});
+ const stage={dataset:{},ownerDocument:doc,getBoundingClientRect:()=>({left:0,top:0,right:1920,bottom:1080,width:1920,height:1080}),querySelectorAll:()=>elements,querySelector:selector=>elements.find(el=>selector===`[data-layout-slot="${el.dataset.layoutSlot}"]`)};
+ const api=Motion.create(stage,{window:win,refreshOnReveal:options.refreshOnReveal,setTimeout(fn,ms){const id=++nextTimer;timers.set(id,{fn,at:now+ms});return id;},clearTimeout:id=>timers.delete(id)});
  const state=(patch={})=>({key:'channel-a:lot-1',theme:'material-cinema-scarlet',page:2,phase:'live',editor:false,...patch});
  const update=patch=>api.update(state(patch));
  const tick=ms=>{const end=now+ms;while(true){const first=[...timers.entries()].filter(([,t])=>t.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!first)break;now=first[1].at;timers.delete(first[0]);first[1].fn();}now=end;};
  const replace=(old,next)=>{old.isConnected=false;elements=elements.map(el=>el===old?next:el);};
- return{api,win,doc,state,update,tick,timers,animations,info,bidders,price,parents,logo,sold,ignored,make,replace};
+ return{api,stage,win,doc,state,update,tick,timers,animations,info,bidders,price,parents,logo,sold,ignored,make,replace};
 }
+
+const rtb={theme:'material-rtb-signal',key:'rtb:A12'};
+test('RTB clears the entire lot three seconds after a sale and never revives it on an edit or reload',()=>{
+ for(const reduced of [true,false]){
+  const h=harness({reduced});
+  h.update(rtb);h.update({...rtb,phase:'sold'});h.tick(900);
+  h.update({...rtb,phase:'sold',price:800});h.tick(2099);assert.equal(h.stage.dataset.rtbMuted,undefined);
+  h.tick(1);assert.equal(h.stage.dataset.rtbMuted,'1');assert.equal(h.timers.size,0);
+  h.update({...rtb,phase:'sold'});assert.equal(h.stage.dataset.rtbMuted,'1');
+  h.update({...rtb,key:'rtb:A13'});assert.equal(h.stage.dataset.rtbMuted,undefined);
+  const reload=harness({reduced});reload.update({...rtb,phase:'sold'});
+  assert.equal(reload.stage.dataset.rtbMuted,'1');assert.equal(reload.timers.size,0);
+ }
+});
+test('RTB waits for a fresh snapshot when the source returns, including a hidden start and edits',()=>{
+ let requests=0;
+ const h=harness({refreshOnReveal:()=>requests++});
+ h.update(rtb);h.update({...rtb,phase:'sold'});
+ h.win.emit('obsSourceActiveChanged',{active:false});h.doc.visibilityState='hidden';h.doc.emit('visibilitychange');
+ assert.equal(h.stage.dataset.rtbMuted,'1');
+ h.tick(5200);h.update({...rtb,key:'rtb:A13'});h.update({...rtb,key:'rtb:A13',note:'수정'});
+ h.win.emit('obsSourceActiveChanged',{active:true});assert.equal(requests,0);
+ h.doc.visibilityState='visible';h.doc.emit('visibilitychange');h.win.emit('obsSourceVisibleChanged',{visible:true});
+ assert.equal(requests,1);assert.equal(h.stage.dataset.rtbMuted,'1');
+ const n=h.animations.length;h.update({...rtb,key:'rtb:A13'});h.api.resumeReady();
+ assert.equal(h.stage.dataset.rtbMuted,undefined);assert.equal(h.animations.length,n+5);
+ h.api.resumeReady();h.tick(5000);assert.equal(h.animations.length,n+5);
+});
+test('RTB reopening the same lot cannot inherit the old close timer, and editors stay visible',()=>{
+ const h=harness();
+ h.update(rtb);h.update({...rtb,phase:'sold'});h.tick(1300);h.update(rtb);h.tick(3500);
+ assert.equal(h.stage.dataset.rtbMuted,undefined);assert.equal(h.api.getState().closed,false);
+ h.update({...rtb,phase:'sold'});h.tick(3100);h.update({...rtb,phase:'sold',editor:true});
+ assert.equal(h.stage.dataset.rtbMuted,undefined);
+});
 
 test('first live lot enters from each nearest edge once; data refresh and parent replacement do not replay',()=>{
  const h=harness();h.update();assert.equal(h.animations.length,5);
