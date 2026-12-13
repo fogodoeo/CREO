@@ -8,14 +8,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const wideView=window.matchMedia('(min-width:1040px)');
     const dateTitle=date=>/^\d{4}-\d\d-\d\d$/.test(date)?Number(date.slice(5,7))+'/'+Number(date.slice(8))+' ('+'일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()]+')':'날짜 미정';
     function roundTitle(r){
-        let title=r.name||'방송';
-        if(!r.date)return title;
-        const prefix=r.date.replaceAll('-','.');
-        for(const start of [prefix,r.date,r.date.slice(5).replace('-','/'),Number(r.date.slice(5,7))+'/'+Number(r.date.slice(8))]){
-            if(title.startsWith(start))title=title.slice(start.length).replace(/^[\s·-]+/,'');
-        }
-        title=title.replace(r.date.replace(/^(\d{4})-(\d\d)-(\d\d)$/,(_,y,m,d)=>Number(m)+'월 '+Number(d)+'일'),'').replace(/\s+/g,' ').trim();
-        return dateTitle(r.date)+' '+title;
+        const title=Home.roundName(r)||'방송';
+        return r.date?dateTitle(r.date)+' '+title:title;
     }
     function setupPicker(rounds,state){
         const picker=$('desk-round');
@@ -75,6 +69,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if(before){
             const amount=n?count(n.submitted):'확인 필요';
             const warnings=n?[n.draft&&'작성 중 '+count(n.draft),n.changes_requested&&'수정 요청 '+count(n.changes_requested),n.unlinked&&'편성 연결 확인 '+count(n.unlinked)].filter(Boolean):[];
+            if(n?.expectedVendorIds?.length){
+                const missing=index.vendors.filter(v=>!v.phone&&!v.sourceOnly&&!v.unlinked);
+                const names=missing.length<=2?' · '+missing.map(v=>v.name).join(', '):'';
+                if(missing.length)warnings.push('연락처 미등록 '+count(missing.length,'곳')+names);
+            }
             html=`<div class="desk-main-stat"><span>경매 등록</span><strong>${count(index.prepared)}</strong></div>
                 ${countLabel(count(index.vendors.length,'곳'),'참여 업체','vendors')}
                 ${n||data.intakeUnavailable?countLabel(amount,'출품 검토 대기','submitted'):''}
@@ -131,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return url?`<a class="desk-report" href="${esc(url)}">${detail}</a>`:`<div class="desk-report">${detail}</div>`;
         }).join('');
         const warning=failed?'<p class="desk-warning" role="alert">일부 회차의 신고를 읽지 못했어요. <button type="button" data-retry>다시 확인</button></p>':'';
-        const title=reports.length?`<span class="desk-inbox-count"><span class="desk-mobile-scope">전체 </span>정산 신고 ${reports.length}건</span><span class="desk-inbox-sample">${esc(reports[0].vendorName)} ${reports[0].amount===null?'':won(reports[0].amount)}${reports.length>1?' 외 '+(reports.length-1)+'건':''}</span>`:'';
+        const title=reports.length?`<span class="desk-inbox-count"><span class="desk-mobile-scope">전체 </span>정산 신고 ${reports.length}건</span><span class="desk-inbox-sample">${esc(reports[0].vendorName)} ${reports[0].amount===null?'':won(reports[0].amount)}${reports.length>1?' <span class="desk-inbox-extra">외 '+(reports.length-1)+'건</span>':''}</span>`:'';
         inbox.hidden=!reports.length&&!failed;
         inbox.innerHTML=(title?`<details ${opened?'open':''}><summary>${title}<span>전체 회차</span></summary>${lines}</details>`:'')+warning;
     }

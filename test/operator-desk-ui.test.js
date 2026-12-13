@@ -25,6 +25,7 @@ test('round desk in a phone browser: intake, winner, shipping, archived report, 
     let expire='',delay=null,started,ready;
     const delayed=new Promise(resolve=>{started=resolve;});
     const released=new Promise(resolve=>{ready=resolve;});
+    let closingScript;
     page.on('pageerror',e=>errors.push(e.message));
     await page.setRequestInterception(true);
     page.on('request',async r=>{
@@ -33,6 +34,7 @@ test('round desk in a phone browser: intake, winner, shipping, archived report, 
         if(!url.startsWith(app.origin+'/'))return r.abort();
         if(r.method()!=='GET')writes.push(r.method()+' '+url);
         if(expire&&url.includes(expire))return r.respond({status:401,contentType:'application/json',body:'{"error":"auth"}'});
+        if(closingScript&&url.includes('/closing-tools.js'))await closingScript;
         if(delay&&url.includes(delay)){
             delay=null;
             started();
@@ -56,6 +58,8 @@ test('round desk in a phone browser: intake, winner, shipping, archived report, 
 
     await visit('/main?channel=rtb-20261215');
     assert.match(await text('#desk-metrics'),/6마리/);
+    assert.match(await text('#desk-metrics'),/연락처 미등록 2곳/);
+    assert.doesNotMatch(await page.$eval('#desk-round',n=>n.selectedOptions[0].textContent),/·\s*$/);
     await page.click('[data-tab=submitted]');
     assert.equal(await page.$$eval('#desk-results details',l=>l.length),2);
     await page.click('[data-tab=outstanding]');
@@ -125,10 +129,18 @@ test('round desk in a phone browser: intake, winner, shipping, archived report, 
     const sibling=await app.f.repository.getRecord('national-cre','vendor','v3');
     await app.f.repository.upsertRecord('national-cre','vendor',{...sibling,name:'온유게코 별관'});
     await visit('/main?channel=national-cre');
+    // The reminder panel can finish rendering after the requested vendor.
+    await page.setCacheEnabled(false);
+    let showClosingTools;
+    closingScript=new Promise(resolve=>{showClosingTools=resolve;});
     await page.click('[data-row="v:v2"] summary');
     await page.click('[data-row="v:v2"] .desk-detail-link');
     const account=await frame('organizer-shipping.html','#vendors [data-vendor="v2"]');
     assert.equal(await account.$$eval('#vendors [data-vendor]',l=>l.length),1);
+    assert.equal(await account.$('#closing-panel'),null);
+    showClosingTools();
+    await account.waitForFunction(()=>document.readyState==='complete'&&document.querySelector('#closing-tools')?.offsetHeight>0);
+    await account.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
     assert.ok(await account.$eval('#vendors [data-vendor="v2"]',row=>{
         const rect=row.getBoundingClientRect();
         return rect.top>=0&&rect.bottom<=innerHeight;

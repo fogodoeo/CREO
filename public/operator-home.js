@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const emit=(name,detail)=>{if(typeof CustomEvent!=='undefined')document.dispatchEvent(new CustomEvent(name,{detail}));};
  function login(message=''){emit('creo:operator-reset');$('dashboard').hidden=true;$('login-gate').hidden=false;$('login-error').textContent=message;$('login-submit').disabled=false;$('admin-password').focus()}
  function link(id,href){$(id).hidden=!href;if(href)$(id).href=href;else $(id).removeAttribute('href')}
- function agendaTitle(r){if(!r.date)return r.name||'';const [y,m,d]=r.date.split('-');for(const p of [`${y}.${m}.${d}`,`${y}-${m}-${d}`,`${m}/${d}`,`${Number(m)}/${Number(d)}`])if((r.name||'').startsWith(p)){const rest=r.name.slice(p.length).replace(/^[\s·-]+/,'');if(rest)return rest;}return r.name||'';}
+ function agendaTitle(r){return Model.roundName(r);}
  function renderAgenda(){
   const filter=$('schedule-filter').value||'upcoming';
   const list=Model.agenda([...rounds,...(catalog.plans||[])],filter);

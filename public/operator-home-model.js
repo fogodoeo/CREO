@@ -46,9 +46,22 @@
   const names={'national-cre':'전국크레자랑',clab:'씨랩 · 크레용',jjunine:'쭌이네',rtb:'RTB'};
   return [...new Map(channels.filter(c=>visible.has(family(c))).map(c=>[family(c),{id:family(c),name:Object.hasOwn(names,family(c))?names[family(c)]:c.name}])).values()];
  }
+ // The date has its own column. Remove only a complete matching date, never
+ // a number from a vendor name or a different day with the same prefix.
+ function roundName(round){
+  const raw=String(round.name||'').trim();
+  if(!/^\d{4}-\d\d-\d\d$/.test(round.date))return raw;
+  const [year,month,day]=round.date.split('-').map(Number);
+  const token=new RegExp('(^|[\\s·|])(?:'+year+'(?:년\\s*|[./-]))?0?'+month+'(?:월\\s*|[./-])0?'+day+'일?(?=$|[\\s·|])','g');
+  const name=raw.replace(token,' ').replace(/^[\s·|–-]+|[\s·|–-]+$/g,'')
+    .replace(/[·|]\s*[·|]/g,'·').replace(/\s+/g,' ').trim();
+  if(round.date==='2026-12-15'&&name==='RTB')return 'RTB 첫 방송';
+  if(round.date==='2026-12-20'&&/^씨랩\s*·?\s*노[말멀]편$/.test(name))return '씨랩 노멀 특집';
+  return name||raw;
+ }
  function agenda(rounds,filter='upcoming'){
   return rounds.filter(r=>!r.scopeError&&(filter==='all'||(filter==='past')===(r.phase==='finished'||!!r.archiveId||['archived','history'].includes(r.status))))
    .sort((a,b)=>filter==='past'?(b.date||'').localeCompare(a.date||''):Number(b.phase==='live')-Number(a.phase==='live')||(a.date||'9999').localeCompare(b.date||'9999')||a.name.localeCompare(b.name,'ko'));
  }
- return {national,family,key,home,selection,links,families,agenda};
+ return {national,family,key,home,selection,links,families,agenda,roundName};
 });

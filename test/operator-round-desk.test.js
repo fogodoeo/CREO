@@ -163,6 +163,19 @@ test('a regional review counts only the assigned date and directory owner, inclu
     assert.equal(info.unlinked,1);
 });
 
+test('a round title keeps the show and removes a duplicated date and dangling separator',()=>{
+    const {roundName}=require('../public/operator-home-model');
+    const label=(name,date='2026-12-15')=>roundName({name,date});
+    assert.equal(label('RTB · 12월 15일'),'RTB 첫 방송');
+    assert.equal(label('씨랩 · 12월 20일 노말편','2026-12-20'),'씨랩 노멀 특집');
+    assert.equal(label('RTB · 12월 15일 · 프리미어'),'RTB · 프리미어');
+    assert.equal(label('12월 15일생 기념전'),'12월 15일생 기념전');
+    assert.equal(label('12/15 특별전','2026-12-01'),'12/15 특별전');
+    assert.equal(label('2026.12.09 부산·울산·경남편','2026-12-09'),'부산·울산·경남편');
+    assert.equal(label('RTB · 12월 29일','2026-12-29'),'RTB');
+    assert.equal(label('미정',''),'미정');
+});
+
 test('round priority respects KST, live, actual scheduled date and unknown schedules',()=>{
     const now=Date.parse('2026-12-14T15:00:00Z');
     const here={channelId:'old',phase:'finished',date:'2026-12-09'};

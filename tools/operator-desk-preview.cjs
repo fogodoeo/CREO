@@ -28,8 +28,8 @@ async function seed({withLive=false}={}) {
             shippingDefaults:{enabledCarriers:['dodosi'],pickupLocations:['현장 수령'],deliverySchedule:{enabled:true,auctionDate:day}}});
         const first='rtb-20261215',second='clab-1217';
         const channels=[channel('national-cre','전국크레자랑',date),
-            channel(first,'RTB · 열성가락 첫 방송',year+'-12-15'),
-            channel(second,'씨랩 · 12월 20일 노멀 특집',year+'-12-20','draft')];
+            channel(first,'RTB · 12월 15일',year+'-12-15'),
+            channel(second,'씨랩 · 12월 20일 노말편',year+'-12-20','draft')];
         if(withLive)channels.push(channel('studio-live','진행 중인 가상 방송',date));
         await repo.saveCatalog(channels);
         await repo.setActiveChannel('national-cre');
@@ -38,6 +38,7 @@ async function seed({withLive=false}={}) {
             const id=channel.id;
             for(let n=0;n<(id===first?10:6);n++){
                 const vendorId='v'+(n+1), vendor={id:vendorId,name:sampleNames[n],manager:'담당 '+(n+1),phone:phone(n+101),paymentMethods:['bank_transfer','card'],bankName:'가상은행',bankAccount:'000-000',bankHolder:sampleNames[n]};
+                if(id===first&&n>=8)vendor.phone='';
                 await repo.upsertRecord(id,'vendor',vendor);
                 if(id===first){
                     const {id:directoryId}=await directory.enroll(id,vendorId);

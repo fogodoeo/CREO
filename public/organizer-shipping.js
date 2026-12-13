@@ -233,6 +233,19 @@ function focusVendor(vendor){
  row?.focus?.({preventScroll:true});
  if(row)$('total')?.closest?.('.organizer-overview')?.scrollIntoView?.({block:'start'});
  row?.scrollIntoView?.({block:'nearest'});
+ // Deferred reminder controls can push the focused row below the phone viewport.
+ // Correct that once after loading, unless the operator has already moved on.
+ if(!row||document.readyState==='complete')return;
+ const watch=new AbortController();
+ for(const type of ['pointerdown','touchstart','wheel','keydown']){
+  window.addEventListener(type,()=>watch.abort(),{capture:true,passive:true,signal:watch.signal});
+ }
+ window.addEventListener('load',()=>{
+  watch.abort();
+  if(!row.isConnected||document.activeElement!==row||$('receipt-dialog').open)return;
+  const rect=row.getBoundingClientRect();
+  if(rect.top<0||rect.bottom>window.innerHeight)row.scrollIntoView({block:'nearest'});
+ },{once:true,signal:watch.signal});
 }
 function focusReport(){
  if(!reportTarget||reportFocusDone)return;
