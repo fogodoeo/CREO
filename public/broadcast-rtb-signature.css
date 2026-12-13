@@ -48,6 +48,17 @@ body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobi
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-host .mob-host-copy .mob-host-role{color:var(--mat-accent)}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-board.mat-board .mat-summary-vendor::before{background:linear-gradient(125deg,#ffffff17,#09090a55);border-color:#fff3}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-board.mat-board .mat-summary-logo{background:#fff}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-board.mat-board .mat-featured-result::before{
+ background:var(--rtb-edge) 50% 0/100% .12vw no-repeat,linear-gradient(112deg,#131316e8,#272729b3 58%,#08080ad9),var(--rtb-curve),#262629;
+ border:1px solid var(--mat-edge);box-shadow:var(--rtb-shadow);
+}
+/* Three rows must fit the same 10vh plate at 720 and 1080. */
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-progress{
+ display:grid;grid-template-rows:minmax(0,1.35fr) .29vw minmax(0,1fr);align-items:center;
+ padding:.48vw 1.12vw;gap:.29vw;
+}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-progress progress{margin:0}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-progress-foot{padding-right:.72vw}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] :is(.mob-progress,.mob-count) progress::-webkit-progress-value{background:var(--rtb-edge)}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] :is(.mob-progress,.mob-count) progress::-webkit-progress-bar{background:#ffffff2f}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-count{padding:.3vw .97vw 0;justify-content:space-between;gap:0}
@@ -96,7 +107,15 @@ body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobi
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-parent[data-material-parent] figcaption{font-family:var(--rtb-text);border-radius:0}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-parent[data-material-parent] figcaption::before{border-radius:0}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-parent[data-material-parent] figcaption small[data-single]{display:none}
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-ticker{--angle:315deg;--cut:1.15vw}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-ticker{
+ --angle:315deg;--cut:1.15vw;
+ /* The generic minimum uses a P2-only scale. Keep the baseline fixed on cuts. */
+ --rtb-caption-height:max(var(--layout-height,5.85%),calc(2.3vw * var(--layout-font-scale,1) + .52vw));
+ height:var(--rtb-caption-height)!important;
+ top:min(var(--layout-y,93.1%),calc(100% - var(--rtb-caption-height) - 1.05vh))!important;
+}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .rtb-ticker-index i{background:var(--mat-secondary);opacity:.55}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .rtb-ticker-index .is-current{background:var(--mat-accent);box-shadow:0 0 .4vw var(--mat-glow);opacity:1}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-ticker::before{background:var(--facet),var(--mat-surface-paint);clip-path:polygon(var(--cut) 0,100% 0,100% 100%,0 100%,0 var(--cut))}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-ticker .mob-ticker-label::before{content:none}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-ticker .mob-ticker-label{font-family:var(--rtb-text);font-weight:665;color:var(--mat-accent)}

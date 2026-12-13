@@ -56,6 +56,15 @@ async function main(){
     if(p===4&&logos.length&&document.querySelectorAll('.p4-guest[data-logo="true"]').length!==logos.length)throw Error('Missing guest marks');
     const boxes=Object.fromEntries([...document.querySelectorAll('[data-layout-slot]')].map(e=>[e.dataset.layoutSlot,rect(e)]));
     const issues=[];
+    if(p===1){
+     const card=document.querySelector('.mob-progress').getBoundingClientRect();
+     const foot=document.querySelector('.mob-progress-foot').getBoundingClientRect();
+     if(foot.bottom>card.bottom-2)issues.push('progress footer exceeds plate');
+    }
+    if(p===3){
+     const result=document.querySelector('.mat-featured-result');
+     if(result&&getComputedStyle(result,'::before').backgroundImage.includes('rgb(6, 25, 46)'))issues.push('legacy navy result');
+    }
     for(const e of document.querySelectorAll('.mob-vendor,.mob-lot,.mat-bid-term-value,.mob-bid-name,.mob-bid-value,.mob-sold-winner,.mob-note>span,.mat-summary-name,.mat-summary-amount,.mob-host-name,.mob-ticker-copy')){
      const b=e.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(e);const t=r.getBoundingClientRect();
      const css=getComputedStyle(e);
@@ -69,6 +78,11 @@ async function main(){
   }
  }
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({all,errors},null,2));
+ for(const width of [1280,1920]){
+  const box=(kind,key)=>all.find(r=>r.width===width&&r.kind===kind).boxes[key];
+  assert.ok(box('hosts','p1-ticker'));
+  assert.deepEqual(box('hosts','p1-ticker'),box('live','p2-ticker'),'caption moved on P1/P2 cut at '+width);
+ }
  console.log(all.length,'local renders',errors);
  assert.deepEqual(errors,[]);assert.ok(all.every(r=>r.issues.length===0));assert.ok(all.filter(r=>r.kind==='live').every(r=>r.boxes['p2-info']&&r.boxes['p2-bidders']));
  }finally{await browser.close();server.close();}
