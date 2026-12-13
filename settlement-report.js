@@ -10,10 +10,7 @@ const dateOf = item => Checkout.broadcastDate(item);
 
 // A read-only, administrator-only report. Financial values come from the same
 // fee/payment rules as checkout. No live records or notification queues change.
-function buildReport({channel, items, shipments, vendors, organizer, round, generatedAt = new Date().toISOString()}) {
-    const uniqueItems = [...new Map(items.map(item => [item.id, item])).values()].sort(Checkout.itemOrder);
-    const vendorMap = new Map(vendors.map(v => [v.id, v]));
-    const itemMap = new Map(uniqueItems.map(item => [item.id, item]));
+function latestShipments(itemMap, shipments) {
     const latest = new Map();
     for (const shipment of shipments) {
         const item = itemMap.get(shipment.itemId);
@@ -22,6 +19,13 @@ function buildReport({channel, items, shipments, vendors, organizer, round, gene
         if (!old || text(shipment.updatedAt).localeCompare(text(old.updatedAt)) > 0
             || (text(shipment.updatedAt) === text(old.updatedAt) && text(shipment.id) > text(old.id))) latest.set(item.id, shipment);
     }
+    return latest;
+}
+function buildReport({channel, items, shipments, vendors, organizer, round, generatedAt = new Date().toISOString()}) {
+    const uniqueItems = [...new Map(items.map(item => [item.id, item])).values()].sort(Checkout.itemOrder);
+    const vendorMap = new Map(vendors.map(v => [v.id, v]));
+    const itemMap = new Map(uniqueItems.map(item => [item.id, item]));
+    const latest = latestShipments(itemMap, shipments);
     const fees = new Map(organizer.vendors.flatMap(v => v.feeItems || []).map(row => [row.id, row]));
     for (const item of uniqueItems) {
         if (!['waiting', 'live', 'sold', 'passed'].includes(item.status)) continue;
@@ -117,4 +121,4 @@ function buildReport({channel, items, shipments, vendors, organizer, round, gene
         totals: Object.fromEntries(['soldAmount', 'entryFeeAmount', 'commissionAmount', 'feeAmount', 'shippingAmount', 'shippingSupportAmount', 'totalAmount', 'receivedAmount', 'remainingAmount', 'overpaidAmount', 'waitingCount', 'missingPhoneCount', 'missingShippingCount'].map(key => [key, sum(summary, key)]))
     };
 }
-module.exports = {buildReport};
+module.exports = {buildReport, latestShipments};

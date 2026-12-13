@@ -1,8 +1,9 @@
 (function (root, factory) {
-    const api = factory();
+    const api = factory(typeof module === 'object' && module.exports ? require('./auction-contract') : root.CreoAuctionContract,
+        typeof module === 'object' && module.exports ? require('./mobile-phone') : root.CreoMobilePhone);
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.CreoOperatorMobile = api;
-})(typeof window !== 'undefined' ? window : globalThis, function () {
+})(typeof window !== 'undefined' ? window : globalThis, function (AuctionContract,MobilePhone) {
     'use strict';
     const digits = value => String(value || '').replace(/\D/g, '');
     const roundKey = round => JSON.stringify([round.channelId, round.archiveId || '']);
@@ -25,21 +26,29 @@
     function rowsFor(workspace, round) {
         const latest = new Map();
         for (const shipment of workspace.shipments || []) {
+            if(shipment.vendorId && shipment.vendorId !== round.vendorId)continue;
             const prior = latest.get(shipment.itemId);
-            if (!prior || String(shipment.updatedAt || '') >= String(prior.updatedAt || '')) latest.set(shipment.itemId, shipment);
+            const diff=String(shipment.updatedAt||'').localeCompare(String(prior?.updatedAt||''));
+            if (!prior || diff>0 || (!diff&&String(shipment.id||'')>String(prior.id||''))) latest.set(shipment.itemId, shipment);
         }
         const all = [...new Map([...(workspace.items || []),...(round.archiveId ? workspace.archivedItems || [] : [])].map(i=>[i.id,i])).values()];
         return all.filter(item => item.vendorId === round.vendorId && (item.auctionArchiveId || '') === (round.archiveId || '')
-            && (item.status === 'sold' || item.status === '낙찰' || Number(item.soldPrice) > 0))
-            .map(item => ({item, shipment:latest.get(item.id) || null}));
+            && AuctionContract.isSoldItem(item))
+            .map(item => {
+                const shipment=latest.get(item.id)||null;
+                const phone=MobilePhone.normalizeMobilePhone(item.winnerPhone);
+                const conflict=AuctionContract.differentSale(item,shipment) ||
+                    (!!shipment?.recipientPhone && (!phone || MobilePhone.normalizeMobilePhone(shipment.recipientPhone)!==phone));
+                return {item,shipment:conflict?null:shipment,...(conflict?{conflict:true}:{})};
+            });
     }
     function buyersFor(rows) {
         const groups = new Map();
         for (const row of rows) {
-            const phone = digits(row.item.winnerPhone || row.shipment?.recipientPhone);
+            const phone = MobilePhone.normalizeMobilePhone(row.item.winnerPhone);
             // Missing or partial numbers are never evidence that two buyers are the same.
-            const key = phone.length >= 9 ? 'phone:'+phone : 'item:'+row.item.id;
-            if (!groups.has(key)) groups.set(key,{key,name:row.item.winnerName || row.item.winnerAlias || row.shipment?.recipientName || '성함 미입력',phone,rows:[]});
+            const key = phone ? 'phone:'+phone : 'item:'+row.item.id;
+            if (!groups.has(key)) groups.set(key,{key,name:row.item.winnerName || row.item.winnerAlias || '성함 미입력',phone,rows:[]});
             groups.get(key).rows.push(row);
         }
         return [...groups.values()];

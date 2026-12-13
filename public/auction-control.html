@@ -19,7 +19,7 @@
     </script>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-    <script src="platform-client.js?v=20260803-admin-session-v2"></script>
+    <script src="platform-client.js?v=20261213-desk"></script>
     <script src="channel-runtime.js?v=20260901-operator-routing-v1"></script>
     <script src="auction-contract.js?v=20260819-contract-v1"></script>
     <script src="supabase-bridge.js?v=20260720-quota-fallback-v2"></script>
@@ -264,8 +264,9 @@ async function loadCatalog(){const data=await CreoPlatform.api('channels?include
 document.querySelectorAll('.page-tab').forEach(button=>button.onclick=()=>setPage(button.dataset.page));
 window.addEventListener('message',event=>{
     const data=event.data;
-    if(!compactMode||page!==2||!settingsDraft||selectedChannel()?.broadcastTheme!=='material-rtb-signal'||event.origin!==location.origin||event.source!==window.parent||
+    if(!compactMode||page!==2||!settingsDraft||!selectedChannel()||event.origin!==location.origin||event.source!==window.parent||
         data?.type!=='creo-rtb-toggle'||data.channelId!==channelId||!rtbQuickFields.includes(data.name))return;
+    if(data.name!=='page2ParentsOn'&&selectedChannel().broadcastTheme!=='material-rtb-signal')return;
     const el=form.elements[data.name],fields=[data.name];
     if(el.type==='checkbox'&&typeof data.value==='boolean')el.checked=data.value;
     else if(el.tagName==='SELECT'&&[...el.options].some(option=>option.value===data.value))el.value=data.value;
@@ -302,7 +303,7 @@ const fillDraftSettings=fill;fill=function(){
     fillDraftSettings();
     const isRtb=selectedChannel()?.broadcastTheme==='material-rtb-signal';
     $('rtb-live-controls').hidden=!isRtb||(compactMode&&window.frameElement?.id==='settings-frame');
-    form.elements.page2ParentsOn.closest('label').hidden=isRtb&&compactMode&&window.frameElement?.id==='settings-frame';
+    form.elements.page2ParentsOn.closest('label').hidden=compactMode&&window.frameElement?.id==='settings-frame';
     receiveSettings();
 };
 form.elements.page2VendorTagOn.closest('label').append(' · 즉시 반영');

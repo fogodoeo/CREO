@@ -2,8 +2,20 @@
 const fail=message=>Object.assign(Error(message),{status:409,code:'ROUND_SCOPE_REQUIRED'});
 const itemDate=i=>i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';
 const family=c=>c.id==='national-cre'||c.nationalRound?.parentId==='national-cre'?'national-cre':/^(?:creyon|clab)(?:-|$)/.test(c.id)?'clab':/^(jjunine|rtb)(?:-\d{8})?$/.exec(c.id)?.[1]||c.id;
+// An announced special belongs in the agenda even before there is an
+// auction channel. Plans never select, create or activate a channel.
+const specials=[
+ {familyId:'national-cre',date:'2026-12-23',name:'전국 크레 대자랑',detail:'업체당 1마리'}
+];
+function plannedRounds(rounds,now=Date.now()){
+ const today=new Date(Number(now)+32400000).toISOString().slice(0,10);
+ return specials.filter(s=>s.date>=today&&rounds.some(r=>r.familyId===s.familyId)
+  &&!rounds.some(r=>r.familyId===s.familyId&&r.date===s.date&&!r.scopeError)).map(s=>({...s,planned:true}));
+}
 function displayName(channel,date,fallback=channel.name){
  if(family(channel)!=='national-cre'||!date)return fallback;
+ const special=specials.find(s=>s.familyId===family(channel)&&s.date===date);
+ if(special)return date.replaceAll('-','.')+' '+special.name;
  const national=require('./national-broadcast'),region=national.regionAt(date);
  return region===null?fallback:`${date.replaceAll('-','.')} ${national.REGIONS[region]}편`;
 }
@@ -60,6 +72,6 @@ async function list(repository,now=Date.now()){
   // Promise.all keeps source order even when remote reads complete out of order.
   rounds.push(...batch.flat());
  }
- return {catalogVersion:catalog.version,channels:catalog.channels.filter(c=>!c.id.startsWith('checkout-test-')),activeChannelId,rounds:rounds.sort((a,b)=>b.date.localeCompare(a.date)||Number(b.active)-Number(a.active)||a.name.localeCompare(b.name,'ko'))};
+ return {catalogVersion:catalog.version,channels:catalog.channels.filter(c=>!c.id.startsWith('checkout-test-')),activeChannelId,plans:plannedRounds(rounds,now),rounds:rounds.sort((a,b)=>b.date.localeCompare(a.date)||Number(b.active)-Number(a.active)||a.name.localeCompare(b.name,'ko'))};
 }
-module.exports={family,itemDate,currentDate,scopeKey,buyerScope,scopeWorkspace,scopedWorkspace,list,assertShipmentScope};
+module.exports={plannedRounds,displayName,family,itemDate,currentDate,scopeKey,buyerScope,scopeWorkspace,scopedWorkspace,list,assertShipmentScope};

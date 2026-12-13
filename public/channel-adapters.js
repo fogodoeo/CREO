@@ -67,14 +67,26 @@
 
     function platformShippingItems(workspace, channel = workspace?.channel, { includeArchived = false, includeUnsold = false } = {}) {
         const vendors = new Map((workspace.vendors || []).map(vendor => [vendor.id, vendor]));
-        const shipments = new Map((workspace.shipments || []).map(shipment => [shipment.itemId, shipment]));
         const items = includeArchived
             ? [...new Map([...(workspace.items || []), ...(workspace.archivedItems || [])].map(item => [item.id, item])).values()]
             : (workspace.items || []).filter(item => !item.auctionArchiveId);
-        return items.filter(item => includeUnsold || AuctionContract.isSoldStatus(item.status) || Number(item.soldPrice) > 0).map(item => {
-            const shipment = shipments.get(item.id);
+        const shipments = new Map();
+        const printLots = includeUnsold ? new Map(items.map(item=>[item.id,item])) : null;
+        for (const shipment of workspace.shipments || []) {
+            if (printLots) {
+                const lot=printLots.get(shipment.itemId);
+                if(!lot || !AuctionContract.isSoldItem(lot) || (shipment.vendorId && shipment.vendorId!==lot.vendorId))continue;
+                const prev=shipments.get(lot.id);
+                const order=String(shipment.updatedAt||'').localeCompare(String(prev?.updatedAt||''));
+                if(prev && (order<0 || (!order && String(shipment.id||'')<=String(prev.id||''))))continue;
+            }
+            shipments.set(shipment.itemId,shipment);
+        }
+        return items.filter(item => includeUnsold || AuctionContract.isSoldItem(item)).map(item => {
+            const current = shipments.get(item.id);
+            const shipment = printLots && AuctionContract.differentSale(item,current) ? undefined : current;
             const checklist = platformChecklist(item, channel);
-            const sold = AuctionContract.isSoldStatus(item.status) || Number(item.soldPrice) > 0;
+            const sold = AuctionContract.isSoldItem(item);
             const status = sold ? (shipment?.status === 'complete' ? '낙찰-입금완료' : ['ready', 'shipped'].includes(shipment?.status) ? '낙찰-연락완료' : '낙찰-대기') : AuctionContract.normalizeStatus(item.status);
             return {
                 ...item, row: item.id, num: item.lotNumber, company: vendors.get(item.vendorId)?.name || item.vendorName || '', name: item.name || '개체',

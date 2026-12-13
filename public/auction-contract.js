@@ -21,15 +21,32 @@
     function normalizeStatus(value) {
         const status = normalizedText(value);
         if (!status || status === '대기') return STATUS.WAITING;
-        if (status === 'sold' || status === '완료' || status.includes('낙찰')) return STATUS.SOLD;
-        if (status === 'passed' || status === 'unsold' || status.includes('유찰')) return STATUS.PASSED;
         if (status === 'cancelled' || status === 'canceled' || status.includes('취소')) return STATUS.CANCELLED;
+        if (status === 'passed' || status === 'unsold' || status.includes('유찰') || status.includes('미낙찰')) return STATUS.PASSED;
+        if (status === 'sold' || status === '완료' || status.includes('낙찰')) return STATUS.SOLD;
         if (status === 'live' || status === 'active' || status.includes('진행') || status.includes('경매')) return STATUS.LIVE;
         return STATUS.WAITING;
     }
 
     function isSoldStatus(value) {
         return normalizeStatus(value) === STATUS.SOLD;
+    }
+
+    // Some imports have a price but no status. Once an auction state exists
+    // it takes priority over a price still present on a cancelled lot.
+    function isSoldItem(item) {
+        if (!item) return false;
+        const status = normalizedText(item.status);
+        if (!status || status === 'completed' || status === 'complete') {
+            return Number(item.soldPrice ?? item.sold_price) > 0;
+        }
+        return isSoldStatus(status);
+    }
+
+    // A reopened lot can sell to the same number. Older imports without a
+    // sale ID are still checked by vendor, round and recipient in each caller.
+    function differentSale(item, shipment) {
+        return !!item?.buyerSaleId && !!shipment?.buyerSaleId && item.buyerSaleId !== shipment.buyerSaleId;
     }
 
     function isLiveStatus(value) {
@@ -73,6 +90,8 @@
         STATUS,
         normalizeStatus,
         isSoldStatus,
+        isSoldItem,
+        differentSale,
         isLiveStatus,
         isTerminalStatus,
         parseAmount,

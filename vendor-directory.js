@@ -41,7 +41,7 @@ function createVendorDirectory(repository) {
     // The shared profile is authoritative even when a legacy profile has no mode.
     // A channel-row write from a failed save must not change contact visibility.
     function hydrate(record,profile) { return profile?{...record,...profile.info,...(profile.deletedAt?{active:false}:{}),businessRegistrationNumber:profile.info.businessRegistrationNumber||'',inquiryPhoneMode:profile.info.inquiryPhoneMode==='shared'?'shared':'separate',directoryId:profile.id,directoryRevision:profile.revision}:record; }
-    async function list(channelId) {
+    async function list(channelId,{verifiedDirectory=false}={}) {
         const [records,directory,cycle]=await Promise.all([
             repository.listRecords(channelId,'vendor'),read(),
             channelId==='national-cre'?Promise.all([
@@ -55,7 +55,10 @@ function createVendorDirectory(repository) {
             const region=regions[record.id];
             const local=region===-1?{...record,broadcastRegion:National.EXCLUDED_REGION}:Number.isInteger(region)&&region>=0&&region<National.REGIONS.length
                 ?{...record,broadcastRegion:National.REGIONS[region],bookingRegion:[0,3,4,6,7][region]}:record;
-            return hydrate(state?{...local,nationalParticipation:National.participationFor(record,state)}:local,directory.profiles.find(p=>member(p,channelId,record.id)));
+            const profile=directory.profiles.find(p=>member(p,channelId,record.id));
+            const result=hydrate(state?{...local,nationalParticipation:National.participationFor(record,state)}:local,profile);
+            // A stored vendor row is not proof of membership in a shared directory.
+            return verifiedDirectory&&(!profile||profile.deletedAt)?{...result,directoryId:''}:result;
         });
     }
     async function find(channelId,vendorId) { return (await list(channelId)).find(v=>v.id===vendorId)||null; }

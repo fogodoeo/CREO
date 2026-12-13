@@ -60,4 +60,36 @@ button:disabled{cursor:not-allowed}
 .reset-actions button{min-height:44px}
 .dispatch-table .reset-booking{display:block;background:var(--surface);color:var(--ink)}
 @media(hover:hover){.dispatch-table tr[data-selectable=true]:hover td{background:var(--booking-selected-bg)}}
-@media(max-width:700px){main{padding:16px}.sender-field{flex:1 1 100%}.sender-form p{flex-basis:100%}.selection-toolbar{padding:12px;gap:12px}.selection-toolbar button{flex:1 1 auto}#selection-count{flex-basis:100%;order:-1}.dispatch-table-wrap{max-height:none}.selection-hint::after{content:' · 표를 좌우로 밀어 확인'}.list-heading{gap:8px}}
+@media screen and (max-width:760px){
+ main{padding:16px}
+ .sender-field{flex:1 1 100%}
+ .sender-form p{flex-basis:100%}
+ .selection-toolbar{padding:10px;gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #selection-count{grid-column:1/-1;order:-1}
+ .selection-toolbar button{min-width:0;padding-inline:6px;word-break:keep-all;white-space:normal}
+ .list-heading{flex-wrap:wrap;gap:8px}
+ .dispatch-table-wrap{max-height:none;overflow:visible}
+ .dispatch-table,.dispatch-table tbody{display:block;min-width:0;width:100%}
+ .dispatch-table thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ .dispatch-table tbody tr[data-row]{
+  display:grid;align-items:start;grid-template-columns:44px minmax(0,1.2fr) minmax(0,1fr);
+  grid-template-areas:"check buyer paid" "check shop shop" "check items times" "check booking booking" "check price price";
+  padding:12px 10px 12px 0;border-bottom:1px solid var(--op-line,var(--line));gap:7px 6px;
+  font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+ }
+ .dispatch-table tbody tr[data-row]:last-child{border-bottom:0}
+ #rows tr[data-row] td{width:auto;min-width:0;max-width:none;padding:0;white-space:normal;border:0;text-align:start}
+ #rows tr[data-row] td:first-child{grid-area:check}
+ #rows tr[data-row] td:nth-child(2){grid-area:buyer}
+ #rows tr[data-row] td:nth-child(3){grid-area:shop}
+ #rows tr[data-row] td:nth-child(4){grid-area:items}
+ #rows tr[data-row] td:nth-child(5){grid-area:times;text-align:end}
+ #rows tr[data-row] td:nth-child(6){grid-area:paid;text-align:end;font-size:14px;word-break:keep-all}
+ #rows tr[data-row] td:nth-child(7){grid-area:booking}
+ #rows tr[data-row] td:last-child{grid-area:price}
+ #rows tr[data-row] td small{margin:0;font-size:14px}
+ #rows tr[data-row] label.check{min-height:44px}
+ #rows tr.is-selected{background:var(--op-selected,var(--booking-selected-bg))}
+ #rows tr.is-confirmed{background:var(--op-positive-bg,var(--booking-done-bg))}
+ #native-work #rows tr[data-row] td,#native-work #rows tr[data-row]:hover td{background:transparent;padding:0}
+}

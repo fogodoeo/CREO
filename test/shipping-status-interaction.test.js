@@ -7,6 +7,7 @@ function source(start,end){return html.slice(html.indexOf(start),html.indexOf(en
 function loadingFixture(){
  const {document}=parseHTML(html),toasts=[],pending=[];
  const ctx=vm.createContext({document,statusLoadEpoch:0,activeMode:'winner',SHIPPING_CHANNEL_ID:'test',soldItems:[],auditLogs:[],notificationState:{},console:{error(){}},shippingOperation:{ready:async()=>({adapter:{id:'platform'},context:{}}),loadShippingItems:()=>new Promise((resolve,reject)=>pending.push({resolve,reject}))},CreoPlatform:{api:async()=>({notifications:[]})},CreoAuctionContract:{isSoldStatus:status=>status==='sold'},buildGroups(){},buildCompanyGroups(){},renderStats(){},renderCompanies(){},renderAuditLogs(){},renderNotifications(){},renderWinnerDirectory(){assert.ok(document.getElementById('winner-search'),'search controls must survive failure')},openMode(){},showToast:message=>toasts.push(message)});
+ ctx.CreoAuctionContract=require('../public/auction-contract');
  vm.runInContext(source('        async function loadData()','        if (MOBILE_STATUS_HISTORY) window.addEventListener'),ctx);
  return {ctx,document,toasts,pending};
 }
@@ -15,7 +16,8 @@ test('shipping query failure preserves controls and never announces refresh succ
  const failed=f.ctx.reloadData(button);await flush();f.pending[0].reject(Error('offline'));await failed;
  assert.ok(f.document.getElementById('winner-search'),'a failed query must not delete the search UI');assert.deepEqual(f.toasts,[]);assert.equal(button.disabled,false);
  assert.equal(f.document.getElementById('status-load-error').hidden,false);
- const retry=f.ctx.reloadData(button);await flush();f.pending[1].resolve([{id:'current',status:'sold'}]);await retry;
+ const retry=f.ctx.reloadData(button);await flush();f.pending[1].resolve([{id:'void',status:'passed',soldPrice:10000},{id:'current',status:'sold'}]);await retry;
+ assert.equal(f.ctx.soldItems.length,1);
  assert.equal(f.document.getElementById('status-load-error').hidden,true);assert.equal(f.toasts.length,1);assert.equal(f.ctx.soldItems[0].id,'current');
 });
 test('an older shipping response or failure cannot overwrite a newer successful query',async()=>{

@@ -2,6 +2,9 @@
 const $=id=>document.getElementById(id), esc=CreoPlatform.escapeHtml;
 const organizerCode=/^\/o\/([A-Za-z0-9_-]{24})$/.exec(location.pathname||'')?.[1]||new URLSearchParams(location.search).get('code')||'';
 const reportRef=organizerCode?String(location.hash||'').slice(1):'';
+const operatorQuery = new URLSearchParams(location.search);
+const operatorVendor = !organizerCode && operatorQuery.get('vendor');
+const deskReport = operatorVendor && operatorQuery.get('report');
 let receiptArchive=new URLSearchParams(location.search).get('archive')||'',reportTarget=null,reportFocusDone=false;
 let channelId=organizerCode?'':new URLSearchParams(location.search).get('channel')||'';
 let route='channels/'+encodeURIComponent(channelId)+'/organizer-shipping';
@@ -11,7 +14,7 @@ function organizerApi(path,options={}){if(receiptArchive&&path.startsWith('chann
 let state, saving=false, dirty=false, bankRevision='', editingBank=false, receiptVendor=null, receiptAttempt=null, loadRevision=0, fresh=false, accessDenied=false;
 let organizerView='shipping';
 let viewRenderKeys={},carrierRenderKey='',backgroundLoading=false;
-let vendorFilter=null,vendorFilterScope='';
+let vendorFilter=null,vendorFilterScope='',pinnedVendor='';
 // Compare rendered data, not response object identity or transport timestamps.
 function renderKey(value){return JSON.stringify(value,(_key,row)=>row&&typeof row==='object'&&!Array.isArray(row)?Object.fromEntries(Object.keys(row).sort().map(key=>[key,row[key]])):row);}
 function viewKey(view){return renderKey(view==='auction'?{channel:state.channel,round:state.round,items:state.auctionItems||[]}:{channel:state.channel,round:state.round,bank:state.bank,vendors:state.vendors.slice().sort((a,b)=>a.vendorId.localeCompare(b.vendorId)),carriers:state.carriers||[],unassignedReceipts:state.unassignedReceipts||[],unassignedReceiptCount:state.unassignedReceiptCount,includesVendorFees:state.includesVendorFees});}
@@ -74,10 +77,12 @@ function renderVendorList(vendors=settlementVendors()){
  if(!state)return;
  const counts={all:vendors.length,review:0,unpaid:0,missing:0,done:0};vendors.forEach(v=>counts[vendorStage(v)]++);
  const scope=state.channel.id+':'+(state.round?.archiveId||'')+':'+(state.round?.date||'');
- if(scope!==vendorFilterScope){vendorFilterScope=scope;vendorFilter=null;$('vendor-search').value='';}
+ if(scope!==vendorFilterScope){vendorFilterScope=scope;vendorFilter=null;pinnedVendor='';$('vendor-search').value='';}
  if(vendorFilter===null)vendorFilter=counts.review?'review':counts.unpaid?'unpaid':counts.missing?'missing':'all';
  $('vendor-stage').innerHTML=Object.entries({review:'확인 필요',unpaid:'미입금',missing:'배송비 미확정',done:'완료',all:'전체'}).map(([key,label])=>`<option value="${key}">${label} · ${counts[key]}개 업체</option>`).join('');$('vendor-stage').value=vendorFilter;
- const query=$('vendor-search').value.trim().toLocaleLowerCase('ko-KR'),visible=vendors.filter(v=>(vendorFilter==='all'||vendorStage(v)===vendorFilter)&&(!query||[v.vendorName,v.vendorBankHolder].join(' ').toLocaleLowerCase('ko-KR').includes(query)));
+ const query=$('vendor-search').value.trim().toLocaleLowerCase('ko-KR');
+ const visible=vendors.filter(v=>pinnedVendor?v.vendorId===pinnedVendor:
+  (vendorFilter==='all'||vendorStage(v)===vendorFilter)&&(!query||[v.vendorName,v.vendorBankHolder].join(' ').toLocaleLowerCase('ko-KR').includes(query)));
  $('vendor-result-count').textContent=visible.length+'개 업체';$('vendor-reset').hidden=vendorFilter==='all'&&!query;
  $('vendors').innerHTML=visible.map(v=>`<button type="button" class="organizer-vendor-row" data-vendor="${esc(v.vendorId)}" aria-label="${esc(vendorLabel(v))} ${vendorStatus(v)} ${v.overpaidAmount?'':'잔액 '}${vendorBalance(v)}"><span><span class="organizer-vendor-name">${vendorLabelHtml(v)}</span><small class="${v.pendingReport||v.overpaidAmount?'request':v.receivedAmount&&!v.remainingAmount?'done':''}">${vendorStatus(v)}</small>${v.missingDestinationItems?.length?`<small>배송지 미입력 ${v.missingDestinationItems.length}개체</small>`:''}</span><span class="vendor-balance ${!v.remainingAmount?'complete':''}">${vendorBalance(v)}</span><span class="arrow" aria-hidden="true">›</span></button>`).join('')||`<div class="settlement-empty">${vendors.length?'조건에 맞는 업체가 없어요. 전체 업체 보기로 다시 확인해 주세요.':'정산할 내역이 없어요'}</div>`;
  $('vendors').querySelectorAll('[data-vendor]').forEach(button=>button.onclick=()=>{if(!saving)openReceipt(state.vendors.find(v=>v.vendorId===button.dataset.vendor))});
@@ -96,8 +101,8 @@ async function assignReceipt(index,choice){
  catch(error){if(error.status===401){clearAccess();return;}$('unassigned-error').textContent=error.message;$('unassigned-error').hidden=false;}
  finally{setReceiptBusy(false);$('unassigned-list').querySelectorAll('select').forEach(el=>el.disabled=false);$('unassigned-list').querySelectorAll('[data-assign-receipt]').forEach(el=>el.disabled=!fresh||$('receipt-scope-'+el.dataset.assignReceipt).value==='');}
 }
-function vendorLabel(v){const holder=String(v.vendorBankHolder||'').trim();return v.vendorName+(holder?'('+holder+')':'');}
-function vendorLabelHtml(v){const holder=String(v.vendorBankHolder||'').trim();return esc(v.vendorName)+(holder?'<wbr><span class="vendor-holder">('+esc(holder)+')</span>':'');}
+function vendorLabel(v){const holder=String(v.vendorBankHolder||'').trim();return v.vendorName+(holder&&holder!==v.vendorName?'('+holder+')':'');}
+function vendorLabelHtml(v){const holder=String(v.vendorBankHolder||'').trim();return esc(v.vendorName)+(holder&&holder!==v.vendorName?'<wbr><span class="vendor-holder">('+esc(holder)+')</span>':'');}
 function setOrganizerView(view){
  organizerView=view;
  $('shipping-panel').hidden=view!=='shipping';$('auction-panel').hidden=view!=='auction';
@@ -199,20 +204,41 @@ async function load({background=false,forceRender=false}={}){
  try{
   if(!channelId&&organizerCode){const access=await organizerApi('organizer-access',{method:'POST',body:JSON.stringify({code:organizerCode,...(reportRef?{reportRef}:{})})});if(revision!==loadRevision)return false;if(reportRef&&!access.reportTarget)throw Object.assign(Error('입금신고 연결을 확인하지 못했어요. 원래 알림의 링크를 다시 열어 주세요.'),{status:409});reportTarget=access.reportTarget||null;if(reportTarget)receiptArchive=reportTarget.archiveId;channelId=access.channel.id;route='channels/'+encodeURIComponent(channelId)+'/organizer-shipping'}
   if(!channelId){showMessage('주관사 전용 링크로 접속해 주세요.');return false;}
-  const next=await organizerApi(route);if(revision!==loadRevision)return false;
+  const lookup=deskReport&&!reportFocusDone?'?'+new URLSearchParams({vendor:operatorVendor,report:deskReport}):'';
+  const next=await organizerApi(route+lookup);if(revision!==loadRevision)return false;
   const archive=receiptArchive;
   if(next.channel?.id!==channelId||next.scope!=='round'||next.round?.channelId!==channelId||next.round?.archiveId!==archive)throw Object.assign(Error('회차 정보가 일치하지 않습니다. 해당 회차를 다시 열거나 다시 불러와 주세요.'),{code:'ROUND_SCOPE_MISMATCH'});
   // A user may start editing after the background read began. Do not replace that work.
   if(background&&!canBackgroundRefresh())return false;
-  state=next;fresh=true;accessDenied=false;render(forceRender);closingAccess(true);showMessage(state.unassignedReceiptCount?'기존 입금 '+state.unassignedReceiptCount+'건의 회차 확인이 필요합니다. 아래 ‘기존 입금 회차 확인’을 열어 주세요. 해당 업체의 잔액은 연결 후 확정됩니다.':'');focusReport();return true;
+  state=next;fresh=true;accessDenied=false;render(forceRender);closingAccess(true);showMessage(state.unassignedReceiptCount?'기존 입금 '+state.unassignedReceiptCount+'건의 회차 확인이 필요합니다. 아래 ‘기존 입금 회차 확인’을 열어 주세요. 해당 업체의 잔액은 연결 후 확정됩니다.':'');if(lookup){
+   if(!next.reportTarget || next.reportTarget.vendorId!==operatorVendor){
+    showMessage('신고와 업체가 일치하지 않아요. 운영 홈에서 최신 신고를 다시 확인해 주세요.',true);return true;
+   }
+   reportTarget=next.reportTarget;
+  }else if(operatorVendor&&!reportFocusDone){
+   const match=settlementVendors().find(v=>v.vendorId===operatorVendor);
+   if(match)focusVendor(match);
+   else showMessage('이 회차에 해당 업체의 정산 내역이 없어요.',true);
+   reportFocusDone=true;
+  }
+  focusReport();return true;
  }catch(e){if(revision===loadRevision)readFailure(e);return false}
  finally{if(revision===loadRevision)$('retry').disabled=saving;}
+}
+function focusVendor(vendor){
+ // Names may overlap. Keep the exact selection until the user edits a filter.
+ vendorFilter='all';pinnedVendor=vendor.vendorId;$('vendor-search').value=vendor.vendorName;
+ renderVendorList();
+ const row=[...$('vendors').querySelectorAll('[data-vendor]')].find(el=>el.dataset.vendor===vendor.vendorId);
+ row?.focus?.({preventScroll:true});
+ if(row)$('total')?.closest?.('.organizer-overview')?.scrollIntoView?.({block:'start'});
+ row?.scrollIntoView?.({block:'nearest'});
 }
 function focusReport(){
  if(!reportTarget||reportFocusDone)return;
  const vendor=state.vendors.find(v=>v.vendorId===reportTarget.vendorId),report=vendor?.history.find(r=>r.id===reportTarget.reportId);
  if(!report){showMessage('입금신고를 찾을 수 없어요. 최신 내역을 다시 불러와 주세요.',true);return;}
- reportFocusDone=true;vendorFilter='all';$('vendor-search').value=vendor.vendorName;renderVendorList();
+ reportFocusDone=true;focusVendor(vendor);
  if(report.status==='pending'&&vendor.pendingReport?.id===report.id){openReceipt(vendor);return;}
  showMessage(`${vendor.vendorName} · ${money(report.amount)} · ${{confirmed:'이미 입금 확인된 신고예요.',rejected:'미입금으로 처리된 신고예요.',cancelled:'취소된 신고예요.'}[report.status]||'입금 내역에서 현재 상태를 확인해 주세요.'}`);
 }
@@ -239,9 +265,9 @@ $('show-shipping').onclick=()=>setOrganizerView('shipping');
 $('show-auction').onclick=()=>setOrganizerView('auction');
 $('auction-vendor').onchange=renderAuction;
 $('auction-search').oninput=renderAuction;
-$('vendor-search').oninput=()=>renderVendorList();
-$('vendor-stage').onchange=()=>{vendorFilter=$('vendor-stage').value;renderVendorList()};
-$('vendor-reset').onclick=()=>{vendorFilter='all';$('vendor-search').value='';renderVendorList();$('vendor-search').focus()};
+$('vendor-search').oninput=()=>{pinnedVendor='';renderVendorList()};
+$('vendor-stage').onchange=()=>{pinnedVendor='';vendorFilter=$('vendor-stage').value;renderVendorList()};
+$('vendor-reset').onclick=()=>{pinnedVendor='';vendorFilter='all';$('vendor-search').value='';renderVendorList();$('vendor-search').focus()};
 $('retry').onclick=()=>{if(!saving)load()};
 load();
 function canBackgroundRefresh(){return !accessDenied&&!document.hidden&&!saving&&!dirty&&!editingBank&&!$('receipt-dialog').open&&!document.querySelector('details[open]')&&!document.activeElement?.closest?.('#vendors,#auction-items,#unassigned-list,#carriers');}

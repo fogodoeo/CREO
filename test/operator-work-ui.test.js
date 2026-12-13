@@ -11,6 +11,7 @@ test('background work refresh stays silent, retains counts until completion and 
  const flush=()=>new Promise(setImmediate),reply=(i,id,count)=>pending[i].resolve({channelId:id,counts:{shipping:count,organizer:0,changes:0}});
  const message=document.getElementById('work-summary-status'),badge=()=>document.querySelector('[data-work-key="shipping"] .operator-work-count');
  ready('one');assert.equal(message.hidden,true);reply(0,'one',3);await flush();assert.equal(badge().textContent,'3');
+ assert.equal(badge().getAttribute('aria-label'),'결제 신고·변경 확인 3건');
  window.dispatchEvent(new window.Event('focus'));timers.pop()();assert.equal(message.hidden,true);assert.equal(badge().textContent,'3');
  reply(1,'one',4);await flush();assert.equal(badge().textContent,'4');
  window.dispatchEvent(new window.Event('focus'));timers.pop()();pending[2].reject(Error('offline'));await flush();assert.equal(message.hidden,false);assert.match(message.textContent,/다시 확인/);

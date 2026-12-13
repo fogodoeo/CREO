@@ -36,7 +36,13 @@
  #native-menu:not([open])>nav{display:none}.native-top{padding-inline-start:76px}
 }
 @media(max-width:760px){
- .native-top{padding:8px 12px 8px 68px;gap:8px;align-items:start;flex-wrap:wrap;min-height:68px}.native-heading{flex:1 1 100%;gap:2px}.native-heading h1{font-size:17px;line-height:1.4}.native-heading span{font-size:12px}.native-top button{min-height:44px;font-size:13px}
+ .native-top{padding:8px 12px 8px 68px;gap:8px;min-height:60px}
+ .native-heading{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .native-top-actions{flex:1;justify-content:space-between;min-width:0}
+ .native-top #native-context-toggle{flex:0 1 auto;display:flex;align-items:center;gap:7px;min-width:0;padding:3px 0;border:0;background:transparent;color:var(--nav-accent);font-size:14px;line-height:1.35;text-align:start;word-break:keep-all;overflow-wrap:anywhere}
+ #native-context-toggle::after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+ #native-context-toggle[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+ .native-top .native-displays{flex:none}
  #native-menu>summary{top:8px}.native-scope{padding:12px 16px;grid-template-columns:1fr}.native-task-nav{display:none}
  .native-task-picker{display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--nav-panel);color:var(--nav-muted);border-bottom:1px solid var(--nav-line)}.native-task-picker label{font-size:13px;flex:none}.native-task-picker select{font-size:16px;min-width:0;flex:1}
  .native-operator #native-work main{padding:12px}.native-operator #native-work{min-width:0}.native-operator #native-work .dispatch-table-wrap{max-width:100%}

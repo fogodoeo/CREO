@@ -13,6 +13,25 @@ test('SMS contains an intact exact-report URL within the provider limit for both
  assert.throws(()=>Link.message(100,'https://example.com/'+'x'.repeat(100)),{status:503});
 });
 
+test('operator SMS names the reporting vendor, preserves the complete URL and never rounds',()=>{
+ const url=Link.link('abcdefghijklmnopqrstuvwx','report-two');
+ for(const fees of [true,false])for(const name of ['쭌이네','바람정원','가상 업체 A','아주긴업체이름'.repeat(12),'가상 업체\nhttps://bad.invalid/링크','첫번째.co.kr']){
+  for(const amount of [1,17500,19123,50000,999999999,1000000000]){
+   const msg=Link.message(amount,url,fees,name);
+   const [header,href,...extra]=msg.split('\n');
+   assert.deepEqual(extra,[]);
+   assert.equal(href,url);
+   assert.ok(Buffer.byteLength(msg,'utf8')<=90);
+   assert.ok(header.includes(name.trim().slice(0,2)));
+   assert.doesNotMatch(header,/bad|[.:/]/);
+   assert.match(header,/신고/);
+   if(amount===19123)assert.doesNotMatch(header,/1\.9만/);
+  }
+ }
+ assert.match(Link.message(50000,url,true,'쭌이네'),/쭌이네 신고 5만/);
+ assert.match(Link.message(17500,url,true,'두팀'),/두팀 신고 17,500원/);
+});
+
 test('ambiguous, malformed, missing, cross-vendor and mixed-round report references fail closed',()=>{
  const r={id:'one',vendorId:'v',itemIds:['a']},w={items:[{id:'a',vendorId:'v'}]},ref=Link.reference(r.id);
  assert.deepEqual(Link.target([r],w,ref),{reportId:'one',vendorId:'v',archiveId:''});

@@ -1,5 +1,8 @@
 # Administrator navigation and Parge cost preview
 
+For the current round dashboard, mobile lookup, review inbox and label workflow see
+[Operator desk](OPERATOR_DESK.md). This file also contains historical shipping notes.
+
 The `/main` administrator entry now groups work in an expandable left navigation.
 Existing task pages remain responsible for their own forms, validation and writes.
 The shell holds the selected program, channel and archive in its URL. Choosing a

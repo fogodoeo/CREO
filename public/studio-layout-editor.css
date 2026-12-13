@@ -2,6 +2,8 @@
 html:has(.settings-frame.assets-open){overflow:hidden}
 .settings-frame.assets-open{position:fixed;inset:0;height:100dvh;z-index:20}
 .rtb-quick,.rtb-quick label{display:flex;align-items:center;gap:16px}
+.rtb-quick [hidden]{display:none!important}
+.rtb-quick.photos-only label::after{content:"부·모·동배";font-size:14px;font-weight:500;color:var(--muted)}
 .rtb-quick label{min-height:44px;cursor:pointer;gap:8px;white-space:nowrap;font-size:14px;font-weight:650}
 .rtb-quick span{color:var(--muted);font-size:12px}
 .rtb-quick [data-error]{color:#ffaf9e}
@@ -23,6 +25,11 @@ html:has(.settings-frame.assets-open){overflow:hidden}
 @media(max-width:1240px){.rtb-quick{order:1;flex-basis:100%;gap:12px;flex-wrap:wrap}.editor-head:has(.rtb-quick:not([hidden])){gap:4px 12px}.rtb-keys{margin-left:auto}}
 @media(max-width:790px){.rtb-quick{gap:3px 10px}.rtb-quick select{min-height:42px}.rtb-quick select[data-display="page2ParentRole"]{margin:0}.rtb-quick span{flex-basis:100%}.rtb-keys{display:none}}
 @media(max-width:480px){.rtb-quick label{font-size:13px;gap:6px}.rtb-quick span{flex-basis:100%}.rtb-quick{row-gap:0}}
+@media(max-width:760px){
+ .rtb-quick select[data-display]{min-height:44px;font-size:16px;max-width:100%}
+ .rtb-quick.photos-only #rtb-quick-status{flex-basis:auto}
+ .rtb-quick.photos-only{gap:16px}
+}
 :root{color-scheme:dark;--bg:#101319;--panel:#191e27;--input:#10151d;--line:#343e4d;--text:#f4f6fa;--muted:#a4afbf;--accent:#306bed;--focus:#91b4ff;--radius:12px}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Studio Pretendard,Pretendard,'Malgun Gothic',sans-serif;font-size:14px;letter-spacing:-.015em}button,input,select{font:inherit}[hidden]{display:none!important}button,a,input,select{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:default;opacity:.45}:focus-visible{outline:2px solid var(--focus);outline-offset:3px}a{color:inherit}
 .editor{min-height:100dvh;display:grid;grid-template-rows:auto minmax(460px,calc(100dvh - 78px)) auto}

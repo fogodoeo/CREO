@@ -4,10 +4,21 @@
  const $=id=>document.getElementById(id),frame=$('frame'),settingsFrame=$('settings-frame'),drafts=new Map();let model=CreoLayoutDraft.create(),layoutThemeId='';
  const quick=$('rtb-quick');
  let displayReady=false;
- function showQuick(){quick.hidden=page!==2||layoutThemeId!=='material-rtb-signal'||!displayReady;}
+ const rtbControls=()=>layoutThemeId==='material-rtb-signal';
+ function showQuick(){
+  quick.hidden=page!==2||!displayReady;
+  const rtb=rtbControls();
+  for(const input of quick.querySelectorAll('[data-display]')){
+   const unsupported=!rtb&&input.dataset.display!=='page2ParentsOn';
+   (input.closest('label')||input).hidden=unsupported;
+   input.disabled=unsupported;
+  }
+  quick.querySelector('details').hidden=!rtb;
+  quick.classList.toggle('photos-only',!rtb);
+ }
  function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);showQuick();}
  for(const input of quick.querySelectorAll('[data-display]'))input.onchange=()=>{
-  if(!quick.hidden)settingsFrame.contentWindow.postMessage({type:'creo-rtb-toggle',channelId,name:input.dataset.display,value:input.type==='checkbox'?input.checked:input.value},location.origin);
+  if(!quick.hidden&&!input.disabled)settingsFrame.contentWindow.postMessage({type:'creo-rtb-toggle',channelId,name:input.dataset.display,value:input.type==='checkbox'?input.checked:input.value},location.origin);
  };
  function quickKey(event){
   if(quick.hidden||event.defaultPrevented||event.repeat||event.isComposing||!event.altKey||event.ctrlKey||event.shiftKey||event.metaKey||
@@ -15,7 +26,7 @@
   const key=event.code?.replace(/^(?:Digit|Numpad)/,'');
   const role=({0:'all',4:'sire',5:'dam',6:'sibling'})[key];
   const field=role?'page2ParentRole':({1:'page2BidTermsOn',2:'page2BuyerAmountOn',3:'page2ParentsOn'})[key];
-  if(!field)return;
+  if(!field||(!rtbControls()&&field!=='page2ParentsOn'))return;
   event.preventDefault();
   const control=quick.querySelector('[data-display="'+field+'"]');
   if(role)control.value=role;else control.checked=!control.checked;
@@ -173,6 +184,12 @@
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-broadcast-settings-saved'&&event.data.channelId===channelId){
    if(page===2&&ready&&layoutThemeId==='material-rtb-signal'&&event.data.rtbDisplay){
     frame.contentWindow.postMessage({type:'creo-rtb-display',channelId,patch:event.data.rtbDisplay},location.origin);
+    return;
+   }
+   if(page===2&&!rtbControls()&&typeof event.data.rtbDisplay?.page2ParentsOn==='boolean'){
+    // Other editors keep reference placeholders visible for layout. Reloading
+    // their canvas would interrupt drag edits without changing the preview.
+    toast(event.data.rtbDisplay.page2ParentsOn?'송출에 참고 사진을 표시해요.':'송출에서 참고 사진을 숨겼어요.');
     return;
    }
    loadPreview();toast(model.dirty()?'문구 설정 반영됨 · 배치 수정은 아직 저장 전이에요':'문구·표시 설정을 반영했어요');

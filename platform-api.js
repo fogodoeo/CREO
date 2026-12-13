@@ -2838,7 +2838,7 @@ function createPlatformApi({
         const eventKey = 'shipping-remit:'+crypto.createHash('sha256').update(JSON.stringify([context.vendor.id,requestId])).digest('hex');
         const access = await organizerAccess.issue(channelId);
         const reportLink=require('./organizer-report-link'),reviewUrl=reportLink.link(access.code,record.id);
-        const prepared = await notificationService.prepare(channelId,{eventKey,templateKey:current.includesVendorFees?'vendor_settlement_reported':'organizer_shipping_reported',recipientRole:'operator',recipientPhone:bank.notificationPhone,transport:current.includesVendorFees?'sms':'alimtalk',failureSmsFallback:true,variables:{업체명:context.vendor.name,입금금액:record.amount.toLocaleString('ko-KR'),주관사접속코드:access.code+'#'+reportLink.reference(record.id)},fallbackText:reportLink.message(record.amount,reviewUrl,current.includesVendorFees)});
+        const prepared = await notificationService.prepare(channelId,{eventKey,templateKey:current.includesVendorFees?'vendor_settlement_reported':'organizer_shipping_reported',recipientRole:'operator',recipientPhone:bank.notificationPhone,transport:current.includesVendorFees?'sms':'alimtalk',failureSmsFallback:true,variables:{업체명:context.vendor.name,입금금액:record.amount.toLocaleString('ko-KR'),주관사접속코드:access.code+'#'+reportLink.reference(record.id)},fallbackText:reportLink.message(record.amount,reviewUrl,current.includesVendorFees,record.vendorName)});
         record.notificationId = prepared.record.id;
         const key = `creo_organizer_shipping_ledger::${channelId}`;
         const rows = await repository.getRowsByKeys([key]);
@@ -4657,6 +4657,11 @@ function createPlatformApi({
                 if (!await requireAdmin(req,res)) return true;
                 replyJson(res,200,await OperationRounds.list(repository));return true;
             }
+            if (segments.length === 1 && segments[0] === 'operator-reports' && method === 'GET') {
+                if (!await requireAdmin(req,res)) return true;
+                const inbox = await require('./operator-report-inbox').inbox(repository,(await loadCatalog()).channels);
+                replyJson(res,200,inbox,{'Cache-Control':'no-store, private'});return true;
+            }
             if (segments.length === 1 && segments[0] === 'national-rounds' && ['GET','POST'].includes(method)) {
                 if (!await requireAdmin(req,res)) return true;
                 replyJson(res,200,method === 'GET' ? await nationalRounds.list() : await nationalRounds.command(await readJson(req)));
@@ -4902,10 +4907,23 @@ function createPlatformApi({
                 if (!await requireAdmin(req,res)) return true;
                 // The navigation badge needs financial records, not broadcast
                 // assets or state. Keep the same vendor hydration and round filter.
-                const [vendors,items,shipments]=await Promise.all([vendorDirectory.list(channelId),repository.listRecords(channelId,'item'),repository.listRecords(channelId,'shipment')]);
+                const [vendors,items,shipments]=await Promise.all([vendorDirectory.list(channelId,{verifiedDirectory:url.searchParams.get('overview')==='1'}),repository.listRecords(channelId,'item'),repository.listRecords(channelId,'shipment')]);
                 const data=await OperationRounds.scopedWorkspace(repository,channel,{vendors,items,shipments},url.searchParams.get('archive')||'');
                 const [settlement,changes,requests]=await Promise.all([organizerShippingSettlement(channelId,data.items,data.shipments,data.vendors),repository.listRecords(channelId,'checkoutchange'),repository.listRecords(channelId,'carrierrequest')]);
-                replyJson(res,200,{channelId,archiveId:data.round.archiveId||'',counts:require('./operator-work-summary').summarize(data,settlement,changes,requests)});return true;
+                const result={channelId,archiveId:data.round.archiveId||'',counts:require('./operator-work-summary').summarize(data,settlement,changes,requests)};
+                if(url.searchParams.get('overview')==='1'){
+                    const desk = require('./operator-round-desk').project({channel,data,settlement,winnerPhone:storedWinnerPhone,winnerName:buyerDisplayName});
+                    if(desk.phase==='preparing' && channel.dataAdapter==='platform'){
+                        try {
+                            const intakeVendors = channel.nationalRound?.parentId === 'national-cre'
+                                ? await vendorDirectory.list('national-cre',{verifiedDirectory:true}) : vendors;
+                            const ids = new Set(data.items.flatMap(i=>[i.id,i.attributes?.vendor_entry?.entryId,i.attributes?.roundSource?.itemId]).filter(Boolean));
+                            desk.intake = await vendorEntries.reviewCounts(channel,intakeVendors,desk.date,ids);
+                        } catch { desk.intakeUnavailable = true; }
+                    }
+                    result.desk=desk;
+                }
+                replyJson(res,200,result,{'Cache-Control':'no-store, private'});return true;
             }
             if (segments.length === 3 && segments[2] === 'organizer-shipping' && ['GET','PUT'].includes(method)) {
                 if (!await requireOrganizer(req,res,channelId)) return true;
@@ -4946,6 +4964,9 @@ function createPlatformApi({
                         await repository.upsertRows([{key:`creo_organizer_shipping_bank::${channelId}`,value:JSON.stringify(bank)}]);
                         current.bank = bank;
                         touchCheckout(channelId);
+                    }
+                    if (method === 'GET' && url.searchParams.has('report')) {
+                        current.reportTarget = require('./operator-report-inbox').findTarget(current.vendors,url.searchParams.get('report'),url.searchParams.get('vendor'));
                     }
                     replyJson(res,200,{channel:{id:channel.id,name:channel.name},bookingEnabled:Booking.enabled(channel),...current,scope:'round',round:data.round});
                 });
@@ -6385,7 +6406,12 @@ function createPlatformApi({
                     if(segments[2]==='buyer-checkout-preview'){
                          const context=await buyerBundleContext({v:2,...subject,itemId},{operatorAccess:true,allowArchived:true});
                         if(!context)throw buyerInputError('구매자 내역을 찾을 수 없어요.',404);
-                        replyJson(res,200,await buyerShippingPayload(context));return;
+                        const focus=url.searchParams.has('deskVendor') ? require('./operator-round-desk').focus(
+                            context,itemId,url.searchParams.get('deskVendor'),url.searchParams.get('archive')||'',buyerDisplayName
+                        ) : null;
+                        const preview=await buyerShippingPayload(context);
+                        if(focus)preview.deskBuyer=focus;
+                        replyJson(res,200,preview,{'Cache-Control':'no-store, private'});return;
                     }
                     if(method==='POST'&&['rotate','renew'].includes(body.action)&&!['active','archived'].includes(current.status))throw buyerInputError('진행 중이거나 보관된 경매에서 링크를 발급·연장할 수 있어요.',409);
                     const result=method==='POST'?await buyerLinkAccess.change(subject,body):await buyerLinkAccess.describe(subject);

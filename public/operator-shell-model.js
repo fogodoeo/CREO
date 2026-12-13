@@ -22,13 +22,19 @@
  function displays(state){if(!entry(state,'broadcast'))return [];return [1,2,3,4].map(page=>({key:'p'+page,label:page===4?'P4 배경':'P'+page,href:'/broadcast-router.html?'+new URLSearchParams({event:state.channel.id,page:String(page),preview:'1'})}));}
  function mobileHref(state,key,search='',force=false){const q=new URLSearchParams(search);if(!state?.channel||state.channel.dataAdapter!=='platform'||(!force&&q.get('desktop')==='1')||!['shipping','changes'].includes(key)||!entry(state,key))return '';
   const params=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{})});
+  if(key==='shipping'&&q.get('vendor')&&q.get('item'))return '';
   if(key==='changes'){params.set('mobile','1');return '/checkout-changes.html?'+params;}
   params.set('view',key);for(const name of ['vendor','company','winner'])if(q.get(name))params.set(name,q.get(name));
   return '/operator-mobile.html?'+params;
  }
  function entry(state,key='home'){if(key==='home')return{key,label:'운영 홈',scope:'round',group:'',href:''};return menu(state).flatMap(g=>g.entries).find(e=>e.key===key)||null;}
  function home(state,key='home',extra={}){const url=new URL(state.home,origin);if(key!=='home')url.searchParams.set('view',key);for(const[k,v]of Object.entries(extra))if(v)url.searchParams.set(k,v);return url.pathname+url.search;}
- function frame(state,key,search=''){const e=entry(state,key);if(!e?.href)return '';const url=new URL(e.href,origin);if(url.origin!==origin)return '';const q=new URLSearchParams(search);if(['vendors','items','members','bookings','regions','intake'].includes(key)&&q.get('vendor'))url.searchParams.set('vendor',q.get('vendor'));if(['shipping','organizer'].includes(key))for(const name of ['company','winner'])if(q.get(name))url.searchParams.set(name,q.get(name));if(key==='bookings'&&q.get('action')==='region')url.searchParams.set('action','region');if(key==='intake'&&q.get('status')==='approved')url.searchParams.set('status','approved');url.searchParams.set('embedded','1');url.searchParams.set('adminShell','1');return url.pathname+url.search+url.hash;}
+ function frame(state,key,search=''){const e=entry(state,key);if(!e?.href)return '';const url=new URL(e.href,origin);if(url.origin!==origin)return '';const q=new URLSearchParams(search);if(key==='shipping'&&q.get('vendor')&&q.get('item')) {
+   const params=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{}),vendor:q.get('vendor'),item:q.get('item'),from:'desk',embedded:'1',adminShell:'1'});
+   return '/operator-mobile.html?'+params;
+  }
+  if(key==='print'&&q.get('action')==='labels')url.searchParams.set('action','labels');
+  if(['vendors','items','members','bookings','regions','intake'].includes(key)&&q.get('vendor'))url.searchParams.set('vendor',q.get('vendor'));if(['shipping','organizer'].includes(key))for(const name of ['company','winner'])if(q.get(name))url.searchParams.set(name,q.get(name));if(key==='organizer'&&q.get('vendor')){url.searchParams.set('vendor',q.get('vendor'));if(q.get('report'))url.searchParams.set('report',q.get('report'));}if(key==='broadcast'&&q.get('panel')==='p2'){url.searchParams.set('view','layout-2');url.searchParams.set('focus','p2');}if(key==='bookings'&&q.get('action')==='region')url.searchParams.set('action','region');if(key==='intake'&&['submitted','draft','changes_requested','approved'].includes(q.get('status')))url.searchParams.set('status',q.get('status'));url.searchParams.set('embedded','1');url.searchParams.set('adminShell','1');return url.pathname+url.search+url.hash;}
  // Only known same-origin administration pages can become shell destinations.
  // Broadcast displays and buyer/vendor access links deliberately remain separate.
  function resolve(href,state){let url;try{url=new URL(href,origin)}catch{return null}if(url.origin!==origin||url.searchParams.has('broadcast')||url.searchParams.has('live'))return null;
@@ -40,5 +46,14 @@
   if(url.pathname==='/dodosi-dispatch.html')return{key:'dodosi',url};
   const cross={'/organizer-bookings.html':url.searchParams.get('action')==='region'?'regions':'bookings','/vendor-entry-review.html':'intake','/channel-workspace.html':url.searchParams.get('tab')==='items'?'items':'members','/number-labels.html':'numberLabels','/broadcast-studio.html':'broadcast','/roulette/':'pinball','/capture-gallery.html':'captures','/parge-dispatch.html':'parge','/channel-archives.html':'archives','/national-rounds.html':'rounds','/channel-manager.html':'settings','/operator-vendors.html':'vendors','/national-vendors.html':'access','/shipping-rates.html':'rates','/operator-drive.html':'drive','/monitor-download.html':'desktopApp','/capture-setup.html':'captureSetup','/band-members.html':'monitor'};
   return cross[url.pathname]?{key:cross[url.pathname],url}:null;}
- return{groups,routes,menu,entry,home,frame,resolve,quickLinks,displays,mobileHref};
+ function compactRound(state){
+  const date=state?.round?.date||'',label=state?.label||'방송일';
+  if(!/^\d{4}-\d\d-\d\d$/.test(date))return label;
+  const [year,month,day]=date.split('-').map(Number);
+  const short=(year===new Date(Date.now()+32400000).getUTCFullYear()?'':String(year).slice(-2)+'/')+month+'/'+day;
+  const name=label.replace(date,'').replace(date.replaceAll('-','.'),'')
+    .replace(month+'월 '+day+'일','').replace(/^[\s·-]+/,'').replace(/\s+/g,' ').trim();
+  return short+(name?' '+name:'');
+ }
+ return{groups,routes,menu,entry,home,frame,resolve,quickLinks,displays,mobileHref,compactRound};
 });

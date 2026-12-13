@@ -85,11 +85,56 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     async function readOwner(ownerId) {
         if(!uuid(ownerId))throw fail('업체 자료를 확인할 수 없습니다.',403);
         const rows=await repository.getRowsByKeys([KEY+ownerId]),row=rows.find(row=>row.key===KEY+ownerId);
+        return decodeOwner(ownerId,row);
+    }
+    function decodeOwner(ownerId,row) {
         if(!row)return empty(ownerId);
         let state;
         try{state=JSON.parse(row.value)}catch{throw fail('출품 자료를 읽지 못했습니다. 운영자에게 문의해 주세요.',503)}
         if(state.schema!==1||state.ownerId!==ownerId||!['entries','parents','parentHistory','media','requests'].every(key=>Array.isArray(state[key])))throw fail('출품 자료를 읽지 못했습니다. 운영자에게 문의해 주세요.',503);
         return state;
+    }
+    // Read only counters for the operator dashboard. Do not expand media,
+    // parents or per-owner URLs, and don't read the same profile per entry.
+    async function reviewCounts(channel, vendors, date, assignedIds) {
+        const source = channel.nationalRound?.parentId || channel.id;
+        if(source === 'national-cre' && !date) return null;
+        const byOwner = new Map();
+        for(const v of vendors) {
+            if(!uuid(v.directoryId) || inactiveRtbVendor({channel,vendor:v}))continue;
+            if(!byOwner.has(v.directoryId)) byOwner.set(v.directoryId,new Set());
+            byOwner.get(v.directoryId).add(v.id);
+        }
+        const counts = {submitted:0, draft:0, approved:0, changes_requested:0, unlinked:0, byVendor:[]};
+        // The national directory spans regions. Absence of a form there does not
+        // mean a vendor was due to enter this specific national round.
+        if(source!=='national-cre')counts.expectedVendorIds=vendors
+            .filter(v=>v.active!==false&&!v.deletedAt&&byOwner.get(v.directoryId)?.has(v.id))
+            .map(v=>v.id);
+        const owners = [...byOwner.keys()], tallies = new Map();
+        for(let i=0;i<owners.length;i+=24){
+            const chunk = owners.slice(i,i+24);
+            const records = await repository.getRowsByKeys(chunk.map(id=>KEY+id));
+            const rows = new Map(records.map(row=>[row.key,row]));
+            for(const id of chunk) {
+                if(!rows.has(KEY+id))continue;
+                for(const entry of decodeOwner(id,rows.get(KEY+id)).entries) {
+                    const vendorId = entry.channelVendorId;
+                    if(entry.channelId!==source || !byOwner.get(id).has(vendorId)) continue;
+                    if(source==='national-cre' ? entry.broadcastDate!==date : date && entry.broadcastDate && entry.broadcastDate!==date)continue;
+                    if(!['submitted','draft','approved','changes_requested'].includes(entry.status))continue;
+                    counts[entry.status]++;
+                    if(!tallies.has(vendorId))tallies.set(vendorId,{vendorId,submitted:0,draft:0,approved:0,changes_requested:0,unlinked:0});
+                    const tally=tallies.get(vendorId);
+                    tally[entry.status]++;
+                    if(entry.status==='approved'&&!assignedIds.has(entry.itemId)&&!assignedIds.has(entry.id)){
+                        counts.unlinked++;tally.unlinked++;
+                    }
+                }
+            }
+        }
+        counts.byVendor=[...tallies.values()].map(row=>({...row,name:vendors.find(v=>v.id===row.vendorId)?.name||'업체 미확인'}));
+        return counts;
     }
     function locked(ownerId, work) {
         let map=locks.get(repository);if(!map){map=new Map();locks.set(repository,map)}
@@ -627,7 +672,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return resolveFacts(item);
         }));
     }
-    return {read,command,saveMany,batch,addMedia,auctionPhotos,updateItemParents,hydrateItems,hydrateCollectionRecords,policy,summary,withOwnerLock:locked,
+    return {read,command,saveMany,batch,addMedia,auctionPhotos,updateItemParents,hydrateItems,hydrateCollectionRecords,policy,summary,reviewCounts,withOwnerLock:locked,
         sheetAccess:{readOwner,normalize:normalizeEntry,snapshot,approve:prepareApproval,facts:async(state,entry)=>resolveFacts(snapshot(state,entry))}};
 }
 

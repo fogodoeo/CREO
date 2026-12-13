@@ -87,4 +87,21 @@ html.operator-embedded[data-operator-page="broadcast-studio.html"] .top-actions{
 html.operator-embedded[data-operator-page="broadcast-studio.html"] .channel-switch{display:flex}
 html.operator-embedded[data-operator-page="broadcast-studio.html"] .status{display:flex}
 html.operator-embedded[data-operator-page="broadcast-studio.html"] .commandbar{flex-wrap:wrap}
+html.operator-embedded[data-operator-focus=p2] .studio#studio{grid-template-rows:auto minmax(0,1fr)}
+html.operator-embedded[data-operator-focus=p2] :is(.commandbar,.channel-switch){display:none!important}
+html.operator-embedded[data-operator-focus=p2] .studio .topbar{min-height:48px;display:flex;flex-wrap:nowrap;padding:4px 14px;gap:10px}
+html.operator-embedded[data-operator-focus=p2] .studio .status{min-width:0;white-space:normal;font-size:14px;line-height:1.4}
+html.operator-embedded[data-operator-focus=p2] #engine-label{white-space:normal;overflow-wrap:anywhere}
+html.operator-embedded[data-operator-focus=p2] .studio-full{flex:none;min-height:44px;display:flex;align-items:center;color:#f0ca82;font-size:15px;font-weight:620;text-decoration:none}
+html.operator-embedded[data-operator-focus=p2] .studio-full:focus-visible{outline:3px solid #f0ca82}
+html.operator-embedded .desk-focus .mobile-header{display:none}
+html.operator-embedded .desk-focus .dialog-header .muted{font-size:14px}
+html.operator-embedded .desk-focus #buyer-title{font-size:21px}
+html.operator-embedded .desk-focus .detail-rows{font-size:16px}
+html.operator-embedded .desk-focus #buyer-dialog{max-height:100dvh}
+@media screen and (max-width:540px){
+ html.operator-embedded[data-operator-page="settlement-report.html"] #tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 0 8px;overflow:visible}
+ html.operator-embedded[data-operator-page="settlement-report.html"] #tabs button{min-height:44px;white-space:normal;word-break:keep-all;padding:8px}
+ html.operator-embedded[data-operator-page="print.html"] .tab-bar .tab-btn{min-height:44px;flex:1 0 calc(50% - 8px);word-break:keep-all}
+}
 @media(max-width:600px){html.operator-embedded[data-operator-page="channel-workspace.html"] .shell{width:calc(100% - 24px)}html.operator-embedded[data-operator-page="channel-manager.html"] .main{padding:16px}}

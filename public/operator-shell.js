@@ -11,9 +11,12 @@ document.addEventListener('DOMContentLoaded',()=>{
   else{actions.insertBefore($('operator-context-toggle'),more);actions.insertBefore($('refresh-home'),more);actions.insertBefore($('operator-reload'),more);}
   syncContext();
  }
+
  function syncContext(){
   const compact=Boolean(state)&&current!=='home'&&contextScope!=='global',toggle=$('operator-context-toggle'),panel=$('selection-panel');
-  toggle.hidden=!compact;toggle.setAttribute('aria-expanded',String(compact&&contextOpen));toggle.textContent=contextOpen?'선택 닫기':mobile.matches?(contextScope==='program'?'프로그램 변경':(state?.label||'방송일')+' · 변경'):contextScope==='program'?'프로그램 변경':'방송일 변경';
+  toggle.hidden=!compact;toggle.setAttribute('aria-expanded',String(compact&&contextOpen));
+  toggle.textContent=contextOpen?'선택 닫기':contextScope==='program'?'프로그램 변경':mobile.matches?Model.compactRound(state):'방송일 변경';
+  toggle.setAttribute('aria-label',contextOpen?'선택 닫기':contextScope==='program'?'프로그램 변경':(state?.label||'선택한 회차')+' 방송일 변경');
   panel.classList.toggle('compact-closed',compact&&!contextOpen);
   if(compact&&!contextOpen&&panel.contains(document.activeElement))toggle.focus();
  }
@@ -28,17 +31,22 @@ document.addEventListener('DOMContentLoaded',()=>{
   const mobileEntry=$('operator-mobile-entry');if(mobileEntry){mobileEntry.hidden=!mobile.matches||current!=='home';mobileEntry.href=Model.entry(state,'vendors')?Model.home(state,'vendors'):'';if(!mobileEntry.href)mobileEntry.hidden=true;}
   if(mobileTarget){location.replace(mobileTarget);return;}
   const shortcuts=Model.quickLinks(state),outputs=Model.displays(state);
-  $('admin-nav').innerHTML=`<a class="nav-home" href="${esc(Model.home(state))}"${current==='home'?' aria-current="page"':''}>방송 일정</a>`+shortcuts.map(n=>`<a data-work-key="${n.key}" href="${esc(n.href)}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join('')+`<details class="operator-all-tools"><summary>전체 도구</summary>${groups.map(g=>`<a data-work-group="${g.id}" href="${esc(Model.home(state,g.entries[0].key))}"${g.id===e?.group?' data-current-group="true"':''}>${esc(g.label)}</a>`).join('')}</details>`;
+  const focusBuyer=current==='shipping'&&q.get('item')&&q.get('vendor');
+  const focusP2=current==='broadcast'&&q.get('panel')==='p2';
+  document.body.classList.toggle('operator-focused',!!(focusBuyer||focusP2));
+  document.body.dataset.operatorView=current;
+  $('admin-nav').innerHTML=`<a class="nav-home" href="${esc(Model.home(state))}"${current==='home'?' aria-current="page"':''}>운영 홈</a>`+shortcuts.map(n=>`<a data-work-key="${n.key}" href="${esc(n.href)}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join('')+`<details class="operator-all-tools"><summary>전체 도구</summary>${groups.map(g=>`<a data-work-group="${g.id}" href="${esc(Model.home(state,g.entries[0].key))}"${g.id===e?.group?' data-current-group="true"':''}>${esc(g.label)}</a>`).join('')}</details>`;
   $('operator-outputs').hidden=!outputs.length;
-  $('operator-output-links').innerHTML=outputs.map(n=>`<a href="${esc(n.href)}" target="_blank" rel="noopener">${esc(n.label)} 미리보기 ↗</a>`).join('');
+  $('operator-output-links').innerHTML=outputs.map(n=>`<a href="${esc(n.href)}" target="_blank" rel="noopener">${esc(n.label)} 미리보기</a>`).join('');
   $('operator-outputs').open=false;
-  const related=groups.find(g=>g.id===e?.group);
+  const related=focusBuyer||focusP2?null:groups.find(g=>g.id===e?.group);
   $('operator-task-nav').hidden=!related;
   $('operator-task-nav').innerHTML=related?related.entries.map(n=>`<a data-work-key="${n.key}" href="${esc(Model.home(state,n.key))}"${n.key===current?' aria-current="page"':''}>${esc(n.label)}</a>`).join(''):'';
   $('operator-task-picker').hidden=!related;
   $('operator-task-select').innerHTML=related?related.entries.map(n=>`<option value="${esc(n.key)}" data-base-label="${esc(n.label)}"${n.key===current?' selected':''}>${esc(n.label)}</option>`).join(''):'';
   const program=CreoOperatorHome.families(detail.catalog,state.channel.id).find(p=>p.id===CreoOperatorHome.family(state.channel))?.name||'';
   $('selection-panel').hidden=e?.scope==='global';if(e?.scope==='program'){$('round-field').hidden=true;$('manage-rounds').hidden=true;}$('work-panel').hidden=current!=='home';$('operator-content').hidden=current==='home';$('operator-page-title').textContent=e?.label||'열 수 없는 메뉴';$('operator-breadcrumb').textContent=e?.scope==='global'?'전체 운영':e?.scope==='program'?(program||'전체 업체'):program&&!state.label.includes(program)?program+' · '+state.label:state.label;syncContext();
+  if(focusBuyer||focusP2)$('operator-page-title').textContent=focusBuyer?'수령·결제 확인':'P2 제어';
   document.title=(e?.label||'운영 홈')+' · CREO';
   $('refresh-home').hidden=current!=='home';$('operator-reload').hidden=current==='home';$('operator-page-title').hidden=current==='home';document.body.classList.toggle('operator-working',current!=='home');document.querySelector('.operator-more').open=false;
   document.querySelector('.skip').href=current==='home'?'#work-title':'#operator-page-title';
@@ -55,9 +63,9 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!desktop.matches&&$('operator-menu').open){$('operator-menu').open=false;$('operator-menu').querySelector('summary').focus();}});
  document.addEventListener('pointerdown',e=>{if(!desktop.matches&&$('operator-menu').open&&!$('operator-menu').contains(e.target))$('operator-menu').open=false;});
  document.addEventListener('creo:operator-ready',e=>render(e.detail));
- document.addEventListener('creo:operator-reset',clear);
+ document.addEventListener('creo:operator-reset',()=>{clear();document.body.classList.remove('operator-focused');});
  document.addEventListener('creo:operator-before-navigate',e=>{if(!allowed())e.preventDefault();else dirty=false;});
- $('operator-frame').addEventListener('load',()=>{try{const doc=$('operator-frame').contentDocument;if(doc&&!doc.documentElement.classList.contains('operator-embedded')){const bridge=doc.createElement('script');bridge.src='/operator-embed.js?v=20261129-optimized';doc.head.appendChild(bridge);}}catch(_){}$('operator-loading').hidden=true;});
+ $('operator-frame').addEventListener('load',()=>{try{const doc=$('operator-frame').contentDocument;if(doc&&!doc.documentElement.classList.contains('operator-embedded')){const bridge=doc.createElement('script');bridge.src='/operator-embed.js?v=20261213-desk';doc.head.appendChild(bridge);}}catch(_){}$('operator-loading').hidden=true;});
  $('operator-reload').addEventListener('click',()=>{if(!allowed())return;dirty=false;if(source){$('operator-loading').hidden=false;$('operator-frame').src=source;}});
  document.addEventListener('click',event=>{const a=event.target.closest?.('a');if(!a||!state||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||a.target==='_blank'||a.hasAttribute('download'))return;
   const url=new URL(a.href,location.href);if(url.origin!==location.origin)return;
@@ -68,7 +76,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const resolved=Model.resolve(data.href,state);if(resolved)follow(resolved);
  });
  function follow(resolved){const q=new URLSearchParams(location.search),target=resolved.url.searchParams;
-  q.set('view',resolved.key);for(const key of ['vendor','company','winner','action','status'])q.delete(key);
+  q.set('view',resolved.key);for(const key of ['vendor','company','winner','action','status','report','item','desk','panel'])q.delete(key);
   if(target.get('desktop')==='1')q.set('desktop','1');
   // Only the common national reception URL inherits a selected round. Concrete
   // event links (including CLAB intake) and explicit returnChannel always win.
@@ -93,9 +101,14 @@ document.addEventListener('DOMContentLoaded',()=>{
    const chosen=rounds.find(r=>r.familyId===target.get('program')&&!r.archiveId)||rounds.find(r=>r.familyId===target.get('program'));
    if(chosen){q.set('channel',chosen.channelId);if(chosen.archiveId)q.set('archive',chosen.archiveId);else q.delete('archive');}
   }
-  if(target.get('vendor')&&['vendors','shipping','items','members','bookings','regions','intake'].includes(resolved.key))q.set('vendor',target.get('vendor'));
+  if(target.get('vendor')&&['vendors','shipping','items','members','bookings','regions','intake','organizer'].includes(resolved.key))q.set('vendor',target.get('vendor'));
+  if(resolved.key==='organizer'&&target.get('report'))q.set('report',target.get('report'));
+  if(resolved.key==='broadcast'&&target.get('panel')==='p2')q.set('panel','p2');
+  if(resolved.key==='home'&&target.get('desk'))q.set('desk',target.get('desk'));
+  if(resolved.key==='shipping'&&target.get('item')&&target.get('vendor'))q.set('item',target.get('item'));
   if(['shipping','organizer'].includes(resolved.key))for(const key of ['company','winner'])if(target.get(key))q.set(key,target.get(key));
   if(resolved.key==='bookings'&&target.get('action')==='region')q.set('action','region');
+  if(resolved.key==='print'&&target.get('action')==='labels')q.set('action','labels');
   if(resolved.key==='intake'&&target.get('status')==='approved')q.set('status','approved');
   return navigate('?'+q);
  }

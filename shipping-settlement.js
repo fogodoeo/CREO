@@ -48,6 +48,12 @@ function summarizeCarriers(items, shipments, vendors) {
     }
     return [...groups.values()].sort((a,b)=>a.carrier.localeCompare(b.carrier,'ko'));
 }
+function hasDestination(s) {
+    // A pickup can have a zero fee or no payment time. A method alone is not a destination.
+    if(s?.method==='pickup')return Boolean(String(s.address||s.destinationId||'').trim());
+    if(s?.method==='delivery')return Boolean(String(s.address||'').trim()||(String(s.pargeRegion||'').trim()&&String(s.pargeShop||'').trim()));
+    return false;
+}
 function summarizeMissingDestinations(items, shipments, vendors, channel) {
     items = organizerItems(items, channel);
     const latest = latestItemShipments(items,shipments);
@@ -55,11 +61,7 @@ function summarizeMissingDestinations(items, shipments, vendors, channel) {
         if(item.status!=='sold'||item.vendorId!==v.id)return false;
         const s=latest.get(item.id);
         if(s&&['cancelled','refunded'].includes(s.paymentStatus))return false;
-        if(!s)return true;
-        // A saved pickup location is complete; payment timestamps and zero fees are irrelevant.
-        if(s.method==='pickup')return !String(s.address||s.destinationId||'').trim();
-        if(s.method==='delivery')return !(String(s.address||'').trim()||(String(s.pargeRegion||'').trim()&&String(s.pargeShop||'').trim()));
-        return true;
+        return !hasDestination(s);
     }).sort((a,b)=>(Number(a.lotNumber)||0)-(Number(b.lotNumber)||0)||String(a.id).localeCompare(String(b.id))).map(item=>({id:item.id,name:item.name||'',lotNumber:Number(item.lotNumber)||0}))}));
 }
 function shippingFeeDetails(items, shipments, vendors, channel) {
@@ -96,4 +98,4 @@ function organizerAuctionItems(items, shipments, vendors, buyerName=()=> '낙찰
             shippingFee:shipment?.method==='delivery'?Math.max(0,Math.round(Number(shipment.cost)||0)):0};
     }).sort((a,b)=>a.order-b.order||a.code.localeCompare(b.code,'ko',{numeric:true})||String(a.id).localeCompare(String(b.id)));
 }
-module.exports = {summarizeShipping,summarizeCarriers,summarizeMissingDestinations,shippingFeeDetails,organizerAuctionItems};
+module.exports = {summarizeShipping,summarizeCarriers,summarizeMissingDestinations,shippingFeeDetails,organizerAuctionItems,hasDestination};

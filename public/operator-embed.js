@@ -6,7 +6,17 @@
  window.addEventListener?.('creo:platform-data-changed',event=>{const channelId=event.detail?.channelId;if(typeof channelId==='string'&&channelId)send('creo:operator-data-changed',{channelId});});
  document.documentElement.classList.add('operator-embedded');document.documentElement.dataset.operatorPage=location.pathname.split('/').pop()||'roulette';
  if(new URLSearchParams(location.search).get('broadcastDate'))document.documentElement.dataset.operatorDated='true';
- const style=document.createElement('link');style.rel='stylesheet';style.href='/operator-embed.css?v=20261112-audit';document.head.appendChild(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href='/operator-embed.css?v=20261213-desk';document.head.appendChild(style);
+ const params=new URLSearchParams(location.search);
+ if(location.pathname==='/broadcast-studio.html'&&params.get('focus')==='p2'&&params.get('view')==='layout-2'){
+  const header=document.querySelector('.studio .topbar');
+  if(header){
+   document.documentElement.dataset.operatorFocus='p2';
+   const full=document.createElement('a');full.className='studio-full';full.textContent='송출 설정';
+   full.href='/main?'+new URLSearchParams({channel:params.get('channel')||'',view:'broadcast'});
+   header.append(full);
+  }
+ }
  // Private work surfaces share tokens; paper previews and public pages do not.
  if(['shipping.html','organizer-shipping.html','settlement-report.html','print.html','number-labels.html','vendor-entry-review.html','channel-workspace.html'].includes(document.documentElement.dataset.operatorPage)){
   const markWorkspace=()=>{document.body.classList.add('operator-workspace');if(document.documentElement.dataset.operatorPage==='print.html')document.body.classList.add('operator-workspace-print');};

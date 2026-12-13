@@ -3,6 +3,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const $ = id => document.getElementById(id), M = CreoOperatorMobile, C = CreoCheckoutClient;
     const esc = CreoPlatform.escapeHtml, money = C.money;
     const query = new URLSearchParams(location.search);
+    const focusItem=query.get('from')==='desk'?query.get('item'):'';
+    const deskHome='/main?'+new URLSearchParams({channel:query.get('channel')||'',...(query.get('archive')?{archive:query.get('archive')}:{})});
+    const embedded=Boolean(focusItem&&query.get('adminShell')==='1'&&window.parent!==window);
+    function notifyShell(type,extra={}){
+        if(embedded)window.parent.postMessage({type,...extra},location.origin);
+    }
+    function returnHome(){
+        if(busy)return;
+        if(embedded)notifyShell('creo:operator-link',{href:deskHome});
+        else location.assign(deskHome);
+    }
     let directory = [], selected = null, rounds = [], round = null, workspace = null, buyers = [];
     let generation = 0, detailGeneration = 0, busy = false, currentBuyer = null, checkout = null, group = null;
     let shippingState = null, paymentState = null, methodState = null, toastTimer, directoryLoaded = false, stale = false;
@@ -17,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('directory').hidden=true;$('vendor-detail').hidden=true;$('access-error').hidden=false;
         $('login-link').href='/operator-login.html?'+new URLSearchParams({next:location.pathname+location.search});
         status('로그인이 만료됐습니다. 다시 로그인해 주세요.',true);
+        notifyShell('creo:operator-auth-expired');
     }
     async function api(path, options={}) {
         try { return await CreoPlatform.api(path,{cache:'no-store',...options}); }
@@ -120,15 +132,57 @@ document.addEventListener('DOMContentLoaded', () => {
         const destination=checkout.destinations.find(d=>d.id===selection?.destinationId);
         const address=selection?.destinationType==='pickup'?destination?.label||shipment?.address:selection?.pargeShop?[selection.pargeRegion,selection.pargeShop].filter(Boolean).join(' · '):shipment?.address;
         const schedule=checkout.deliverySchedule;
-        return basicDetail(currentBuyer)+`<dl class="detail-rows"><div><dt>배송비</dt><dd>${money(totals.shippingAmount)}</dd></div>${totals.discountAmount?`<div><dt>할인</dt><dd>${money(totals.discountAmount)}</dd></div>`:''}<div><dt>결제금액</dt><dd><strong>${money(totals.totalAmount)}</strong></dd></div><div><dt>결제</dt><dd>${esc(C.paymentStatusMeta(payment.status,'vendor').label)} · ${esc({bank_transfer:'계좌이체',card:'카드'}[payment.method]||'수단 미입력')}</dd></div><div><dt>수령지</dt><dd>${esc(address||'미입력')}</dd></div>${schedule?`<div><dt>배송 예정</dt><dd>${schedule.status==='estimated'?esc([schedule.dispatchDate?'발송 '+dateLabel(schedule.dispatchDate):'',schedule.arrivalDate?'수령 '+dateLabel(schedule.arrivalDate):''].filter(Boolean).join(' / ')):'일정 확인 중'}</dd></div>`:''}${group.shippingNote?`<div><dt>메모</dt><dd>${esc(group.shippingNote)}</dd></div>`:''}<div><dt>입금 계좌</dt><dd>${esc([payment.account?.bankName,payment.account?.accountNumber,payment.account?.holder].filter(Boolean).join(' · ')||'미등록')}</dd></div></dl><button id="edit-method" type="button"${checkout.readOnly?' disabled':''}>결제수단 변경</button><a class="text-link" href="${esc(route('shipping',{company:selected.name,winner:currentBuyer.name}))}">거래 전체 관리</a>`;
+        return basicDetail(currentBuyer)+`<dl class="detail-rows"><div><dt>배송비</dt><dd>${!selection?.destinationId&&!address?'수령지 입력 후 확정':money(totals.shippingAmount)}</dd></div>${totals.discountAmount?`<div><dt>할인</dt><dd>${money(totals.discountAmount)}</dd></div>`:''}<div><dt>결제금액</dt><dd><strong>${!selection?.destinationId&&!address?'미확정':money(totals.totalAmount)}</strong></dd></div><div><dt>결제</dt><dd>${esc(C.paymentStatusMeta(payment.status,'vendor').label)} · ${esc({bank_transfer:'계좌이체',card:'카드'}[payment.method]||'수단 미입력')}</dd></div><div><dt>수령지</dt><dd>${esc(address||'미입력')}</dd></div>${schedule?`<div><dt>배송 예정</dt><dd>${schedule.status==='estimated'?esc([schedule.dispatchDate?'발송 '+dateLabel(schedule.dispatchDate):'',schedule.arrivalDate?'수령 '+dateLabel(schedule.arrivalDate):''].filter(Boolean).join(' / ')):'일정 확인 중'}</dd></div>`:''}${group.shippingNote?`<div><dt>메모</dt><dd>${esc(group.shippingNote)}</dd></div>`:''}<div><dt>입금 계좌</dt><dd>${esc([payment.account?.bankName,payment.account?.accountNumber,payment.account?.holder].filter(Boolean).join(' · ')||'미등록')}</dd></div></dl><button id="edit-method" type="button"${checkout.readOnly?' disabled':''}>결제수단 변경</button>${focusItem?'':'<a class="text-link" href="'+esc(route('shipping',{company:selected.name,winner:currentBuyer.name}))+'">거래 전체 관리</a>'}`;
     }
-    async function openBuyer(key) {
+    function checkoutUrl(itemId){
+        return endpoint('buyer-checkout-preview')+'?'+new URLSearchParams({itemId,
+            ...(focusItem?{deskVendor:round.vendorId,archive:round.archiveId}:{})});
+    }
+    async function loadFocus(){
+        if(busy)return;
+        const seq=++generation;
+        round={channelId:query.get('channel')||'',vendorId:query.get('vendor')||'',archiveId:query.get('archive')||''};
+        buyers=[];currentBuyer=null;group=checkout=null;directoryLoaded=false;
+        $('desktop-link').href=deskHome;$('refresh').disabled=true;
+        $('directory').hidden=true;$('vendor-detail').hidden=true;
+        if($('buyer-dialog').open){
+            $('buyer-actions').replaceChildren();$('buyer-detail').replaceChildren();
+            $('buyer-error').textContent='저장된 내역을 확인하는 중…';
+        }
+        status('선택한 낙찰 내역을 확인하는 중…');
+        try{
+            const payload=await api(checkoutUrl(focusItem));
+            if(seq!==generation)return;
+            const info=payload.deskBuyer;
+            if(!info||info.channelId!==round.channelId||info.vendorId!==round.vendorId||
+                info.archiveId!==round.archiveId||info.rows?.[0]?.item?.id!==focusItem||
+                activeGroup(payload,focusItem)?.id!==round.vendorId)throw Error('해당 업체의 낙찰 내역을 찾지 못했어요. 운영 홈에서 다시 선택해 주세요.');
+            round.date=info.date;round.name=info.vendorName;
+            selected={id:info.vendorId,name:info.vendorName};
+            buyers=[{key:focusItem,name:info.name,phone:info.phone,rows:info.rows}];
+            $('access-error').hidden=true;status('');
+            await openBuyer(focusItem,payload);
+        }catch(error){
+            if(seq!==generation||error.status===401||error.status===403)return;
+            status(error.message||'낙찰 내역을 다시 확인해 주세요.',true);
+            if($('buyer-dialog').open)$('buyer-error').textContent='저장한 내용을 불러오지 못했어요. 닫고 다시 열어 주세요.';
+            else {
+                const back=document.createElement('button');
+                back.type='button';back.textContent='운영 홈으로';back.onclick=returnHome;
+                $('status').append(document.createElement('br'),back);
+            }
+        }finally{if(seq===generation)$('refresh').disabled=false;}
+    }
+    async function openBuyer(key,initial) {
         if(busy)return;const buyer=buyers.find(b=>b.key===key);if(!buyer)return;
         const seq=++detailGeneration;currentBuyer=buyer;checkout=group=null;
         $('buyer-title').textContent=buyer.name;$('buyer-round').textContent=roundLabel(round);
         $('buyer-detail').innerHTML=basicDetail(buyer);$('buyer-error').textContent='최신 결제·수령 정보를 확인하는 중…';$('buyer-actions').replaceChildren();showDialog('buyer-dialog');
+        if(buyer.rows.some(row=>row.conflict)){
+            $('buyer-error').textContent='수령인과 낙찰자 연락처가 달라요. 낙찰 내역에서 먼저 확인해 주세요.';return;
+        }
         try{
-            const payload=await api(endpoint('buyer-checkout-preview')+'?'+new URLSearchParams({itemId:buyer.rows[0].item.id}));
+            const payload=initial||await api(checkoutUrl(buyer.rows[0].item.id));
             if(seq!==detailGeneration||currentBuyer!==buyer||!$('buyer-dialog').open)return;
             checkout=payload;group=activeGroup(payload,buyer.rows[0].item.id);if(!group)throw new Error('해당 업체의 결제 내역을 찾지 못했어요.');
             $('buyer-detail').innerHTML=detailMarkup();
@@ -148,12 +202,21 @@ document.addEventListener('DOMContentLoaded', () => {
         $('carrier-fields').hidden=!carrier;$('custom-fields').hidden=$('destination').value!=='operator-custom';$('hub-search').value='';$('hub-results').replaceChildren();
         options($('region'),(carrier?.regions||[]).map(r=>({value:r.region,label:r.region})),region,'지역 선택');fillHubs(hub);
     }
+    function checkFocusedBuyer(payload){
+        if(!focusItem)return;
+        if(!checkout?.editVersion||payload.editVersion!==checkout.editVersion||
+            payload.round?.key!==checkout.round?.key||activeGroup(payload,focusItem)?.id!==round.vendorId||
+            (payload.round?.archiveId||'')!==round.archiveId){
+            throw Error('낙찰 또는 결제 정보가 변경됐어요. 창을 닫고 다시 선택해 주세요.');
+        }
+    }
     async function openShipping() {
         if(busy)return;const buyer=currentBuyer,seq=++detailGeneration;
         $('buyer-error').textContent='수령 정보를 확인하는 중…';
         try {
             const payload=await api(endpoint('buyer-shipping-editor')+'?'+new URLSearchParams({itemId:buyer.rows[0].item.id,archive:round.archiveId||''}));
             if(seq!==detailGeneration||buyer!==currentBuyer||!$('buyer-dialog').open)return;
+            checkFocusedBuyer(payload);
             const selectedGroup=activeGroup(payload,buyer.rows[0].item.id),shipment=buyer.rows.find(r=>r.shipment)?.shipment;
             shippingState={checkout:payload,destinations:[...payload.destinations],itemId:buyer.rows[0].item.id,revision:0,quote:null,key:''};
             if(!shippingState.destinations.some(d=>d.id==='operator-custom'))shippingState.destinations.push({id:'operator-custom',type:'custom',label:'기타 배송'});
@@ -179,12 +242,28 @@ document.addEventListener('DOMContentLoaded', () => {
         }catch(error){if(shippingState===state&&state.revision===revision&&error.status!==401&&error.status!==403)$('shipping-error').textContent=error.message;}
         finally{$('shipping-check').disabled=false;}
     }
+    const savedControls=new Map();
     function setBusy(value) {
         busy=value;
-        for(const dialog of document.querySelectorAll('dialog[open]'))for(const control of dialog.querySelectorAll('button,input,select,textarea'))control.disabled=value;
+        notifyShell('creo:operator-dirty',{dirty:value,busy:value});
+        if(value){
+            for(const control of document.querySelectorAll('dialog[open] :is(button,input,select,textarea)')){
+                if(!savedControls.has(control))savedControls.set(control,control.disabled);
+                control.disabled=true;
+            }
+        }else{
+            for(const [control,disabled] of savedControls)control.disabled=disabled;
+            savedControls.clear();
+        }
         $('refresh').disabled=value;
     }
     async function saved(message) {
+        if(focusItem){
+            for(const id of ['payment-dialog','shipping-dialog','method-dialog'])if($(id).open)$(id).close();
+            shippingState=paymentState=methodState=null;
+            notifyShell('creo:operator-data-changed',{channelId:round.channelId});
+            await loadFocus();toast(message);return;
+        }
         const key=currentBuyer?.key;
         for(const id of ['payment-dialog','shipping-dialog','method-dialog','buyer-dialog'])if($(id).open)$(id).close();
         shippingState=paymentState=methodState=null;await loadRound();toast(message);
@@ -205,8 +284,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if(busy)return;const buyer=currentBuyer,seq=++detailGeneration;
         $('buyer-error').textContent='최신 결제금액을 확인하는 중…';
         try{
-            const fresh=await api(endpoint('buyer-checkout-preview')+'?'+new URLSearchParams({itemId:buyer.rows[0].item.id}));
+            const fresh=await api(checkoutUrl(buyer.rows[0].item.id));
             if(seq!==detailGeneration||buyer!==currentBuyer||!$('buyer-dialog').open)return;
+            if(focusItem && fresh.deskBuyer?.phone!==buyer.phone)throw Error('낙찰자가 바뀌었어요. 운영 홈에서 다시 선택해 주세요.');
+            checkFocusedBuyer(fresh);
             const vendor=activeGroup(fresh,buyer.rows[0].item.id),body=M.paymentBody(fresh,vendor,buyer.rows[0].item.id);
             paymentState={body};$('payment-confirmed').checked=false;$('payment-error').textContent='';
             const amount=vendor.payment.confirmationDue??vendor.payment.additionalDue??vendor.totals.totalAmount;
@@ -235,6 +316,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try{
             const payload=await api(endpoint('buyer-payment-details')+'?'+new URLSearchParams({itemId:buyer.rows[0].item.id,archive:round.archiveId||''}));
             if(seq!==detailGeneration||buyer!==currentBuyer||!$('buyer-dialog').open)return;
+            checkFocusedBuyer(payload);
             methodState=payload;const op=payload.operatorPayment;
             $('method-buyer').textContent=buyer.name+' · '+(activeGroup(payload,op.itemId)?.name||selected.name);
             options($('payment-method'),op.allowedMethods.map(method=>({value:method,label:method==='card'?'카드':'계좌이체'})),op.method,'선택');
@@ -259,7 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('vendor-search').oninput=renderDirectory;$('buyer-search').oninput=renderBuyers;
     $('vendor-back').onclick=()=>{if(busy)return;++generation;selected=round=workspace=null;buyers=[];$('vendor-detail').hidden=true;$('directory').hidden=false;renderDirectory();updateUrl();status('');$('vendor-search').focus();};
     $('round-select').onchange=()=>{if(busy)return;round=rounds.find(r=>r.key===$('round-select').value)||null;updateUrl();$('buyer-search').value='';if(round)loadRound();};
-    $('refresh').onclick=()=>round?loadRound():loadDirectory();
+    $('refresh').onclick=()=>focusItem?loadFocus():round?loadRound():loadDirectory();
     for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>{if(!busy)$(button.dataset.close).close();};
     for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
     // Native close events are queued; an earlier close must not cancel a freshly reopened detail.
@@ -277,5 +359,9 @@ document.addEventListener('DOMContentLoaded', () => {
     $('payment-method').onchange=syncMethod;$('method-form').onsubmit=saveMethod;
     window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue='';}});
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){stale=true;return;}if(stale&&directoryLoaded&&!busy){if(document.querySelector('dialog[open]'))toast('내용이 바뀌었을 수 있어요. 저장 시 다시 확인합니다.');else if(round)loadRound();}});
-    loadDirectory(true);
+    if(focusItem){
+        document.body.classList.add('desk-focus');
+        $('buyer-dialog').addEventListener('close',()=>{if(!$('buyer-dialog').open&&$('access-error').hidden)returnHome();});
+        loadFocus();
+    }else loadDirectory(true);
 });

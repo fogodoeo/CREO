@@ -15,6 +15,9 @@ function build(workspace, channelId, data, config, now = Date.now()) {
     const s = rows[0];
     if (s.method === 'pickup' || !['dodosi','도도시'].includes(s.destinationType || s.destinationId || s.carrier)) continue;
     if (s.shippedAt || s.deliveredAt || ['shipped','delivered','cancelled'].includes(s.status)) continue;
+    // "Include unpaid" is for pending payments. A reversal must not become a
+    // new dispatch, even inside a paid bundle. Do not change existing receipts.
+    if (['cancelled','refunded','canceled'].includes(s.paymentStatus)) { skip('결제 취소·환불 · 기존 예약은 별도 확인'); continue; }
     if (item.buyerSaleId && s.buyerSaleId && item.buyerSaleId !== s.buyerSaleId) { skip('재경매 전 배송 기록'); continue; }
     const phone = Phone.normalizeMobilePhone(s.recipientPhone || item.winnerPhone), buyer = Phone.normalizeMobilePhone(item.winnerPhone) || phone;
     const name = Phone.buyerDisplayName(s.recipientName || item.winnerName || item.winnerAlias);

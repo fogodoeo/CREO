@@ -284,7 +284,7 @@ test('operator-work updates mobile #operator-task-select option counts and retai
   await new Promise(setImmediate);
 
   const opts = [...document.querySelectorAll('#operator-task-select option')];
-  assert.equal(opts[0].textContent, '낙찰자 입금·배송 관리 (2건)');
+  assert.equal(opts[0].textContent, '낙찰자 입금·배송 관리 (확인 2건)');
   assert.equal(opts[1].textContent, '업체 정산·입금 확인 (3건)');
 
   // Simulate operator-shell rebuilding #operator-task-select on sub-tab change within same round

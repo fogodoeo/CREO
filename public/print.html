@@ -8,15 +8,15 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <script src="auction-contract.js?v=20260819-contract-v1"></script>
-    <script src="platform-client.js?v=20260803-admin-session-v2"></script>
+    <script src="auction-contract.js?v=20261213-desk"></script>
+    <script src="platform-client.js?v=20261213-desk"></script>
     <script src="channel-runtime.js?v=20261020-round-access"></script>
     <script src="operator-pipeline.js?v=20261020-round-access"></script>
-    <script src="channel-adapters.js?v=20261020-round-print"></script>
+    <script src="channel-adapters.js?v=20261213-desk"></script>
     <script src="operation-channel.js?v=20261020-round-print"></script>
     <script src="supabase-bridge.js?v=20260717-egress-hotfix-v1"></script>
     <script src="mobile-phone.js?v=20261018-contact"></script>
-    <script src="print-shipping-summary.js?v=20261024-packing-label"></script>
+    <script src="print-shipping-summary.js?v=20261213-desk"></script>
     <script src="dodosi-labels.js?v=20261126-optional-dates-v1"></script>
     <link rel="stylesheet" href="dodosi-labels.css?v=20261125-sides-v1">
     <script src="google-sheets-export.js?v=20261015-gross-shipping"></script>
@@ -814,7 +814,7 @@
         <button class="tab-btn" onclick="showTab('list',this)">경매 리스트</button>
         <button class="tab-btn active" onclick="showTab('results',this)">낙찰 결과</button>
         <button class="tab-btn" onclick="showTab('company',this)">구매자별</button>
-        <button class="tab-btn" onclick="showTab('labels',this)">배송 라벨</button>
+        <button class="tab-btn" id="labels-tab-button" onclick="showTab('labels',this)">배송 라벨</button>
         <span class="control-group" id="table-print-controls">
             글씨 <input type="range" id="ctrl-font" min="7" max="16" value="13" style="width:80px;"
                 oninput="applySettings()"><span id="lbl-font">13</span>pt
@@ -1234,7 +1234,7 @@
             var carrier = String(it.shipping_company || '').trim();
             var location = String(it.shipping_region || '').replace(/\s*\[(?:메모|요청):[^\]]+\]\s*$/, '').trim();
             if (method === '직접수령') return location ? '직접수령 · ' + location : '';
-            if (method !== '배송') return '';
+            if (method !== '배송' || !location) return '';
             return [carrier, location].filter(Boolean).join(' · ');
         }
 
@@ -1889,11 +1889,13 @@
         }
 
         function renderAll(items) {
+            items = CreoPrintShippingSummary.forPrint(items);
             populateCalculatedShipping(items || []);
             var today = new Date();
             var dateStr = today.getFullYear() + '.' + (today.getMonth() + 1) + '.' + today.getDate();
             var sold = items.filter(function (it) { return CreoAuctionContract.isSoldStatus(it.status); });
             var unsold = items.filter(function (it) { return CreoAuctionContract.normalizeStatus(it.status) === CreoAuctionContract.STATUS.PASSED; });
+            var cancelled = items.filter(function (it) { return CreoAuctionContract.normalizeStatus(it.status) === CreoAuctionContract.STATUS.CANCELLED; });
             var totalSales = 0;
             sold.forEach(function (it) { totalSales += parseFloat(it.soldPrice || 0) || 0; });
 
@@ -1923,7 +1925,7 @@
             // ── 탭2: 낙찰 결과 ──
             document.getElementById('result-date').textContent = dateStr;
             document.getElementById('result-count').textContent =
-                '낙찰 ' + sold.length + '건 / 유찰 ' + unsold.length + '건 / 전체 ' + items.length + '건  ·  총매출 ' + fmtPrice(totalSales);
+                '낙찰 ' + sold.length + '건 / 유찰 ' + unsold.length + '건' + (cancelled.length ? ' / 취소·환불 ' + cancelled.length + '건' : '') + ' / 전체 ' + items.length + '건  ·  총 낙찰금 ' + fmtPrice(totalSales);
             buildShippingSettlement(items);
 
             // ── 탭3: 업체별 ──
@@ -2022,6 +2024,9 @@
                 document.getElementById('print-login').hidden = true;
                 renderAll(items || []);
                 applySettings();
+                if (new URLSearchParams(location.search).get('action') === 'labels') {
+                    showTab('labels', document.getElementById('labels-tab-button'));
+                }
             } catch (error) {
                 if (error && error.status === 401) {
                     document.getElementById('print-login').hidden = false;

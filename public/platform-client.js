@@ -14,7 +14,7 @@
                 document.head.appendChild(theme);
             }
             const bridge = document.createElement('script');
-            bridge.src = '/operator-embed.js?v=20261129-optimized';
+            bridge.src = '/operator-embed.js?v=20261213-desk';
             document.head.appendChild(bridge);
         }
     } catch (_) {}

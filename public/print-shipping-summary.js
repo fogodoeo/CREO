@@ -102,6 +102,18 @@
         return text(item.company).toLowerCase() + '|' + identity;
     }
 
+    // Keep the lot on the auction list, but do not issue shipping labels or
+    // count a returned payment as a new sale. Leave the saved records intact.
+    function forPrint(items) {
+        return (items || []).map(function (item) {
+            var payment = text(item.payment_status || item.paymentStatus).toLowerCase();
+            if (['refunded','cancelled','canceled'].includes(payment)) {
+                return Object.assign({},item,{status:'cancelled'});
+            }
+            return item;
+        });
+    }
+
     function shippingDestination(item) {
         var method = text(item.shipping_type);
         var carrier = text(item.shipping_company);
@@ -279,6 +291,7 @@
     }
 
     return {
+        forPrint: forPrint,
         itemWon: itemWon,
         bundleKey: bundleKey,
         formatKoreanDateTime: formatKoreanDateTime,

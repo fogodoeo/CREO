@@ -56,6 +56,8 @@ html:has(#dashboard:not([hidden])),body:has(#dashboard:not([hidden])){height:100
 #work-summary-status button{min-height:44px;margin-inline-start:8px;font-size:14px}
 .operator-work-count{display:inline-flex;align-items:center;justify-content:center;min-width:21px;margin-inline-start:auto;padding:2px 6px;border-radius:6px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.4}
 .operation[data-work-pending=true]{border-color:var(--accent)}
+.operator-work-count{white-space:nowrap}
+:not(.operation)>.operator-work-count::before{content:"확인";margin-inline-end:4px}
 .operation>span.operator-work-count{justify-self:start;margin:0;color:var(--ink);font-size:13px}
 
 /* Compact overview: one selected round, useful actions, then dated rows. */
