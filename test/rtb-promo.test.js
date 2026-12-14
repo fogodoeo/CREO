@@ -26,6 +26,7 @@ test('RTB previews and clipboard preserve the vendor and use only the chosen man
     }
     await get('copy-title-button').onclick();
     assert.equal(copied,button.querySelector('strong').textContent);
+    if(button.dataset.edition==='prizes') assert.match(copied,/총 250만 원 상당/);
     await get('copy-text').onclick();
     assert.ok(copied.includes('쭌이네입니다.'));
     for(const other of choices){
@@ -37,6 +38,7 @@ test('RTB previews and clipboard preserve the vendor and use only the chosen man
     assert.equal(get('draft-body').lastElementChild.querySelector('a').getAttribute('href'),invite);
     assert.equal(get('draft-body').lastElementChild.previousElementSibling.className,'signature');
     assert.match(copied,/신세계상품권 50만 원/);
+    assert.equal(copied.split('총 250만 원 상당').length,2);
     assert.match(copied,/도도시 무료 배송/);
     assert.equal(get('draft-body').querySelectorAll('img').length,3);
     get('close-preview').click();
