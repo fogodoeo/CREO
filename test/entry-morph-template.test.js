@@ -21,7 +21,7 @@ test('empty selection displays normal without inventing a genetic state; explici
   const value = morph.empty(); assert.equal(morph.format(value), '노말');assert.deepEqual(morph.parse('노말'),value);
   value.traits.아잔틱 = 'unknown'; assert.equal(morph.format(value), '아잔틱 미확인');
 });
-test('all 576 RTB selections round trip through the current and previous labels without merging loci', () => {
+test('every RTB combination including pied round trips through current and previous labels without merging loci', () => {
   for (const [a] of morph.states) for (const [b] of morph.states) {
     for (let bits = 0; bits < 2 ** morph.combos.length; bits++) {
       const value = morph.empty(); value.traits = {아잔틱:a, 초초:b};
@@ -90,6 +90,48 @@ test('RTB starts without a morph and can switch between an explicit normal, sele
   trait.click();assert.equal(input.value,'');assert.equal(validate(),'');
   normal.click();reset.click();assert.equal(reset.hidden,true);assert.equal(validate(),'');
   assert.equal(note.value,'릴리화이트\n헷100 아잔틱');assert.equal(input.morphSelection.omitted,true);
+});
+test('RTB keeps each lineage independent and pied next to normal through toggles and reopen', () => {
+  const { parseHTML } = require('linkedom');
+  function open(saved) {
+    const { document } = parseHTML('<html><body><button id="entry-morph-mode"></button><input id="morph"><div></div><output id="entry-morph-result"></output></body></html>');
+    const input = document.querySelector('#morph'), host = document.querySelector('div');
+    morph.bind(input,host,{standard:morph.STANDARD,selection:saved});
+    return {input,host,pied:host.querySelector('[data-morph-combo="파이드"]'),normal:host.querySelector('#entry-morph-normal')};
+  }
+  const {input,host,pied,normal} = open();
+  const groups = [...host.querySelectorAll('.morph-tap-group')];
+  assert.deepEqual(groups.map(g=>g.querySelector('legend').textContent), ['아잔틱','초초']);
+  for (const group of groups) {
+    const name = group.querySelector('legend').textContent;
+    const buttons = [...group.querySelectorAll('button')];
+    assert.deepEqual(buttons.map(b=>b.textContent), ['발현','헷100','헷66','헷50']);
+    for (const b of buttons) assert.equal(b.getAttribute('aria-label'), name+' '+b.textContent);
+  }
+  assert.equal(pied.closest('label').nextElementSibling,normal);
+  normal.click();
+  let changes=0;
+  input.addEventListener('input',()=>changes++);
+  pied.checked=true;
+  for(const type of ['input','change']) pied.dispatchEvent(new input.ownerDocument.defaultView.Event(type,{bubbles:true}));
+  assert.equal(changes,1);
+  assert.equal(input.value,'파이드');
+  assert.equal(normal.getAttribute('aria-pressed'),'false');
+  groups[0].querySelector('[data-morph-state=het66]').click();
+  groups[1].querySelector('[data-morph-state=visual]').click();
+  groups[1].querySelector('[data-morph-state=het100]').click();
+  assert.equal(input.value,'헷66 아잔틱 헷100 초초 파이드');
+  const reopened=open(input.morphSelection);
+  assert.equal(reopened.pied.checked,true);
+  assert.equal(reopened.input.value,input.value);
+  reopened.normal.click();
+  assert.equal(reopened.input.value,'노말');
+  assert.equal(reopened.pied.checked,false);
+  assert.equal(reopened.host.querySelectorAll('[data-morph-trait][aria-pressed=true]').length,0);
+  reopened.normal.click();
+  assert.equal(reopened.input.morphSelection.omitted,true);
+  assert.equal(morph.submissionError({morphSelection:reopened.input.morphSelection,note:'파이드'}),'');
+  assert.match(morph.submissionError({morphSelection:input.morphSelection,note:'파이드'}),/비고만 표시/);
 });
 test('ambiguous legacy, duplicate or contradictory text is never guessed', () => {
   for (const text of ['아잔틱 66헷', '66% 아잔틱?', '세이블 / 세이블', '아잔틱 / 100% 헷 아잔틱', '기존 사장님 문구', '아잔틱/초초']) assert.equal(morph.parse(text), null);

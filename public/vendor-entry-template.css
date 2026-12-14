@@ -5,7 +5,9 @@ html:has(.entry-page.entry-editing){scroll-padding-bottom:120px}
 .morph-inline-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
 .morph-inline-heading>label{font-size:14px;font-weight:600}
 .entry-page #entry-morph-mode{min-height:44px;padding:8px 0 8px 12px;font-size:13px;color:var(--muted);font-weight:400}
-.morph-inline-combos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.morph-inline-combos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#entry-morph-controls:not(.morph-three-rows) .morph-chip{grid-column:span 2}
+#entry-morph-controls:not(.morph-three-rows) .morph-chip:nth-last-child(-n+2){grid-column:span 3}
 .morph-chip{position:relative;display:block;cursor:pointer}
 .morph-chip input{position:absolute;width:1px;height:1px;opacity:0}
 .morph-chip span{display:flex;align-items:center;justify-content:center;gap:4px;min-height:48px;padding:8px 4px;border:1px solid var(--checkout-control-border);border-radius:8px;font-size:14px;white-space:nowrap}
@@ -96,10 +98,8 @@ html:has(.entry-page.entry-editing){scroll-padding-bottom:120px}
 .entry-preview-empty{display:grid;place-items:center;min-height:120px;padding:20px;border:1px dashed var(--checkout-control-border);border-radius:12px;background:var(--soft);color:var(--muted);font-size:14px;text-align:center}
 .entry-preview-empty svg{width:28px;height:28px;margin-bottom:8px}
 .entry-preview-parent-empty{margin-top:24px;font-size:13px;color:var(--muted);line-height:1.6}
-@media(max-width:420px){.morph-inline-combos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(forced-colors:active){.morph-chip input:checked+span,.morph-state-button[aria-pressed=true]{outline:2px solid Highlight}}
 .morph-three-rows :is(.morph-tap-group,.morph-combo-group){margin:0}
-.morph-three-rows legend{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .morph-three-rows .morph-tap-traits{display:grid;gap:8px}
 .morph-three-rows .morph-combo-group{margin-top:8px}
 .morph-three-rows .morph-inline-combos{grid-template-columns:repeat(4,minmax(0,1fr))}

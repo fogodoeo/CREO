@@ -14,7 +14,13 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
  const iframeApi=[];page.on('request',r=>{const u=new URL(r.url());if(failPreview&&u.pathname.endsWith('/broadcast')){failPreview=false;return r.respond({status:503,body:'Local preview failure'});}if(emptyPreview&&u.pathname==='/auction-live.html'){emptyPreview=false;return r.respond({contentType:'text/html',body:'<!doctype html><title>Local interrupted renderer</title>'});}if(r.frame()?.url().includes('entryPreview=1')&&u.pathname.startsWith('/api/platform/channels/'))iframeApi.push(r.url());if(u.origin===f.origin||['data:','blob:','about:'].includes(u.protocol))return r.continue();report.external.push(r.url());return r.abort();});
  const tap=async s=>{await page.$eval(s,e=>e.scrollIntoView({block:'center'}));await page.tap(s);};
  const input=(s,v)=>page.$eval(s,(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));},v);
- const capture=async(name,selector)=>{await page.waitForFunction(()=>!document.querySelector('#notice')?.textContent);const modal=selector==='#entry-review-dialog';if(selector&&!modal)await page.$eval(selector,e=>e.scrollIntoView({block:'start'}));await (selector&&!modal?await page.$(selector):page).screenshot({path:path.join(out,name+'.png')});report.screenshots.push(name+'.png');};
+ const capture=async(name,selector)=>{
+  await page.waitForFunction(()=>!document.querySelector('#notice')?.textContent);
+  const target=selector&&selector!=='#entry-review-dialog'?await page.$(selector):page;
+  if(target!==page)await target.evaluate(e=>e.scrollIntoView({block:'nearest',behavior:'instant'}));
+  await target.screenshot({path:path.join(out,name+'.png')});
+  report.screenshots.push(name+'.png');
+ };
  const open=async()=>{await tap('[data-entry="'+f.entryId+'"]');if(await page.$('#edit-review-entry'))await tap('#edit-review-entry');await page.waitForSelector('#entry-form');};
  const review=async()=>{await tap('#submit-entry');await page.waitForFunction(()=>document.querySelector('#entry-review-dialog')?.open&&!document.querySelector('#entry-review-submit').disabled);return (await page.$('#entry-review-frame')).contentFrame();};
  try{
@@ -23,7 +29,9 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   assert.equal(await page.$('#entry-photos'),null);assert.equal(await page.$('#entry-photo-input'),null);assert.equal(await page.$('#entry-extras'),null);
   const order=await page.evaluate(()=>['.entry-air-copy','[name="sex"]','#entry-weight','#entry-morph-controls','#entry-parents','#entry-note'].map(s=>document.querySelector(s).getBoundingClientRect().top));assert.deepEqual([...order].sort((a,b)=>a-b),order);
   assert.deepEqual(await page.$$eval('.morph-tap-options:first-of-type [data-morph-state]',els=>els.slice(0,4).map(e=>e.dataset.morphState)),['visual','het100','het66','het50']);
-  assert.deepEqual(await page.$$eval('.morph-tap-traits button',els=>els.map(e=>e.textContent)),['아잔틱','헷100','헷66','헷50','초초','헷100','헷66','헷50']);
+  assert.deepEqual(await page.$$eval('.morph-tap-group',groups=>groups.map(g=>[g.querySelector('legend').textContent,...[...g.querySelectorAll('button')].map(b=>b.textContent)])),[
+   ['아잔틱','발현','헷100','헷66','헷50'],['초초','발현','헷100','헷66','헷50']
+  ]);
   assert.equal(await page.$('[data-morph-state="unknown"]'),null);assert.equal(await page.$eval('#entry-morph-result',e=>e.hidden),true);
   assert.equal(await page.$$eval('[data-reference-tab]',e=>e.length),4);
   assert.equal(await page.$eval('#entry-morph',e=>e.hidden),true);await tap('#submit-entry');assert.match(await page.$eval('#entry-error',e=>e.textContent),/선택값/);assert.equal((await f.read()).state.entries[0].status,'draft');await tap('#morph-source-review button');
@@ -34,11 +42,22 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   await page.$$eval('.morph-state-button[aria-pressed="true"]',els=>els.forEach(e=>e.click()));await page.$$eval('[data-morph-combo]:checked',els=>els.forEach(e=>e.click()));
   assert.equal(await page.$eval('#entry-morph',e=>e.value),'');
   assert.equal(await page.$eval('#entry-air-morph',e=>e.checkVisibility()),false);
+  const pied='label:has([data-morph-combo="파이드"])';
+  await page.focus('[data-morph-trait="초초"][data-morph-state="het100"]');
+  await page.keyboard.press('Space');assert.equal(await page.$eval('#entry-morph',e=>e.value),'헷100 초초');
+  await page.keyboard.press('Enter');assert.equal(await page.$eval('#entry-morph',e=>e.value),'');
+  await page.focus('[data-morph-combo="파이드"]');await page.keyboard.press('Space');
+  assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),'파이드');
+  await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'entry-morph-normal');
+  await page.keyboard.press('Enter');assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),'노말');
+  await tap(pied);assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),'파이드');
   await tap('#entry-morph-normal');assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),'노말');
+  assert.equal(await page.$eval('[data-morph-combo="파이드"]',e=>e.checked),false);
   await tap('#entry-morph-reset');assert.equal(await page.evaluate(()=>document.activeElement.id),'entry-note');
   assert.equal(await page.$eval('#entry-morph',e=>e.value),'');
   await tap('[data-morph-trait="아잔틱"][data-morph-state="het100"]');await tap('[data-morph-trait="초초"][data-morph-state="het66"]');await tap('label:has([data-morph-combo="세이블"])');
-  const expected='헷100 아잔틱 헷66 초초 세이블';assert.equal(await page.$eval('#entry-morph',e=>e.value),expected);
+  await tap(pied);
+  const expected='헷100 아잔틱 헷66 초초 세이블 파이드';assert.equal(await page.$eval('#entry-morph',e=>e.value),expected);
   assert.equal(await page.$eval('#entry-air-morph',e=>e.textContent),expected);
   report.checks.push('empty selection omits the morph, normal requires an explicit choice, reset offers note-only mode');
   await input('#entry-note','');await tap('#entry-note');await page.keyboard.type('1234567890ABCDEFGHIJabcdefghijX');assert.equal(await page.$eval('#entry-note',e=>e.value),'1234567890\nABCDEFGHIJ\nabcdefghij');assert.match(await page.$eval('#entry-note-count',e=>e.textContent),/30\/30자.*3\/3줄/);
@@ -74,6 +93,12 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   for(const width of [320,390,820,1440]){
    await page.setViewport({width,height:1000,isMobile:true,hasTouch:true,deviceScaleFactor:1});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.ok(await page.$$eval('.morph-state-button,.morph-chip,.reference-strip button',els=>els.filter(e=>e.checkVisibility()).every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44;})));
+   const left=await page.$eval(pied,e=>e.getBoundingClientRect().toJSON()),right=await page.$eval('#entry-morph-normal',e=>e.getBoundingClientRect().toJSON());
+   assert.ok(left.right<right.left && left.top===right.top);
+   assert.ok(await page.$$eval('.morph-tap-group',groups=>groups.every(g=>{
+    const legend=g.querySelector('legend').getBoundingClientRect(),buttons=[...g.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+    return legend.width>30 && legend.right<=buttons[0].left && buttons.every(b=>b.top===buttons[0].top && b.top<legend.bottom && b.bottom>legend.top);
+   })));
    if(width===390||width===320){await page.evaluate(()=>scrollTo(0,0));await capture('form-'+width);await capture('morph-'+width,'.entry-morph-section');await capture('photos-'+width,'#entry-parents');}
   }
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:1});

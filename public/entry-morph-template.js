@@ -5,7 +5,7 @@
   else root.CreoMorphTemplate = api;
 })(typeof globalThis === 'object' ? globalThis : this, function (Note) {
   'use strict';
-  const combos = ['릴리화이트', '카푸치노', '세이블', '프라푸치노'];
+  const combos = ['릴리화이트', '카푸치노', '세이블', '프라푸치노', '파이드'];
   const comboLabel = name => name === '릴리화이트' ? '릴리' : name;
   const traits = ['아잔틱', '초초'];
   const states = [['', '선택 안 함'], ['het100', '헷100'], ['het66', '헷66'], ['het50', '헷50'], ['visual', '발현'], ['unknown', '미확인']];
@@ -101,7 +101,8 @@
     const value=selection(entry?.morphSelection);
     if(!value)return '모프·헷 선택값을 확인해 주세요. 기존 문구는 확인 후 제출할 수 있어요.';
     const note=Note.validate(entry.note,undefined,Note.RTB_LIMITS);if(!note.valid)return note.message;
-    if(!value.omitted && /헷|het(?:\b|(?=\d))|아잔틱|초초|프라푸치노|세이블|카푸치노|릴리화이트/i.test(String(entry.note||'').replace(/\s/g,'')))return '모프·헷 정보를 비고에 직접 쓰려면 위에서 ‘비고만 표시’를 눌러 주세요.';
+    const compactNote=String(entry.note||'').replace(/\s/g,'');
+    if(!value.omitted && (/헷|het(?:\b|(?=\d))/i.test(compactNote) || [...traits,...combos].some(name=>compactNote.includes(name))))return '모프·헷 정보를 비고에 직접 쓰려면 위에서 ‘비고만 표시’를 눌러 주세요.';
     return '';
   }
   function broadcastCopy(entry) {
@@ -115,28 +116,35 @@
     const standard=options.standard||null, suggested=suggest(original,standard);
     let value=saved||suggested||empty(), manual=!strict&&suggested===null, applying=false;
     if(strict){input.morphSelection=saved;if(saved)input.value=format(saved);toggle.hidden=true;input.readOnly=true;}
-    const choices=strict?[['visual',''],['het100','헷100'],['het66','헷66'],['het50','헷50']]:states.filter(([key])=>key&&key!=='unknown');
+    const choices=strict?[['visual','발현'],['het100','헷100'],['het66','헷66'],['het50','헷50']]:states.filter(([key])=>key&&key!=='unknown');
     host.classList.toggle('morph-three-rows',strict);
-    host.innerHTML=`<div class="morph-tap-traits">${traits.map(name=>`<fieldset class="morph-tap-group"><legend>${name}</legend><div class="morph-tap-options">${choices.map(([key,label])=>`<button type="button" class="morph-state-button" data-morph-trait="${name}" data-morph-state="${key}" aria-label="${name} ${key==='visual'?'발현':label}" aria-pressed="false"><span>${key==='visual'&&strict?name:label}</span></button>`).join('')}</div></fieldset>`).join('')}</div>
-      <fieldset class="morph-combo-group"><legend>추가 모프 <span class="optional">복수 선택</span></legend><div class="morph-inline-combos">${combos.map(name=>`<label class="morph-chip"><input type="checkbox" data-morph-combo="${name}"><span>${comboLabel(name)}</span></label>`).join('')}</div></fieldset><p class="morph-tap-hint">선택한 항목을 다시 누르면 해제돼요.</p>
+    const traitGroup=name=>`<fieldset class="morph-tap-group">
+      <legend>${name}</legend>
+      <div class="morph-tap-options">${choices.map(([key,label])=>`<button type="button" class="morph-state-button" data-morph-trait="${name}" data-morph-state="${key}" aria-label="${name} ${label}" aria-pressed="false"><span>${label}</span></button>`).join('')}</div>
+    </fieldset>`;
+    const comboChip=name=>`<label class="morph-chip"><input type="checkbox" data-morph-combo="${name}"><span>${comboLabel(name)}</span></label>`;
+    const actions=strict?`<button type="button" class="morph-state-button" id="entry-morph-normal" aria-pressed="false">노말</button>
+      <button type="button" class="text-button" id="entry-morph-reset">비고만 표시</button>
+      <span class="morph-note-hint">선택 없이 비고에 직접 입력할 수 있어요.</span>`:'';
+    host.innerHTML=`<div class="morph-tap-traits">${traits.map(traitGroup).join('')}</div>
+      <fieldset class="morph-combo-group">
+        <legend>추가 모프 <span class="optional">${strict?'복수 선택 가능 · 노말은 단독 선택':'복수 선택'}</span></legend>
+        <div class="morph-inline-combos">${combos.map(comboChip).join('')}${actions}</div>
+      </fieldset>
+      ${strict?'':'<p class="morph-tap-hint">선택한 항목을 다시 누르면 해제돼요.</p>'}
       <p id="morph-legacy-hint" class="morph-inline-hint" hidden>선택하면 기존 모프 문구가 바뀌어요.</p><p id="morph-inline-error" class="inline-error" role="alert" hidden></p>`;
-    if(strict){
-      const actions=host.querySelector('.morph-tap-hint');
-      actions.className='morph-actions';
-      actions.innerHTML='<button type="button" class="morph-state-button" id="entry-morph-normal" aria-pressed="false">노말</button><button type="button" class="text-button" id="entry-morph-reset">비고만 표시</button><span>모프를 비우면 비고에 직접 쓸 수 있어요.</span>';
-      if(original&&!saved){
-        const review=doc.createElement('div');review.id='morph-source-review';review.className='morph-source-review';
-        if(suggested){const button=doc.createElement('button');button.type='button';button.className='text-button';button.textContent='기존 정보를 선택값으로 적용';button.onclick=()=>apply(value,original.trim()==='노말');review.append(button);}
-        else {const help=doc.createElement('p');help.textContent='기존 정보는 위에 표시돼요. 모프를 다시 선택해 주세요.';review.append(help);}
-        host.append(review);
-      }
+    if(strict&&original&&!saved){
+      const review=doc.createElement('div');review.id='morph-source-review';review.className='morph-source-review';
+      if(suggested){const button=doc.createElement('button');button.type='button';button.className='text-button';button.textContent='기존 정보를 선택값으로 적용';button.onclick=()=>apply(value,original.trim()==='노말');review.append(button);}
+      else {const help=doc.createElement('p');help.textContent='기존 정보는 위에 표시돼요. 모프를 다시 선택해 주세요.';review.append(help);}
+      host.append(review);
     }
     const fill=()=>{
       if(strict){
         const omitted=input.morphSelection?.omitted===true;
         host.querySelector('#entry-morph-normal').setAttribute('aria-pressed',String(Boolean(input.morphSelection)&&input.value==='노말'));
         host.querySelector('#entry-morph-reset').hidden=omitted;
-        host.querySelector('.morph-actions span').hidden=!omitted;
+        host.querySelector('.morph-note-hint').hidden=!omitted;
       }
       host.querySelectorAll('[data-morph-combo]').forEach(el=>el.checked=value.combos.includes(el.dataset.morphCombo));
       host.querySelectorAll('[data-morph-trait]').forEach(el=>el.setAttribute('aria-pressed',String(value.traits[el.dataset.morphTrait]===el.dataset.morphState)));
@@ -160,7 +168,9 @@
     const updateCombos=event=>{
       if(!event.target.matches('[data-morph-combo]'))return;
       event.stopPropagation();
-      apply({...value,combos:[...host.querySelectorAll('[data-morph-combo]:checked')].map(el=>el.dataset.morphCombo)});
+      // Native checkboxes emit input followed by change for a single action.
+      if(value.combos.includes(event.target.dataset.morphCombo)===event.target.checked)return;
+      apply({...value,combos:[...host.querySelectorAll('[data-morph-combo]')].filter(el=>el.checked).map(el=>el.dataset.morphCombo)});
     };
     host.addEventListener('input',updateCombos);host.addEventListener('change',updateCombos);
     host.addEventListener('click',event=>{
