@@ -1,12 +1,33 @@
 @font-face{font-family:Pretendard;src:url('/promo-assets/PretendardVariable.ttf') format('truetype');font-weight:100 900;font-display:swap}
 :root{--promo-navy:#0c2b45;--muted:#586473}
 .promo-shell{max-width:680px;min-height:100vh;margin:auto;padding:0 28px 42px;background:#fff;word-break:keep-all;overflow-wrap:anywhere}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;padding:32px 0 24px;border-bottom:1px solid var(--line)}
-h1,h2,p{margin:0}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:32px 0 24px;border-bottom:1px solid var(--line)}
+h1,h2,h3,p{margin:0}
 h1{font-size:26px;line-height:1.25;color:var(--promo-navy)}
-header p,h2,.post-info label{color:var(--muted);font-size:14px;line-height:1.5;font-weight:550}
+header p,h3,.post-info label{color:var(--muted);font-size:14px;line-height:1.5;font-weight:550}
+header p{margin-top:6px}
+#covers{display:flex;align-items:center;isolation:isolate;margin-right:5px}
+#covers img{width:clamp(42px,12vw,60px);border-radius:4px;aspect-ratio:4/5;object-fit:cover;box-shadow:0 2px 6px #0c2b4533}
+#covers img+img{margin-left:-18px}
+#covers img:first-child{transform:rotate(-10deg)}
+#covers img:nth-child(2){z-index:1;transform:translateY(-3px)}
+#covers img:last-child{transform:rotate(10deg)}
+h2{font-size:18px;line-height:1.45;color:var(--promo-navy)}
+#choose{margin:24px 0 14px}
+#templates{display:grid;gap:10px}
+#templates button{position:relative;display:grid;gap:5px;width:100%;padding:16px 42px 16px 18px;text-align:start;line-height:1.45;border-color:var(--line);border-radius:12px;word-break:keep-all}
+#templates button::after{content:"";position:absolute;right:20px;top:calc(50% - 5px);width:8px;height:8px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg)}
+#templates span{font-size:14px;font-weight:650}
+#templates strong{font-size:18px;font-weight:700;letter-spacing:-.03em;color:var(--ink);text-wrap:balance}
+#templates small{font-size:14px;color:var(--muted);font-weight:450;text-wrap:pretty}
+@media(hover:hover){#templates button:hover,#close-preview:hover{background:var(--soft);border-color:var(--promo-navy)}}
+html:has(#preview[open]){overflow:hidden}
+#preview{width:min(680px,96%);max-width:100%;max-height:92vh;max-height:92dvh;border:0;border-radius:16px;padding:0 28px 32px;background:white;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere;overscroll-behavior:contain;scroll-padding-top:162px}
+#preview::backdrop{background:rgb(12 29 45 / 55%)}
+.preview-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#close-preview{font-size:14px;min-height:44px;padding:8px 12px;flex-shrink:0}
 .post-info{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:16px 20px;padding:20px 0 0}
-.post-info h2{align-self:start;padding-top:3px}
+.post-info h3{align-self:start;padding-top:3px}
 #draft-title{font-size:18px;line-height:1.48;font-weight:700;letter-spacing:-.035em;text-wrap:pretty}
 select,button,summary,a{touch-action:manipulation;cursor:pointer;color:var(--promo-navy)}
 select,button,textarea{background:#fff;border:1px solid #c7d1d9;border-radius:8px;font:inherit}
@@ -38,12 +59,17 @@ summary,#originals a{display:list-item;min-height:44px;padding:13px 0;line-heigh
 :focus-visible{outline:3px solid #3275b0;outline-offset:3px}
 @media(max-width:520px){
   .promo-shell{padding:0 18px 24px}
-  header{padding:24px 0 16px;display:block}
-  header p{margin-top:6px}
+  header{padding:24px 0 18px}
+  #choose{font-size:17px;margin:20px 0 12px}
+  #templates button{padding:13px 32px 13px 14px;gap:4px}
+  #templates button::after{right:14px}
+  #templates strong{font-size:16px}
+  #preview{width:100%;height:100%;max-height:100%;padding:0 18px 28px;border-radius:0}
   .post-info{gap:10px 14px;padding-top:16px}
-  .post-info h2,#draft-title{grid-column:1/-1}
+  .post-info h3,#draft-title{grid-column:1/-1}
   #draft-title{margin:-5px 0 4px;font-size:17px}
   .toolbar{padding-top:12px}
   button{padding:8px 4px;font-size:14px}
 }
-@media(max-height:540px){.toolbar{position:static}}
+@media(max-height:540px){.toolbar{position:static}#preview{scroll-padding-top:8px}}
+@media(max-width:355px){#covers img:not(:first-child){display:none}#covers img:first-child{transform:none}}

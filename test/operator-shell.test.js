@@ -4,6 +4,23 @@ const Home=require('../public/operator-home-model'),Shell=require('../public/ope
 const channels=[{id:'national-cre',name:'전크자',status:'active',dataAdapter:'platform'},{id:'national-cre-20261021',name:'전라·충청',status:'draft',dataAdapter:'platform',nationalRound:{parentId:'national-cre',date:'2026-10-21'}},{id:'clab-1015',name:'씨랩',status:'active',dataAdapter:'platform'}];
 const rounds=channels.map(c=>({channelId:c.id,name:c.name,status:c.status,familyId:Home.family(c),date:c.nationalRound?.date||''})).concat({channelId:'national-cre',archiveId:'old',familyId:'national-cre',name:'지난 회차'});
 const state=query=>Home.selection({channels},rounds,'national-cre',query);
+test('promo menu and direct links use the selected RTB program without changing national promotions',()=>{
+ for(const id of ['rtb','rtb-20261215','rtb-preview']){
+  const channel={id,name:'RTB',status:'active',dataAdapter:'platform'};
+  const s=Home.selection({channels:[...channels,channel]},[...rounds,{channelId:id,familyId:Home.family(channel)}],'national-cre','?channel='+id+'&view=promo');
+  assert.deepEqual(Shell.entry(s,'promo'),{key:'promo',group:'schedule',scope:'program',label:'RTB 홍보 원고',href:'/rtb-promo.html'});
+  assert.equal(Shell.home(s,'promo'),'/main?channel='+id+'&view=promo');
+  assert.equal(Shell.frame(s,'promo'),'/rtb-promo.html?embedded=1&adminShell=1');
+  assert.equal(Shell.resolve('/rtb-promo.html',s).key,'promo');
+  assert.equal(Shell.resolve('/promo-center.html?admin=1',s).url.searchParams.get('channel'),'national-cre');
+ }
+ for(const id of ['national-cre','national-cre-20261021','clab-1015']){
+  const s=state('?channel='+id);
+  assert.equal(Shell.entry(s,'promo').label,'전크자 홍보 일정·원고');
+  assert.equal(Shell.entry(s,'promo').scope,'global');
+  assert.equal(Shell.frame(s,'promo'),'/promo-center.html?admin=1&embedded=1&adminShell=1');
+ }
+});
 test('operator drive is global and resolves inside the administration shell',()=>{
  const s=state('?channel=clab-1015');assert.equal(Shell.entry(s,'drive').scope,'global');
  assert.equal(Shell.frame(s,'drive'),'/operator-drive.html?embedded=1&adminShell=1');

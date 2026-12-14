@@ -10,8 +10,12 @@
   const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname) || location.protocol === 'file:';
   const status = $('copy-status');
   const help = status.textContent;
-  const title = $('draft-title').textContent;
-  const controls = [$('copy-title-button'), $('copy-all'), $('copy-text'), vendor];
+  const preview = $('preview');
+  const title = $('draft-title');
+  const paragraphs = [...draft.children];
+  const controls = [$('copy-title-button'), $('copy-all'), $('copy-text'), $('save-bundle'), vendor];
+  let selected, download;
+  const busy = value => controls.forEach(el=>el.disabled=value);
   const setStatus = (message, state='') => {
     status.textContent = message;
     status.dataset.state = state;
@@ -19,10 +23,42 @@
   function updateGreeting(){
     $('greeting').textContent = vendor.value ? '안녕하세요, ' + vendor.value + '입니다.' : commonGreeting;
     $('copy-fallback').hidden = true;
+    $('download-status').textContent = '';
     setStatus(help);
   }
+  function openPreview(button, blocks){
+    selected = {button};
+    title.textContent = button.querySelector('strong').textContent;
+    $('preview-name').textContent = button.querySelector('span').textContent;
+    draft.replaceChildren(...blocks);
+    $('downloads').open = false;
+    updateGreeting();
+    preview.showModal();
+    preview.scrollTop = 0;
+  }
   vendor.addEventListener('change', updateGreeting);
-  updateGreeting();
+  for(const button of $('templates').querySelectorAll('button[data-edition]')){
+    const includes = p => p.dataset.edition?.split(' ').includes(button.dataset.edition);
+    const blocks = paragraphs.filter(p => !p.dataset.edition || includes(p));
+    const excerpt = document.createElement('small');
+    excerpt.textContent = [...blocks.find(includes).childNodes].map(n=>n.nodeName==='BR'?' ':n.textContent).join('');
+    button.append(excerpt);
+    button.addEventListener('click',()=>openPreview(button,blocks));
+  }
+  $('close-preview').onclick = () => preview.close();
+  preview.addEventListener('close',()=>{
+    if(preview.open || !selected) return;
+    download?.abort();
+    download = null;
+    busy(false);
+    selected.button.focus({preventScroll:true});
+    selected = null;
+  });
+  for(const img of images){
+    const cover = img.cloneNode();
+    cover.alt = '';
+    $('covers').append(cover);
+  }
   images.at(-1).alt = 'RTB 참여 업체 10곳 — '+names;
 
   // The preview is the source for both formats. Plain-text editors also get the logo roster.
@@ -33,8 +69,7 @@
       return [...p.childNodes].map(node => node.nodeName === 'BR' ? '\n' : node.textContent).join('');
     }).filter(Boolean).join('\n\n');
   }
-  function formattedBody(sources){
-    const content = draft.cloneNode(true);
+  function formattedBody(sources,content){
     let index = 0;
     for(const p of content.children){
       const img = p.querySelector('img');
@@ -54,6 +89,7 @@
       }
       p.removeAttribute('id');
       p.removeAttribute('class');
+      p.removeAttribute('data-edition');
     }
     return content.innerHTML;
   }
@@ -93,15 +129,17 @@
   }
   async function copy(kind){
     const rich = kind === 'post';
-    const text = kind === 'title' ? title : plainBody();
+    const text = kind === 'title' ? title.textContent : plainBody();
     const trigger = document.activeElement;
-    controls.forEach(el=>el.disabled=true);
+    const current = selected;
+    busy(true);
     $('copy-fallback').hidden=true;
     setStatus(rich?'본문과 포스터를 준비하고 있어요.':'복사하고 있어요.');
     try {
       if(rich){
         // Pass the promise during the click so Safari keeps the user gesture.
-        const html = sources().then(formattedBody);
+        const content = draft.cloneNode(true);
+        const html = sources().then(urls=>formattedBody(urls,content));
         if(navigator.clipboard?.write && window.ClipboardItem){
           try {
             await navigator.clipboard.write([new ClipboardItem({
@@ -109,24 +147,32 @@
               'text/plain':new Blob([text],{type:'text/plain'})
             })]);
           } catch(error) {
-            if(!legacyWrite(text,await html)) throw error;
+            const fallback = await html;
+            if(current === selected && !legacyWrite(text,fallback)) throw error;
           }
-        } else if(!legacyWrite(text,await html)) throw Error('clipboard');
+        } else {
+          const fallback = await html;
+          if(current === selected && !legacyWrite(text,fallback)) throw Error('clipboard');
+        }
       } else {
         try { await navigator.clipboard.writeText(text); }
-        catch(error){ if(!legacyWrite(text)) throw error; }
+        catch(error){ if(current === selected && !legacyWrite(text)) throw error; }
       }
+      if(current !== selected) return;
       setStatus(rich?'본문과 포스터 3장을 복사했어요. 붙여넣은 뒤 사진을 확인하세요.':
         kind==='title'?'제목을 복사했어요.':'본문의 글만 복사했어요.','done');
     } catch {
+      if(current !== selected) return;
       $('copy-fallback').value = text;
       $('copy-fallback').hidden = false;
       if(rich) $('downloads').open = true;
       setStatus(rich?'서식을 복사하지 못했어요. 아래 글을 복사하고 포스터를 첨부하세요.':'아래에서 선택된 글을 직접 복사하세요.','error');
     } finally {
-      controls.forEach(el=>el.disabled=false);
-      if($('copy-fallback').hidden) trigger?.focus({preventScroll:true});
-      else { $('copy-fallback').focus(); $('copy-fallback').select(); }
+      if(current === selected){
+        busy(false);
+        if($('copy-fallback').hidden) trigger?.focus({preventScroll:true});
+        else { $('copy-fallback').focus(); $('copy-fallback').select(); }
+      }
     }
   }
   $('copy-title-button').onclick=()=>copy('title');
@@ -141,24 +187,32 @@
   });
   $('save-bundle').onclick=async()=>{
     const message = $('download-status');
+    const current = selected;
+    const fileName = 'RTB_첫방송_'+current.button.dataset.file+'_원고와_포스터.zip';
     const controller = new AbortController();
+    download = controller;
     const timeout = setTimeout(()=>controller.abort(),45000);
-    $('save-bundle').disabled=true;
+    busy(true);
     message.dataset.state='';
     message.textContent='원고와 포스터를 묶고 있어요.';
     try {
       const {blob}=await window.CreoPromoImageBundle.prepare(posters,{
-        text:title+'\n\n'+plainBody(),signal:controller.signal,bandGuide:'RTB 밴드 초대 링크 '+draft.querySelector('.invite a').href
+        text:title.textContent+'\n\n'+plainBody(),signal:controller.signal,bandGuide:'RTB 밴드 초대 링크 '+draft.querySelector('.invite a').href
       });
+      if(current !== selected) return;
       const link=document.createElement('a');
       link.href=URL.createObjectURL(blob);
-      link.download='RTB_첫방송_홍보원고와_포스터.zip';
+      link.download=fileName;
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),60000);
       message.textContent='압축을 풀면 원고와 번호순으로 정리된 포스터 3장이 있어요.';
     } catch {
+      if(current !== selected) return;
       message.dataset.state='error';
       message.textContent='파일을 묶지 못했어요. 다시 시도하거나 아래에서 한 장씩 받아 주세요.';
-    } finally { clearTimeout(timeout); $('save-bundle').disabled=false; }
+    } finally {
+      clearTimeout(timeout);
+      if(current === selected){ download = null; busy(false); }
+    }
   };
 })();

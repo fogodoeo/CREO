@@ -5,19 +5,60 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>RTB 첫 방송 홍보 원고</title>
   <link rel="stylesheet" href="/checkout-ui.css">
-  <link rel="stylesheet" href="/rtb-promo.css?v=20261212-invite">
+  <link rel="stylesheet" href="/rtb-promo.css?v=20261214-library">
   <script defer src="/promo-image-bundle.js?v=20261212-post"></script>
-  <script defer src="/rtb-promo.js?v=20261212-greeting"></script>
+  <script defer src="/rtb-promo.js?v=20261214-library"></script>
 </head>
 <body>
 <main class="promo-shell">
   <header>
-    <h1>RTB 홍보 원고</h1>
-    <p>12월 15일 화요일 밤 8시 첫 방송</p>
+    <div>
+      <h1>RTB 홍보 원고</h1>
+      <p>12월 15일 화요일 밤 8시 첫 방송</p>
+    </div>
+    <div id="covers" aria-hidden="true"></div>
   </header>
+  <section aria-labelledby="choose">
+    <h2 id="choose">복사할 원고를 골라 주세요</h2>
+    <div id="templates">
+      <button type="button" data-edition="prizes" data-file="경품공개" aria-haspopup="dialog">
+        <span>첫 방송 경품 공개</span>
+        <strong>이걸 첫 방송에 다 쏜다고? 🎁 RTB 시청만 해도 최대 1만 원, 낙찰왕은 50만 원!</strong>
+      </button>
+      <button type="button" data-edition="watch" data-file="시청이벤트" aria-haspopup="dialog">
+        <span>시청 이벤트</span>
+        <strong>입찰은 0번, 네이버페이는 최대 1만 원? RTB 첫 경매</strong>
+      </button>
+      <button type="button" data-edition="breeders" data-file="브리더소개" aria-haspopup="dialog">
+        <span>참여 브리더 소개</span>
+        <strong>아잔틱 vs 초초, 어느 쪽이세요? 열성 브리더 10곳이 RTB에 모입니다</strong>
+      </button>
+      <button type="button" data-edition="brief" data-file="짧은공지" aria-haspopup="dialog">
+        <span>짧은 공지</span>
+        <strong>12/15(화) 밤 8시, RTB 열성 모프 라이브 경매 시작!</strong>
+      </button>
+      <button type="button" data-edition="original" data-file="첫방송초대" aria-haspopup="dialog">
+        <span>첫 방송 초대</span>
+        <strong>🎁 12/15 RTB 첫 경매｜시청만 해도 네이버페이 최대 1만 원</strong>
+      </button>
+    </div>
+  </section>
+</main>
+<dialog id="preview" aria-labelledby="preview-name">
+  <div class="toolbar">
+    <div class="preview-head">
+      <h2 id="preview-name"></h2>
+      <button type="button" id="close-preview" autofocus>원고 목록</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="copy-title-button">제목 복사</button>
+      <button type="button" id="copy-all" class="primary" aria-describedby="copy-status">본문과 포스터 3장 복사</button>
+    </div>
+    <p id="copy-status" role="status" aria-live="polite">카페 앱에서 사진이 빠지면 아래에서 따로 받아 첨부하세요.</p>
+  </div>
   <section class="post-info" aria-labelledby="title-label">
-    <h2 id="title-label">카페 제목</h2>
-    <p id="draft-title">🎁 12/15 RTB 첫 경매｜시청만 해도 네이버페이 최대 1만 원</p>
+    <h3 id="title-label">카페 제목</h3>
+    <p id="draft-title"></p>
     <label for="vendor">인사말</label>
     <select id="vendor">
       <option value="">공통 인사말</option>
@@ -26,13 +67,6 @@
       <option>장수크레</option><option>크레마인</option><option>젤리팜</option><option>크레로미</option>
     </select>
   </section>
-  <div class="toolbar">
-    <div class="actions">
-      <button type="button" id="copy-title-button">제목 복사</button>
-      <button type="button" id="copy-all" class="primary" aria-describedby="copy-status">본문과 포스터 3장 복사</button>
-    </div>
-    <p id="copy-status" role="status" aria-live="polite">카페 앱에서 사진이 빠지면 아래에서 따로 받아 첨부하세요.</p>
-  </div>
   <details id="downloads">
     <summary>글만 복사하거나 포스터 따로 받기</summary>
     <div class="actions">
@@ -46,21 +80,48 @@
   <article id="draft-body" aria-label="카페 본문 미리보기">
     <p class="poster"><img src="/promo-assets/rtb/launch-20261215.png" width="500" alt="RTB 첫 방송 포스터"></p>
     <p id="greeting">안녕하세요, 파사모 회원님들.</p>
-    <p>아잔틱, 초초 같은 열성 모프 좋아하시는 분들은<br>이번 화요일 밤 8시,<br>시간 좀 비워두시는 게 좋을 겁니다.</p>
-    <p>열성 브리더 10곳이<br>제대로 한번 해보려고 아예 방송을 같이 열었습니다.</p>
-    <p class="hook">12월 15일(화) 밤 8시,<br>RTB 첫 라이브 경매.</p>
-    <p class="invite">일단 밴드부터 들어와 두세요.<br><a href="https://band.us/n/aba7bax9XdB1b" target="_blank" rel="noopener noreferrer">https://band.us/n/aba7bax9XdB1b</a></p>
-    <p>첫 방송이라 솔직히 혜택 좀 무리했습니다.<br>경매 안 타셔도 되니까 틀어놓고<br>네이버페이부터 챙겨가세요.</p>
+    <p data-edition="prizes">“저는 오늘 진짜 구경만 할 건데요?”</p>
+    <p data-edition="prizes" class="hook">그래서 준비했습니다.<br>네이버페이 5천 원권 100장! 🎁</p>
+    <p data-edition="prizes">아잔틱부터 초초까지,<br>열성 모프에 진심인 브리더 10곳이 모여<br>크레스티드게코 라이브 경매를 엽니다.</p>
+    <p data-edition="prizes" class="headline">12월 15일 화요일 밤 8시<br>네이버 밴드 RTB 첫 방송</p>
+    <p data-edition="watch">“1부에서 받았으면 2부는 양보해야 하나요?”</p>
+    <p data-edition="watch" class="hook">아뇨, 두 번 다 받으셔도 됩니다. 👀</p>
+    <p data-edition="watch">아잔틱, 초초가 궁금해서 구경만 하셔도 좋아요.<br>RTB 첫 크레스티드게코 경매에선<br>입찰 없이도 시청 이벤트에 참여할 수 있어요.</p>
+    <p data-edition="watch">1부에서 시청 시간 상위 50명에 들면 5천 원,<br>2부에서 다시 50위 안에 들면 5천 원 더!<br>두 번 다 들면 네이버페이 1만 원입니다.</p>
+    <p data-edition="breeders">휴대폰 사진첩에 더 많이 저장한 크레는 어느 쪽인가요?</p>
+    <p data-edition="breeders" class="hook">아잔틱의 흑백 대비에 한 표?<br>아니면 초초의 진한 색감에 한 표?</p>
+    <p data-edition="breeders">열성 모프를 키우는 브리더 10곳이<br>각자 고른 크레스티드게코를 소개합니다.<br>사진으로 눈여겨보던 모프를<br>라이브에서 함께 비교해 보세요.</p>
+    <p data-edition="brief">크레스티드게코 열성 모프 전문 브리더 10곳이 함께합니다.</p>
+    <p data-edition="watch breeders brief" class="headline">12월 15일 화요일 밤 8시<br>네이버 밴드 RTB 첫 라이브 경매</p>
+    <p data-edition="original">아잔틱, 초초 같은 열성 모프 좋아하시는 분들은<br>이번 화요일 밤 8시,<br>시간 좀 비워두시는 게 좋을 겁니다.</p>
+    <p data-edition="original">열성 브리더 10곳이<br>제대로 한번 해보려고 아예 방송을 같이 열었습니다.</p>
+    <p data-edition="original" class="hook">12월 15일(화) 밤 8시,<br>RTB 첫 라이브 경매.</p>
+    <p data-edition="prizes">1부에 50장, 2부에 또 50장.<br>그런데 한 분이 두 장을 받을 수도 있어요. 👀</p>
+    <p data-edition="original">첫 방송이라 솔직히 혜택 좀 무리했습니다.<br>경매 안 타셔도 되니까 틀어놓고<br>네이버페이부터 챙겨가세요.</p>
     <p class="poster"><img src="/promo-assets/rtb/event-20261215-v6.png" width="500" alt="RTB 첫 방송 이벤트. 시청만 해도 네이버페이 최대 1만 원. 낙찰자 전원 도도시 무료 배송과 개체당 네이버페이 1만 원. 누적 낙찰액 1위 신세계상품권 50만 원."></p>
-    <p class="headline">시청만 해도 최대 1만 원</p>
-    <p>1부·2부 각각 시청 시간 상위 50분께<br>네이버페이 5,000원씩 드립니다.<br>두 번 다 50위 안에 드시면 딱 1만 원입니다.</p>
-    <p class="headline">낙찰받으시면 도도시 무료 배송<br>+ 개체당 네이버페이 1만 원</p>
-    <p>배송비 0원에, 낙찰받은 개체 수대로<br>만 원씩 더 얹어드립니다.</p>
-    <p class="headline">이날 제일 많이 달리신 한 분께는<br>신세계상품권 50만 원 바로 드립니다.</p>
-    <p>(1·2부 합산 낙찰액 1위)</p>
+    <p data-edition="breeders brief">1부와 2부 각각 시청 시간 상위 50명에게<br>네이버페이 5천 원씩, 중복 시 최대 1만 원!</p>
+    <p data-edition="watch breeders brief">낙찰자 전원 도도시 무료 배송<br>낙찰 개체당 네이버페이 1만 원</p>
+    <p data-edition="watch breeders brief" class="headline">1부와 2부 합산 낙찰액 1위 한 분께<br>신세계상품권 50만 원</p>
+    <p data-edition="prizes" class="headline">입찰 한 번 안 해도<br>네이버페이 최대 1만 원</p>
+    <p data-edition="prizes">각 부에서 시청 시간 상위 50명에게<br>네이버페이 5천 원씩 드려요.<br>두 번 다 50위 안에 들면 총 1만 원!</p>
+    <p data-edition="prizes" class="headline">낙찰자 전원 도도시 무료 배송<br>한 마리당 네이버페이 1만 원 더!</p>
+    <p data-edition="prizes">두 마리 낙찰받으셨다면?<br>배송비는 0원, 네이버페이는 2만 원!</p>
+    <p data-edition="prizes" class="headline">🏆 RTB 초대 낙찰왕에게는<br>신세계상품권 50만 원!</p>
+    <p data-edition="prizes">1부와 2부를 합쳐 누적 낙찰액이<br>가장 높은 한 분께 드립니다.</p>
+    <p data-edition="original" class="headline">시청만 해도 최대 1만 원</p>
+    <p data-edition="original">1부·2부 각각 시청 시간 상위 50분께<br>네이버페이 5,000원씩 드립니다.<br>두 번 다 50위 안에 드시면 딱 1만 원입니다.</p>
+    <p data-edition="original" class="headline">낙찰받으시면 도도시 무료 배송<br>+ 개체당 네이버페이 1만 원</p>
+    <p data-edition="original">배송비 0원에, 낙찰받은 개체 수대로<br>만 원씩 더 얹어드립니다.</p>
+    <p data-edition="original" class="headline">이날 제일 많이 달리신 한 분께는<br>신세계상품권 50만 원 바로 드립니다.</p>
+    <p data-edition="original">(1·2부 합산 낙찰액 1위)</p>
     <p class="poster"><img src="/promo-assets/rtb/partners-20261215.png" width="500" alt="RTB 참여 업체 10곳 로고 포스터"></p>
-    <p class="signature">개체 보러 오셨다가 혜택까지 싹 챙겨가세요.<br>화요일 밤 8시, RTB 첫 방송에서 뵙겠습니다.</p>
+    <p data-edition="watch" class="signature">1부에서 뵙고, 2부에서 또 뵐게요!<br>네이버 밴드에서 ‘RTB’를 검색해 주세요.</p>
+    <p data-edition="breeders" class="signature">댓글로 여러분의 한 표를 남겨 주세요.<br>화요일 밤 8시, RTB에서 만나요!</p>
+    <p data-edition="brief" class="signature">네이버 밴드에서 ‘RTB’ 검색!</p>
+    <p data-edition="prizes" class="signature">아잔틱 보러 왔다가 초초에 반해도<br>저희는 책임 못 집니다. 😉<br><br>네이버 밴드에서 ‘RTB’ 검색!<br>화요일 밤 8시에 뵙겠습니다.</p>
+    <p data-edition="original" class="signature">개체 보러 오셨다가 혜택까지 싹 챙겨가세요.<br>화요일 밤 8시, RTB 첫 방송에서 뵙겠습니다.</p>
+    <p class="invite">RTB 네이버 밴드 바로가기<br><a href="https://band.us/n/aba7bax9XdB1b" target="_blank" rel="noopener noreferrer">https://band.us/n/aba7bax9XdB1b</a></p>
   </article>
-</main>
+</dialog>
 </body>
 </html>

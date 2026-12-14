@@ -10,14 +10,21 @@
   ['settings','설정',[['settings','채널 설정'],['desktopApp','밴드 모니터 설치','global'],['rates','배송 요금·거점','global'],['monitor','BAND 회원·자동승인','global'],['archives','지난 결과·보관 자료'],['survey','참여자 설문']]]
  ];
  const origin='https://operator.invalid';
+ const rtbPromo={label:'RTB 홍보 원고',scope:'program',href:'/rtb-promo.html'};
+ const usesRtbPromo=state=>Home.family(state.channel)==='rtb'||state.channel.id==='rtb-preview';
  function routes(state){const links=Home.links(state),q=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{})});return {...links,
-  vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:'/promo-center.html?admin=1',
+  vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:usesRtbPromo(state)?rtbPromo.href:'/promo-center.html?admin=1',
   captureSetup:'/capture-setup.html',monitor:'/band-members.html',drive:'/operator-drive.html',desktopApp:'/monitor-download.html',
   intake:links.intake||(links.workspace&&state.channel.dataAdapter==='platform'?'/vendor-entry-review.html?'+new URLSearchParams({channel:state.channel.id}):''),
   items:links.workspace?links.workspace+'&tab=items':'',members:links.workspace?links.workspace+'&tab=vendors':'',
   numberLabels:state.channel.dataAdapter==='platform'&&state.channel.features?.auction!==false?'/number-labels.html?'+new URLSearchParams({channel:state.channel.id,...(state.round?.date?{date:state.round.date}:{}),...(state.archiveId?{archive:state.archiveId}:{})}):'',
   changes:links.shipping?'/checkout-changes.html?'+q:''};}
- function menu(state){const links=routes(state);return groups.map(([id,label,entries])=>({id,label,entries:entries.map(([key,label,scope='round'])=>({key,label:state.finished&&key==='items'?'출품 내역 확인':state.finished&&key==='parge'?'기존 파르게 접수 내역':label,scope,href:links[key]||'',group:id})).filter(e=>e.href)})).filter(g=>g.entries.length);}
+ function menu(state){const links=routes(state);return groups.map(([id,label,entries])=>({id,label,entries:entries.map(([key,label,scope='round'])=>{
+   if(key==='promo'&&usesRtbPromo(state))return {key,group:id,...rtbPromo};
+   if(state.finished&&key==='items')label='출품 내역 확인';
+   if(state.finished&&key==='parge')label='기존 파르게 접수 내역';
+   return {key,label,scope,href:links[key]||'',group:id};
+  }).filter(e=>e.href)})).filter(g=>g.entries.length);}
  function quickLinks(state){return [['vendors','업체 연락처'],['intake','출품·순서'],['shipping','낙찰·배송'],['print','라벨·인쇄'],['organizer','업체 정산'],['broadcast','송출·방송']].map(([key,label])=>{const e=entry(state,key);return e?{key,label,group:e.group,href:home(state,key)}:null;}).filter(Boolean);}
  function displays(state){if(!entry(state,'broadcast'))return [];return [1,2,3,4].map(page=>({key:'p'+page,label:page===4?'P4 배경':'P'+page,href:'/broadcast-router.html?'+new URLSearchParams({event:state.channel.id,page:String(page),preview:'1'})}));}
  function mobileHref(state,key,search='',force=false){const q=new URLSearchParams(search);if(!state?.channel||state.channel.dataAdapter!=='platform'||(!force&&q.get('desktop')==='1')||!['shipping','changes'].includes(key)||!entry(state,key))return '';
@@ -42,7 +49,7 @@
   if(url.pathname==='/band-monitor.html')return{key:'monitor',url};
   for(const e of menu(state).flatMap(g=>g.entries)){const target=new URL(e.href,origin);if(target.pathname!==url.pathname)continue;if(['items','members'].includes(e.key)&&e.key!==(url.searchParams.get('tab')==='items'?'items':'members'))continue;if(['bookings','regions'].includes(e.key)&&e.key!==(url.searchParams.get('action')==='region'?'regions':'bookings'))continue;
    return{key:e.key,url};}
-  if(url.pathname==='/promo-center.html'&&url.searchParams.get('admin')==='1')return{key:'promo',url};
+  if(url.pathname==='/promo-center.html'&&url.searchParams.get('admin')==='1')return{key:'promo',url:new URL('/main?channel=national-cre&view=promo',origin)};
   if(url.pathname==='/dodosi-dispatch.html')return{key:'dodosi',url};
   const cross={'/organizer-bookings.html':url.searchParams.get('action')==='region'?'regions':'bookings','/vendor-entry-review.html':'intake','/channel-workspace.html':url.searchParams.get('tab')==='items'?'items':'members','/number-labels.html':'numberLabels','/broadcast-studio.html':'broadcast','/roulette/':'pinball','/capture-gallery.html':'captures','/parge-dispatch.html':'parge','/channel-archives.html':'archives','/national-rounds.html':'rounds','/channel-manager.html':'settings','/operator-vendors.html':'vendors','/national-vendors.html':'access','/shipping-rates.html':'rates','/operator-drive.html':'drive','/monitor-download.html':'desktopApp','/capture-setup.html':'captureSetup','/band-members.html':'monitor'};
   return cross[url.pathname]?{key:cross[url.pathname],url}:null;}
