@@ -14,9 +14,10 @@ html:has(.entry-page.entry-editing){scroll-padding-bottom:120px}
 .morph-chip input:checked+span{color:var(--checkout-focus);background:var(--checkout-action-soft);border-color:var(--blue);font-weight:650}
 .morph-chip input:checked+span::before{content:'✓';font-size:12px}
 .morph-chip input:focus-visible+span{outline:3px solid var(--checkout-focus);outline-offset:3px}
-.morph-tap-group{margin:0 0 16px}
-.morph-tap-group legend,.morph-combo-group legend{font-size:14px;font-weight:500;margin-bottom:8px}
-.morph-tap-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.morph-tap-traits{display:grid;gap:10px}
+.morph-tap-group{margin:0;min-inline-size:0}
+.morph-combo-group legend{font-size:14px;font-weight:500;margin-bottom:8px}
+.morph-tap-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border:1px solid var(--checkout-control-border);border-radius:15px;background:#fff}
 .entry-page .morph-state-button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:56px;padding:6px 2px;gap:1px;border:1px solid var(--checkout-control-border);border-radius:8px;background:#fff;color:var(--ink);touch-action:manipulation}
 .morph-state-button>span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .morph-state-button>small{font-size:11px;line-height:1.35;color:var(--muted)}
@@ -24,6 +25,11 @@ html:has(.entry-page.entry-editing){scroll-padding-bottom:120px}
 .morph-state-button[aria-pressed=true]>small{color:var(--checkout-focus)}
 .morph-state-button[aria-pressed=true]::after{content:'✓';position:absolute;inset-block-start:2px;inset-inline-end:4px;font-size:10px;font-weight:700}
 .entry-page .morph-state-button:focus-visible{outline:3px solid var(--checkout-focus);outline-offset:3px}
+#entry-morph-controls .morph-tap-options .morph-state-button{min-height:46px;border-color:transparent;background:transparent;border-radius:11px;box-shadow:none}
+#entry-morph-controls .morph-tap-options [data-morph-state=visual] span{font-weight:700}
+#entry-morph-controls .morph-tap-options [aria-pressed=true]{background:var(--checkout-focus);color:#fff;font-weight:700}
+.morph-tap-options [aria-pressed=false]+[aria-pressed=false]::before{content:'';position:absolute;inset-inline-start:-4px;inset-block:26%;width:1px;background:var(--line);pointer-events:none}
+#entry-morph-controls .morph-tap-options .morph-state-button:focus-visible{outline-offset:1px;outline-width:2px}
 .morph-combo-group{margin:24px 0 0}
 .morph-tap-hint{margin-top:10px;font-size:12px;line-height:1.5;color:var(--muted)}
 .entry-page #entry-morph{width:100%;min-width:0;min-height:48px;border:1px solid var(--checkout-control-border);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
@@ -100,7 +106,6 @@ html:has(.entry-page.entry-editing){scroll-padding-bottom:120px}
 .entry-preview-parent-empty{margin-top:24px;font-size:13px;color:var(--muted);line-height:1.6}
 @media(forced-colors:active){.morph-chip input:checked+span,.morph-state-button[aria-pressed=true]{outline:2px solid Highlight}}
 .morph-three-rows :is(.morph-tap-group,.morph-combo-group){margin:0}
-.morph-three-rows .morph-tap-traits{display:grid;gap:8px}
 .morph-three-rows .morph-combo-group{margin-top:8px}
 .morph-three-rows .morph-inline-combos{grid-template-columns:repeat(4,minmax(0,1fr))}
 .morph-three-rows .morph-chip span{min-height:48px;padding:8px 2px;font-size:13px}

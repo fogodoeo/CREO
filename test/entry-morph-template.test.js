@@ -105,8 +105,9 @@ test('RTB keeps each lineage independent and pied next to normal through toggles
   for (const group of groups) {
     const name = group.querySelector('legend').textContent;
     const buttons = [...group.querySelectorAll('button')];
-    assert.deepEqual(buttons.map(b=>b.textContent), ['발현','헷100','헷66','헷50']);
-    for (const b of buttons) assert.equal(b.getAttribute('aria-label'), name+' '+b.textContent);
+    assert.deepEqual(buttons.map(b=>b.textContent), [name,'헷100','헷66','헷50']);
+    assert.equal(buttons[0].getAttribute('aria-label'),name+' 발현');
+    for (const b of buttons.slice(1)) assert.equal(b.getAttribute('aria-label'), name+' '+b.textContent);
   }
   assert.equal(pied.closest('label').nextElementSibling,normal);
   normal.click();
@@ -119,6 +120,7 @@ test('RTB keeps each lineage independent and pied next to normal through toggles
   assert.equal(normal.getAttribute('aria-pressed'),'false');
   groups[0].querySelector('[data-morph-state=het66]').click();
   groups[1].querySelector('[data-morph-state=visual]').click();
+  assert.equal(input.value,'헷66 아잔틱 초초 파이드');
   groups[1].querySelector('[data-morph-state=het100]').click();
   assert.equal(input.value,'헷66 아잔틱 헷100 초초 파이드');
   const reopened=open(input.morphSelection);

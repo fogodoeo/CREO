@@ -116,11 +116,11 @@
     const standard=options.standard||null, suggested=suggest(original,standard);
     let value=saved||suggested||empty(), manual=!strict&&suggested===null, applying=false;
     if(strict){input.morphSelection=saved;if(saved)input.value=format(saved);toggle.hidden=true;input.readOnly=true;}
-    const choices=strict?[['visual','발현'],['het100','헷100'],['het66','헷66'],['het50','헷50']]:states.filter(([key])=>key&&key!=='unknown');
+    const choices=['visual','het100','het66','het50'].map(status=>states.find(([key])=>key===status));
     host.classList.toggle('morph-three-rows',strict);
     const traitGroup=name=>`<fieldset class="morph-tap-group">
-      <legend>${name}</legend>
-      <div class="morph-tap-options">${choices.map(([key,label])=>`<button type="button" class="morph-state-button" data-morph-trait="${name}" data-morph-state="${key}" aria-label="${name} ${label}" aria-pressed="false"><span>${label}</span></button>`).join('')}</div>
+      <legend class="sr-only">${name}</legend>
+      <div class="morph-tap-options">${choices.map(([key,label])=>`<button type="button" class="morph-state-button" data-morph-trait="${name}" data-morph-state="${key}" aria-label="${name} ${label}" aria-pressed="false"><span>${key==='visual'?name:label}</span></button>`).join('')}</div>
     </fieldset>`;
     const comboChip=name=>`<label class="morph-chip"><input type="checkbox" data-morph-combo="${name}"><span>${comboLabel(name)}</span></label>`;
     const actions=strict?`<button type="button" class="morph-state-button" id="entry-morph-normal" aria-pressed="false">노말</button>

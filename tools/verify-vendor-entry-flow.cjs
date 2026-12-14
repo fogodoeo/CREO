@@ -29,8 +29,8 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
   assert.equal(await page.$('#entry-photos'),null);assert.equal(await page.$('#entry-photo-input'),null);assert.equal(await page.$('#entry-extras'),null);
   const order=await page.evaluate(()=>['.entry-air-copy','[name="sex"]','#entry-weight','#entry-morph-controls','#entry-parents','#entry-note'].map(s=>document.querySelector(s).getBoundingClientRect().top));assert.deepEqual([...order].sort((a,b)=>a-b),order);
   assert.deepEqual(await page.$$eval('.morph-tap-options:first-of-type [data-morph-state]',els=>els.slice(0,4).map(e=>e.dataset.morphState)),['visual','het100','het66','het50']);
-  assert.deepEqual(await page.$$eval('.morph-tap-group',groups=>groups.map(g=>[g.querySelector('legend').textContent,...[...g.querySelectorAll('button')].map(b=>b.textContent)])),[
-   ['아잔틱','발현','헷100','헷66','헷50'],['초초','발현','헷100','헷66','헷50']
+  assert.deepEqual(await page.$$eval('.morph-tap-group',groups=>groups.map(g=>[...g.querySelectorAll('button')].map(b=>b.textContent))),[
+   ['아잔틱','헷100','헷66','헷50'],['초초','헷100','헷66','헷50']
   ]);
   assert.equal(await page.$('[data-morph-state="unknown"]'),null);assert.equal(await page.$eval('#entry-morph-result',e=>e.hidden),true);
   assert.equal(await page.$$eval('[data-reference-tab]',e=>e.length),4);
@@ -96,8 +96,11 @@ const report={checks:[],errors:[],external:[],screenshots:[]};
    const left=await page.$eval(pied,e=>e.getBoundingClientRect().toJSON()),right=await page.$eval('#entry-morph-normal',e=>e.getBoundingClientRect().toJSON());
    assert.ok(left.right<right.left && left.top===right.top);
    assert.ok(await page.$$eval('.morph-tap-group',groups=>groups.every(g=>{
-    const legend=g.querySelector('legend').getBoundingClientRect(),buttons=[...g.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
-    return legend.width>30 && legend.right<=buttons[0].left && buttons.every(b=>b.top===buttons[0].top && b.top<legend.bottom && b.bottom>legend.top);
+    const wrap=g.querySelector('.morph-tap-options'),box=wrap.getBoundingClientRect(),style=getComputedStyle(wrap);
+    const buttons=[...g.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+    return g.querySelector('legend').getBoundingClientRect().width<=1 && parseFloat(style.borderRadius)>0 &&
+     style.borderTopStyle==='solid' && parseFloat(style.borderTopWidth)>0 && buttons.length===4 &&
+     buttons.every(b=>b.top===buttons[0].top && b.top>box.top && b.bottom<box.bottom && b.left>box.left && b.right<box.right);
    })));
    if(width===390||width===320){await page.evaluate(()=>scrollTo(0,0));await capture('form-'+width);await capture('morph-'+width,'.entry-morph-section');await capture('photos-'+width,'#entry-parents');}
   }

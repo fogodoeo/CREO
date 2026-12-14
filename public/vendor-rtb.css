@@ -58,10 +58,6 @@
 .rtb-entries #entry-form .two-fields #entry-weight{padding-right:30px}
 .rtb-entries #entry-form .two-fields .rtb-unit{position:absolute;right:14px;bottom:12px;font-size:15px;font-weight:500;color:var(--muted);margin:0;pointer-events:none}
 @media(min-height:601px){.rtb-entries #entry-form .entry-morph-section :is(input,button){scroll-margin-block-start:210px}}
-.rtb-entries .morph-three-rows .morph-tap-traits{display:grid;gap:10px}
-.rtb-entries .morph-three-rows .morph-tap-group{display:grid;grid-template-columns:3.6em minmax(0,1fr);align-items:center;min-width:0}
-.rtb-entries .morph-three-rows .morph-tap-group legend{float:inline-start;margin:0}
-.rtb-entries .morph-three-rows .morph-tap-options{gap:4px;padding:3px;background:var(--soft);border-radius:12px}
 .rtb-entries .morph-three-rows .morph-combo-group{margin-top:16px}
 .rtb-entries .morph-three-rows .morph-inline-combos{gap:7px}
 .rtb-entries .morph-inline-combos :is(#entry-morph-reset,.morph-note-hint){grid-column:3/-1;align-self:center;padding-inline:5px;text-align:start;word-break:keep-all}
@@ -71,8 +67,6 @@
 .rtb-entries .morph-three-rows :is(.morph-state-button,.morph-chip span){
  min-height:46px;min-width:0;line-height:1.3;font-size:14px;font-weight:560;border-radius:10px;background:#fff;border:1px solid var(--checkout-control-border);color:var(--ink)
 }
-.rtb-entries .morph-three-rows .morph-tap-options .morph-state-button{border-color:transparent;background:transparent;border-radius:9px}
-.rtb-entries .morph-three-rows .morph-tap-options .morph-state-button:focus-visible{outline-offset:0}
 .rtb-entries .morph-three-rows .morph-state-button[aria-pressed=true],
 .rtb-entries .morph-three-rows .morph-chip input:checked+span{color:var(--checkout-focus);background:var(--checkout-action-soft);border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);font-weight:700}
 .rtb-entries .morph-three-rows .morph-state-button>span{font-size:inherit;font-weight:inherit}
