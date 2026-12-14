@@ -34,7 +34,7 @@
     $('downloads').open = false;
     updateGreeting();
     preview.showModal();
-    preview.scrollTop = 0;
+    $('preview-scroll').scrollTop = 0;
   }
   vendor.addEventListener('change', updateGreeting);
   for(const button of $('templates').querySelectorAll('button[data-edition]')){
@@ -45,8 +45,27 @@
     button.append(excerpt);
     button.addEventListener('click',()=>openPreview(button,blocks));
   }
-  $('close-preview').onclick = () => preview.close();
+  const closePreview = () => preview.close();
+  $('close-preview').onclick = closePreview;
+  $('back-to-templates').onclick = closePreview;
+  // A drag or a scroll that ends on the backdrop should not dismiss the manuscript.
+  const onBackdrop = e => {
+    if(e.target !== preview) return false;
+    const box = preview.getBoundingClientRect();
+    return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  };
+  let startedOutside = false;
+  preview.addEventListener('pointerdown',e=>{
+    startedOutside = e.isPrimary && e.button === 0 && onBackdrop(e);
+  });
+  preview.addEventListener('pointercancel',()=>{ startedOutside = false; });
+  preview.addEventListener('click',e=>{
+    const dismiss = startedOutside && onBackdrop(e);
+    startedOutside = false;
+    if(dismiss) closePreview();
+  });
   preview.addEventListener('close',()=>{
+    startedOutside = false;
     if(preview.open || !selected) return;
     download?.abort();
     download = null;

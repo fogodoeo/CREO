@@ -8,6 +8,9 @@ test('RTB previews and clipboard preserve the vendor and use only the chosen man
   const {document,window} = parseHTML(read('html'));
   const get = id => document.getElementById(id);
   const preview = get('preview');
+  assert.equal(get('close-preview').closest('#preview-scroll'),null);
+  assert.equal(get('draft-body').closest('#preview-scroll'),get('preview-scroll'));
+  assert.equal(get('back-to-templates').closest('#draft-body'),null);
   preview.showModal = () => { preview.open = true; };
   preview.close = () => { preview.open = false; preview.dispatchEvent(new window.Event('close')); };
   Object.defineProperty(get('vendor'),'value',{value:'',writable:true});
@@ -41,7 +44,24 @@ test('RTB previews and clipboard preserve the vendor and use only the chosen man
     assert.equal(copied.split('총 250만 원 상당').length,2);
     assert.match(copied,/도도시 무료 배송/);
     assert.equal(get('draft-body').querySelectorAll('img').length,3);
-    get('close-preview').click();
+    get('preview-scroll').scrollTop = 600;
+    get(button.dataset.edition==='brief'?'back-to-templates':'close-preview').click();
     assert.equal(preview.open,false);
   }
+  choices[1].click();
+  assert.equal(get('preview-scroll').scrollTop,0);
+  preview.getBoundingClientRect = () => ({left:20,right:340,top:15,bottom:510});
+  const point = (type,x) => preview.dispatchEvent(Object.assign(new window.Event(type),{
+    isPrimary:true, button:0, clientX:x, clientY:100
+  }));
+  point('pointerdown',90);
+  point('click',5);
+  assert.equal(preview.open,true);
+  point('pointerdown',5);
+  point('pointercancel',5);
+  point('click',5);
+  assert.equal(preview.open,true);
+  point('pointerdown',5);
+  point('click',5);
+  assert.equal(preview.open,false);
 });

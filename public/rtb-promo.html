@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>RTB 첫 방송 홍보 원고</title>
   <link rel="stylesheet" href="/checkout-ui.css">
-  <link rel="stylesheet" href="/rtb-promo.css?v=20261214-library">
+  <link rel="stylesheet" href="/rtb-promo.css?v=20261214-close">
   <script defer src="/promo-image-bundle.js?v=20261212-post"></script>
-  <script defer src="/rtb-promo.js?v=20261214-library"></script>
+  <script defer src="/rtb-promo.js?v=20261214-close"></script>
 </head>
 <body>
 <main class="promo-shell">
@@ -45,11 +45,12 @@
   </section>
 </main>
 <dialog id="preview" aria-labelledby="preview-name">
+  <div class="preview-head">
+    <h2 id="preview-name"></h2>
+    <button type="button" id="close-preview" autofocus><span aria-hidden="true">×</span> 닫기</button>
+  </div>
+  <div id="preview-scroll">
   <div class="toolbar">
-    <div class="preview-head">
-      <h2 id="preview-name"></h2>
-      <button type="button" id="close-preview" autofocus>원고 목록</button>
-    </div>
     <div class="actions">
       <button type="button" id="copy-title-button">제목 복사</button>
       <button type="button" id="copy-all" class="primary" aria-describedby="copy-status">본문과 포스터 3장 복사</button>
@@ -123,6 +124,8 @@
     <p data-edition="original" class="signature">개체 보러 오셨다가 혜택까지 싹 챙겨가세요.<br>화요일 밤 8시, RTB 첫 방송에서 뵙겠습니다.</p>
     <p class="invite">RTB 네이버 밴드 바로가기<br><a href="https://band.us/n/aba7bax9XdB1b" target="_blank" rel="noopener noreferrer">https://band.us/n/aba7bax9XdB1b</a></p>
   </article>
+  <button type="button" id="back-to-templates">닫고 원고 목록으로 돌아가기</button>
+  </div>
 </dialog>
 </body>
 </html>
