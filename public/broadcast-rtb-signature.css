@@ -92,9 +92,12 @@ body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobi
  clip-path:polygon(0 0,100% 0,100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))
 }
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-info-head{padding-left:0;padding-block:0}
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-lot{border-radius:0;color:var(--mat-on-accent);font-family:var(--rtb-text);padding:.39vw 1.28vw .34vw .85vw;text-shadow:none}
+/* One type size for the lot, vendor and traits keeps the live card compact. */
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-lot{border-radius:0;color:var(--mat-on-accent);font-family:var(--rtb-text);font-size:calc(32px * var(--mob-scale));line-height:1.18;padding:.22vw 1.28vw .22vw .85vw;text-shadow:none}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-lot::before{transform:none;background:var(--mat-accent-paint);clip-path:polygon(0 0,100% 0,calc(100% - 1vw) 100%,0 100%);border:0;border-radius:0}
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info:not([data-vendor-dense]) .mob-vendor{font:700 calc(41px * var(--mob-scale))/1.2 var(--rtb-text);color:var(--mat-ink)}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info:not([data-vendor-dense]) .mob-vendor{font:700 calc(32px * var(--mob-scale))/1.18 var(--rtb-text);color:var(--mat-ink)}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-traits{padding:.22vw .85vw;gap:.25vw .45vw;line-height:1.18}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-traits>span+span{padding-left:.45vw;margin-left:0}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-traits::before{background:none;box-shadow:inset 0 1px #fff3}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mob-traits>span{font-family:var(--rtb-text);font-weight:670}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-info .mat-note-static{gap:.21vw}
