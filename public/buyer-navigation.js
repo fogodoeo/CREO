@@ -58,8 +58,9 @@
               const archiveSchedule=window.CreoDeliverySchedule?CreoDeliverySchedule.html(data.deliverySchedule,{careNote:true}):'';
               archive.innerHTML=`<h1 id="archive-title" tabindex="-1">거래 내역</h1>${data.vendors.map(v=>{
                 const paid=v.payment.status==='paid',status=CreoCheckoutClient.paymentStatusMeta(v.payment.status).label,call=CreoCheckoutActions.phoneHref(v.contact?.phone);
-                const hidePickup=destinationType==='pickup' && data.shippingSupport?.fullCarrier==='dodosi' && v.totals.shippingAmount===0;
-                const free=destinationType==='dodosi' && data.shippingSupport?.fullCarrier==='dodosi'
+                const launch=data.shippingSupport?.enabled && window.CreoCheckoutRules?.isLaunchDelivery(data.channel?.id,data.shippingSupport);
+                const hidePickup=launch && destinationType==='pickup' && v.totals.shippingAmount===0;
+                const free=launch && destinationType==='dodosi'
                   && v.totals.shippingSupportAmount>0 && v.totals.shippingAmount===0;
                 return `<article class="archive-vendor"><div><h2>${esc(v.name)}</h2><span>${esc(status)}</span></div><small>${paid?'확인된 결제금액':'등록된 금액'}</small><strong>${money(paid?v.payment.confirmedAmount:v.totals.totalAmount)}</strong><details><summary>${free||hidePickup?'결제 내역':'낙찰금·배송비'}</summary><p>낙찰금 <b>${money(v.totals.auctionAmount)}</b></p>${hidePickup?'':free?'<p>도도시 무료배송</p>':`<p>배송비 <b>${money(v.totals.shippingAmount)}</b></p>`}${v.totals.discountAmount?`<p>할인 <b>−${money(v.totals.discountAmount)}</b></p>`:''}</details>${call?`<a href="${esc(call)}">업체 문의</a>`:''}</article>`;
               }).join('')}<div class="archive-destination"><small>수령지</small><b>${esc(destination||'등록된 수령지가 없어요')}</b>${archiveSchedule}</div>`;

@@ -180,7 +180,7 @@ document.querySelector('[data-panel="3"]').prepend(drawSection,orderSettings);
 function syncOrderSettings(){const content=form.elements.page3Content.value;orderSettings.hidden=content!=='vendor-order';$('page3-draw-controls').hidden=content!=='pinball';$('scoreboard-section').hidden=content!=='summary'||selectedChannel()?.features?.scoreboards===false}
 form.elements.page3Content.addEventListener('change',syncOrderSettings);
 form.elements.page3On.closest('label').lastChild.textContent=' P3 화면 표시';drawSection.querySelector('.section-head').after(form.elements.page3On.closest('label'));
-const settingsView=CreoStudioSettingsView.create({document,compact:compactMode,initialPage:page,isRtb:()=>selectedChannel()?.broadcastTheme==='material-rtb-signal'});
+const settingsView=CreoStudioSettingsView.create({document,compact:compactMode,initialPage:page,isRtb:()=>selectedChannel()?.id==='rtb-20261215'&&selectedChannel()?.broadcastTheme==='material-rtb-signal'});
 function sampleAssetUrl(asset){return new URL(asset.imageUrl, location.href).toString()}
 function selectedChannel(){return runtime?.channel||catalog.channels.find(row=>row.id===channelId)}
 function selectedProfile(){return CreoBroadcastProfiles.resolve(selectedChannel())}

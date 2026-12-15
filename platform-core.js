@@ -6,6 +6,8 @@ const BroadcastProfiles = require('./public/broadcast-profiles');
 const AuctionContract = require('./public/auction-contract');
 const EntryNotePolicy = require('./public/entry-note-policy');
 const EntryMorph = require('./public/entry-morph-template');
+const AuctionSettlement = require('./auction-settlement');
+const CheckoutRules = require('./public/checkout-rules');
 
 const CHANNEL_STATUSES = Object.freeze(['draft', 'active', 'paused', 'archived']);
 const BROADCAST_TEMPLATES = Object.freeze(['classic', 'tournament', 'academy']);
@@ -331,6 +333,11 @@ function normalizeChannel(input = {}, fallback = {}) {
         ? source.dataAdapter
         : (DATA_ADAPTERS.includes(fallback.dataAdapter) ? fallback.dataAdapter : (legacyItems ? 'legacy-cdcup' : 'platform'));
     const requestedBroadcastProfile = normalizeChannelId(source.broadcastProfile);
+    const billingProgram = AuctionSettlement.program({id,dataAdapter,nationalRound:source.nationalRound});
+    // A copied channel may contain an event policy. Do not turn it into a general fee or subsidy.
+    const vendorFees = source.vendorSettlement;
+    const support = source.shippingSupport;
+    const launchSupport = dataAdapter==='platform' && !source.nationalRound && CheckoutRules.isLaunchDelivery(id,support);
     const fallbackBroadcastProfile = normalizeChannelId(fallback.broadcastProfile);
     const broadcastProfile = BROADCAST_PROFILES.includes(requestedBroadcastProfile)
         ? requestedBroadcastProfile
@@ -376,8 +383,14 @@ function normalizeChannel(input = {}, fallback = {}) {
         scoreboards,
         audienceCompetition,
         settlementDiscount: normalizeSettlementDiscount(input.settlementDiscount ?? source.settlementDiscount, fallback.settlementDiscount),
-        ...(source.vendorSettlement ? {vendorSettlement:require('./auction-settlement').normalizePolicy(source.vendorSettlement)} : {}),
-        ...(source.shippingSupport ? {shippingSupport:{enabled:source.shippingSupport.enabled===true,broadcastDate:/^\d{4}-\d{2}-\d{2}$/.test(source.shippingSupport.broadcastDate||'')?source.shippingSupport.broadcastDate:'',...(source.shippingSupport.fullCarrier==='dodosi'?{fullCarrier:'dodosi'}:{}),maxAmount:Math.max(0,Math.min(100000,Math.round(Number(source.shippingSupport.maxAmount)||0)))}} : {}),
+        ...(vendorFees && (!vendorFees.airedOnly || billingProgram)
+            ? {vendorSettlement:AuctionSettlement.normalizePolicy(vendorFees)} : {}),
+        ...(support && (!support.fullCarrier || launchSupport) ? {shippingSupport:{
+            enabled:support.enabled===true,
+            broadcastDate:/^\d{4}-\d{2}-\d{2}$/.test(support.broadcastDate||'')?support.broadcastDate:'',
+            ...(launchSupport?{fullCarrier:'dodosi'}:{}),
+            maxAmount:Math.max(0,Math.min(100000,Math.round(Number(support.maxAmount)||0)))
+        }} : {}),
         overlay: normalizeOverlay(input.overlay || source.overlay, fallback.overlay),
         broadcastDefaults: normalizeBroadcastDefaults(input.broadcastDefaults ?? source.broadcastDefaults, fallback.broadcastDefaults),
         shippingDefaults: normalizeShippingDefaults(input.shippingDefaults ?? source.shippingDefaults, fallback.shippingDefaults),

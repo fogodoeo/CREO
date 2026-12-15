@@ -65,7 +65,7 @@ test('shipping changes distinguish original reported amount from the current out
 test('RTB sponsored delivery shows just the auction total and no gross, extra or support amount to the buyer',()=>{
  const s=multiVendorFlow(),v=s.ready,day='2026-12-15';
  s.setDestination('dodosi',true);s.state.destinationId='dodosi';
- Object.assign(s.state.data,{vendors:[v],items:v.items,selection:{destinationId:'dodosi',pargeShop:'테스트점',pargeRegion:'서울'},
+ Object.assign(s.state.data,{channel:{id:'rtb-20261215'},vendors:[v],items:v.items,selection:{destinationId:'dodosi',pargeShop:'테스트점',pargeRegion:'서울'},
   shippingSupport:{enabled:true,broadcastDate:day,fullCarrier:'dodosi'}});
  v.items[0].broadcastDate=day;
  Object.assign(s.ctx,{Rules:require('../public/checkout-rules'),globalShipping:()=>new Map(),esc:String,money:String,

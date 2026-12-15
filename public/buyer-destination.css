@@ -1,5 +1,5 @@
-.buyer-page #destination-value{white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
-.buyer-page #destinations .choice small{word-break:keep-all;overflow-wrap:anywhere;line-height:1.5}
+.buyer-page #destination-value[data-rtb-pickup]{white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
+.buyer-page #destinations .choice small.rtb-pickup-address{word-break:keep-all;overflow-wrap:anywhere;line-height:1.5}
 .buyer-page #parge>label{font-size:15px;font-weight:650;color:var(--ink)}
 .buyer-page #parge-tabs{flex-wrap:wrap;overflow:visible}
 .buyer-page #parge-tabs .tab{min-height:44px;font-size:14px}

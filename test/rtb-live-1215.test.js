@@ -27,6 +27,55 @@ test('RTB registration is due once on a resolved lot, including pass, never on w
  const regular={...channel,vendorSettlement:{enabled:true,entryFee:10000,ratePercent:10}};
  assert.equal(Fees.summarize([{...item(1,'waiting'),attributes:{}}],[],vendors,regular)[0].feeAmount,10000);
 });
+test('National parent and dated rounds bill resolved lots only from the effective day and preserve previous settlements',()=>{
+ const national={id:'national-cre',name:'전국크레자랑',dataAdapter:'platform',
+  vendorSettlement:{enabled:true,entryFee:10000,ratePercent:10}};
+ const round=date=>normalizeChannel({...national,id:national.id+'-'+date.replaceAll('-',''),nationalRound:{parentId:national.id,date}});
+ const amount=(config,date,status)=>{
+  const lot=Fees.stamp({id:'a1',name:'A01',vendorId:'a',status,soldPrice:123450,attributes:{broadcastDate:date}},config);
+  return Fees.summarize([lot],[],vendors,config)[0].feeAmount;
+ };
+ const past='2026-12-09',next='2026-12-16';
+ for(const config of [normalizeChannel(national),round(day),round(next)]){
+  assert.equal(Fees.program(config),'national-cre');
+  const date=config.nationalRound?.date||day;
+  assert.deepEqual(['waiting','live','passed','sold'].map(status=>amount(config,date,status)),[0,0,10000,22345]);
+ }
+ for(const config of [normalizeChannel(national),round(past)]){
+  assert.deepEqual(['waiting','live','passed','sold'].map(status=>amount(config,past,status)),[10000,10000,10000,22345]);
+ }
+});
+test('Copying RTB event settings, name or theme cannot opt another channel into billing or free delivery',()=>{
+ const other=[{id:'other'},{id:'rtb-studio'},{id:'national-cre-20261215'},
+  {id:'national-cre-20261209',nationalRound:{parentId:'national-cre',date:day}},
+  {id:'other',nationalRound:{parentId:'national-cre',date:day}},
+  {id:channel.id,dataAdapter:'legacy-cdcup'}];
+ for(const identity of other){
+  const copied=normalizeChannel({...channel,...identity,name:'RTB',broadcastTheme:'material-rtb-signal'});
+  assert.equal(Fees.program(copied),'');
+  assert.equal(copied.vendorSettlement,undefined);
+  assert.equal(copied.shippingSupport,undefined);
+  assert.equal(Fees.summarize([item(1)],[],vendors,copied)[0].feeAmount,0);
+  assert.equal(quote([item(1)],[],copied).total,25000);
+ }
+ // Explicit legacy fees on unrelated channels must retain their existing behavior.
+ const legacy=normalizeChannel({id:'other',name:'RTB',vendorSettlement:{enabled:true,entryFee:1500,ratePercent:2}});
+ const waiting=Fees.stamp({id:'original',vendorId:'a',status:'waiting'},legacy);
+ assert.equal(Fees.summarize([waiting],[],vendors,legacy)[0].feeAmount,1500);
+});
+test('Only the Dec 15 RTB channel can grant full Dodosi sponsorship, including in the browser quote',()=>{
+ const items=[item(1)],policy=channel.shippingSupport;
+ assert.ok(Rules.sponsoredDelivery({channel,items,shippingSupport:policy},'dodosi'));
+ for(const id of ['national-cre','national-cre-20261215','rtb-20261222','rtb','other',undefined]){
+  const config={...channel,id};
+  assert.equal(quote(items,[],config).total,25000);
+  assert.equal(Rules.sponsoredDelivery({channel:config,items,shippingSupport:policy},'dodosi'),false);
+ }
+ const next='2026-12-22',rescheduled={...channel,shippingSupport:{...policy,broadcastDate:next}};
+ assert.equal(quote([item(1,'sold',next)],[],rescheduled).total,25000);
+ const capped={id:'national-cre',shippingSupport:{enabled:true,broadcastDate:day,maxAmount:6500}};
+ assert.equal(quote(items,[],capped).total,18500);
+});
 test('RTB first-show Dodosi covers actual base and every extra lot, including further wins after saving',()=>{
  const items=Array.from({length:20},(_,i)=>item(i+1));
  const q=quote(items);
@@ -77,6 +126,8 @@ test('RTB policy survives versioned catalog save and restart; duplicate checkout
  const code=link.json().code,read=async()=>(await request('GET','/buyer-shipping?code='+code,null,false)).json(),fresh=await read();
  assert.deepEqual(fresh.destinations.filter(o=>o.type==='pickup').map(o=>o.label),policy.shippingDefaults.pickupLocations);
  assert.equal(fresh.shippingSupport.fullCarrier,'dodosi');
+ assert.equal(fresh.channel.id,id);
+ assert.equal(Rules.sponsoredDelivery(fresh,'dodosi'),true);
  const body={code,requestId:'rtb-duplicate-1215',destinationId:'dodosi',pargeRegion:'서울',pargeShop:'서울 - 테스트점',expectedVersion:fresh.editVersion,payments:vendors.map(v=>({vendorKey:v.id,method:'bank_transfer'}))};
  const post=b=>request('POST','/buyer-shipping',b,false);
  const write=repo.upsertRows.bind(repo);

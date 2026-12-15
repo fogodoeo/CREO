@@ -47,30 +47,30 @@ body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobi
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-host .mob-host-copy .mob-host-name{font-weight:710}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-host .mob-host-copy .mob-host-role{color:var(--mat-accent)}
 /* P1 keeps the editor's entire placement as a hit area. The inset edges belong to the plate. */
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host{
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host{
  display:flex;align-items:center;isolation:isolate;padding:.57vw 0;gap:0;
 }
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host[data-layout-slot]:has(.mob-host-copy)::before{
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host[data-layout-slot]:has(.mob-host-copy)::before{
  inset:4% 0;transform:none;clip-path:polygon(4.8% 0,100% 0,100% 72%,95.2% 100%,0 100%,0 28%);
  background:var(--rtb-edge) top left/100% .14vw no-repeat,
   linear-gradient(180deg,transparent,#fff7d997 50%,transparent) 25% center/1px 80% no-repeat,
   var(--rtb-plate) left/25% 100% no-repeat,var(--mat-surface-paint);
  box-shadow:var(--rtb-shadow),inset 0 -.12vw #0007;
 }
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host::after{
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host::after{
  content:"";position:absolute;inset:26% auto 26% 4.5%;width:16.5%;height:auto;
  pointer-events:none;transform:none;background:#16191f;
  mask:url('/assets/broadcast-materials/rtb-mark.webp') center/contain no-repeat;
  opacity:var(--mat-alpha,1);z-index:1;
 }
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-copy{
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-copy{
  margin-left:28%;margin-right:4%;min-width:0;width:68%;max-height:100%;gap:.06vw;
 }
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-copy .mob-host-name{
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-copy .mob-host-name{
  color:#fff;font-size:calc(2.6vw * var(--mob-scale));letter-spacing:-.035em;font-weight:760;
 }
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-copy:has(.mob-host-role) .mob-host-name{font-size:calc(2.1vw * var(--mob-scale))}
-body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-role{font-weight:610;font-size:calc(1.16vw * var(--mob-scale))}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-copy:has(.mob-host-role) .mob-host-name{font-size:calc(2.1vw * var(--mob-scale))}
+body[data-broadcast-material="rtb-signal"][data-rtb-finish][data-channel="rtb-20261215"] .mob-scene[data-mobile-page="1"] .mob-host .mob-host-role{font-weight:610;font-size:calc(1.16vw * var(--mob-scale))}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-board.mat-board .mat-summary-vendor::before{background:linear-gradient(125deg,#ffffff17,#09090a55);border-color:#fff3}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-board.mat-board .mat-summary-logo{background:#fff}
 body[data-broadcast-material="rtb-signal"][data-rtb-finish] .mob-scene[data-mobile-page] .mob-board.mat-board .mat-featured-result::before{

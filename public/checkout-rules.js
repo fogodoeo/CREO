@@ -70,13 +70,18 @@
 
     function broadcastDate(item = {}) { return item.broadcastDate || item.attributes?.broadcastDate || item.attributes?.vendor_entry?.broadcastDate || ''; }
 
+    function isLaunchDelivery(id, policy) {
+        return id === 'rtb-20261215' && policy?.broadcastDate === '2026-12-15' && policy.fullCarrier === 'dodosi';
+    }
+
     function fullShippingSupport(items, policy, carrier) {
         return Boolean(policy?.enabled && policy.broadcastDate && policy.fullCarrier === 'dodosi'
             && carrier === policy.fullCarrier && items.length && items.every(item => broadcastDate(item) === policy.broadcastDate));
     }
 
     function sponsoredDelivery(data, carrier) {
-        return fullShippingSupport(data?.items || [], data?.shippingSupport, carrier)
+        return isLaunchDelivery(data?.channel?.id, data?.shippingSupport)
+            && fullShippingSupport(data?.items || [], data?.shippingSupport, carrier)
             && !(data.selection?.destinationId === carrier && data.shippingQuotes?.some(row => Number(row.cost) > 0));
     }
 
@@ -108,7 +113,8 @@
             const old = prior.get(row.itemId);
             if (allocations.has(row.itemId) && row.buyerSubmittedAt && (!old || String(row.updatedAt || '') > String(old.updatedAt || ''))) prior.set(row.itemId, row);
         }
-        const eligible = policy?.enabled && policy.broadcastDate && (!policy.fullCarrier || policy.fullCarrier === selection.destinationType)
+        const eligible = policy?.enabled && policy.broadcastDate
+            && (!policy.fullCarrier || (isLaunchDelivery(channel.id, policy) && policy.fullCarrier === selection.destinationType))
             && ordered.some(item => broadcastDate(item) === policy.broadcastDate);
         if (!eligible && ![...prior.values()].some(row => row.shippingSupportDate)) return {total:[...allocations.values()].reduce((sum,amount)=>sum+amount,0),allocations};
         const grossAllocations = new Map(), supportAllocations = new Map(), supportDates = new Map();
@@ -197,6 +203,7 @@
         PAYMENT_METHODS,
         PAYMENT_STATUSES,
         allocateShipping,
+        isLaunchDelivery,
         fullShippingSupport,
         sponsoredDelivery,
         broadcastDate,
