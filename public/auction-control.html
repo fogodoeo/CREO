@@ -26,7 +26,7 @@
     <script src="broadcast-profiles.js?v=20261212-rtb-signal"></script>
     <script src="broadcast-summary.js?v=20261213-signature"></script>
     <script src="studio-settings-draft.js?v=20261023-settings"></script>
-    <script src="studio-settings-view.js?v=20261130-vendor-logo"></script>
+    <script src="studio-settings-view.js?v=20261215-panels"></script>
     <script src="studio-asset-save.js?v=20261023-whole-work"></script>
     <style>#standard-rankings[hidden],#special-scoreboard-settings[hidden]{display:none!important}#standard-rankings>.field{max-width:240px;margin-top:14px}#standard-rankings>small{display:block;margin-top:8px;color:#a4b0c2}</style>
     <style>
@@ -43,7 +43,7 @@
         .frame iframe{background:#0a0d12}.preview-image video,.asset-thumb video{width:100%;height:100%;object-fit:contain}
         .layout{display:block}.controls{width:min(760px,100%);height:100%;margin:auto;border-right:0}.preview{display:none}.savebar{left:50%;width:min(760px,100%);transform:translateX(-50%)}
     </style>
-<link rel="stylesheet" href="operator-studio.css?v=20260915-studio"><link rel="stylesheet" href="studio-settings.css?v=20261023-overview"><link rel="stylesheet" href="studio-asset-editor.css?v=20261023-whole-work"><script defer src="studio-interface.js?v=20260915-studio"></script></head>
+<link rel="stylesheet" href="operator-studio.css?v=20260915-studio"><link rel="stylesheet" href="studio-settings.css?v=20261215-panels"><link rel="stylesheet" href="studio-asset-editor.css?v=20261023-whole-work"><script defer src="studio-interface.js?v=20260915-studio"></script></head>
 <body>
 <header class="top">
     <a class="brand" href="/main">CREO</a>
@@ -180,7 +180,7 @@ document.querySelector('[data-panel="3"]').prepend(drawSection,orderSettings);
 function syncOrderSettings(){const content=form.elements.page3Content.value;orderSettings.hidden=content!=='vendor-order';$('page3-draw-controls').hidden=content!=='pinball';$('scoreboard-section').hidden=content!=='summary'||selectedChannel()?.features?.scoreboards===false}
 form.elements.page3Content.addEventListener('change',syncOrderSettings);
 form.elements.page3On.closest('label').lastChild.textContent=' P3 화면 표시';drawSection.querySelector('.section-head').after(form.elements.page3On.closest('label'));
-const settingsView=CreoStudioSettingsView.create({document,compact:compactMode,initialPage:page});
+const settingsView=CreoStudioSettingsView.create({document,compact:compactMode,initialPage:page,isRtb:()=>selectedChannel()?.broadcastTheme==='material-rtb-signal'});
 function sampleAssetUrl(asset){return new URL(asset.imageUrl, location.href).toString()}
 function selectedChannel(){return runtime?.channel||catalog.channels.find(row=>row.id===channelId)}
 function selectedProfile(){return CreoBroadcastProfiles.resolve(selectedChannel())}

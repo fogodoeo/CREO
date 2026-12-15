@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync(require.resolve('../public/auction-control.html'),'utf8'),settings=require('../public/studio-settings-draft');
 const between=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const tick=()=>new Promise(setImmediate);
-function setup({compact=false,page=1,basic=false}={}){
+function setup({compact=false,page=1,basic=false,isRtb=()=>false}={}){
  const {document,window}=parseHTML(source),form=document.getElementById('control-form'),writes=[],messages=[];
  for(const name of ['page3Content','page3VendorOrder','page3VendorOrderSecond']){const el=document.createElement('textarea');el.name=name;form.append(el)}
  Object.defineProperty(form,'elements',{get(){const elements=[...form.querySelectorAll('input[name],select[name],textarea[name]')];for(const el of elements)elements[el.name]=el;return elements;}});
@@ -12,7 +12,7 @@ function setup({compact=false,page=1,basic=false}={}){
  let failure=null,held=null,server={mode:'sold',page:3,activeItemId:'new-winner',layoutPlacements:{slot:{x:40}},...Object.fromEntries(form.elements.map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))};
  window.parent={postMessage:data=>messages.push(JSON.parse(JSON.stringify(data)))};
  window.frameElement=null;
- const settingsView=require('../public/studio-settings-view').create({document,compact,initialPage:page});
+ const settingsView=require('../public/studio-settings-view').create({document,compact,initialPage:page,isRtb});
  const context=vm.createContext({document,window,location:{origin:'http://test.invalid'},channelId:'national-cre-20261021',workspaceLoadSequence:0,state:{mode:'live',activeItemId:'old-item'},page,compactMode:compact,$:id=>document.getElementById(id),form,isBasicDice:()=>basic,CreoStudioSettings:settings,syncBidderOpacityValue(){},toast(){},confirm:()=>false,CreoPlatform:{api:async(path,options)=>{const patch=JSON.parse(options.body);writes.push([path,patch]);if(held)await held;if(failure)throw failure;server={...server,...patch};return {state:{...server}}}}});
  vm.runInContext(between('function ensureSharedPage2Controls(){','function ensureUnifiedLayoutSettings'),context);
  vm.runInContext(between('function read(){','function updatePositionWarnings'),context);
@@ -25,6 +25,24 @@ function setup({compact=false,page=1,basic=false}={}){
  context.receiveSettings();
  return {document,window,context,writes,messages,server:()=>server,fail(error=Object.assign(Error('연결 끊김'),{status:503})){failure=error},hold(promise){held=promise},edit(name,value){const el=form.elements[name];if(el.type==='checkbox')el.checked=value;else el.value=value;context.captureSettings();},save:()=>document.getElementById('save').onclick(),reload(values){server={...server,...values};for(const el of form.elements)if(Object.hasOwn(server,el.name)){if(el.type==='checkbox')el.checked=server[el.name];else el.value=server[el.name];}context.receiveSettings();},value:name=>form.elements[name].value,status:()=>vm.runInContext('settingsDraft.status()',context)};
 }
+test('RTB panel shortcuts edit the original draft, swap roles, and unmount on another theme',async()=>{
+ let enabled=true;
+ const s=setup({compact:true,isRtb:()=>enabled});
+ s.reload({hostName1:'쭌이네',hostName2:'크레마인',hostRole1:'진행',hostRole2:'게스트'});
+ const controls=s.document.querySelectorAll('.rtb-panel-options');
+ assert.equal(controls.length,2);
+ controls[1].querySelectorAll('button')[2].click();
+ assert.equal(s.value('hostName2'),'크레빌딩');assert.equal(s.writes.length,0);
+ s.document.querySelector('.rtb-panel-swap').click();
+ assert.equal(s.value('hostRole1'),'게스트');assert.equal(s.value('hostName1'),'크레빌딩');
+ await s.save();
+ assert.equal(s.writes.length,1);
+ assert.deepEqual(s.writes[0][1],{hostName1:'크레빌딩',hostName2:'쭌이네',hostRole1:'게스트',hostRole2:'진행'});
+ enabled=false;s.reload({hostName1:'다른 방송',hostName2:''});
+ assert.equal(s.document.querySelector('.rtb-panel-options'),null);
+ assert.equal(s.document.querySelectorAll('[name="hostName2"]').length,1);
+ assert.equal(s.value('hostName1'),'다른 방송');
+});
 test('whole settings save only changed config, preserving a newer auction and layout; repeated/reloaded saves are inert',async()=>{
  const f=setup();f.edit('hostName1','새 진행자');await f.save();
  assert.deepEqual(f.writes,[['channels/national-cre-20261021/broadcast-state',{hostName1:'새 진행자'}]]);

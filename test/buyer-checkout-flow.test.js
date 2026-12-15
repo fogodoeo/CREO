@@ -62,6 +62,22 @@ test('shipping changes distinguish original reported amount from the current out
  Object.assign(s.ctx,{globalShipping:()=>new Map(),esc:String,money:String,shippingQuote:()=>({allocations:new Map()}),paymentStatus:()=>['확인 대기',''],CreoCheckoutActions:{priority:()=>0,phoneHref:()=>''},document:{querySelectorAll:()=>[]}});
  vm.runInContext(html.slice(html.indexOf('function vendorDue('),html.indexOf('function render(){')),s.ctx);s.ctx.renderVendors();assert.match(s.nodes.vendors.innerHTML,/<strong>50000<\/strong>/);assert.match(s.nodes.vendors.innerHTML,/배송비.*70000/s);assert.doesNotMatch(s.nodes.vendors.innerHTML,/추가 낙찰/);
 });
+test('RTB sponsored delivery shows just the auction total and no gross, extra or support amount to the buyer',()=>{
+ const s=multiVendorFlow(),v=s.ready,day='2026-12-15';
+ s.setDestination('dodosi',true);s.state.destinationId='dodosi';
+ Object.assign(s.state.data,{vendors:[v],items:v.items,selection:{destinationId:'dodosi',pargeShop:'테스트점',pargeRegion:'서울'},
+  shippingSupport:{enabled:true,broadcastDate:day,fullCarrier:'dodosi'}});
+ v.items[0].broadcastDate=day;
+ Object.assign(s.ctx,{Rules:require('../public/checkout-rules'),globalShipping:()=>new Map(),esc:String,money:String,
+  shippingQuote:()=>({allocations:new Map(),supportAllocations:new Map([[v.key,28000]])}),paymentStatus:()=>['확인 대기',''],
+  CreoCheckoutActions:{priority:()=>0,phoneHref:()=>''},document:{querySelectorAll:()=>[]}});
+ vm.runInContext(html.slice(html.indexOf('function vendorDue('),html.indexOf('function render(){')),s.ctx);
+ s.ctx.renderVendors();
+ assert.match(s.nodes.vendors.innerHTML,/도도시 무료배송/);
+ assert.doesNotMatch(s.nodes.vendors.innerHTML,/배송비|전크자|28000/);
+ s.state.data.shippingQuotes=[{cost:5000}];
+ assert.equal(s.ctx.Rules.sponsoredDelivery(s.state.data,'dodosi'),false);
+});
 function multiVendorFlow(){
  const s=setup({type:'pickup',submitted:true,payment:true});
  const pending=vendorCase('pending','bank_transfer_reported'),ready=vendorCase('ready','awaiting_information',false);

@@ -70,6 +70,16 @@
 
     function broadcastDate(item = {}) { return item.broadcastDate || item.attributes?.broadcastDate || item.attributes?.vendor_entry?.broadcastDate || ''; }
 
+    function fullShippingSupport(items, policy, carrier) {
+        return Boolean(policy?.enabled && policy.broadcastDate && policy.fullCarrier === 'dodosi'
+            && carrier === policy.fullCarrier && items.length && items.every(item => broadcastDate(item) === policy.broadcastDate));
+    }
+
+    function sponsoredDelivery(data, carrier) {
+        return fullShippingSupport(data?.items || [], data?.shippingSupport, carrier)
+            && !(data.selection?.destinationId === carrier && data.shippingQuotes?.some(row => Number(row.cost) > 0));
+    }
+
     function allocateShipping(items = [], selection = null, channel = {}, pargeRates = [], saved = []) {
         const ordered = items.slice().sort(itemOrder);
         const allocations = new Map(ordered.map((item) => [item.id, 0]));
@@ -98,12 +108,14 @@
             const old = prior.get(row.itemId);
             if (allocations.has(row.itemId) && row.buyerSubmittedAt && (!old || String(row.updatedAt || '') > String(old.updatedAt || ''))) prior.set(row.itemId, row);
         }
-        const eligible = policy?.enabled && policy.broadcastDate && ordered.some(item => broadcastDate(item) === policy.broadcastDate);
+        const eligible = policy?.enabled && policy.broadcastDate && (!policy.fullCarrier || policy.fullCarrier === selection.destinationType)
+            && ordered.some(item => broadcastDate(item) === policy.broadcastDate);
         if (!eligible && ![...prior.values()].some(row => row.shippingSupportDate)) return {total:[...allocations.values()].reduce((sum,amount)=>sum+amount,0),allocations};
         const grossAllocations = new Map(), supportAllocations = new Map(), supportDates = new Map();
         const quotedDates = new Set(ordered.filter(item => prior.has(item.id)).map(broadcastDate));
         const seenDates = new Set();
-        let remaining = eligible ? Math.max(0, Math.round(Number(policy.maxAmount) || 0)) : 0;
+        // Full carrier sponsorship also covers every additional lot. Leave gross carrier costs intact.
+        let remaining = eligible ? (policy.fullCarrier === 'dodosi' ? Infinity : Math.max(0, Math.round(Number(policy.maxAmount) || 0))) : 0;
         for (const item of ordered) {
             const row = prior.get(item.id);
             if (!row) continue;
@@ -185,6 +197,8 @@
         PAYMENT_METHODS,
         PAYMENT_STATUSES,
         allocateShipping,
+        fullShippingSupport,
+        sponsoredDelivery,
         broadcastDate,
         confirmedAmount,
         derivePaymentState,

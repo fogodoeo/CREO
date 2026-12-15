@@ -34,6 +34,17 @@ html.compact .savebar{background:#0e1116}
 .settings-disclosure>summary{min-height:48px;padding:14px;font-size:14px;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
 .settings-disclosure>div{padding:0 14px 14px}
 .settings-disclosure .switch+.switch{margin-top:8px}
+.controls .rtb-panel-names{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+.controls .rtb-panel-names>.field{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.controls .rtb-panel-names label{margin:0}
+.rtb-panel-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.controls :is(.rtb-panel-options button,.rtb-panel-swap){min-width:0;min-height:40px;padding:7px 3px;color:#e6eaf1;font:inherit;font-weight:600;font-size:13px;word-break:keep-all;border:1px solid #424b59;border-radius:7px;background:#202730;cursor:pointer}
+.controls .rtb-panel-swap{width:100%;margin-top:10px;background:transparent}
+.controls .rtb-panel-options button[aria-pressed="true"]{background:var(--gold,#efd49c);color:#17191e;border-color:transparent}
+.controls :is(.rtb-panel-options button,.rtb-panel-swap):hover{border-color:#f7daaa}
+.controls :is(.rtb-panel-options button,.rtb-panel-swap):focus-visible{outline:3px solid #91b4ff;outline-offset:2px}
+@media(pointer:coarse){.controls :is(.rtb-panel-options button,.rtb-panel-swap){min-height:44px}}
+@media(min-width:840px){.controls .rtb-panel-names{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .settings-page>summary:focus-visible,.settings-disclosure>summary:focus-visible{outline:3px solid #91b4ff;outline-offset:3px;border-radius:8px}
 .settings-page>.panel .section:first-child{padding-top:8px}
 .controls .field{min-width:0}.controls .field input,.controls .field select,.controls .field textarea{min-width:0}

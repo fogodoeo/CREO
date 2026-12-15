@@ -1,6 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoStudioSettingsView=api;})(typeof globalThis==='object'?globalThis:this,function(){
  'use strict';
- function create({document,compact=false,initialPage=1}){
+ function create({document,compact=false,initialPage=1,isRtb=()=>false}){
   const form=document.getElementById('control-form'),groups=[],hosts=[];
   let initialized=false,scope='';
   function disclosure(label,className){const details=document.createElement('details');details.className=className;const summary=document.createElement('summary');summary.textContent=label;details.append(summary);return{details,summary};}
@@ -25,7 +25,52 @@
    const input=field.querySelector('input[name],select[name],textarea[name]'),label=field.querySelector('label');
    if(input&&label){if(!input.id)input.id=`setting-${input.name}`;label.htmlFor=input.id;}
   }
+  // Move the existing fields, keeping one draft and one save path for both editors.
+  let panelEditor=null;
+  function mountPanelEditor(){
+   const second=hosts.find(h=>h.number===2);
+   if(!primary||!second)return;
+   const names=[form.elements.hostName1,form.elements.hostName2],roles=[form.elements.hostRole1,form.elements.hostRole2];
+   const fields=names.map(v=>v.closest('.field')),roleFields=roles.map(v=>v.closest('.field'));
+   const section=primary.closest('.section'),title=section.querySelector('h2'),oldTitle=title.textContent;
+   const labels=[...fields,...roleFields].map(f=>f.querySelector('label')),text=labels.map(l=>l.textContent);
+   const secondary=fields[1].parentElement,extras=disclosure('역할 표시','settings-disclosure rtb-panel-roles');
+   const roleRow=document.createElement('div');roleRow.className='fields';roleRow.append(...roleFields);extras.details.append(roleRow);
+   extras.details.open=roles.some(v=>v.value.trim());
+   second.details.hidden=true;primary.classList.add('rtb-panel-names');primary.append(fields[1]);
+   title.textContent='패널 이름표';
+   labels.forEach((l,i)=>l.textContent=['왼쪽 패널','오른쪽 패널','왼쪽 역할','오른쪽 역할'][i]);
+   const taps=[],button=(label,action)=>{
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',action);return b;
+   };
+   const update=()=>{for(const [btn,i] of taps)btn.setAttribute('aria-pressed',String(names[i].value.trim()===btn.textContent));};
+   const notify=()=>names[0].dispatchEvent(new document.defaultView.Event('input',{bubbles:true}));
+   const swap=()=>{for(const pair of [names,roles])[pair[0].value,pair[1].value]=[pair[1].value,pair[0].value];notify();};
+   const swapButton=button('좌우 바꾸기',swap);swapButton.className='rtb-panel-swap';
+   const bars=fields.map((field,i)=>{
+    const bar=document.createElement('div');bar.className='rtb-panel-options';bar.setAttribute('role','group');bar.setAttribute('aria-label',labels[i].textContent+' 빠른 선택');
+    for(const label of ['쭌이네','크레마인','크레빌딩']){
+     const b=button(label,()=>{
+      if(names[1-i].value.trim()===label && names[i].value.trim()!==label){swap();return;}
+      names[i].value=label;notify();
+     });
+     bar.append(b);taps.push([b,i]);
+    }
+    field.append(bar);return bar;
+   });
+   primary.after(swapButton,extras.details);form.addEventListener('input',update);
+   panelEditor={update,unmount(){
+    form.removeEventListener('input',update);bars.forEach(b=>b.remove());swapButton.remove();
+    primary.classList.remove('rtb-panel-names');primary.append(roleFields[0]);secondary.append(fields[1],roleFields[1]);
+    extras.details.remove();second.details.hidden=false;title.textContent=oldTitle;
+    labels.forEach((l,i)=>l.textContent=text[i]);panelEditor=null;
+   }};
+  }
   function refresh({channelId=scope,sharedTicker=false}={}){
+   const rtb=isRtb();
+   if(panelEditor&&(!rtb||scope!==channelId))panelEditor.unmount();
+   if(rtb&&!panelEditor)mountPanelEditor();
+   panelEditor?.update();
    if(scope!==channelId){scope=channelId;initialized=false;}
    for(const group of groups){const tab=document.querySelector(`[data-page="${group.number}"]`);group.summary.textContent=`${group.number}P ${tab?.childNodes[0]?.textContent?.trim()||'화면 설정'}`;group.details.hidden=Boolean(tab?.hidden);}
    if(!initialized&&groups.length&&!groups.some(group=>!group.details.hidden&&group.details.open)){const first=groups.find(group=>!group.details.hidden);if(first)first.details.open=true;}
