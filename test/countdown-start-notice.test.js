@@ -12,9 +12,38 @@ test('start is once, bounded, channel isolated and duplicate/out-of-order safe',
  now+=1000;c.update('one',signal(1),state,item);assert.equal(c.view('one',state,item).remainingMs,2000);
  c.update('one',signal(3,false),state,item);assert.equal(c.view('one',state,item),null);
  assert.equal(c.update('one',signal(2),state,item).duplicate,true);assert.equal(c.view('one',state,item),null);
- c.update('one',signal(4),state,item);assert.notEqual(c.view('one',state,item).eventId,view.eventId);
+ c.update('one',signal(4),state,item);assert.equal(c.view('one',state,item),null,'three-slot resume must not replay the start');
  now+=3001;assert.equal(c.view('one',state,item),null);
  assert.equal(c.update('one',signal(4),state,item).duplicate,true);assert.equal(c.view('one',state,item),null);
+});
+
+test('accepted bids keep the first expiry and never replay the same active item',()=>{
+ let now=100;const c=createCountdownStartNotice({now:()=>now});
+ c.update('one',signal(1),state,item);const first=c.view('one',state,item);
+ now+=1000;
+ assert.equal(c.update('one',signal(2),state,item).changed,false);
+ assert.deepEqual(c.view('one',state,item),{...first,remainingMs:2000});
+ now+=2001;assert.equal(c.view('one',state,item),null);
+ for(const sequence of [3,4,5]){
+  assert.equal(c.update('one',signal(sequence),state,item).changed,false);
+  assert.equal(c.view('one',state,item),null);
+ }
+ c.update('one',signal(6,false),state,item);
+ c.update('one',signal(7),state,item);assert.equal(c.view('one',state,item),null);
+ c.update('one',{...signal(1),sessionId:'reconnected-client-123'},state,item);
+ assert.equal(c.view('one',state,item),null,'reconnected clients do not replay');
+ const next={id:'b',status:'live'},nextState={mode:'live',activeItemId:'b'};
+ c.update('one',{...signal(8),itemId:'b'},nextState,next);
+ assert.equal(c.view('one',nextState,next).itemId,'b');
+ c.update('two',signal(1),state,item);assert.equal(c.view('two',state,item).itemId,'a');
+});
+
+test('observed end of an auction clears the first-start marker for a later reopening',()=>{
+ const c=createCountdownStartNotice();c.update('one',signal(1),state,item);
+ const first=c.view('one',state,item).eventId;
+ assert.equal(c.view('one',{...state,mode:'sold'},{...item,status:'sold'}),null);
+ c.update('one',signal(2),state,item);
+ assert.notEqual(c.view('one',state,item).eventId,first);
 });
 
 test('no public sender identity, invalid starts, competing senders, lifecycle and restart',()=>{

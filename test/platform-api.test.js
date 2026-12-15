@@ -130,6 +130,12 @@ test('explicit countdown start notice is admin-only, ephemeral and leaves auctio
  await call(api,'PUT',path+'/countdown-display',signal);assert.equal((await read()).state.countdownStart,null);
  await call(api,'PUT',path+'/countdown-display',{...signal,sequence:3,running:false});
  assert.equal((await call(api,'PUT',path+'/countdown-display',{...signal,sequence:2})).json().duplicate,true);
+ const expiredRevision=(await read()).revision;
+ for(const sequence of [4,5,6]){
+  const resumed=(await call(api,'PUT',path+'/countdown-display',{...signal,sequence})).json();
+  assert.equal(resumed.changed,false);
+  const next=await read();assert.equal(next.state.countdownStart,null);assert.equal(next.revision,expiredRevision);
+ }
  assert.equal(JSON.stringify([...repository.records]),before);
  const restarted=createPlatformApi({repository});assert.equal((await call(restarted,'GET',path+'/broadcast?page=2',null,'')).json().state.countdownStart,null);
 });

@@ -1,5 +1,6 @@
 (function(root){
  'use strict';
+ // The server emits one start per active item, including across three-slot extensions.
  function visible(state,item){
   const notice=state?.countdownStart;
   return state?.mode==='live'&&item?.status==='live'&&state.activeItemId===item.id&&notice?.itemId===item.id
