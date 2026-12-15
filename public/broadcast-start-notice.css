@@ -1,0 +1,7 @@
+#stage .countdown-start-notice{
+ position:absolute;z-index:80;left:50%;top:50%;transform:translate(-50%,-50%);
+ box-sizing:border-box;max-width:94%;padding:.4em .8em;border:2px solid #e8c998;border-radius:.22em;
+ background:rgba(18,22,28,.94);color:#fff4e1;box-shadow:0 .15em .6em #0005;
+ font-family:inherit;font-weight:900;line-height:1.25;letter-spacing:-.035em;
+ white-space:nowrap;pointer-events:none;text-align:center;
+}

@@ -110,6 +110,30 @@ test('retired countdown display accepts old clients without storage, revisions o
  assert.doesNotMatch(html,/broadcast-countdown\.(?:js|css)|CreoBroadcastCountdown/);
 });
 
+test('explicit countdown start notice is admin-only, ephemeral and leaves auction records unchanged',async()=>{
+ const repository=new MemoryRepository();let now=1000;const api=createPlatformApi({repository,bookingNow:()=>now});
+ const path='/api/platform/channels/alpha',item={id:'start-item',name:'A01',status:'live'};
+ await repository.upsertRecord('alpha','item',item);
+ await repository.upsertRecord('alpha','broadcast',{id:'state',mode:'live',activeItemId:item.id});
+ const before=JSON.stringify([...repository.records]);
+ const signal={notice:'start',sessionId:'desktop-start-123456',sequence:1,itemId:item.id,running:true};
+ const read=async(page=2)=>(await call(api,'GET',path+'/broadcast?page='+page,null,'')).json();
+ const revision=(await read()).revision;
+ assert.equal((await call(api,'PUT',path+'/countdown-display',signal,'')).status,401);
+ const replies=await Promise.all([signal,signal].map(body=>call(api,'PUT',path+'/countdown-display',body)));
+ assert.deepEqual(replies.map(r=>r.json().duplicate),[false,true]);
+ const publicData=await read();assert.ok(publicData.revision>revision);assert.ok(publicData.state.countdownStart.eventId);
+ assert.doesNotMatch(JSON.stringify(publicData.state.countdownStart),/desktop-start|sessionId|sequence/);
+ assert.equal((await read(1)).state.countdownStart,null);assert.equal((await read(3)).state.countdownStart,null);
+ assert.equal((await call(api,'GET','/api/platform/channels/beta/broadcast?page=2',null,'')).json().state.countdownStart,null);
+ now+=3001;assert.equal((await read()).state.countdownStart,null);
+ await call(api,'PUT',path+'/countdown-display',signal);assert.equal((await read()).state.countdownStart,null);
+ await call(api,'PUT',path+'/countdown-display',{...signal,sequence:3,running:false});
+ assert.equal((await call(api,'PUT',path+'/countdown-display',{...signal,sequence:2})).json().duplicate,true);
+ assert.equal(JSON.stringify([...repository.records]),before);
+ const restarted=createPlatformApi({repository});assert.equal((await call(restarted,'GET',path+'/broadcast?page=2',null,'')).json().state.countdownStart,null);
+});
+
 test('broadcast pricing updates are channel scoped, survive restart and never change auction or notices',async()=>{
  const repository=new MemoryRepository();let api=createPlatformApi({repository});
  const path='/api/platform/channels/alpha';

@@ -20,6 +20,8 @@
     <script src="supabase-bridge.js?v=20260720-quota-fallback-v2"></script>
     <script src="broadcast-profiles.js?v=20261212-rtb-signal"></script>
     <script src="broadcast-text-layout.js?v=20261126-boxing"></script>
+    <script src="broadcast-start-notice.js?v=20261215-start"></script>
+    <link rel="stylesheet" href="broadcast-start-notice.css?v=20261215-start">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="auction-skin-metal.css?v=20260819-metal-v1">
@@ -484,6 +486,7 @@ function render(data){
     if(nextP2View)lastP2View=nextP2View;
     const model=nativeScene?nativeBroadcastModel(data,state,items,assets,progress,profile,visualPreset.material):null;
     const markup=nativeScene?(visualPreset.throne?CreoBroadcastThrone.render(model):visualPreset.mobile?CreoBroadcastMobile.render({...model,mobile:visualPreset.mobileStyle||'live',material:visualPreset.material}):visualPreset.signature?CreoBroadcastSignature.render({...model,signature:visualPreset.signature}):CreoBroadcastNative.render(model)):page===1?pageOne(data.channel,state,assets,progress):page===2?pageTwo(data.channel,state,items,assets,progress,data.pricing):profilePageThree(data.channel,state,items,assets);reconcileStage(markup+CreoBroadcastThemes.frame(visualChannel));
+    window.CreoCountdownStartNotice?.sync(stage,page===2&&!editorMode?state:null,activeItem(state,items),channelId);
     if(nativeScene){document.body.dataset.page3Renderer=page3Contract;const placements=CreoBroadcastNativeLayout.apply(stage,state,page);CreoBroadcastVendorMark.hydrate(stage);window.CreoBroadcastThrone?.hydrate(stage);window.CreoBroadcastMaterialParents?.hydrate(stage);window.CreoBroadcastMaterialContent?.hydrate(stage,model);window.CreoBroadcastCueRuntime?.update({page,phase:nextP2View?.phase,key:nextP2View?.key,theme:visualChannel.broadcastTheme,editor:editorMode});if(editorMode)window.parent.postMessage({type:'creo-layout-ready',page,placements,broadcastVariant:visualChannel.broadcastTheme},location.origin);return;}
     CreoBroadcastNativeLayout.release(stage);window.CreoBroadcastThrone?.release(stage);
     if(editorMode&&page===3&&!CreoBroadcastSummary.standard(data.channel,profile.page3Renderer)&&!stage.querySelector('.dice-overlay-card, .contribution-stage'))stage.querySelector('.layer')?.insertAdjacentHTML('beforeend','<div class="dice-overlay-card broadcast-effect-placeholder"><div class="dice-result"><small>낙찰 결과</small><h2>송출 시에만 표시</h2></div></div>');

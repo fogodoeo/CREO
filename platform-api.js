@@ -1203,6 +1203,7 @@ function createPlatformApi({
     itemSheetGoogle = null
 } = {}) {
     if (!repository) throw new Error('repository is required');
+    const countdownStartNotice = require('./countdown-start-notice').createCountdownStartNotice({now:bookingNow});
     const replyJson = (res, status, value, headers) => writeJson(res, status, value, headers, mediaUrlReplacer);
     const testDeliveryChannels = new Set(String(checkoutTestDeliveryChannels).split(',').map(id => id.trim()).filter(id => /^checkout-test-[a-f0-9]{16}$/.test(id)));
     const carrierRequests=require('./carrier-requests').createCarrierRequests({repository,notificationService,now:vendorAccessNow,origin:vendorAccessOrigin,rates:pargeRates,canNotify:id=>!id.startsWith('checkout-test-')||testDeliveryChannels.has(id),resolveContext:token=>buyerBundleContext(token,{operatorAccess:true}),locked:async context=>!CheckoutRounds.open(context.channel)||ownCheckoutShipments(context).some(destinationChangeLocked)||Boolean(await pendingCheckoutChange(context)),touch:id=>{touchCheckout(id);touchChannel(id);}});
@@ -5519,19 +5520,29 @@ function createPlatformApi({
 
             if (segments.length === 3 && segments[2] === 'countdown-display' && method === 'PUT') {
                 if (!await requireAdmin(req,res)) return true;
-                // Older desktop clients may still publish heartbeats. Retire the
-                // decorative display without joining the auction mutation queue.
-                await readJson(req);
-                replyJson(res,200,{disabled:true});
+                const input = await readJson(req);
+                // Retired clients' recurring heartbeats must never replay a start notice.
+                if (input?.notice !== 'start') { replyJson(res,200,{disabled:true}); return true; }
+                await withMutationLock(`channel:${channelId}`,async()=>{
+                    const state=await repository.getRecord(channelId,'broadcast','state');
+                    const item=state?.activeItemId ? await repository.getRecord(channelId,'item',state.activeItemId) : null;
+                    const result=countdownStartNotice.update(channelId,input,state,item);
+                    if(result.changed)touchChannel(channelId);
+                    replyJson(res,200,result);
+                });
                 return true;
             }
 
             if (segments.length === 3 && segments[2] === 'broadcast' && method === 'GET') {
-                const snapshot = await withMutationLock(`channel:${channelId}`, async () => ({
-                    data: await workspace(channelId),
+                const snapshot = await withMutationLock(`channel:${channelId}`, async () => {
+                    const data=await workspace(channelId);
+                    return {
+                    data,
+                    countdownStart: countdownStartNotice.view(channelId,data.broadcast,data.items.find(item=>item.id===data.broadcast?.activeItemId)),
                     pricingConfig: await repository.getRecord(channelId, 'setting', BROADCAST_CONFIG_ID),
                     revision: channelRevision(channelId)
-                }));
+                    };
+                });
                 const data = OperationRounds.scopeWorkspace(channel,snapshot.data);
                 // Keep held entries in the operator ledger, never in the live
                 // lineup, progress denominator or public specimen selection.
@@ -5617,6 +5628,7 @@ function createPlatformApi({
                         ...data.broadcast,
                         themeLayoutPlacements: sanitizeBroadcastState(data.broadcast).themeLayoutPlacements,
                         countdownDisplay: null,
+                        countdownStart: requestedPage === 2 ? snapshot.countdownStart : null,
                         quizAnswer: data.broadcast.quizStatus === 'closed' ? data.broadcast.quizAnswer : ''
                     } : data.broadcast,
                     assets: data.assets
