@@ -13,6 +13,7 @@
 }
 .rtb-list-tools a{color:var(--checkout-focus);gap:4px}
 .rtb-entries .entry-create-actions{grid-template-columns:1fr 1fr;margin:0 0 12px}
+.rtb-panel-action{display:grid;gap:8px;margin:0 0 20px;text-align:center;word-break:keep-all}
 .rtb-entries .entry-create-actions :is(button.primary,button.secondary){min-height:50px;padding:8px;font-size:15px}
 .rtb-entries .panel-entry-bar{margin:0 0 20px;gap:8px}
 .rtb-entries .panel-entry-bar .muted{font-size:13px}

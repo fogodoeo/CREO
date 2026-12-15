@@ -10,10 +10,22 @@ const Numbering = require('./public/entry-numbering');
 const EntryNote = require('./public/entry-note-policy');
 const Morph = require('./public/entry-morph-template');
 const { isRtb } = require('./rtb-broadcast-date');
+// 크레빌딩. Use the verified, shared directory identity across RTB rounds.
+// Channel-local vendor IDs and user-editable business names are not identities.
+const RTB_PANEL_PROFILES = new Set(['ad351904-606b-4119-985b-6ef1614f20e5']);
+const rtbRegistrationKind = ownerId => RTB_PANEL_PROFILES.has(ownerId) ? 'event' : 'regular';
 const locks = new WeakMap();
 const KEY = 'vendor_entries_v1::';
 const uuid = value => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(value || ''));
 const fail = (text, status = 409) => Object.assign(new Error(text), { status });
+function assertRegistrationKind(context, kind) {
+    if (!isRtb(context.channel)) return;
+    const allowed = rtbRegistrationKind(context.profile?.id);
+    // Legacy entries without a kind were regular, never exempt.
+    if ((kind === 'event' ? 'event' : 'regular') === allowed) return;
+    throw fail(allowed === 'event' ? '이 업체는 RTB 패널개체만 등록할 수 있어요.' : 'RTB 패널개체는 지정 업체만 등록할 수 있어요.', 403);
+}
+const assertCanImport = context => assertRegistrationKind(context, 'regular');
 // Keep historical captions intact when the vendor only replaces the picture.
 function referenceName(value, previous = '') {
     if (typeof value !== 'string' || /[\r\n]/.test(value)) throw fail('참고 개체 이름은 한 줄로 입력해 주세요.', 422);
@@ -215,7 +227,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             // The RTB date belongs to the current program, never to a vendor slot.
             const vendor=channel.id===context.channel.id?context.vendor:member;
             return {id:channel.id,name:channel.name,status:channel.status,
-                ...(isRtb(channel)?{date:channel.shippingDefaults?.deliverySchedule?.auctionDate||''}:{}),
+                ...(isRtb(channel)?{date:channel.shippingDefaults?.deliverySchedule?.auctionDate||'',
+                    registrationKind:rtbRegistrationKind(context.profile.id)}:{}),
                 entriesOpen:entriesOpen({channel,vendor},await policy(channel))};
         }));
         const visible=view(state,context);
@@ -273,6 +286,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const target=auctionChannel||context.channel,auctionContext={...context,channel:target};
             if(auctionChannel&&(context.channel.id!=='national-cre'||target.nationalRound?.parentId!==context.channel.id||!['active','draft'].includes(target.status)||owner(auctionContext)!==ownerId))throw fail('방송 회차와 업체 연결을 다시 확인해 주세요.',403);
             if(type==='import'){
+                assertCanImport(context);
+                assertRegistrationKind(context,input.entry?.auctionKind);
                 const normalized=normalizeEntry(input.entry),id=cleanText(input.entry?.id,80);
                 if(!uuid(id)||!normalized.sourceId)throw fail('피들 링크를 다시 불러와 주세요.',422);
                 const duplicate=state.entries.find(entry=>entry.status!=='deleted'&&entry.channelId===context.channel.id&&entry.sourceId===normalized.sourceId);
@@ -312,6 +327,9 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 const id=cleanText(input.entry?.id,80),current=state.entries.find(entry=>entry.id===id);
                 if(!uuid(id))throw fail('출품 화면을 다시 열어 주세요.',422);
                 if(current&&(current.channelId!==context.channel.id||current.channelVendorId!==context.vendor.id))throw fail('이 출품을 수정할 수 없습니다.',403);
+                // Validate the stored kind too. An old draft cannot be reclassified by changing its payload.
+                if(current)assertRegistrationKind(context,current.auctionKind);
+                assertRegistrationKind(context,input.entry?.auctionKind);
                 // A submitted national entry stays submitted until the validated replacement
                 // commits atomically. Opening an editor never needs a durable withdrawal.
                 const replacing=input.replaceSubmitted===true;
@@ -368,6 +386,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             }else{
                 const entry=state.entries.find(entry=>entry.id===input.id&&entry.channelId===context.channel.id&&entry.channelVendorId===context.vendor.id);
                 if(!entry)throw fail('출품을 찾을 수 없습니다.',404);
+                if(type==='revise'||type==='withdraw')assertRegistrationKind(context,entry.auctionKind);
                 if(context.nationalBroadcast?.panel&&entry.auctionKind!=='event')throw fail('패널개체를 다시 선택해 주세요.',403);
                 if(entry.version!==input.expectedVersion)throw fail('출품이 변경됐어요. 내용을 다시 확인해 주세요.');
                 if(input.broadcastDate&&entry.broadcastDate!==input.broadcastDate)throw fail('선택한 방송일의 출품만 처리할 수 있어요.');
@@ -672,7 +691,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return resolveFacts(item);
         }));
     }
-    return {read,command,saveMany,batch,addMedia,auctionPhotos,updateItemParents,hydrateItems,hydrateCollectionRecords,policy,summary,reviewCounts,withOwnerLock:locked,
+    return {read,command,saveMany,batch,addMedia,auctionPhotos,updateItemParents,hydrateItems,hydrateCollectionRecords,policy,summary,reviewCounts,assertCanImport,withOwnerLock:locked,
         sheetAccess:{readOwner,normalize:normalizeEntry,snapshot,approve:prepareApproval,facts:async(state,entry)=>resolveFacts(snapshot(state,entry))}};
 }
 

@@ -90,6 +90,8 @@
     return /^national-cre-\d{8}$/.test(id) && state.events.some(e => e.id === 'national-cre') ? 'national-cre' : id;
   }
   const rtbProgram=e=>/^rtb(?:-\d{8}|-preview)?$/.test(e?.id)&&typeof e.date==='string';
+  const canRegisterKind = kind => !rtbProgram(currentEvent()) ||
+    (currentEvent().registrationKind || 'regular') === (kind === 'event' ? 'event' : 'regular');
   function eventControls() {
     if (!currentEvent()) eventId = state.channelId || Store.CHANNEL;
     const selected = entryProgramId(eventId);
@@ -112,6 +114,12 @@
     });
     window.CreoVendorNavigation.updateStatus({entriesRequired:currentEvent()?.entriesOpen === true && entries().length === 0});
   }
+  function registrationActions() {
+    if (!canRegisterKind('regular')) {
+      return `<div class="rtb-panel-action"><button class="primary full" type="button" id="add-panel-entry" aria-describedby="panel-fee">＋ 패널개체 등록</button><p class="muted" id="panel-fee">낙찰 수수료와 개체등록비 1만 원 면제</p></div>`;
+    }
+    return `<div class="entry-create-actions"><button class="secondary" type="button" id="open-import">피들 링크로 가져오기</button><button class="primary" type="button" id="add-entry">＋ 직접 추가</button></div>`;
+  }
   function renderList() {
     draft = null; dirty = false; profileDirty = false; section = 'entries'; eventControls();
     editorNavigation(false);
@@ -123,7 +131,7 @@
     list.sort((a, b) => ({ changes_requested: 0, draft: 1, submitted: 2, approved: 3 })[a.status] - ({ changes_requested: 0, draft: 1, submitted: 2, approved: 3 })[b.status]);
     const title = role === 'review' ? '출품 검토' : role === 'buyer' ? '개체 확인' : '출품 개체';
     $('content').innerHTML = `<div class="entry-title"><div class="title-row"><h1>${title}</h1>${role === 'vendor' && !['archived','paused'].includes(currentEvent()?.status) ? '<button type="button" class="secondary" id="manage-parents">부모·혈통 관리</button>' : ''}</div>${!currentEvent()?.entriesOpen && role === 'vendor' ? '<p class="muted">출품 마감 · 낙찰·정산 내역은 계속 확인할 수 있어요</p>' : ''}</div>
-      ${role === 'vendor' && currentEvent()?.entriesOpen ? `<a class="vendor-info-summary" id="vendor-info-summary" href="${pageUrl('profile')}" ${profileEventId === eventId && profile && !profileReady(profile) ? '' : 'hidden'}><span><b>업체 정보 등록</b><small>연락처·결제 설정</small></span><span class="summary-action">등록하기 <span aria-hidden="true">›</span></span></a><div class="entry-create-actions"><button class="secondary" type="button" id="open-import">피들 링크로 가져오기</button><button class="primary" type="button" id="add-entry">＋ 직접 추가</button></div>` : ''}
+      ${role === 'vendor' && currentEvent()?.entriesOpen ? `<a class="vendor-info-summary" id="vendor-info-summary" href="${pageUrl('profile')}" ${profileEventId === eventId && profile && !profileReady(profile) ? '' : 'hidden'}><span><b>업체 정보 등록</b><small>연락처·결제 설정</small></span><span class="summary-action">등록하기 <span aria-hidden="true">›</span></span></a>${registrationActions()}` : ''}
       ${list.length ? `<p class="entry-count">${list.length}개체</p><div class="entry-list">${list.map(e => {
         const shown = displaySource(e);
         return `<button type="button" class="entry-row" data-entry="${esc(e.id)}">${shown.photoIds?.length ? avatar(shown.photoIds[0]) : ''}<span class="row-info">${role !== 'buyer' ? `<span class="status ${e.status}">${statusName[e.status]}</span>` : ''}<strong>${esc(e.lot || e.code)} · ${esc(shown.morph || '새 개체')}</strong><small>${[sexName[shown.sex], shown.weight ? shown.weight + 'g' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="chevron" aria-hidden="true">›</span></button>`;
@@ -171,10 +179,10 @@
         else count.textContent='등록 개체 '+list.length;
       }
     }
-    if ($('add-entry')) {
+    if ($('add-entry') && canRegisterKind('event')) {
       $('content').querySelector('.entry-create-actions').insertAdjacentHTML('afterend','<section class="entry-section panel-entry-bar"><div><h2>패널개체</h2><p class="muted">낙찰 수수료·개체등록비 1만 원 면제</p></div><button class="secondary" type="button" id="add-panel-entry">패널개체 등록</button></section>');
-      $('add-panel-entry').onclick = () => editEntry({...blankEntry(), auctionKind:'event'});
     }
+    $('add-panel-entry')?.addEventListener('click', () => editEntry({...blankEntry(), auctionKind:'event'}));
     document.querySelectorAll('[data-entry]').forEach(button => {
       if (entries().find(e=>e.id===button.dataset.entry)?.auctionKind==='event') button.querySelector('.row-info').insertAdjacentHTML('beforeend','<small>패널 · 수수료 면제</small>');
     });
@@ -187,7 +195,7 @@
     });
     document.querySelectorAll('[data-entry]').forEach(button => button.onclick = () => {
       const entry = entries().find(e => e.id === button.dataset.entry);
-      if (role === 'vendor' && currentEvent()?.entriesOpen && ['draft', 'changes_requested'].includes(entry.status)) editEntry(entry);
+      if (role === 'vendor' && currentEvent()?.entriesOpen && ['draft', 'changes_requested'].includes(entry.status) && canRegisterKind(entry.auctionKind)) editEntry(entry);
       else detailEntry(entry);
     });
     images($('content'));
@@ -344,6 +352,7 @@
     return `<fieldset><legend>${label}</legend><div class="segments">${choices.map(([value, text]) => `<label class="segment"><input type="radio" name="${name}" value="${value}" ${selected === value ? 'checked' : ''}><span>${text}</span></label>`).join('')}</div></fieldset>`;
   }
   function editEntry(entry) {
+    if (role === 'vendor' && !canRegisterKind(entry.auctionKind)) { renderList(); return; }
     const standard=state.entryRules?.morphStandard==='rtb-v1';
     document.body.classList.toggle('rtb-entries',standard);
     draft = structuredClone(entry); dirty = false;
@@ -553,7 +562,7 @@
     } finally { bitmap.close(); }
   }
   function openImport() {
-    if (busy || uploading || !currentEvent()?.entriesOpen) return;
+    if (busy || uploading || !currentEvent()?.entriesOpen || !canRegisterKind('regular')) return;
     resetImportedNote();
     errorAt('import-error', ''); $('import-progress').textContent = ''; $('import-dialog').showModal();
   }
@@ -603,7 +612,7 @@
     return validation.text;
   }
   async function importFeedle(event) {
-    event.preventDefault(); if (busy || uploading) return;
+    event.preventDefault(); if (busy || uploading || !canRegisterKind('regular')) return;
     busy = true; $('import-submit').disabled = $('import-close').disabled = true; errorAt('import-error', '');
     $('import-progress').textContent = '개체 정보를 불러오고 있어요…';
     try {
@@ -907,7 +916,10 @@
     errorAt('detail-error', '');
     $('detail-actions').hidden = role === 'buyer' || entry.status === 'approved';
     $('detail-actions').innerHTML = '';
-    if (role === 'review' && entry.status === 'submitted') {
+    if (role === 'vendor' && !canRegisterKind(entry.auctionKind)) {
+      $('detail-actions').hidden = true;
+      $('detail-content').insertAdjacentHTML('beforeend', '<p class="muted">이 개체를 수정하려면 운영자에게 문의해 주세요.</p>');
+    } else if (role === 'review' && entry.status === 'submitted') {
       $('detail-content').insertAdjacentHTML('beforeend', '<div class="entry-section" style="margin-top:28px;margin-bottom:0"><label class="field" for="review-lot"><span>경매 번호</span><input id="review-lot" placeholder="예: A01" maxlength="12" autocapitalize="characters"></label><details class="extra"><summary>수정 요청하기</summary><div><label class="field" for="review-reason"><span>수정할 내용</span><textarea id="review-reason" maxlength="200" placeholder="예: 개체의 성별을 확인해 주세요"></textarea></label><button class="secondary full" type="button" id="request-changes">수정 요청</button></div></details></div>');
       $('detail-actions').innerHTML = '<button type="button" class="primary" id="approve-entry">편성 완료</button>';
       $('approve-entry').onclick = () => review('approve');
@@ -1016,7 +1028,7 @@
   $('profile-dialog').addEventListener('close', () => {
     if (!$('profile-dialog').open) $('profile-dialog-content').replaceChildren();
     if (profileReturnFocus?.isConnected) profileReturnFocus.focus();
-    else ($('submit-entry') || $('add-entry'))?.focus();
+    else ($('submit-entry') || $('add-entry') || $('add-panel-entry'))?.focus();
   });
   $('parent-close').onclick = closeParent;
   $('parent-dialog').addEventListener('cancel', event => { event.preventDefault(); closeParent(); });
@@ -1096,11 +1108,17 @@
       if (Store.live) setContext();
       eventControls();
       const recovered = Store.recovery?.read();
-      if (role === 'vendor' && section !== 'profile' && recovered?.importUrl && currentEvent()?.entriesOpen) {
-        renderList(); $('feedle-url').value = recovered.importUrl; openImport(); toast('가져오던 개체를 다시 확인해 주세요'); return;
-      }
       if (role === 'vendor' && section !== 'profile' && recovered && currentEvent()?.entriesOpen) {
         const saved = entries().find(e => e.id === recovered.entry?.id);
+        if ((recovered.importUrl && !canRegisterKind('regular')) || (saved && !canRegisterKind(saved.auctionKind)) ||
+            (recovered.entry && !canRegisterKind(recovered.entry.auctionKind))) {
+          renderList();
+          toast('현재 등록할 수 없는 유형이에요. 작성 내용은 이 기기에 남아 있어요.');
+          return;
+        }
+        if (recovered.importUrl) {
+          renderList(); $('feedle-url').value = recovered.importUrl; openImport(); toast('가져오던 개체를 다시 확인해 주세요'); return;
+        }
         if (!saved || ['draft', 'changes_requested'].includes(saved.status) || recovered.entry?.reviewEdit === true) {
           restoringRecovery = true;
           if (recovered.entry) { editEntry(recovered.entry); dirty = true; } else renderList();

@@ -10,13 +10,23 @@ function setup({note='원문',pending=null,rtb=false}={}){
  const calls=[],info={sourceId:'source',sourceUrl:'https://www.feedle.me/pet/example',species:'크레스티드 게코',note,morph:'릴리',photoUrls:['photo'],sire:{sourceId:'sire',name:'부 원본',imageUrl:'sire-photo'}};
  const ctx=vm.createContext({document,window:{EntryNotePolicy:require('../public/entry-note-policy')},structuredClone,busy:false,uploading:false,dirty:false,state:{},$:id=>document.getElementById(id),esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),errorAt:(id,text)=>document.getElementById(id).textContent=text,toast(){},currentEvent:()=>({entriesOpen:true}),entries:()=>stored,parents:()=>[],blankEntry:()=>({id:'new',photoIds:[],version:0}),uuid:()=> 'generated-'+(++next),File:class{constructor(parts,name,opts){this.type=opts.type}},compress:async()=>({id:'photo-'+(++next),blob:'synthetic'}),editEntry:entry=>opened=entry,detailEntry(){},Store:{live:true,pendingImport:async()=>pending&&structuredClone(pending),metadata:async()=>{metadata++;return structuredClone(info)},read:async()=>({entries:stored}),image:async()=>{images++;return{type:'image/png'}}},send:async command=>{calls.push(structuredClone(command));if(fail)throw Error('통신 오류');stored=[{...structuredClone(command.entry),status:'draft'}];return command.entry.id}});
  if(rtb){
+  ctx.currentEvent=()=>({id:'rtb-20261215',date:'2026-12-15',registrationKind:'regular',entriesOpen:true});
   ctx.state.entryRules={morphStandard:'rtb-v1'};
   ctx.Store.read=async()=>({entries:stored,entryRules:{morphStandard:'rtb-v1'}});
  }
+ vm.runInContext(source.slice(source.indexOf('  const rtbProgram='),source.indexOf('  function eventControls(')),ctx);
  vm.runInContext(importer,ctx);
  return{ctx,document,window,info,calls,pending,run:()=>ctx.importFeedle({preventDefault(){}}),images:()=>images,metadata:()=>metadata,opened:()=>opened,fail:value=>fail=value,change:value=>{const input=document.getElementById('import-note');input.value=value;input.dispatchEvent(new window.Event('input'));}};
 }
 
+test('panel-only RTB account cannot open or resume an ordinary Feedle import',async()=>{
+ const f=setup({rtb:true,pending:{entry:{note:'기존 자료'}}});
+ f.ctx.currentEvent=()=>({id:'rtb-20261215',date:'2026-12-15',registrationKind:'event',entriesOpen:true});
+ f.ctx.openImport();
+ assert.ok(!f.document.getElementById('import-dialog').open);
+ await f.run();
+ assert.equal(f.metadata(),0);assert.equal(f.images(),0);assert.equal(f.calls.length,0);
+});
 test('a long imported parent name is editable before any uploads, without silently dropping characters',async()=>{
  const f=setup({rtb:true});f.info.sire.name='가나다라마바사아자차카타';
  await f.run();const input=f.document.getElementById('import-sire');

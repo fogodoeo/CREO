@@ -37,6 +37,108 @@ test('legacy long notes survive another-field edit and approval; new note change
  saved=await service.command(context,command('submit',{entry:{...entry,note:'수정\n완료'},expectedVersion:4,reviewEdit:true}));assert.equal(saved.state.entries[0].note,'수정\n완료');
 });
 
+const creBuildingId='ad351904-606b-4119-985b-6ef1614f20e5';
+function rtbFixture(id,ownerId){
+ const f=fixture(),{context:c,repository:r}=f;
+ Object.assign(c.channel,{id,dataAdapter:'platform'});
+ c.profile.id=ownerId;
+ c.profile.members[0].channelId=id;
+ const key='creo_v2::'+id+'::setting::entry-policy';
+ r.rows.set(key,{key,value:JSON.stringify({open:true})});
+ return f;
+}
+const rtbDraft=()=>({...draft(),morphSelection:{version:1,traits:{아잔틱:'het100',초초:''},combos:[]},hatchDate:'2026-01-10'});
+
+test('RTB panel intake uses the shared CreBuilding identity for live, dated and preview programs',async()=>{
+ for(const id of ['rtb','rtb-20261215','rtb-preview']){
+  const {context,service,repository}=rtbFixture(id,creBuildingId);
+  context.vendor.name='기존 상호 변경';
+  const [rtb,other]=(await service.read(context)).events;
+  assert.equal(rtb.registrationKind,'event');
+  assert.equal(Object.hasOwn(other,'registrationKind'),false);
+  const entry={...rtbDraft(),auctionKind:'event'},save=command('save',{entry});
+  const responses=await Promise.all([service.command(context,save),service.command(context,save)]);
+  assert.deepEqual(responses.map(r=>r.duplicate),[false,true]);
+  const reopened=createVendorEntries(repository);
+  const submit=await reopened.command(context,command('submit',{entry,expectedVersion:1}));
+  assert.equal(submit.state.entries.length,1);
+  assert.equal(submit.state.entries[0].submission.auctionKind,'event');
+  const before=JSON.stringify([...repository.rows]);
+  for(const type of ['save','submit','import']){
+   for(const kind of [undefined,'regular',...(type==='import'?['event']:[])]){
+    const regular={...rtbDraft(),auctionKind:kind,sourceId:randomUUID()};
+    await assert.rejects(reopened.command(context,command(type,{entry:regular,registrationKind:'regular'})),
+     e=>e.status===403&&/패널개체만/.test(e.message));
+   }
+  }
+  assert.equal(JSON.stringify([...repository.rows]),before);
+  const beta={...context,channel:context.catalog.channels[1],vendor:{...context.vendor,id:'v2'}};
+  const otherSave=await reopened.command(beta,command('save',{entry:draft()}));
+  assert.equal(otherSave.state.entries.find(row=>row.id===otherSave.result).auctionKind,'regular');
+ }
+});
+
+test('other RTB vendors cannot self-select a panel exemption by name, request fields, save, submit or import',async()=>{
+ const {context,service,repository}=rtbFixture('rtb-20261215',randomUUID());
+ context.vendor.name='크레빌딩';
+ const page=await service.read(context);
+ assert.equal(page.events[0].entriesOpen,true);
+ assert.equal(page.events[0].registrationKind,'regular');
+ const before=JSON.stringify([...repository.rows]);
+ for(const type of ['save','submit','import']){
+  const entry={...rtbDraft(),sourceId:randomUUID(),auctionKind:'event',vendorId:creBuildingId};
+  await assert.rejects(service.command(context,command(type,{entry,registrationKind:'event',ownerId:creBuildingId})),
+   e=>e.status===403&&/패널개체/.test(e.message));
+ }
+ assert.equal(JSON.stringify([...repository.rows]),before);
+ for(const type of ['save','submit','import']){
+  const saved=await service.command(context,command(type,{entry:{...rtbDraft(),sourceId:randomUUID()}}));
+  assert.equal(saved.state.entries.at(-1).auctionKind,'regular');
+ }
+ const beta={...context,channel:context.catalog.channels[1],vendor:{...context.vendor,id:'v2'}};
+ const saved=await service.command(beta,command('save',{entry:{...draft(),auctionKind:'event'}}));
+ assert.equal(saved.state.entries.at(-1).auctionKind,'event');
+ assert.equal(saved.state.events[0].registrationKind,'regular');
+});
+
+test('legacy RTB panels keep their classification and cannot be resubmitted through a recovery draft',async()=>{
+ const {context,service,repository}=rtbFixture('rtb',randomUUID()),entry=rtbDraft();
+ const saved=await service.command(context,command('save',{entry}));
+ const key='vendor_entries_v1::'+context.profile.id,row=repository.rows.get(key),data=JSON.parse(row.value);
+ data.entries[0].auctionKind='event';row.value=JSON.stringify(data);
+ const before=row.value,restarted=createVendorEntries(repository);
+ for(const type of ['save','submit','revise']){
+  await assert.rejects(restarted.command(context,command(type,{id:entry.id,entry:{...entry,auctionKind:'regular'},expectedVersion:1})),{status:403});
+ }
+ assert.equal(repository.rows.get(key).value,before);
+ assert.equal((await restarted.read(context)).entries[0].auctionKind,'event');
+ const del=await restarted.command(context,command('delete',{id:saved.result,expectedVersion:1}));
+ assert.equal(del.state.entries.length,0);
+});
+
+test('panel-only RTB vendors cannot repurpose a regular draft or change a previous regular submission',async()=>{
+ const {context,service,repository}=rtbFixture('rtb-20261215',creBuildingId);
+ const entry={...rtbDraft(),auctionKind:'event'};
+ await service.command(context,command('submit',{entry}));
+ const key='vendor_entries_v1::'+creBuildingId,row=repository.rows.get(key),data=JSON.parse(row.value);
+ // A regular submission from before the change must stay regular, even with a relabelled request.
+ delete data.entries[0].auctionKind;
+ data.entries[0].submission.auctionKind='regular';
+ row.value=JSON.stringify(data);
+ const before=row.value,restarted=createVendorEntries(repository);
+ for(const type of ['save','submit','revise','withdraw']){
+  await assert.rejects(restarted.command(context,command(type,{id:entry.id,entry,expectedVersion:1,reviewEdit:type==='submit'})),
+   e=>e.status===403&&/패널개체만/.test(e.message));
+ }
+ assert.equal(repository.rows.get(key).value,before);
+ const page=await restarted.read(context);
+ assert.equal(page.entries[0].status,'submitted');
+ assert.equal(page.entries[0].submission.auctionKind,'regular');
+ const second={...rtbDraft(),auctionKind:'event'};
+ const accepted=await restarted.command(context,command('submit',{entry:second}));
+ assert.equal(accepted.state.entries.at(-1).submission.auctionKind,'event');
+});
+
 test('non-national vendor panel registration preserves exemption through draft, submit, review and restart',async()=>{
  const {repository,context,service}=fixture(),entry={...draft(),auctionKind:'event'};
  await service.command(context,command('save',{entry}));

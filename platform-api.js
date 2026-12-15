@@ -4192,6 +4192,7 @@ function createPlatformApi({
                 const context=await vendorCheckoutContext(credential,body.event||'');
                 if(!context)throw buyerInputError('업체 전용 링크를 다시 확인해 주세요.',401);
                 if(!['draft','active'].includes(context.channel.status)||!(await vendorEntries.policy(context.channel.id)).open)throw buyerInputError('출품 접수가 마감됐어요.',409);
+                vendorEntries.assertCanImport(context);
                 if(activeFeedleRequests>=2)throw buyerInputError('다른 개체를 불러오는 중이에요. 잠시 후 다시 시도해 주세요.',429);
                 activeFeedleRequests++;
                 try{

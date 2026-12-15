@@ -8,9 +8,25 @@ function setup(entry=blank){
  class FormData{constructor(form){this.form=form}get(key){return this.form.querySelector('[name="'+key+'"]'+(key==='sex'?':checked':''))?.value}}
  const ctx=vm.createContext({document,window:{scrollTo(){}},FormData,structuredClone,Date,draft:null,dirty:false,busy:false,uploading:false,profileSequence:0,profile:null,profileEventId:'',eventId:'clab',state:{},$:id=>document.getElementById(id),esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),editorNavigation(){},canDeleteEntry:()=>false,renderEntryPhotos(){},renderParents(){},leave(){},openImport(){},addEntryPhotos(){},renderList(){},toast(){},profileApi:async()=>({phone:'synthetic'}),profileReady:()=>true,entries:()=>stored,Store:{recovery:{clear:async()=>{recovery=null}}},errorAt:(id,text)=>{document.getElementById(id).textContent=text},keepDraft:()=>{recovery=structuredClone(ctx.readDraft())},send:async command=>{calls.push(structuredClone(command));if(fail)throw Error('저장 실패. 다시 시도해 주세요.');stored=[{...structuredClone(command.entry),version:command.entry.version+1}];return command.entry.id}});
  ctx.window.EntryNotePolicy=require('../public/entry-note-policy');
+ ctx.role='vendor';ctx.currentEvent=()=>({id:'clab',entriesOpen:true});
+ vm.runInContext(source.slice(source.indexOf('  const rtbProgram='),source.indexOf('  function eventControls(')),ctx);
  const programStates=[];ctx.eventControls=()=>programStates.push(ctx.busy||ctx.uploading);ctx.Store.live=true;ctx.Store.recovery.save=async value=>{recovery=structuredClone(value)};ctx.Store.recovery.read=()=>structuredClone(recovery);
  vm.runInContext(editor,ctx);ctx.editEntry(entry);return {ctx,document,window,calls,programStates,fail:v=>fail=v,recovery:()=>recovery};
 }
+test('RTB shows only the current vendor’s registration mode and rejects the opposite editor',()=>{
+ const {ctx}=setup();
+ vm.runInContext(source.slice(source.indexOf('  function registrationActions('),source.indexOf('  function renderList(')),ctx);
+ for(const kind of ['event','regular']){
+  ctx.currentEvent=()=>({id:'rtb-20261215',date:'2026-12-15',registrationKind:kind,entriesOpen:true});
+  const html=ctx.registrationActions();
+  assert.equal(html.includes('id="add-panel-entry"'),kind==='event');
+  assert.equal(html.includes('id="add-entry"'),kind==='regular');
+  assert.equal(html.includes('id="open-import"'),kind==='regular');
+  let closed=false;ctx.renderList=()=>{closed=true;};
+  ctx.editEntry({...blank,auctionKind:kind==='event'?'regular':'event'});
+  assert.equal(closed,true);
+ }
+});
 test('direct entry records morph separately from notes for both draft save and submission',async()=>{
  const f=setup(),morph=f.document.getElementById('entry-morph');assert.equal(f.document.querySelector('label[for="entry-morph"]').textContent,'모프 선택');assert.equal(morph.getAttribute('maxlength'),'60');
  morph.value='릴리화이트';f.document.getElementById('entry-note').value='꼬리 특징';await f.ctx.saveEntry(false,false);await f.ctx.saveEntry(true,false);
