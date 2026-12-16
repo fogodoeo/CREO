@@ -84,6 +84,7 @@ platformApi = createPlatformApi({
     entryPhotoMaxBytes: Number(process.env.CREO_ENTRY_PHOTO_VENDOR_MAX_BYTES) || 100000000
 });
 const operatorEntry = require('./operator-entry').createOperatorEntry({isAuthenticated:platformApi.hasAdminSession,frontendOrigin});
+const giftReview = require('./giftbiz-review').createReview({hasAdminSession:platformApi.hasAdminSession,sendJson});
 const captureStorage = new CaptureStorage({ r2: r2MediaStorage, legacyFallback: mediaLegacyFallback, writeToR2: mediaWriteToR2 });
 const captureApi = createCaptureApi({
     repository: platformRepository,
@@ -356,6 +357,7 @@ const server = http.createServer(async (req, res) => {
         if (await desktopReleaseApi(req, res, url)) return;
 
         if (url.pathname.startsWith('/api/platform/')) {
+            if (await giftReview(req, res, url)) return;
             if (await platformApi.handle(req, res, url)) return;
         }
 

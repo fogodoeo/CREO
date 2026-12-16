@@ -96,14 +96,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderActions(phase){
         const before=phase==='preparing',onAir=phase==='live';
         const preview=Shell.displays(current).find(d=>d.key==='p2')?.href;
+        const gifts=current.round.channelId==='rtb-20261215'&&!current.round.archiveId;
         const tasks=[
             ...(before?[['intake','출품 검토'],['items','경매 순서'],['numberLabels','번호 라벨']]:[]),
             ...(before||onAir?[['broadcast','P2 제어',{panel:'p2'}],['preview','P2 미리보기'],['broadcast','송출 설정']]:[]),
             ...(!before?[['shipping','낙찰·결제'],['print','수령 라벨',{action:'labels'}],['dodosi','도도시 접수'],['organizer','업체 정산'],['report','정산표·엑셀']]:[]),
+            ...(gifts?[['gifts']]:[]),
             ['schedule','전체 일정']
         ];
         const html=tasks.map(([key,label,extra])=>{
             if(key==='schedule')return '<button type="button" data-schedule aria-haspopup="dialog">전체 일정</button>';
+            if(key==='gifts')return '<button type="button" data-rtb-gifts aria-haspopup="dialog">네이버페이 선물</button>';
             if(key==='preview')return action(preview,label,'','target="_blank" rel="noopener"');
             return action(href(key,extra),label);
         }).join('');
@@ -280,6 +283,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const button=e.target.closest('button');if(!button)return;
         if(button.dataset.tab)return setTab(button.dataset.tab);
         if(button.hasAttribute('data-clear')){search.value='';queryInput();search.focus();return;}
+        if(button.hasAttribute('data-rtb-gifts')){
+            if(current?.round?.channelId==='rtb-20261215'&&!current.round.archiveId)window.openRtbGiftReview();
+            return;
+        }
         if(button.hasAttribute('data-more-tasks')){
             const open=$('desk-actions').classList.toggle('expanded');
             button.setAttribute('aria-expanded',String(open));button.textContent=open?'접기':'더 보기';return;

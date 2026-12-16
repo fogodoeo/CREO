@@ -234,3 +234,40 @@ test('P2 photo switch persists after reload and remains scoped to each show, inc
     assert.deepEqual(errors,[]);
     assert.deepEqual(writes,[[nc,{page2ParentsOn:false}],[rtb,{page2ParentRole:'sire',page2ParentsOn:true}]]);
 });
+
+test('RTB gift review only loads on demand, filters on mobile, closes and clears on auth expiry', {timeout:45000},async t=>{
+    const {app,page}=await openDesk(t);
+    let expired=false;
+    const requests=[];
+    await page.setRequestInterception(true);
+    page.on('request',r=>{
+        if(!r.url().startsWith(app.origin+'/'))return r.abort();
+        if(!r.url().endsWith('/giftbiz-review'))return r.continue();
+        requests.push(r.method());
+        const data={campaign:'rtb-20261215',totalPeople:1,cash:914000,checkedAt:'2026-12-16T12:00:00Z',
+            groups:[{title:'낙찰',price:10000,count:1,sent:0,stock:1,active:true,rows:[{name:'시·자',code:'A01',tail:'0001'}]}],
+            held:[{code:'A16',title:'장수크레',reason:'낙찰 혜택 별도 보류',price:10000}]};
+        return r.respond({status:expired?401:200,contentType:'application/json',body:JSON.stringify(expired?{}:data)});
+    });
+    await page.goto(app.origin+'/main?channel=rtb-20261215',{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('[data-rtb-gifts]',{visible:true});
+    assert.deepEqual(requests,[]);
+    await page.click('[data-rtb-gifts]');
+    await page.waitForSelector('#rtb-gift-review .gift-list summary',{visible:true});
+    await page.click('.gift-list summary');
+    await page.type('.gift-list input','A01');
+    assert.equal(await page.$$eval('.gift-roster li',rows=>rows.length),1);
+    await page.type('.gift-list input','2');
+    assert.equal(await page.$$eval('.gift-roster li',rows=>rows.length),0);
+    assert.ok(await page.$eval('.gift-body',n=>n.scrollWidth<=n.clientWidth+1));
+    expired=true;
+    await page.click('.gift-foot button');
+    await page.waitForFunction(()=>document.querySelector('.gift-body').textContent.includes('로그인'));
+    assert.equal(await page.$('.gift-roster'),null);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#rtb-gift-review',{hidden:true});
+    await page.goto(app.origin+'/main?channel=clab-1217',{waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#desk-actions a');
+    assert.equal(await page.$('[data-rtb-gifts]'),null);
+    assert.deepEqual(requests,['GET','GET']);
+});
