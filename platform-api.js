@@ -2789,16 +2789,17 @@ function createPlatformApi({
         };
     }
 
-    async function organizerShippingSettlement(channelId, items, shipments, vendors) {
+    const organizerWaiver = require('./organizer-waiver');
+    async function organizerShippingSettlement(channelId, items, shipments, vendors, scopedLedger) {
         const channel=(await loadCatalog()).channels.find(row=>row.id===channelId)||{};
         const fees=channel.vendorSettlement?.enabled?require('./auction-settlement').summarize(items,shipments,vendors,channel):[];
         const key = `creo_organizer_shipping_bank::${channelId}`;
         const ledgerKey = `creo_organizer_shipping_ledger::${channelId}`;
-        const rows = await repository.getRowsByKeys([key, ledgerKey]);
+        const rows = await repository.getRowsByKeys(scopedLedger ? [key] : [key, ledgerKey]);
         let bank = {};
         try { bank = JSON.parse(rows.find(row => row.key === key)?.value || '{}'); } catch (_) {}
         // Financial history must fail closed if stored data is damaged.
-        const allLedger = JSON.parse(rows.find(row => row.key === ledgerKey)?.value || '[]');
+        const allLedger = scopedLedger ?? JSON.parse(rows.find(row => row.key === ledgerKey)?.value || '[]');
         const archives=await repository.listRecords(channelId,'archive'),hasHistory=archives.some(a=>a.closedAt),itemIds=new Set(items.map(i=>i.id));
         const ledger=allLedger.filter(r=>r.itemIds?.length?r.itemIds.every(id=>itemIds.has(id)):!hasHistory);
         const unassignedReceiptCount=hasHistory?allLedger.filter(r=>vendors.some(v=>v.id===r.vendorId)&&!r.itemIds?.length&&['confirmed','pending'].includes(r.status)).length:0;
@@ -2808,7 +2809,7 @@ function createPlatformApi({
             const receivedAmount = history.filter(r => r.status === 'confirmed').reduce((n,r) => n + r.amount, 0);
             const fee=fees.find(row=>row.vendorId===v.vendorId),totalAmount=v.totalAmount+(fee?.feeAmount||0);
             const unassignedReceiptCount=hasHistory?allLedger.filter(r=>r.vendorId===v.vendorId&&require('./organizer-receipt-scope').unresolved(r)).length:0;
-            return {...v,shippingFeeItems:shippingFeeByVendor.get(v.vendorId)||[],...(fee?{...fee,shippingAmount:v.totalAmount}:{}),totalAmount, receivedAmount, remainingAmount:Math.max(0,totalAmount-receivedAmount), overpaidAmount:Math.max(0,receivedAmount-totalAmount), pendingReport:history.find(r => r.status === 'pending') || null, history,unassignedReceiptCount};
+            return organizerWaiver.project({...v,shippingFeeItems:shippingFeeByVendor.get(v.vendorId)||[],...(fee?{...fee,shippingAmount:v.totalAmount}:{}),totalAmount, receivedAmount, remainingAmount:Math.max(0,totalAmount-receivedAmount), overpaidAmount:Math.max(0,receivedAmount-totalAmount), pendingReport:history.find(r => r.status === 'pending') || null, history,unassignedReceiptCount});
         });
         await Promise.all(summaries.map(async v => {
             if(v.pendingReport?.notificationId){
@@ -2817,7 +2818,11 @@ function createPlatformApi({
             }
         }));
         const changes=await repository.listRecords(channelId,'checkoutchange');
-        for(const row of summaries)row.remittance=require('./organizer-remittance').readiness(channel,items,shipments,vendors.find(v=>v.id===row.vendorId),changes,bookingNow());
+        for(const row of summaries) {
+            row.remittance=row.waivedAt && row.remainingAmount>0
+                ? {ready:false,reason:'면제 후 정산 금액이 변경되어 주관사 확인이 필요합니다.'}
+                : require('./organizer-remittance').readiness(channel,items,shipments,vendors.find(v=>v.id===row.vendorId),changes,bookingNow());
+        }
         return {bank, vendors:summaries,unassignedReceiptCount,...(channel.vendorSettlement?.enabled?{includesVendorFees:true}: {})};
     }
 
@@ -2896,7 +2901,7 @@ function createPlatformApi({
             shippingSettlement: await (async () => {
                 const settlement = settlements.get(context.round?.key)||await organizerShippingSettlement(context.channel.id, context.items, context.shipments, [context.vendor]);
                 const {notificationPhone,...bank} = settlement.bank;
-                const vendors=settlement.vendors.map(v=>({...v,history:v.history.map(({memo,depositSignature,depositRequestId,...receipt})=>receipt)}));
+                const vendors=settlement.vendors.map(v=>({...v,history:v.history.map(({memo,depositSignature,depositRequestId,waiverBatch,...receipt})=>receipt)}));
                 return {...settlement,vendors,bank,notificationReady:Boolean(normalizePhone(notificationPhone))};
             })(),
             buyers
@@ -4834,6 +4839,24 @@ function createPlatformApi({
                 return true;
             }
 
+            if (segments.length === 4 && segments[2] === 'organizer-shipping' && segments[3] === 'waiver' && method === 'POST') {
+                if (!await requireAdmin(req,res)) return true;
+                const body = await readJson(req);
+                await withMutationLock(`channel:${channelId}`, async () => {
+                    const data = await OperationRounds.scopedWorkspace(repository,channel,await workspace(channelId),url.searchParams.get('archive')||'');
+                    const key = `creo_organizer_shipping_ledger::${channelId}`;
+                    const stored = await repository.getRowsByKeys([key]);
+                    const ledger = JSON.parse(stored.find(r=>r.key===key)?.value || '[]');
+                    const current = await organizerShippingSettlement(channelId,data.items,data.shipments,data.vendors,ledger);
+                    const result = organizerWaiver.apply(channel,data,current,ledger,body,bookingNow());
+                    if (!result.duplicate) {
+                        await repository.upsertRows([{key,value:JSON.stringify(result.ledger)}]);
+                        touchCheckout(channelId);
+                    }
+                    replyJson(res,200,{duplicate:result.duplicate});
+                });
+                return true;
+            }
             if (segments.length === 4 && segments[2] === 'organizer-shipping' && segments[3] === 'assign-round' && method === 'POST') {
                 if(!await requireOrganizer(req,res,channelId))return true;
                 const body=await readJson(req);
@@ -4858,6 +4881,7 @@ function createPlatformApi({
                     const current = await organizerShippingSettlement(channelId,data.items,data.shipments,data.vendors);
                     const vendor = current.vendors.find(v=>v.vendorId===body.vendorId);
                     if (!vendor) throw buyerInputError('업체를 찾을 수 없습니다.',404);
+                    if (vendor.waivedAt) throw buyerInputError('면제 마감된 회차입니다. 입금 기록을 변경하려면 먼저 면제를 취소해 주세요.',409);
                     if(segments[3]==='deposit'&&vendor.unassignedReceiptCount)throw buyerInputError('이 업체의 기존 입금 회차를 먼저 연결해 주세요. 화면 위쪽 ‘기존 입금 회차 확인’에서 처리할 수 있어요.',409);
                     const rows = await repository.getRowsByKeys([key]);
                     const ledger = JSON.parse(rows.find(r=>r.key===key)?.value || '[]');
@@ -4965,6 +4989,12 @@ function createPlatformApi({
                         await repository.upsertRows([{key:`creo_organizer_shipping_bank::${channelId}`,value:JSON.stringify(bank)}]);
                         current.bank = bank;
                         touchCheckout(channelId);
+                    }
+                    if (method === 'GET' && !req.headers['x-creo-organizer'] && organizerWaiver.eligible(channel,data,bookingNow()) && await isAdmin(req)) {
+                        const key=`creo_organizer_shipping_ledger::${channelId}`;
+                        const rows=await repository.getRowsByKeys([key]);
+                        const ledger=JSON.parse(rows.find(r=>r.key===key)?.value || '[]');
+                        current.waiverAction=organizerWaiver.plan(channel,data,current,ledger,bookingNow())?.preview;
                     }
                     if (method === 'GET' && url.searchParams.has('report')) {
                         current.reportTarget = require('./operator-report-inbox').findTarget(current.vendors,url.searchParams.get('report'),url.searchParams.get('vendor'));

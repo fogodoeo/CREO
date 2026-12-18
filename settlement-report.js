@@ -105,20 +105,20 @@ function buildReport({channel, items, shipments, vendors, organizer, round, gene
             soldAmount: sum(own, 'netSoldAmount'), entryFeeAmount: amount(vendor.entryFeeAmount), commissionAmount: amount(vendor.commissionAmount),
             feeAmount: amount(vendor.feeAmount), shippingAmount: amount(vendor.shippingAmount ?? vendor.totalAmount),
             shippingSupportAmount: amount(vendor.shippingSupportAmount), totalAmount: amount(vendor.totalAmount),
-            receivedAmount: amount(vendor.receivedAmount), remainingAmount: amount(vendor.remainingAmount), overpaidAmount: amount(vendor.overpaidAmount),
+            receivedAmount: amount(vendor.receivedAmount), ...(vendor.waivedAt ? {waivedAmount:amount(vendor.waivedAmount),waivedAt:vendor.waivedAt} : {}), remainingAmount: amount(vendor.remainingAmount), overpaidAmount: amount(vendor.overpaidAmount),
             missingPhoneCount: own.filter(row => row.status === 'sold' && !row.inactive && !row.phone).length,
             missingShippingCount: own.filter(row => row.status === 'sold' && !row.inactive && row.shippingAmount === null).length
         };
     });
     const receipts = organizer.vendors.flatMap(v => (v.history || []).map(r => ({
-        id: r.id, vendorName: v.vendorName, paidOn: r.paidOn || '', amount: amount(r.amount), status: r.status,
-        reportedAt: r.reportedAt || '', reviewedAt: r.reviewedAt || '', memo: r.memo || ''
+        id: r.id, vendorName: v.vendorName, paidOn: r.paidOn || '', amount: r.status==='closed_by_waiver' ? 0 : amount(r.amount), status: r.status,
+        reportedAt: r.reportedAt || '', reviewedAt: r.reviewedAt || '', memo: r.status==='closed_by_waiver' ? `업체 신고 ${amount(r.amount).toLocaleString('ko-KR')}원 · 입금 확인 없이 면제 마감` : r.memo || ''
     })));
     return {
         channel: {id: channel.id, name: channel.name}, generatedAt, scope: 'round',
         round: {channelId:channel.id,archiveId:round?.archiveId||'',date:round?.date||'',name:round?.name||channel.name},
         vendors: summary, items: rows, buyers, receipts, unassignedReceiptCount:organizer.unassignedReceiptCount||0,
-        totals: Object.fromEntries(['soldAmount', 'entryFeeAmount', 'commissionAmount', 'feeAmount', 'shippingAmount', 'shippingSupportAmount', 'totalAmount', 'receivedAmount', 'remainingAmount', 'overpaidAmount', 'waitingCount', 'missingPhoneCount', 'missingShippingCount'].map(key => [key, sum(summary, key)]))
+        totals: Object.fromEntries(['soldAmount', 'entryFeeAmount', 'commissionAmount', 'feeAmount', 'shippingAmount', 'shippingSupportAmount', 'totalAmount', 'receivedAmount', ...(summary.some(v=>v.waivedAt)?['waivedAmount']:[]), 'remainingAmount', 'overpaidAmount', 'waitingCount', 'missingPhoneCount', 'missingShippingCount'].map(key => [key, sum(summary, key)]))
     };
 }
 module.exports = {buildReport, latestShipments};

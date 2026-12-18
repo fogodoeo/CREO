@@ -1,5 +1,11 @@
 # Organizer shipping remittance
 
+## Closing a past C-Lab round without collecting payment
+
+Only a signed-in administrator can select **이 회차 정산 면제** on a past 씨랩·크레용 shipping round. Check the date, outstanding amount, zero-balance vendors with unresolved shipping and any pending reports before confirming. No money moves and no message is sent. **정산 면제 내역 및 취소** reverses the batch and restores any pending report. Both actions require a fresh preview of the same round and ledger.
+
+The ledger keeps adjustments as separate `round-waiver` records linked to sold item IDs. Only confirmed receipts count toward bank deposits. Settlement reports show the original obligation, waived amount, confirmed receipts and balance separately. Corrections to shipping never raise a waiver above the approved amount. If an additional balance appears, the administrator must review and reopen the round before requesting payment. Buyer payment and delivery data remain unchanged.
+
 The organizer configures bank details and a notification phone through a dedicated `/o/<code>` portal. The operations vendor table includes a separate organizer role with link open/copy controls, including channels with no vendors. This role is not inserted into auction vendor records, counts or contribution calculations. Operators can still use `organizer-shipping.html?channel=...`. The notification phone is excluded from vendor payloads.
 
 An operator issues the organizer link through the admin-only `channels/:id/organizer-link` endpoint. A random 144-bit code lasts one year and is persisted per channel with a hashed lookup key. Repeated issuance returns the existing unexpired link under a channel mutation lock. The code grants only that channel's organizer summary, account editing and receipt review; it cannot issue links, access the general workspace, mutate auction items or access another channel. Expired/invalid links fail closed. The short portal resolves its channel from the code, not a supplied channel query. Future approved messaging templates can use this same URL; this feature does not send an invitation or Kakao message automatically.

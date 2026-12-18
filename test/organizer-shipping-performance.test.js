@@ -21,6 +21,28 @@ function screen(js=source){
  return {document,window,calls,timers,run,$,async ready(view=data()){calls[0].resolve(view);await flush();},async reply(index,view){calls[index].resolve(view);await flush();}};
 }
 
+test('a waived vendor is settled, including unresolved shipping, and never shows the deposit form',async()=>{
+ const f=screen(),view=data(1);
+ view.vendors=view.vendors.slice(0,1);
+ Object.assign(view.vendors[0],{waivedAt:'2026-11-25T04:00:00Z',waiverClosed:true,receivedAmount:0,
+  remainingAmount:0,waivedAmount:100000,missingDestinationItems:[{code:'A01',name:'가상'}],
+  history:[{status:'closed_by_waiver',amount:100000,reportedAt:'2026-11-24T04:00:00Z'}]});
+ view.waiverAction={revision:'sample',action:'reopen',amount:100000,count:1,reportCount:1};
+ await f.ready(view);
+ assert.equal(f.$('waiver-total').textContent,'정산 면제 100,000원');
+ assert.equal(f.$('received').textContent,'0원');
+ assert.match(f.$('vendor-stage').textContent,/완료 · 1개 업체/);
+ assert.match(f.$('waiver-info').textContent,/기존 신고 1건/);
+ const button=f.$('vendors').firstElementChild;
+ assert.match(button.getAttribute('aria-label'),/정산 완료 · 면제 잔액 0원/);
+ button.onclick();
+ assert.equal(f.$('receipt-form').hidden,true);
+ assert.match(f.$('waiver-detail').textContent,/업체 신고 100,000원/);
+ assert.equal(f.calls.length,1);
+ f.run('clearAccess()');
+ assert.equal(f.$('waiver-detail').textContent,'');
+ assert.equal(f.$('waiver-controls').hidden,true);
+});
 test('initial settlement builds neither hidden auction details nor collapsed carrier fee rows; opening views is read-only',async()=>{
  const f=screen();await f.ready();
  assert.equal(f.$('vendors').children.length,20);assert.equal(f.$('auction-items').children.length,0);assert.equal(f.$('carriers').children.length,0);

@@ -17,7 +17,7 @@
     function renderTable() {
         if(!report)return;
         const spec=CreoSettlementWorkbook.sheets(report)[view];
-        if(view===0)spec.columns=['vendorName','totalAmount','receivedAmount','remainingAmount','feeAmount','shippingAmount','shippingSupportAmount'].map(key=>spec.columns.find(c=>c.key===key));
+        if(view===0)spec.columns=['vendorName','totalAmount','receivedAmount',...(report.totals?.waivedAmount!=null?['waivedAmount']:[]),'remainingAmount','feeAmount','shippingAmount','shippingSupportAmount'].map(key=>spec.columns.find(c=>c.key===key));
         $('table').innerHTML='<caption class="empty" hidden>'+esc(spec.name)+'</caption><thead><tr>'+spec.columns.map(c=>'<th scope="col" class="'+(['money','number'].includes(c.type)?'num':'')+'">'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'+(spec.rows.length?spec.rows.map(row=>'<tr>'+spec.columns.map(c=>{const value=row[c.key],numeric=['money','number'].includes(c.type);return '<td class="'+(numeric?'num':'')+'">'+esc(value==null||value===''?'—':numeric?Number(value).toLocaleString('ko-KR'):c.type==='datetime'?new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):value)+'</td>';}).join('')+'</tr>').join(''):'<tr><td class="empty" colspan="'+spec.columns.length+'">아직 내역이 없어요</td></tr>')+'</tbody>';
         $('copy').textContent='구글시트용 복사';$('copy').setAttribute('aria-label',spec.name+' 구글시트용 복사');
         renderCards(spec);
@@ -44,6 +44,7 @@
             if(report.unassignedReceiptCount)notes.push('회차 미지정 입금 '+report.unassignedReceiptCount+'건 · 해당 회차 확인 전 합계에서 제외');
             if(report.totals.waitingCount)notes.push('진행 전 '+report.totals.waitingCount+'마리 포함');
             if(report.totals.missingPhoneCount)notes.push('연락처 확인 '+report.totals.missingPhoneCount+'마리');
+            if(report.totals.waivedAmount!=null)notes.push('정산 면제 '+won(report.totals.waivedAmount)+' · 확인 입금 '+won(report.totals.receivedAmount));
             if(report.totals.missingShippingCount)notes.push('배송비 미확정 '+report.totals.missingShippingCount+'마리');
             $('attention').hidden=!notes.length;$('attention').textContent=notes.join(' · ');
             renderTable();$('message').textContent='';$('excel').disabled=$('copy').disabled=false;

@@ -6,3 +6,12 @@
 html.operator-embedded .organizer-page .settlement-top,html.operator-embedded .organizer-page main>#channel,html.operator-embedded .organizer-page main>#page-title,html.operator-embedded .organizer-page #content>p:has(#broadcast-bookings){display:none}
 html.operator-embedded .organizer-page main{max-width:780px;margin:0 auto;padding-top:20px}
 @media(max-width:520px){.organizer-work-filters{grid-template-columns:minmax(0,1fr)}.organizer-work-filters label{gap:4px}}
+#waiver-controls[hidden],#waiver-total[hidden]{display:none}
+#waiver-controls>summary{list-style:revert;display:list-item;padding-block:16px;min-height:44px}
+#waiver-info,#waiver-error,#waiver-detail p{font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;margin:0 0 16px}
+#waiver-submit{min-height:44px;width:100%;margin-block-end:12px}
+#waiver-submit:focus-visible,#waiver-title:focus-visible{outline:2px solid #191f28;outline-offset:2px}
+#waiver-total{color:#191f28;font-weight:600;font-variant-numeric:tabular-nums}
+#waiver-detail{padding-block:12px 24px;font-variant-numeric:tabular-nums}
+#waiver-detail .settlement-pair{padding-block:6px}
+#waiver-detail .settlement-pair+p{margin-block-start:16px}

@@ -32,6 +32,8 @@ function clearAccess(){
  $('content').hidden=true;$('login').hidden=!!organizerCode;
  for(const id of ['vendors','carriers','receipt-detail-content','auction-items','auction-vendor','unassigned-list'])$(id).replaceChildren();
  $('unassigned-receipts').hidden=true;$('unassigned-error').hidden=true;
+ $('waiver-controls').hidden=true;$('waiver-controls').open=false;$('waiver-submit').disabled=true;
+ for(const id of ['waiver-info','waiver-error','waiver-total','waiver-detail'])$(id).textContent='';
  for(const id of ['auction-count','auction-total','auction-result-count','vendor-result-count'])$(id).textContent='';
  $('auction-search').value='';$('vendor-search').value='';$('vendor-stage').replaceChildren();$('vendor-reset').hidden=true;setOrganizerView('shipping');
  for(const id of ['channel','receipt-round','total','all-total','received','overpaid-total','missing-total','bank-saved-owner','bank-saved-account','bank-saved-phone','receipt-balance','receipt-error'])$(id).textContent='';
@@ -41,6 +43,7 @@ function clearAccess(){
  showMessage(organizerCode?'링크를 사용할 수 없어요. 운영자에게 새 링크를 요청해 주세요.':'다시 로그인해 주세요.');
 }
 function readFailure(error){
+ $('waiver-submit').disabled=true;
  if(error.status===401){clearAccess();return;}
  if(reportRef&&!reportTarget&&[404,409,422].includes(error.status)){fresh=false;showMessage(error.message,true);return;}
  if(error.code==='ROUND_SCOPE_MISMATCH'){clearAccess();$('login').hidden=true;showMessage(error.message,true);return;}
@@ -69,9 +72,9 @@ function feeDetailNotice(v){
  const items=v.shippingFeeItems||[];
  return items.length?`<details class="settlement-history settlement-fee-details"><summary class="settlement-muted">배송비 상세 · ${items.length}개체</summary>${feeRows(items)}<div class="settlement-pair settlement-fee-total"><span>합계</span><b>${money(items.reduce((n,i)=>n+i.amount,0))}</b></div></details>`:'';
 }
-function vendorStatus(v){return v.unassignedReceiptCount?'기존 입금 회차 확인':v.pendingReport?'확인 요청':v.overpaidAmount?'초과 입금':v.remainingAmount?(v.receivedAmount?'일부 입금':'입금 대기'):v.missingDestinationItems?.length?(v.receivedAmount?'등록분 입금 완료':'배송비 미확정'):v.receivedAmount?'입금 완료':'정산 없음';}
+function vendorStatus(v){return v.unassignedReceiptCount?'기존 입금 회차 확인':v.pendingReport?'확인 요청':v.overpaidAmount?'초과 입금':v.remainingAmount?(v.receivedAmount?'일부 입금':'입금 대기'):v.waiverClosed?'정산 완료 · 면제':v.missingDestinationItems?.length?(v.receivedAmount?'등록분 입금 완료':'배송비 미확정'):v.receivedAmount?'입금 완료':'정산 없음';}
 function vendorBalance(v){return v.unassignedReceiptCount?'확인 필요':v.overpaidAmount?money(v.overpaidAmount)+' 초과':money(v.remainingAmount);}
-function vendorStage(v){return v.unassignedReceiptCount||v.pendingReport||v.overpaidAmount?'review':v.remainingAmount?'unpaid':v.missingDestinationItems?.length?'missing':'done';}
+function vendorStage(v){return v.unassignedReceiptCount||v.pendingReport||v.overpaidAmount?'review':v.remainingAmount?'unpaid':!v.waiverClosed&&v.missingDestinationItems?.length?'missing':'done';}
 function settlementVendors(){return (state?.vendors||[]).filter(v=>v.itemCount||v.feeItems?.length||v.history?.length||v.missingDestinationItems?.length||v.unassignedReceiptCount).sort((a,b)=>Number(vendorStage(b)==='review')-Number(vendorStage(a)==='review')||Number(b.remainingAmount>0)-Number(a.remainingAmount>0)||a.vendorName.localeCompare(b.vendorName,'ko'));}
 function renderVendorList(vendors=settlementVendors()){
  if(!state)return;
@@ -111,8 +114,11 @@ function setOrganizerView(view){
  renderSelectedView();
 }
 function renderSelectedView(force=false){
- if(!state)return;const key=viewKey(organizerView);
- if(!force&&viewRenderKeys[organizerView]===key)return;
+ if(!state)return;const key=viewKey(organizerView)+(organizerView==='shipping'?(state.waiverAction?.revision||''):'');
+ if(!force&&viewRenderKeys[organizerView]===key){
+  if(organizerView==='shipping'&&state.waiverAction)$('waiver-submit').disabled=!fresh||saving;
+  return;
+ }
  if(organizerView==='auction')renderAuctionView();else renderShippingView();
  viewRenderKeys[organizerView]=key;
 }
@@ -144,12 +150,55 @@ function render(force=false){
  setOrganizerView(organizerView);
  if(state.includesVendorFees){$('show-shipping').textContent='업체 정산';$('all-total-label').textContent='총 정산금';}
 }
+function renderWaiver(){
+ const a=state.waiverAction, box=$('waiver-controls');
+ box.hidden=!a||!!organizerCode;
+ if(box.hidden)return;
+ const undo=a.action==='reopen';
+ $('waiver-title').textContent=undo?'정산 면제 내역 및 취소':'이 회차 정산 면제';
+ $('waiver-submit').textContent=undo?'이 회차 면제 취소하기':'이 회차만 면제하기';
+ $('waiver-submit').disabled=!fresh||saving;
+ $('waiver-info').textContent=[
+  roundLabel(), `${a.count}곳 · ${money(a.amount)}`,
+  a.zeroCount?`배송비가 미확정인 0원 업체 ${a.zeroCount}곳 포함`:'',
+  a.reportCount?(undo?`취소하면 기존 신고 ${a.reportCount}건이 확인 대기로 돌아갑니다.`:`기존 신고 ${a.reportCount}건은 입금 확인 없이 면제로 마감합니다.`):'',
+  undo?'면제를 취소하면 이전 잔액을 다시 계산합니다.':'지금 남은 정산금만 면제합니다. 실제 입금과 구매자 결제 내역은 유지됩니다.'
+ ].filter(Boolean).join('\n');
+ $('waiver-error').hidden=true;
+}
+async function changeWaiver(){
+ const a=state?.waiverAction;
+ if(!a||!fresh||saving||organizerCode)return;
+ const undo=a.action==='reopen', verb=undo?'면제를 취소할까요?':'정산금을 면제할까요?';
+ if(!confirm($('waiver-info').textContent+'\n\n'+verb))return;
+ saving=true;++loadRevision;$('waiver-submit').disabled=true;$('refresh').disabled=true;
+ $('waiver-error').hidden=true;
+ try{
+  await organizerApi(route+'/waiver',{method:'POST',body:JSON.stringify({action:a.action,revision:a.revision,requestId:crypto.randomUUID()})});
+  $('waiver-controls').open=false;
+  vendorFilter=null;pinnedVendor='';$('vendor-search').value='';
+  savedMessage(undo?'정산 면제를 취소했습니다.':'정산 면제를 완료했습니다. 확인 입금액은 그대로입니다.',await load({forceRender:true}));
+  if(fresh)$('waiver-title').focus?.();
+ }catch(e){
+  if(e.status===401){clearAccess();return;}
+  fresh=false;
+  $('waiver-error').textContent=e.message+' 새로고침 후 처리 상태를 확인해 주세요.';
+  $('waiver-error').hidden=false;
+ }finally{
+  saving=false;$('refresh').disabled=false;$('retry').disabled=false;
+  $('waiver-submit').disabled=!fresh;
+ }
+}
 function renderShippingView(){
  const sum=k=>state.vendors.reduce((n,v)=>n+(v[k]||0),0);
  $('remaining-label').textContent=state.unassignedReceiptCount?'기존 입금 회차 확인 전 잔액':'이 회차 전체 미입금';
  $('total').textContent=money(sum('remainingAmount'));$('all-total').textContent=money(sum('totalAmount'));$('received').textContent=money(sum('receivedAmount'));
  const overpaid=sum('overpaidAmount');$('overpaid-total').hidden=!overpaid;$('overpaid-total').textContent=overpaid?'초과 입금 '+money(overpaid):'';
- const missingCount=state.vendors.reduce((n,v)=>n+(v.missingDestinationItems||[]).length,0);
+ const hasWaiver=state.vendors.some(v=>v.waivedAt);
+ $('waiver-total').hidden=!hasWaiver;
+ $('waiver-total').textContent=hasWaiver?'정산 면제 '+money(sum('waivedAmount')):'';
+ renderWaiver();
+ const missingCount=state.vendors.reduce((n,v)=>n+(v.waiverClosed?0:(v.missingDestinationItems||[]).length),0);
  $('missing-total').hidden=!missingCount;$('missing-total').textContent=`배송지 미입력 ${missingCount}개체 · 배송비 미확정`;
  renderBank();renderUnassigned();
  const vendors=settlementVendors();renderVendorList(vendors);
@@ -170,6 +219,22 @@ function updateReceiptBalance(){
 function openReceipt(v){
  if(!v)return;receiptVendor=structuredClone(v);receiptAttempt=null;
  $('receipt-round').textContent=roundLabel();
+ $('waiver-detail').hidden=!v.waivedAt;
+ $('receipt-form').hidden=!!v.waivedAt;
+ $('waiver-detail').replaceChildren();
+ if(v.waivedAt){
+  $('receipt-title').textContent=vendorLabel(v)+' 정산 내역';
+  $('review-old-receipts').hidden=true;
+  const entries=[['총 배송비',v.totalAmount],['확인 입금',v.receivedAmount],['정산 면제',v.waivedAmount],['남은 금액',v.remainingAmount]];
+  const reports=v.history.filter(r=>r.status==='closed_by_waiver');
+  $('waiver-detail').innerHTML=`<p>${v.waiverClosed?'정산 완료 · 면제':'이전 정산 면제'} · ${esc(date(v.waivedAt))}</p>`+
+   entries.map(([label,amount])=>`<div class="settlement-pair"><span>${label}</span><b>${money(amount)}</b></div>`).join('')+
+   reports.map(r=>`<p>업체 신고 ${money(r.amount)} · ${esc(date(r.reportedAt))}<br>입금 확인 없이 면제로 마감했습니다.</p>`).join('')+
+   (v.remainingAmount?'<p>면제 후 추가 금액이 발생했습니다. 관리자에게 면제 취소 후 재정산을 요청해 주세요.</p>':'')+
+   missingDestinationNotice(v)+feeDetailNotice(v);
+  if(!$('receipt-dialog').open)$('receipt-dialog').showModal();
+  $('close-receipt').focus();return;
+ }
  $('review-old-receipts').hidden=!v.unassignedReceiptCount;
  $('receipt-title').textContent=vendorLabel(v)+' 입금 확인';$('receipt-amount').value=Number(v.pendingReport?.amount||v.remainingAmount||0).toLocaleString('ko-KR');
  $('receipt-date').value=today();$('receipt-date').max=today();$('receipt-memo').value='';$('receipt-memo').hidden=true;$('add-receipt-memo').hidden=false;
@@ -185,7 +250,7 @@ function openReceipt(v){
 function receiptError(error){if(error.status===401){clearAccess();return;}if(error.status===409)fresh=false;$('receipt-error').hidden=false;$('receipt-error').textContent=error.message;$('receipt-reload').hidden=error.status!==409;}
 function setReceiptBusy(value){saving=value;if(value)++loadRevision;$('refresh').disabled=value;$('retry').disabled=value;for(const el of $('receipt-dialog').querySelectorAll('button,input'))el.disabled=value;if(!value&&receiptVendor)updateReceiptBalance();}
 async function saveReceipt(e){
- e.preventDefault();if(saving||!receiptVendor||!fresh||receiptVendor.unassignedReceiptCount)return;
+ e.preventDefault();if(saving||!receiptVendor||!fresh||receiptVendor.unassignedReceiptCount||receiptVendor.waivedAt)return;
  const v=receiptVendor,body={vendorId:v.vendorId,amount:Number($('receipt-amount').value.replaceAll(',','')),paidOn:$('receipt-date').value,memo:$('receipt-memo').value.trim(),expectedReceivedAmount:v.receivedAmount,expectedTotalAmount:v.totalAmount,reportId:v.pendingReport?.id||'',expectedReportAmount:v.pendingReport?.amount||0};
  const fingerprint=JSON.stringify(body);if(!receiptAttempt||receiptAttempt.fingerprint!==fingerprint)receiptAttempt={fingerprint,requestId:crypto.randomUUID()};
  setReceiptBusy(true);$('receipt-error').hidden=true;
@@ -253,7 +318,7 @@ function focusReport(){
  if(!report){showMessage('입금신고를 찾을 수 없어요. 최신 내역을 다시 불러와 주세요.',true);return;}
  reportFocusDone=true;focusVendor(vendor);
  if(report.status==='pending'&&vendor.pendingReport?.id===report.id){openReceipt(vendor);return;}
- showMessage(`${vendor.vendorName} · ${money(report.amount)} · ${{confirmed:'이미 입금 확인된 신고예요.',rejected:'미입금으로 처리된 신고예요.',cancelled:'취소된 신고예요.'}[report.status]||'입금 내역에서 현재 상태를 확인해 주세요.'}`);
+ showMessage(`${vendor.vendorName} · ${money(report.amount)} · ${{confirmed:'이미 입금 확인된 신고예요.',rejected:'미입금으로 처리된 신고예요.',cancelled:'취소된 신고예요.',closed_by_waiver:'입금 확인 없이 정산 면제로 마감한 신고예요.'}[report.status]||'입금 내역에서 현재 상태를 확인해 주세요.'}`);
 }
 $('login-form').onsubmit=async e=>{e.preventDefault();try{if(!await CreoPlatform.verifyAdmin($('password').value))throw Error('비밀번호를 확인해 주세요.');$('password').value='';$('message').textContent='';await load()}catch(err){$('message').textContent=err.message}};
 $('bank-form').oninput=()=>{dirty=true};
@@ -261,6 +326,7 @@ $('edit-bank').onclick=()=>{if(saving)return;editingBank=true;renderBank();$('ba
 $('cancel-bank').onclick=()=>{if(saving)return;editingBank=false;dirty=false;renderBank();$('edit-bank').focus()};
 $('bank-form').onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;++loadRevision;$('save').disabled=true;try{const body={expectedUpdatedAt:bankRevision};for(const k of fields)body[k]=$(k).value.trim();await organizerApi(route,{method:'PUT',body:JSON.stringify(body)});dirty=false;editingBank=false;savedMessage('계좌 저장 완료',await load({forceRender:true}))}catch(err){if(err.status===401)clearAccess();else showMessage(err.message)}finally{saving=false;$('save').disabled=false;$('retry').disabled=false}};
 $('receipt-form').onsubmit=saveReceipt;
+$('waiver-submit').onclick=changeWaiver;
 $('receipt-amount').oninput=()=>{const input=$('receipt-amount');input.value=input.value.replace(/[^0-9]/g,'').slice(0,10);if(input.value)input.value=Number(input.value).toLocaleString('ko-KR');updateReceiptBalance()};
 $('receipt-amount').onfocus=()=>{$('receipt-amount').select()};
 $('add-receipt-memo').onclick=()=>{$('receipt-memo').hidden=false;$('add-receipt-memo').hidden=true;$('receipt-memo').focus()};
