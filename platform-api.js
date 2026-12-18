@@ -4758,8 +4758,8 @@ function createPlatformApi({
                     const vendors=await vendorDirectory.list(channel.nationalRound?.parentId||channelId);
                     let participants=channel.nationalRound?.parentId?await vendorDirectory.list(channelId):vendors;
                     if(channelId==='national-cre'&&(await repository.getRecord(channelId,'setting','national-cycle-config'))?.mode==='regional-cycle-v1'){
-                        const national=require('./national-broadcast'),region=national.regionAt(date);
-                        participants=participants.filter(v=>national.regionForVendor(v)===region);
+                        const national=require('./national-broadcast');
+                        participants=participants.filter(v=>national.includesRegion(date,national.regionForVendor(v)));
                     }
                     const names=rows=>rows.filter(v=>v.active!==false&&v.name).map(v=>({name:v.name}));
                     replyJson(res,200,{plans,vendors:names(vendors),roundVendors:names(participants)});

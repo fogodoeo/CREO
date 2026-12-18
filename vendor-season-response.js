@@ -1,6 +1,6 @@
 'use strict';
 // A response belongs to this season only. It never deletes a vendor or a booking.
-const CAMPAIGN=Object.freeze({id:'national-season-3',title:'전국크레자랑 시즌3 참가 확인',startsAt:'2026-11-16T00:00:00+09:00',deadline:null,endsAt:null});
+const CAMPAIGN=Object.freeze({id:'national-season-3',title:'전국크레자랑 시즌3 참가 확인',startsAt:'2026-11-16T00:00:00+09:00',deadline:null,endsAt:'2026-12-10T00:00:00+09:00'});
 function summary(company,now,role='owner'){
  const response=company?.seasonResponses?.[CAMPAIGN.id]||{};
  return {...CAMPAIGN,status:response.status||'pending',revision:response.revision||0,seenAt:response.seenAt||null,respondedAt:response.respondedAt||null,
@@ -13,7 +13,7 @@ function update(company,body,now,actorId){
  if(!['seen','accepted','declined'].includes(body.action))fail('참가 여부를 선택해 주세요.',422);
  const before=summary(company,now),responses=company.seasonResponses||(company.seasonResponses={}),previous=responses[CAMPAIGN.id]||{};
  if(body.action==='seen'){
-  if(!before.open||before.status!=='pending'||previous.seenAt)return {...before,show:false};
+  if(!before.visible||!before.open||before.status!=='pending'||previous.seenAt)return {...before,show:false};
   responses[CAMPAIGN.id]={...previous,seenAt:new Date(now).toISOString()};
   return {...summary(company,now),show:true};
  }

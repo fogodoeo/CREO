@@ -26,14 +26,15 @@
  function openPanels(date){if(selected!==date)pendingPanelId='';selected=date;panelMode=true;openBulk();}
  function entry(r=reservation(),i=slot){return r?.entries[i]||null}
  const entryLimit=r=>r.entryLimit??Math.min(4,r.entryIds.length);
- const policyText=d=>`${d.regionName} ${d.regionVendorCount}개 업체 · 업체당 4마리`;
+ const policyText=d=>`${d.regionName} ${d.regionVendorCount}개 업체 · 업체당 ${d.vendorEntryLimit??4}마리`;
+ const mineDate=d=>d?.allRegions?!d.participationBlocked:d?.regionName===state.vendor.region;
  function pickupBlock(r){
   if(!registrationOpen(r)||!CreoVendorTasks.broadcastRegistrationComplete(r))return '';
   const places=state.inboundDestinations||{},phones=state.inboundDestinationPhones||{};
   return `<section class="entry-delivery" aria-label="출품 배송"><h3>출품 배송</h3><dl class="inbound-destination">${[['parge','파르게'],['dodosi','도도시']].filter(([carrier])=>places[carrier]&&(!state.inboundScheduleReview||carrier==='dodosi')).map(([carrier,name])=>`<dt>${name} 도착지</dt><dd>${esc(places[carrier])}${phones[carrier]?`<a class="inbound-phone" href="tel:${phones[carrier].replace(/\D/g,'')}" aria-label="${esc(places[carrier]+'에 전화 '+phones[carrier])}">${esc(phones[carrier])}</a>`:''}</dd>`).join('')}</dl><div class="pickup-line"><div><strong>수거 상태</strong><span>${r.pickup?'수거 완료':'수거 전'}</span></div><button type="button" class="pickup-button" data-action="pickup">${r.pickup?'수거 전으로 변경':'수거 완료 표시'}</button></div></section>`;
  }
   function editable(e=entry(),i=slot){return i<entryLimit(reservation())&&(!e||['draft','changes_requested'].includes(e.status)||(e.status==='submitted'&&editingSubmitted.has(e.id)))&&registrationOpen(reservation())&&state.entryState.events.some(e=>e.id==='national-cre'&&e.entriesOpen)}
- function task(d){if(d.participationBlocked||d.paused||auctionItems(d.date).filter(i=>i.auctionKind!=='event').length>=4)return false;return d.regionName===state.vendor.region&&CreoVendorTasks.broadcastNeedsAction(d,state.reservations.find(r=>r.date===d.date&&r.status==='confirmed'),state.now,state.entryState.events.some(e=>e.id==='national-cre'&&e.entriesOpen))}
+ function task(d){if(d.participationBlocked||d.paused||auctionItems(d.date).filter(i=>i.auctionKind!=='event').length>=(d.vendorEntryLimit??4))return false;return mineDate(d)&&CreoVendorTasks.broadcastNeedsAction(d,state.reservations.find(r=>r.date===d.date&&r.status==='confirmed'),state.now,state.entryState.events.some(e=>e.id==='national-cre'&&e.entriesOpen))}
  async function request(body){
   let requestId,storageKey='national-broadcast-request:'+Store.VENDOR,payload;
   if(body){payload=JSON.stringify(body);let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}
@@ -133,8 +134,8 @@
   if(!months.includes(month))month=months[0];
   const [year,m]=month.split('-').map(Number),count=new Date(Date.UTC(year,m,0)).getUTCDate(),offset=new Date(Date.UTC(year,m-1,1)).getUTCDay();
   let cells='<span aria-hidden="true"></span>'.repeat(offset);
-  for(let n=1;n<=count;n++){const k=month+'-'+String(n).padStart(2,'0'),d=state.dates.find(d=>d.date===k),mine=d?.regionName===state.vendor.region,attention=d&&task(d);
-   const regionLabel=d&&({'서울·인천':'서울\n인천','전라·충청':'전라\n충청','대구·경북':'대구\n경북','부산·울산·경남':'부울경'}[d.regionName]||d.regionName);
+  for(let n=1;n<=count;n++){const k=month+'-'+String(n).padStart(2,'0'),d=state.dates.find(d=>d.date===k),mine=mineDate(d),attention=d&&task(d);
+   const regionLabel=d?.allRegions?'대자랑':d&&({'서울·인천':'서울\n인천','전라·충청':'전라\n충청','대구·경북':'대구\n경북','부산·울산·경남':'부울경'}[d.regionName]||d.regionName);
     cells+=`<button class="day ${d?'event':''} ${mine?'mine':''} ${k===selected?'selected':''}" ${d?`data-date="${k}" aria-label="${m}월 ${n}일 ${d.regionName} 방송${attention?', 개체 등록 필요':mine?', 내 출품 보기':''}"`:'disabled'}><span>${n}</span>${attention?'<i class="calendar-attention" aria-hidden="true"></i>':''}${d?`<small class="calendar-region">${esc(regionLabel)}</small>${mine?'<small class="calendar-mine">내 방송</small>':''}`:''}</button>`;
   }
    $('#calendar-content').innerHTML=`${roundCards()}<details id="all-broadcast-dates" class="vendor-secondary" ${calendarOpen?'open':''}><summary>전체 방송 달력</summary><section class="broadcast-calendar" aria-label="방송 달력"><div class="calendar-head"><h2>${year}년 ${m}월</h2><div><button class="icon" style="display:inline-grid" data-month="-1" aria-label="이전 달" ${month===months[0]?'disabled':''}>‹</button><button class="icon" style="display:inline-grid" data-month="1" aria-label="다음 달" ${month===months.at(-1)?'disabled':''}>›</button></div></div><div class="week" aria-hidden="true">${'일월화수목금토'.split('').map(s=>'<div>'+s+'</div>').join('')}</div><div class="dates">${cells}</div></section></details><details id="vendor-delivery" class="vendor-secondary" ${deliveryOpen?'open':''}><summary>개체 보내는 방법·운송 일정</summary><p class="inbound-notice">받는 사람은 <strong>전크자</strong>로 적어주세요.</p><div id="vendor-inbound"></div></details>`;
@@ -155,7 +156,7 @@
  }
   function roundCards(){
    const rounds=CreoVendorTasks.vendorBroadcasts(state),upcoming=rounds.filter(r=>!r.past),past=rounds.filter(r=>r.past&&(r.reservation||r.count)).reverse();
-   const card=r=>`<article class="vendor-round-card" aria-label="${esc(dateLabel(r.date)+' '+r.region)}"><p class="round-eyebrow">${r.past?'지난 방송':'내 방송일'}</p><h2>${esc(dateLabel(r.date))}</h2><p class="round-region">${esc(r.region)}편 · 오후 8시</p><p class="round-status">${r.past?'방송 종료 · '+r.count+'마리':r.assigned?'경매 편성 완료 · '+r.count+'마리':r.complete?'출품 접수 완료 · '+r.submitted+'마리':r.needsChanges?'수정할 개체가 있어요':r.reservation?r.submitted+' / 4마리 접수 · 작성 중':r.canStart?'출품할 개체 4마리를 등록해 주세요.':'접수 일정 확인이 필요해요.'}</p><button type="button" class="primary ${!r.complete&&!r.past?'registration-task':''}" data-date="${r.date}"${!r.past&&r.canStart&&!r.reservation&&!r.assigned?' data-start-registration="true"':''}>${r.past?'출품 내역 보기':r.assigned?'출품 개체 보기':r.complete?'등록한 개체 보기·수정':r.reservation?'개체 등록 이어하기':r.canStart?'개체 등록 시작':'방송 정보 보기'}</button>${r.count&&!r.past?`<button type="button" class="parent-task" data-date="${r.date}" data-photos="true"><span><strong>부·모·동배 사진·이름 ${r.past?'보기':'등록'}</strong><small>${r.missingSire||r.missingDam?`부 사진 ${r.missingSire}마리 · 모 사진 ${r.missingDam}마리 미등록`:'부·모 사진 등록됨 · 동배 선택'}</small></span><span aria-hidden="true">›</span></button>`:''}</article>`;
+   const card=r=>`<article class="vendor-round-card" aria-label="${esc(dateLabel(r.date)+' '+r.region)}"><p class="round-eyebrow">${r.past?'지난 방송':'내 방송일'}</p><h2>${esc(dateLabel(r.date))}</h2><p class="round-region">${esc(r.region)}${r.allRegions?'':'편'} · 오후 8시</p><p class="round-status">${r.past?'방송 종료 · '+r.count+'마리':r.assigned?'경매 편성 완료 · '+r.count+'마리':r.complete?'출품 접수 완료 · '+r.submitted+'마리':r.needsChanges?'수정할 개체가 있어요':r.reservation?r.submitted+' / '+r.entryLimit+'마리 접수 · 작성 중':r.canStart?'출품할 개체 '+r.entryLimit+'마리를 등록해 주세요.':'접수 일정 확인이 필요해요.'}</p><button type="button" class="primary ${!r.complete&&!r.past?'registration-task':''}" data-date="${r.date}"${!r.past&&r.canStart&&!r.reservation&&!r.assigned?' data-start-registration="true"':''}>${r.past?'출품 내역 보기':r.assigned?'출품 개체 보기':r.complete?'등록한 개체 보기·수정':r.reservation?'개체 등록 이어하기':r.canStart?'개체 등록 시작':'방송 정보 보기'}</button>${r.count&&!r.past?`<button type="button" class="parent-task" data-date="${r.date}" data-photos="true"><span><strong>부·모·동배 사진·이름 ${r.past?'보기':'등록'}</strong><small>${r.missingSire||r.missingDam?`부 사진 ${r.missingSire}마리 · 모 사진 ${r.missingDam}마리 미등록`:'부·모 사진 등록됨 · 동배 선택'}</small></span><span aria-hidden="true">›</span></button>`:''}</article>`;
    return `<section class="my-broadcasts" aria-label="내 출품 관리">${upcoming.map(card).join('')||(!past.length?'<p class="vendor-empty">예정된 방송이 없어요. 전체 방송 달력에서 일정을 확인해 주세요.</p>':'')}${past.length?`<details class="vendor-secondary"><summary>지난 출품 내역 · ${past.length}회</summary>${past.map(card).join('')}</details>`:''}</section>`;
   }
  function renderInbound(){window.CreoInbound?.render({state,month,redraw:renderCalendar,openDate,save:async(carrier,originId)=>{state=await request({type:'inbound-origin',carrier,originId,expectedVersion:state.version})}})}
@@ -167,7 +168,7 @@
    if(next.mode!=='regional-cycle-v1'){location.replace('/vendor-bookings.html?'+new URLSearchParams(params()));return}
    if(q.get('event')&&q.get('event')!==next.channel.id){const canonical=new URL(location.href);canonical.searchParams.set('event',next.channel.id);location.replace(canonical.href);return;}
    await Store.read({state:{...next.entryState,bookingSummary:{enabled:true,mode:next.mode}}});recovery=Store.recovery.read()?.nationalDrafts||{};state=next;
-   if(!month)month=(state.dates.find(d=>d.startsAt>=state.now&&d.regionName===state.vendor.region)||state.dates[0]).date.slice(0,7);
+   if(!month)month=(state.dates.find(d=>d.startsAt>=state.now&&mineDate(d))||state.dates[0]).date.slice(0,7);
    $('#company-name').textContent=state.vendor.name;
    $('#nav-broadcast').href=location.pathname+location.search;$('#nav-settlement').href=Store.pageUrl('settlement');$('#nav-profile').href=Store.pageUrl('profile');window.CreoVendorShell.mount($('.channel-vendor-nav'),{active:'booking',companyName:state.vendor.name});$('.channel-vendor-nav').hidden=false;
    $('#channel-picker').href='/vendor-access.html?'+new URLSearchParams({section:'channels',...(q.get('portal')?{company:q.get('portal')}:{})});
@@ -183,8 +184,8 @@
   if(busy||photoBusy)return;
   const d=state.dates.find(d=>d.date===date);if(!d||d.participationBlocked||d.paused)return;
   openDate(date);
-  if(reservation(date)||d.maxQuantityAvailable<4)return;
-  return run(async()=>{state=await request({type:'reserve',date,quantity:4});openDate(date);renderCalendar();sheet.querySelector('[name="sex-0"]')?.focus();});
+  if(reservation(date)||d.maxQuantityAvailable<(d.vendorEntryLimit??4))return;
+  return run(async()=>{state=await request({type:'reserve',date,quantity:d.vendorEntryLimit??4});openDate(date);renderCalendar();sheet.querySelector('[name="sex-0"]')?.focus();});
  }
  function openDate(date,index){
   panelMode=false;
@@ -194,7 +195,7 @@
   auctionPhotoItem=null;
   if(r&&index===undefined){openBulk();return}
   bulkDrafts=null;
-  if(!r){modal(dateLabel(date),`<div class="broadcast-empty"><p class="eyebrow">${esc(d.regionName)} · 오후 8시</p><h3>${d.regionName===state.vendor.region?'개체 미등록':esc(d.regionName)+' 방송'}</h3><p class="muted">${esc(d.reason||policyText(d))}</p></div>${d.maxQuantityAvailable>=4?'<button class="primary" data-action="reserve">출품 개체 등록</button>':''}<p class="form-error" id="step-error" role="alert"></p>`);return}
+  if(!r){modal(dateLabel(date),`<div class="broadcast-empty"><p class="eyebrow">${esc(d.regionName)} · 오후 8시</p><h3>${mineDate(d)?'개체 미등록':esc(d.regionName)+' 방송'}</h3><p class="muted">${esc(d.reason||policyText(d))}</p></div>${d.maxQuantityAvailable>=(d.vendorEntryLimit??4)?'<button class="primary" data-action="reserve">출품 개체 등록</button>':''}<p class="form-error" id="step-error" role="alert"></p>`);return}
   slot=index??r.entries.findIndex(pending);if(slot<0)slot=0;
   const e=entry(),saved=recovery[r.entryIds[slot]],canEdit=editable(e);
   draft=saved&&canEdit?structuredClone(saved):{id:r.entryIds[slot],version:e?.version||0,sex:e?.sex||'',weight:e?.weight||'',hatchDate:e?.hatchDate||'',note:e?.note||'',parents:entryParents(e)};
@@ -205,7 +206,7 @@
    <div class="step-basics"><label class="field">체중<span class="weight-input"><input name="weight" type="number" required min=".01" max="1000" step=".01" inputmode="decimal" value="${esc(draft.weight)}" ${canEdit&&!conflict?'':'readonly'}><span>g</span></span></label><label class="field">출생년월일<input name="hatchDate" type="date" required max="${koreanDay(state.now)}" value="${esc(draft.hatchDate)}" ${canEdit&&!conflict?'':'readonly'}></label></div>
    <label class="field step-extra">비고 <span class="muted">(선택 · 40자, 최대 3줄)</span><textarea name="note" data-entry-note="${slot}" aria-describedby="note-count-${slot} note-hint-${slot}" rows="3" placeholder="모프, 특징 등" ${canEdit&&!conflict?'':'readonly'}>${esc(draft.note)}</textarea><small id="note-count-${slot}" class="entry-note-counter" aria-live="polite"></small><small id="note-hint-${slot}" class="entry-note-hint" role="status" hidden></small></label>${photoBlock(!canEdit||conflict)}
    <p id="step-error" class="form-error" role="alert"></p>${!canEdit?`<p class="server-status">${labels[e?.status]||'개체 등록이 마감됐어요.'}</p>`:''}
-    </div><div class="step-footer">${slot?'<button type="button" class="secondary" data-action="prev">이전</button>':''}${canEdit&&!conflict?`<button class="primary" type="submit">${r.completed>=3?'제출하기':'제출하고 다음'}</button>`:e?.status==='submitted'&&registrationOpen(r)?'<button class="primary" type="button" data-action="reopen">수정하기</button>':'<button class="primary" type="button" data-action="next">다음</button>'}</div></form>`,true);
+    </div><div class="step-footer">${slot?'<button type="button" class="secondary" data-action="prev">이전</button>':''}${canEdit&&!conflict?`<button class="primary" type="submit">${r.completed>=entryLimit(r)-1?'제출하기':'제출하고 다음'}</button>`:e?.status==='submitted'&&registrationOpen(r)?'<button class="primary" type="button" data-action="reopen">수정하기</button>':'<button class="primary" type="button" data-action="next">다음</button>'}</div></form>`,true);
   sheet.querySelector('[aria-current=step]')?.focus({preventScroll:true});
  }
  function bulkEditable(i){return editable(entry(reservation(),i),i)}
@@ -275,7 +276,7 @@
   if(!bulkDrafts||(!dirty&&!submit))return true;
   captureBulk();await recoveryQueue;
    const rows=bulkDrafts.map((row,i)=>({row,i})).filter(({row,i})=>bulkEditable(i)&&(submit||reservation().entries[i]?.status!=='submitted')&&(rowHasData(row)||!!reservation().entries[i]));
-   if(!panelMode&&submit&&reservation().completed+rows.filter(({i})=>reservation().entries[i]?.status!=='submitted').length<4){const empty=bulkDrafts.findIndex(row=>!rowHasData(row));$(`[name="sex-${empty}"]`)?.focus();throw Error('4마리의 정보를 모두 입력해 주세요.');}
+   if(!panelMode&&submit&&reservation().completed+rows.filter(({i})=>reservation().entries[i]?.status!=='submitted').length<entryLimit(reservation())){const empty=bulkDrafts.findIndex(row=>!rowHasData(row));$(`[name="sex-${empty}"]`)?.focus();throw Error(entryLimit(reservation())+'마리의 정보를 모두 입력해 주세요.');}
   if(!rows.length){if(submit)throw Error('등록할 개체 정보를 입력해 주세요.');dirty=false;return true}
   for(const {row,i} of rows){
    if(row.version!==(reservation().entries[i]?.version||0))throw Error(`개체 ${i+1}: 최신 자료를 불러온 뒤 다시 저장해 주세요.`);

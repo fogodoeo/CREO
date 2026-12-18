@@ -16,10 +16,10 @@ async function listOperatorVendors(channels,vendorDirectory,repository){
    if(!rows.has(key))rows.set(key,{id:key,name:vendor.name,manager:vendor.manager||'',phone:vendor.phone||'',bankName:vendor.bankName||'',bankAccount:vendor.bankAccount||'',bankHolder:vendor.bankHolder||'',members:[],broadcasts:[]});
    const row=rows.get(key),familyId=Rounds.family(channel),region=National.regionForVendor(vendor);
    row.members.push({channelId:channel.id,channelName:channel.name,vendorId:vendor.id,active:vendor.active!==false,status:channel.status,familyId,region:familyId==='national-cre'?National.REGIONS[region]||'':''});
-   function broadcast(date){let entry=row.broadcasts.find(b=>b.familyId===familyId&&b.date===date);if(!entry){entry={familyId,date,region:familyId==='national-cre'?National.REGIONS[National.regionAt(date)]||'':'',scheduled:false,requested:false,itemCount:0,rounds:[]};row.broadcasts.push(entry);}return entry;}
+   function broadcast(date){let entry=row.broadcasts.find(b=>b.familyId===familyId&&b.date===date);if(!entry){entry={familyId,date,region:familyId==='national-cre'?National.sessionName(date):'',scheduled:false,requested:false,itemCount:0,rounds:[]};row.broadcasts.push(entry);}return entry;}
    // A directory membership is not proof of attending every past root-channel show.
    if(channel.id==='national-cre'&&vendor.active!==false&&!vendor.deletedAt){
-    if(Number.isInteger(region))for(const date of National.APPLICATION_DATES.filter(d=>National.regionAt(d)===region))broadcast(date).scheduled=true;
+    for(const date of National.APPLICATION_DATES.filter(d=>National.includesRegion(d,region)))broadcast(date).scheduled=true;
     for(const r of booking?.reservations||[])if(r.vendorId===vendor.id&&r.status==='confirmed')broadcast(r.date).requested=true;
    }
    for(const round of rounds.filter(r=>r.channelId===channel.id&&!r.scopeError)){

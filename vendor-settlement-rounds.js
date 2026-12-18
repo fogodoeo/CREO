@@ -4,6 +4,7 @@ const {compare}=require('./checkout-rounds');
 function roundName(channel,round){
  const date=round.date?.slice(0,10)||channel.nationalRound?.date||'';
  if(channel.id==='national-cre'||channel.nationalRound?.parentId==='national-cre'){
+  if(National.isGrand(date))return National.sessionName(date)+' · '+date;
   const region=date&&National.REGIONS[National.regionAt(date)];
   return '전국크레자랑'+(date?' · '+date:'')+(region?' '+region+'편':date?'':' · 낙찰 내역');
  }

@@ -20,6 +20,14 @@ test('season 3 starts independently of November responses and has no invented de
  assert.equal(summary(company,start).status,'pending');update(company,{campaign:CAMPAIGN.id,action:'accepted'},start,'a');
  assert.equal(company.seasonResponses['national-2026-11'].status,'declined');
 });
+test('the season 3 prompt retires after the final regional show without changing answers or blocking the grand round',()=>{
+ const end=Date.parse('2026-12-10T00:00:00+09:00');
+ assert.equal(summary({},end-1).visible,true);
+ assert.equal(summary({},end).visible,false);
+ const company={seasonResponses:{[CAMPAIGN.id]:{status:'declined',revision:1}}};
+ assert.equal(summary(company,end).status,'declined');
+ assert.equal(update({},{campaign:CAMPAIGN.id,action:'seen'},end,'owner').show,false);
+});
 test('authentication, owner membership, CSRF and active vendor are checked before writes',async t=>{
  const f=await fixture(t);
  assert.equal((await f.postSeason('accepted',{},f.other)).status,403);

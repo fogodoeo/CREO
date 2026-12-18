@@ -5,7 +5,7 @@
  let cache,request,selected='';
  async function render(host,state,month){
   const today=new Date(Date.parse(state.now)+9*3600000).toISOString().slice(0,10);
-  const mine=state.dates.filter(d=>d.regionName===state.vendor.region&&d.date>=today&&!d.paused),target=mine.find(d=>d.date.startsWith(month))||mine[0];
+  const mine=state.dates.filter(d=>(d.allRegions?!d.participationBlocked:d.regionName===state.vendor.region)&&d.date>=today&&!d.paused),target=mine.find(d=>d.date.startsWith(month))||mine[0];
   host.innerHTML='<h2 id="inbound-title">출품 운송 · 도도시</h2><p role="status">정거샵 일정 확인 중…</p>';
   if(!target){host.innerHTML='<h2 id="inbound-title">출품 운송 · 도도시</h2><p>다음 방송 일정이 등록되면 배송 마감일을 안내해요.</p>';return;}
   try{

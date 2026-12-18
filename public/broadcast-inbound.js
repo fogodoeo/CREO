@@ -51,7 +51,7 @@
   if(!data){calendar.insertAdjacentHTML('afterend',failed?'<section id="inbound-panel" class="inbound-panel"><p>운송 일정을 불러오지 못했어요.</p><button type="button" class="text" data-inbound-retry>다시 불러오기</button></section>':'<section id="inbound-panel" class="inbound-panel"><p class="muted" role="status">운송 일정 불러오는 중…</p></section>');return;}
   const {state,month}=context,today=new Date(Date.parse(state.now)+9*3600000).toISOString().slice(0,10);
   selections=Object.fromEntries(['parge','dodosi'].map(c=>[c,Origin.options(data,c,state.vendor,areaIds[c])]));
-  const mine=state.dates.filter(d=>d.regionName===state.vendor.region&&d.date>=today&&!d.paused),target=mine.find(d=>d.date.startsWith(month))||mine.find(d=>d.date>=month+'-01');
+  const mine=state.dates.filter(d=>(d.allRegions?!d.participationBlocked:d.regionName===state.vendor.region)&&d.date>=today&&!d.paused),target=mine.find(d=>d.date.startsWith(month))||mine.find(d=>d.date>=month+'-01');
   if(!target)return;
   // Include the following month's broadcast so its earlier shipping deadline stays visible.
   const planDates=mine.filter(d=>d.date>=month+'-01'&&d.date<=Core.add(month+'-01',65));

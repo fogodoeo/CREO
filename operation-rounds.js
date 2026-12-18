@@ -4,9 +4,7 @@ const itemDate=i=>i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broad
 const family=c=>c.id==='national-cre'||c.nationalRound?.parentId==='national-cre'?'national-cre':/^(?:creyon|clab)(?:-|$)/.test(c.id)?'clab':/^(jjunine|rtb)(?:-\d{8})?$/.exec(c.id)?.[1]||c.id;
 // An announced special belongs in the agenda even before there is an
 // auction channel. Plans never select, create or activate a channel.
-const specials=[
- {familyId:'national-cre',date:'2026-12-23',name:'전국 크레 대자랑',detail:'업체당 1마리'}
-];
+const specials=[require('./national-special').GRAND];
 function plannedRounds(rounds,now=Date.now()){
  const today=new Date(Number(now)+32400000).toISOString().slice(0,10);
  return specials.filter(s=>s.date>=today&&rounds.some(r=>r.familyId===s.familyId)

@@ -15,7 +15,7 @@ function presentationState(source,date,region,previous){
  const state={...content,...BroadcastSeries.visualState(source),...BroadcastSeries.visualState(previous)};
  // A prior show's delivery announcement must not promise a date for the next show.
  for(const key of ['page1Ticker','page2Ticker'])if(typeof state[key]==='string')state[key]=state[key].replace(/[월화수목금토일]요일 방송 직후 파르게 배송이 시작됩니다\.?/g,'배송 일정은 배송·결제 페이지에서 확인해 주세요.');
- return {...state,notice:`전국크레자랑 · ${region} 편`,noticeDetail:`${Number(date.slice(5,7))}월 ${Number(date.slice(8))}일 ${'일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()]}요일 밤 8시`,page3Title:`${region} 편 방송 결과`};
+ return {...state,notice:National.isGrand(date)?region:`전국크레자랑 · ${region} 편`,noticeDetail:`${Number(date.slice(5,7))}월 ${Number(date.slice(8))}일 ${'일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()]}요일 밤 8시`,page3Title:National.isGrand(date)?`${region} 방송 결과`:`${region} 편 방송 결과`};
 }
 function assertDate(channel,item,current=null){
  if(current?.attributes?.roundTargetChannelId)item={...item,attributes:{...item.attributes,roundTargetChannelId:current.attributes.roundTargetChannelId,broadcastDate:dateOf(current)}};
@@ -42,7 +42,7 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
    const items=all.filter(i=>!i.auctionArchiveId),sold=items.filter(i=>i.status==='sold');
    const dates=[...new Set(sold.map(dateOf).filter(Boolean))].sort();
    const date=c.nationalRound?.date||(dates.length===1?dates[0]:'');
-   const region=National.REGIONS[National.regionAt(date)]||'';
+   const region=National.sessionName(date);
    const scoped=c.id===ROOT&&date?items.filter(i=>dateOf(i)===date):items;
    rounds.push({channelId:c.id,name:c.nationalRound?c.name:`${date||'기존 회차'} ${region} · 결제·배송`,date,status:c.status,active:activeChannelId===c.id,itemCount:scoped.length,soldCount:sold.length,canImport:c.id!==ROOT&&['draft','active'].includes(c.status)&&!shipments.length&&all.every(safeUnstarted)&&broadcast?.mode!=='live'});
    for(const archive of archives.filter(a=>a.closedAt)){
@@ -53,8 +53,8 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
   return {activeChannelId,rounds:rounds.sort((a,b)=>b.date.localeCompare(a.date))};
  }
  async function command(body){
-  const date=body.date,region=National.regionAt(date);
-  if(region===null)throw fail('월·수 방송일을 선택해 주세요.',422);
+  const date=body.date,region=National.regionAt(date),title=National.sessionName(date),grand=National.isGrand(date);
+  if(region===null&&!grand)throw fail('월·수 방송일을 선택해 주세요.',422);
   if(!['prepare','activate'].includes(body.action))throw fail('처리 방법을 확인해 주세요.',422);
   const targetId=ROOT+'-'+date.replaceAll('-','');
   return lock('active-channel',()=>lock('channel:'+ROOT,()=>lock('channel:'+targetId,()=>directory.lifecycle(ROOT,'',async(_profile,dir,directoryKey)=>{
@@ -87,7 +87,7 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
     const existingDates=new Set(sourceItems.filter(i=>i.auctionArchiveId||i.status==='sold').map(dateOf));
     if(existingDates.has(date))throw fail('이 날짜는 기존 회차에 낙찰·보관 기록이 있습니다. 해당 회차를 열어 주세요.');
     if(!target){
-     target=normalizeChannel({...source,id:targetId,name:`전국크레자랑 · ${date.slice(5).replace('-','/')} ${National.REGIONS[region]}`,shortName:`${date.slice(5)} ${National.REGIONS[region]}`,status:'draft',nationalRound:{parentId:ROOT,date},shippingSupport:{enabled:false,broadcastDate:date,maxAmount:0},settlementDiscount:{enabled:false},shippingDefaults:{...source.shippingDefaults,deliverySchedule:source.shippingDefaults?.deliverySchedule?{...source.shippingDefaults.deliverySchedule,auctionDate:date,pargeDispatchDate:'',dodosiDispatchDate:''}:{enabled:true,auctionDate:date,pargeOrigin:'크레오 대구본점',dodosiOrigin:'크레용(대구)',pargeDispatchDate:'',dodosiDispatchDate:''}},pages:{},legacy:{items:false},broadcastDefaults:{...source.broadcastDefaults,page3Title:`${National.REGIONS[region]}편`}});
+     target=normalizeChannel({...source,id:targetId,name:grand?`${title} · ${date.slice(5).replace('-','/')}`:`전국크레자랑 · ${date.slice(5).replace('-','/')} ${title}`,shortName:`${date.slice(5)} ${title}`,status:'draft',nationalRound:{parentId:ROOT,date},shippingSupport:{enabled:false,broadcastDate:date,maxAmount:0},settlementDiscount:{enabled:false},shippingDefaults:{...source.shippingDefaults,deliverySchedule:source.shippingDefaults?.deliverySchedule?{...source.shippingDefaults.deliverySchedule,auctionDate:date,pargeDispatchDate:'',dodosiDispatchDate:''}:{enabled:true,auctionDate:date,pargeOrigin:'크레오 대구본점',dodosiOrigin:'크레용(대구)',pargeDispatchDate:'',dodosiDispatchDate:''}},pages:{},legacy:{items:false},broadcastDefaults:{...source.broadcastDefaults,page3Title:grand?title:`${title}편`}});
      const plan=BroadcastSeries.seriesPlan({id:targetId,nationalRound:target.nationalRound,broadcastProfile:target.broadcastProfile},catalog.channels);
      if(plan){
       target.broadcastTheme=plan.broadcastTheme;
@@ -96,7 +96,7 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
      target.createdAt=stamp;target.updatedAt=stamp;
      const b=await repository.getRecord(ROOT,'broadcast','state');
      const previous=plan?.source&&plan.source.id!==ROOT?await repository.getRecord(plan.source.id,'broadcast','state'):null;
-     rows.push(row('broadcast',{id:'state',...presentationState(b,date,National.REGIONS[region],previous),mode:'standby',activeItemId:'',page:1,updatedAt:stamp}));
+     rows.push(row('broadcast',{id:'state',...presentationState(b,date,title,previous),mode:'standby',activeItemId:'',page:1,updatedAt:stamp}));
      const config=await repository.getRecord(ROOT,'setting','broadcast-config');
      // Only presentation settings cross the boundary, never active-item/session state.
      if(config)rows.push(row('setting',{id:'broadcast-config',values:Object.fromEntries(Object.entries(config.values||{}).filter(([k])=>/^(?:page[123]_|p[123]_|font_|layout_|overlay_|theme_|live_bidders_)/.test(k)||['auction_animation_enabled','auction_bid_unit_manwon'].includes(k))),revision:now()}));
@@ -117,9 +117,9 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
     const bookings=cycle?.mode===National.MODE?(await National.createNationalBroadcast(repository).read(source)).state:null;
     // Participation exists before approval. Keep intake documents and photos on
     // the root channel; only the shared business identity joins the round.
-    const explicitEligible=v=>!bookings?.participation?.[v.id]||National.participatesOn(v,bookings,date,{panel:true});
+    const explicitEligible=v=>(!grand&&!bookings?.participation?.[v.id])||National.participatesOn(v,bookings||{},date,{panel:true});
     const usedVendors=new Set(sourceVendors.filter(v=>v.active!==false&&!v.deletedAt&&explicitEligible(v)&&(
-     National.regionForVendor(v)===region||bookings?.reservations.some(r=>r.vendorId===v.id&&r.date===date&&r.status==='confirmed')
+     grand||National.regionForVendor(v)===region||bookings?.reservations.some(r=>r.vendorId===v.id&&r.date===date&&r.status==='confirmed')
      ||(bookings?.panels?.[date]?.[v.id]>0&&(bookings.regions?.[v.id]??National.regionForVendor(v))!==-1)
      ||targetItems.some(i=>i.vendorId===v.id)
     )).map(v=>v.id));
@@ -142,12 +142,12 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
      for(const vendor of await repository.listRecords(targetId,'vendor')){
       if(vendor.active!==false&&!usedVendors.has(vendor.id))rows.push(row('vendor',{...vendor,active:false,nationalAssignmentReleasedAt:stamp,updatedAt:stamp}));
      }
-     const regionName=National.REGIONS[region];
-     for(const previous of National.REGIONS.filter(r=>r!==regionName)){
+     const regionName=title;
+     if(!grand)for(const previous of National.REGIONS.filter(r=>r!==regionName)){
       if(target.name===`전국크레자랑 · ${date.slice(5).replace('-','/')} ${previous}`)target={...target,name:`전국크레자랑 · ${date.slice(5).replace('-','/')} ${regionName}`,shortName:`${date.slice(5)} ${regionName}`};
       if(target.broadcastDefaults?.page3Title===`${previous}편`)target={...target,broadcastDefaults:{...target.broadcastDefaults,page3Title:`${regionName}편`}};
      }
-     if(targetState&&National.REGIONS.some(r=>r!==regionName&&targetState.notice===`전국크레자랑 · ${r} 편`))rows.push(row('broadcast',{...targetState,notice:`전국크레자랑 · ${regionName} 편`,page3Title:`${regionName} 편 방송 결과`,updatedAt:stamp}));
+     if(!grand&&targetState&&National.REGIONS.some(r=>r!==regionName&&targetState.notice===`전국크레자랑 · ${r} 편`))rows.push(row('broadcast',{...targetState,notice:`전국크레자랑 · ${regionName} 편`,page3Title:`${regionName} 편 방송 결과`,updatedAt:stamp}));
     }
     let directoryChanged=false;
     for(const id of usedVendors){

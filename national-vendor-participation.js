@@ -20,11 +20,11 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
     const upcoming=catalog.channels.filter(c=>c.nationalRound?.parentId===ROOT&&['draft','active'].includes(c.status)&&c.dataAdapter==='platform'&&c.nationalRound.date>=today&&National.APPLICATION_DATES.includes(c.nationalRound.date));
     if(reconcile){
      const sourceItems=await repository.listRecords(ROOT,'item');
-     if(sourceItems.some(i=>i.vendorId===vendor.id&&!i.auctionArchiveId&&(()=>{const d=i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';return d>=today&&National.regionAt(d)!==region;})()))throw fail('다른 예정 방송일에 등록된 개체가 있어요. 출품 접수에서 해당 개체의 방송일을 먼저 확인해 주세요.');
+     if(sourceItems.some(i=>i.vendorId===vendor.id&&!i.auctionArchiveId&&(()=>{const d=i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';return d>=today&&!National.includesRegion(d,region);})()))throw fail('다른 예정 방송일에 등록된 개체가 있어요. 출품 접수에서 해당 개체의 방송일을 먼저 확인해 주세요.');
     }
     // Retain identity and all past transactions. Only an unused future assignment
     // can be released; a prepared item must be resolved by the operator first.
-    if(reconcile)for(const channel of upcoming.filter(c=>National.regionAt(c.nationalRound.date)!==region)){
+    if(reconcile)for(const channel of upcoming.filter(c=>!National.includesRegion(c.nationalRound.date,region))){
      const member=profile.members.find(m=>m.channelId===channel.id);if(!member)continue;
      const existing=await repository.getRecord(channel.id,'vendor',member.vendorId);if(!existing||existing.active===false)continue;
      const [items,shipments]=await Promise.all(['item','shipment'].map(type=>repository.listRecords(channel.id,type)));
@@ -32,7 +32,7 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
      rows.push({key:channelKey(channel.id,'vendor',member.vendorId),value:JSON.stringify({...existing,active:false,nationalAssignmentReleasedAt:stamp,updatedAt:stamp})});
      touched.add(channel.id);
     }
-    const targets=upcoming.filter(c=>date?c.nationalRound.date===date:National.regionAt(c.nationalRound.date)===region);
+    const targets=upcoming.filter(c=>date?c.nationalRound.date===date:National.includesRegion(c.nationalRound.date,region));
     for(const channel of targets){
      const member=profile.members.find(m=>m.channelId===channel.id),id=member?.vendorId||vendor.id;
      const owner=next.profiles.find(p=>p.members.some(m=>m.channelId===channel.id&&m.vendorId===id));
