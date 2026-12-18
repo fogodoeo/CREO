@@ -2805,7 +2805,10 @@ function createPlatformApi({
         const unassignedReceiptCount=hasHistory?allLedger.filter(r=>vendors.some(v=>v.id===r.vendorId)&&!r.itemIds?.length&&['confirmed','pending'].includes(r.status)).length:0;
         const shippingFeeByVendor = new Map(require('./shipping-settlement').shippingFeeDetails(items, shipments, vendors, channel).map(row => [row.vendorId, row.shippingFeeItems]));
         const summaries = require('./shipping-settlement').summarizeShipping(items, shipments, vendors, channel).map(v => {
-            const history = ledger.filter(r => r.vendorId === v.vendorId);
+            // Delivery status is display-only. Never enrich the stored receipt
+            // used for the revision check or the following ledger write.
+            const history = ledger.filter(r => r.vendorId === v.vendorId)
+                .map(r => r.status === 'pending' && r.notificationId ? {...r} : r);
             const receivedAmount = history.filter(r => r.status === 'confirmed').reduce((n,r) => n + r.amount, 0);
             const fee=fees.find(row=>row.vendorId===v.vendorId),totalAmount=v.totalAmount+(fee?.feeAmount||0);
             const unassignedReceiptCount=hasHistory?allLedger.filter(r=>r.vendorId===v.vendorId&&require('./organizer-receipt-scope').unresolved(r)).length:0;

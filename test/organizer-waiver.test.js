@@ -99,6 +99,27 @@ test('admin only, a changed amount or failed save never produces an incomplete w
  assert.equal((await get()).waiverAction,undefined);
  assert.equal((await close(newer)).status,409);
 });
+test('the notification status of a pending report never changes a waiver preview or enters the ledger',async t=>{
+ const {f,get,close,put,records,ledger}=await setup(t);
+ const original=records.map(r=>r.status==='pending'?{...r,notificationId:'notice-reported'}:r);
+ await put(original);
+ const before=await get();
+ assert.equal(before.vendors.find(v=>v.vendorId==='v2').pendingReport.notificationStatus,'configuration_pending');
+ await f.repository.upsertRecord(ch,'notification',{id:'notice-reported',status:'sent'});
+ const afterNotice=await get();
+ assert.equal(afterNotice.vendors.find(v=>v.vendorId==='v2').pendingReport.notificationStatus,'sent');
+ assert.deepEqual(before.waiverAction,afterNotice.waiverAction);
+ const saved=await close(request(before.waiverAction));
+ assert.equal(saved.status,200,saved.body);
+ const stored=await ledger();
+ assert.equal(stored[1].status,'closed_by_waiver');
+ assert.equal(stored[1].notificationStatus,undefined);
+ assert.equal(stored[1].notificationId,'notice-reported');
+ const undo=request((await get()).waiverAction,'undo-report-notice');
+ assert.equal((await close(undo)).status,200);
+ assert.deepEqual((await ledger()).slice(0,3),original);
+ assert.equal(f.sms.length,0);
+});
 test('a later shipping correction leaves the newly incurred amount for review, with no payment prompt',async t=>{
  const {get,close,f,shipment,ledger}=await setup(t);
  const preview=(await get()).waiverAction;
