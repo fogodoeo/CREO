@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {createFixture}=require('../tools/vendor-portal-preview.cjs'),{normalizeChannel}=require('../platform-core'),{createVendorDirectory}=require('../vendor-directory');
-async function setup(t){
+async function setup(t,initial={}){
  const f=await createFixture();t.after(f.close);
  const channel=normalizeChannel({id:'clab-review-test',name:'씨랩 격리 검증',status:'active',dataAdapter:'platform'}),vendorId='test-vendor';
  await f.repository.saveCatalog([...(await f.repository.getCatalog()).channels,channel]);
@@ -13,13 +13,56 @@ async function setup(t){
  const response=await admin('POST','/channels/'+channel.id+'/vendor-checkout-link',{vendorId});assert.equal(response.status,200,response.body);const code=response.json().code;
  const send=body=>f.call(f.client(),'POST','/api/platform/vendor-entries',{code,event:channel.id,requestId:randomUUID(),...body});
  const read=async()=>{const result=await f.call(f.client(),'GET','/api/platform/vendor-entries?'+new URLSearchParams({code,event:channel.id}));assert.equal(result.status,200,result.body);return result.json().state};
- const entry={id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'24',hatchDate:'2026-01-10',note:'원본 비고'};
+ const entry={id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'24',hatchDate:'2026-01-10',note:'원본 비고',...initial};
  const saved=await send({type:'submit',entry});assert.equal(saved.status,200,saved.body);
  const doc=()=>f.repository.getRowsByKeys([key]).then(rows=>JSON.parse(rows[0].value));
  const edit=(patch={})=>({type:'submit',reviewEdit:true,entry:{...entry,weight:'25'},expectedVersion:1,requestId:randomUUID(),...patch});
  const approve=expectedVersion=>admin('POST','/channels/'+channel.id+'/entries/review',{vendorId,type:'approve',id:entry.id,expectedVersion,lot:'A01',order:1,startPrice:10000,requestId:randomUUID()});
  return {...f,channel,vendorId,profile,key,code,admin,send,read,entry,edit,approve,doc};
 }
+function regularReview(f){
+ const body={vendorId:f.vendorId,type:'move-to-regular',id:f.entry.id,expectedVersion:1,requestId:randomUUID()};
+ return {body,move:(patch={})=>f.admin('POST','/channels/'+f.channel.id+'/entries/review',{...body,...patch})};
+}
+test('only the operator can move a submitted C-LAB panel entry to regular once, retaining accepted facts through approval',async t=>{
+ const f=await setup(t,{auctionKind:'event'}),{body,move}=regularReview(f);
+ const original=await f.doc(),first=original.entries[0];
+ first.submission.parents=[{role:'sire',name:'기존 부개체',media:[{url:'/test/sire.webp'}]}];
+ await f.repository.upsertRows([{key:f.key,value:JSON.stringify(original)}]);
+ assert.equal((await f.send(body)).status,403);
+ assert.deepEqual(await f.doc(),original);
+ const responses=await Promise.all([move(),move()]);
+ assert.deepEqual(responses.map(r=>r.status),[200,200]);
+ assert.equal(responses.filter(r=>r.json().duplicate).length,1);
+ f.restart();
+ assert.equal((await move()).json().duplicate,true);
+ const after=(await f.doc()).entries[0];
+ assert.deepEqual(after,{...first,auctionKind:'regular',submission:{...first.submission,auctionKind:'regular'},version:2,updatedAt:after.updatedAt});
+ assert.equal((await f.read()).entries[0].auctionKind,'regular');
+ assert.equal((await f.send(f.edit())).status,409);
+ assert.equal((await f.approve(1)).status,409);
+ assert.equal((await move({expectedVersion:2,requestId:randomUUID()})).status,409);
+ assert.equal((await f.approve(2)).status,200);
+ const [item]=await f.repository.listRecords(f.channel.id,'item');
+ assert.equal(item.attributes.auctionKind,undefined);
+ assert.deepEqual(item.attributes.parents,first.submission.parents);
+});
+test('panel correction fails closed on storage errors, stale revisions, orphaned items and approved lots',async t=>{
+ const f=await setup(t,{auctionKind:'event'}),{move}=regularReview(f),before=await f.doc();
+ f.repository.db.exec("CREATE TRIGGER fail_panel_write BEFORE UPDATE ON platform_kv WHEN NEW.key LIKE 'vendor_entries_v1::%' BEGIN SELECT RAISE(ABORT, 'isolated write failure'); END;");
+ assert.equal((await move()).status,500);
+ f.repository.db.exec('DROP TRIGGER fail_panel_write');
+ assert.deepEqual(await f.doc(),before);
+ assert.equal((await move({expectedVersion:0})).status,409);
+ assert.equal((await f.approve(1)).status,200);
+ const approved=await f.doc();
+ assert.equal((await move({expectedVersion:2})).status,409);
+ assert.deepEqual(await f.doc(),approved);
+ await f.repository.upsertRows([{key:f.key,value:JSON.stringify(before)}]);
+ assert.equal((await move()).status,409);
+ assert.deepEqual(await f.doc(),before);
+ assert.equal((await f.repository.listRecords(f.channel.id,'item'))[0].attributes.auctionKind,'event');
+});
 test('direct submitted edit atomically replaces the snapshot once, preserves identity, and replays after restart and close',async t=>{
  const f=await setup(t),body=f.edit(),before=(await f.read()).entries[0];
  const responses=await Promise.all([f.send(body),f.send(body)]);assert.ok(responses.every(r=>r.status===200),responses.map(r=>r.body).join('\n'));assert.equal(responses.filter(r=>r.json().duplicate).length,1);

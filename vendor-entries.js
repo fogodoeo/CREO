@@ -257,7 +257,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     async function command(context, input, { operator=false, auctionChannel=null }={}) {
         if(!operator&&inactiveRtbVendor(context))throw fail('참여가 중지된 업체입니다. 운영자에게 문의해 주세요.',403);
         const ownerId=owner(context),type=String(input.type||'');
-        const allowed=operator?['approve','request-changes','renumber','unassign']:['save','submit','withdraw','revise','parent','import','delete'];
+        const allowed=operator?['approve','request-changes','renumber','unassign','move-to-regular']:['save','submit','withdraw','revise','parent','import','delete'];
         if(!allowed.includes(type))throw fail('이 작업을 실행할 수 없습니다.',403);
         const requestId=cleanText(input.requestId,80);
         if(requestId.length<8)throw fail('요청을 다시 확인해 주세요.',422);
@@ -402,6 +402,14 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                         item={...existing,name:lot,lotNumber:order,startPrice,updatedAt:nextItemTimestamp(existing),attributes:{...existing.attributes,displayNumber:lot}};
                         entry.lot=lot;
                     }
+                }else if(type==='move-to-regular'){
+                    if(require('./public/operator-home-model').family(context.channel)!=='clab'||entry.broadcastDate||entry.auctionChannelId||auctionChannel)throw fail('씨랩 출품만 일반 등록으로 변경할 수 있어요.',403);
+                    if(entry.status!=='submitted'||entry.itemId||entry.approved||entry.auctionKind!=='event'||entry.submission?.auctionKind!=='event')throw fail('편성 전인 패널 출품만 일반 등록으로 변경할 수 있어요.');
+                    const items=await repository.listRecords(context.channel.id,'item');
+                    if(items.some(row=>row.id==='entry-'+entry.id||row.attributes?.vendor_entry?.entryId===entry.id))throw fail('이미 경매에 반영된 개체예요. 목록을 다시 확인해 주세요.');
+                    // Approval uses the submitted facts. Keep the original photos and parent snapshots intact.
+                    entry.auctionKind='regular';
+                    entry.submission.auctionKind='regular';
                 }else if(type==='delete'){
                     if(!['draft','submitted','changes_requested'].includes(entry.status)||entry.itemId||entry.approved)throw fail('이미 편성된 개체는 삭제할 수 없어요. 운영자에게 문의해 주세요.');
                     const items=await repository.listRecords(context.channel.id,'item');
