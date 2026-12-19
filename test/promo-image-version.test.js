@@ -84,7 +84,9 @@ test('all Season 2 Seoul-Incheon manuscripts start with hero-season2-20261109-se
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8'),ctx=vm.createContext({URL,location:{origin:'https://creok.onrender.com'},esc:v=>String(v)});
  vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n const kst=')),ctx);
  vm.runInContext(source.slice(source.indexOf(' function bodyHTML('),source.indexOf('\n function preview(')),ctx);
- for(const t of require('../promo-templates.json')){
+ const seoul=require('../promo-templates.json').filter(t=>require('../promo-catalog-migration.json').replace.includes(t.id));
+ assert.equal(seoul.length,5);
+ for(const t of seoul){
   const result=ctx.postBlocks(t);
   assert.equal(result[0].src,'/promo-assets/hero-season2-20261109-seoul-v2.png',t.id);
   assert.equal(result.filter(b=>ctx.isSharedAsset(b,'ticket')).length,1,t.id);

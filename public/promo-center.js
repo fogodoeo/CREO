@@ -23,7 +23,7 @@
  }
  function episodeHero(t){return t.blocks.find(b=>b.type==='image'&&new URL(b.src,location.origin).origin===location.origin&&['/promo-assets/hero-gyeongsang-20261026-28-v1.png','/promo-assets/hero-gyeongsang-20261026-28-v5.png','/promo-assets/hero-gyeongsang-20261026-28-v10.png'].includes(new URL(b.src,location.origin).pathname));}
  function isSharedAsset(b,kind){if(b.type!=='image')return false;const u=new URL(b.src,location.origin);return u.origin===location.origin&&(kind==='ticket'?/^\/promo-assets\/ticket(?:-seoul-incheon-v2|-wolssu-gamachi-v1|-wolssu-sponsors-v[123])?\.png$/:/^\/promo-assets\/partners-20261007(?:-v4)?\.png$/).test(u.pathname);}
- function singlePoster(t){return t.blocks.find(b=>b.type==='image'&&/^\/promo-assets\/(?:gyeonggi-ten-20261111(?:-v[5678])?\.png|jeoncre-daegu-gyeongbuk-20261118-v1\.jpg|jeoncre-busan-20261123-v3\.jpg|jeoncre-seoul-incheon-20261125-v[123]\.jpg|jeoncre-gyeonggi-20261130-v1\.jpg|jeoncre-jeolla-chungcheong-20261202-v1\.jpg|jeoncre-daegu-gyeongbuk-20261207-v2\.png|jeoncre-busan-ulsan-gyeongnam-20261209-v2\.png)$/.test(new URL(b.src,location.origin).pathname));}
+ function singlePoster(t){return t.blocks.find(b=>b.type==='image'&&/^\/promo-assets\/(?:gyeonggi-ten-20261111(?:-v[5678])?\.png|jeoncre-daegu-gyeongbuk-20261118-v1\.jpg|jeoncre-busan-20261123-v3\.jpg|jeoncre-seoul-incheon-20261125-v[123]\.jpg|jeoncre-gyeonggi-20261130-v1\.jpg|jeoncre-jeolla-chungcheong-20261202-v1\.jpg|jeoncre-daegu-gyeongbuk-20261207-v2\.png|jeoncre-busan-ulsan-gyeongnam-20261209-v2\.png|jeoncre-grand-20261223-v1\.jpg)$/.test(new URL(b.src,location.origin).pathname));}
  function postBlocks(t,images=[]){
   if(singlePoster(t)){
    const blocks=t.blocks.slice(),index=blocks.findIndex(b=>b.href);
@@ -116,10 +116,12 @@
    const t={usage:[],published:[],...entry};
    const image=thumbnailImage(t),paragraphs=t.blocks.filter(b=>b.type==='text'&&b.text.trim()&&!b.href);
    const prose=paragraphs.filter(b=>b.size===16&&!b.bold&&!b.text.trim().startsWith('※'));
-   const lead=(prose.length?prose:paragraphs).slice(0,2).map(b=>b.text.replace(/\s+/g,' ').trim()).join(' ');
+   const featured=t.active!==false&&t.catalogOrder===0&&!!image;
+   const lead=(featured?paragraphs.slice(0,1): (prose.length?prose:paragraphs).slice(0,2)).map(b=>b.text.replace(/\s+/g,' ').trim()).join(' ');
    const excerpt=lead.length>110?lead.slice(0,110)+'…':lead;
    const thumb=image?imageURL(image.src.replace(/\.[^.]+$/,'.thumb.webp')):undefined;
-   return `<section class="template-card"><button class="template-visual" data-preview="${esc(t.id)}" aria-label="${esc(t.name)} 원고 미리보기"><span class="template-visual-fallback" aria-hidden="true"><small>전국크레자랑</small><strong>${esc(paragraphs[0]?.text||t.title)}</strong><span>${image?'이미지 미리보기':'텍스트 원고'}</span></span>${image?`<img src="${esc(thumb)}" data-original="${esc(imageURL(image.src))}" alt="" loading="lazy" decoding="async">`:''}</button><div class="template-info"><span class="eyebrow">${esc(t.name)}${t.active===false?' · 보관됨':''}</span><h3>${esc(t.title)}</h3><p class="template-excerpt">${esc(excerpt)}</p><p class="usage">최근 복사 · ${t.usage.length?t.usage.slice(0,3).map(c=>esc(vendorName(c.vendorId))+' '+format(kst(c.at))).join(' / '):'아직 없음'}<br>게시 완료 · ${t.published.length?t.published.slice(-3).map(c=>esc(vendorName(c.vendorId))+' '+format(c.date)).join(' / '):'아직 없음'}</p><div class="actions"><button data-preview="${esc(t.id)}">원고 보기·복사</button>${admin?`<button data-template-edit="${esc(t.id)}">수정</button><button data-template-clone="${esc(t.id)}">복제</button>`:''}</div></div></section>`;
+   const headline=featured?esc(t.title).replace('｜','<span class="title-divider">｜</span>'):esc(t.title);
+   return `<section class="template-card${featured?' template-featured':''}"><button class="template-visual" data-preview="${esc(t.id)}" aria-label="${esc(t.name)} 원고 미리보기"><span class="template-visual-fallback" aria-hidden="true"><small>전국크레자랑</small><strong>${esc(paragraphs[0]?.text||t.title)}</strong><span>${image?'이미지 미리보기':'텍스트 원고'}</span></span>${image?`<img src="${esc(thumb)}" data-original="${esc(imageURL(image.src))}" alt="" loading="${featured?'eager':'lazy'}" decoding="async">`:''}</button><div class="template-info"><span class="eyebrow">${esc(t.name)}${t.active===false?' · 보관됨':''}</span><h3>${headline}</h3><p class="template-excerpt">${esc(excerpt)}</p><p class="usage">최근 복사 · ${t.usage.length?t.usage.slice(0,3).map(c=>esc(vendorName(c.vendorId))+' '+format(kst(c.at))).join(' / '):'아직 없음'}<br>게시 완료 · ${t.published.length?t.published.slice(-3).map(c=>esc(vendorName(c.vendorId))+' '+format(c.date)).join(' / '):'아직 없음'}</p><div class="actions"><button${featured?' class="primary"':''} data-preview="${esc(t.id)}">원고 보기·복사</button>${admin?`<button data-template-edit="${esc(t.id)}">수정</button><button data-template-clone="${esc(t.id)}">복제</button>`:''}</div></div></section>`;
   }).join('')||'<p class="empty">등록된 홍보 원고가 없습니다</p>';
   const active=state.templates.filter(t=>t.active!==false).sort((a,b)=>(a.catalogOrder??100)-(b.catalogOrder??100));
   const archived=state.templates.filter(t=>t.active===false);
@@ -140,7 +142,8 @@
   const matches=[[/서울인천|(?:서울|인천)(?:지역)?편/,0],[/경기(?:지역)?편|경기십선/,1],[/전라충청|(?:전라|충청)(?:지역)?편/,2],[/대구경북|(?:대구|경북)(?:지역)?편/,3],[/부산울산경남|부울경|(?:부산|울산|경남)(?:지역)?편/,4]].filter(([pattern])=>pattern.test(heading)).map(([,region])=>region);
   partnerMode=matches.length===1?'regions':'all';partnerRegions=new Set(matches.length===1?matches:[]);partnerImages=[];partnerReady=false;
   $('partner-controls').closest('.partner-picker').hidden=false;
-  $('post-title').textContent=template.title;$('copy-status').textContent='';
+  $('post-title').textContent=template.catalogOrder===0?template.title.replace('｜','\n'):template.title;
+  $('copy-status').textContent='';
   for(const radio of document.querySelectorAll('[name="partner-mode"]'))radio.checked=radio.value===partnerMode;
   showPartnerRegions();drawPost();trigger=document.activeElement;$('detail').showModal();$('detail').querySelector('.dialog-scroll').scrollTop=0;updatePartners();
  }

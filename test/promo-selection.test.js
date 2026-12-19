@@ -32,6 +32,7 @@ test('regional posters include their participating logos on first open and reset
  const picker={hidden:true},radios=['none','all','regions'].map(value=>({value,checked:false}));
  const nodes=new Map(['post-title','copy-status','detail'].map(id=>[id,{textContent:'',showModal(){},querySelector(){return {scrollTop:40};}}]));
  nodes.set('partner-controls',{closest:()=>picker});
+ const grand=require('../promo-templates.json').find(t=>t.id==='jeoncre-grand-20261223');
  const cases=[
   ['12.09 부산·울산·경남편 · 홍보원고','전국크레자랑',4],
   ['부울경편','전국크레자랑',4],
@@ -41,6 +42,7 @@ test('regional posters include their participating logos on first open and reset
   ['서울·인천편','전국크레자랑',0],
   ['지역 특별 방송','12월 9일 부울경편',4],
   ['전국크레자랑','서울·인천편과 부산·울산·경남편',null],
+  [grand.name,grand.title,null],
   ['공통 포스터','전국크레자랑',null]
  ];
  const ctx=vm.createContext({state:{templates:cases.map(([name,title],i)=>({id:String(i),name,title}))},singlePoster:()=>true,$:id=>nodes.get(id),document:{activeElement:{},querySelectorAll:()=>radios},error(){},showPartnerRegions(){},drawPost(){},updatePartners(){}});

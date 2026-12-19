@@ -28,7 +28,8 @@ test('copy hooks keep genre voices but remove unsupported system and quality cla
  assert.equal(seed.find(t=>t.id==='a6c7e2ec-e54b-4cdd-a4c7-0b23bc347ade').blocks[0].text,'월요일 밤, 다시 시작되는 도파민 축제!\n전국크레자랑 시즌 2 · 서울·인천 편');
 });
 test('published seed uses concise Season 2 Seoul-Incheon 5-pack manuscripts',()=>{
- const seed=require('../promo-templates.json');assert.equal(seed.length,5);
+ const seed=require('../promo-templates.json').filter(t=>require('../promo-catalog-migration.json').replace.includes(t.id));
+ assert.equal(seed.length,5);
  for(const template of seed){
   assert.ok(template.name.startsWith('시즌 2 · 11.9 서울·인천'),template.id);
   const text=template.blocks.filter(b=>b.type==='text'),joined=text.map(b=>b.text).join('\n')+'\n'+template.title;
