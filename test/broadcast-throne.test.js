@@ -7,6 +7,7 @@ const view=patch=>parseHTML(Throne.render({...model,...patch})).document;
 test('throne preserves full bidder names, amounts and notes as escaped live text without fitting hooks',()=>{
  const before=JSON.stringify(model),d=view({});
  assert.equal(d.querySelector('.th-bid-name').textContent,model.bids[0].name);
+ assert.equal(d.querySelector('.th-bid-name').getAttribute('title'),model.bids[0].name);
  assert.equal(d.querySelector('.th-bid-value').textContent,'35만원');
  assert.equal(d.querySelector('.th-note').textContent,model.note);
  assert.equal(d.querySelectorAll('[data-native-fit],[data-native-info-fit],img[onerror]').length,0);

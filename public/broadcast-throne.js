@@ -53,7 +53,7 @@
    const parts=String(t).match(/^(시작가|입찰단위)\s+(.+)$/u);
    return parts?`<div><span>${esc(parts[1])}</span><strong>${esc(parts[2])}</strong></div>`:`<div><strong>${esc(t)}</strong></div>`;
   }).join('');
-  const rows=(m.bids||[]).slice(0,3).map((b,n)=>`<li class="th-bid-row" data-rank="${n+1}"><span class="th-bid-name">${esc(b.name)}</span><strong class="th-bid-value">${b.isQuiz?'정답':price(Number(b.amount)*10000)}</strong></li>`).join('');
+  const rows=(m.bids||[]).slice(0,3).map((b,n)=>`<li class="th-bid-row" data-rank="${n+1}"><span class="th-bid-name" title="${esc(b.name)}">${esc(b.name)}</span><strong class="th-bid-value">${b.isQuiz?'정답':price(Number(b.amount)*10000)}</strong></li>`).join('');
   const opacity=m.state.page2BiddersOpacity==null?1:Math.max(0,Math.min(100,+m.state.page2BiddersOpacity||0))/100;
   return slot('p2-bidders','th-bids',`${surface()}${terms?`<header class="th-terms">${terms}</header>`:''}<ol>${rows||'<li class="th-empty">첫 입찰을 기다리고 있어요</li>'}</ol>`,`style="--th-bids-opacity:${opacity}"`);
  }

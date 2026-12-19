@@ -15,6 +15,7 @@ function fixture(){
   d.pricing={...d.pricing,bidUnitManwon:kind==='zero-unit'?0:1};
   item.attributes.checklist=long?'gender:F|weight:37.8|birth:26.04.15|morph:초초 아잔틱 릴리화이트 100% 헷': 'gender:F|weight:18.2|birth:26.04.15|morph:초초';
   item.bidLog=[{name:long?'크레스티드게코를사랑하는아주긴이름의입찰자':'김별빛',amount:long?12345.6789:35},{name:long?'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop':'은하수',amount:long?11000:32},{name:long?'부산 크레 브리딩 스튜디오 손님':'크레별',amount:long?10000:30}];
+  if(kind==='five'||kind==='over-five')item.bidLog.forEach((bid,i)=>{bid.name=['가나다라마','한글다섯칸','바다하늘별'][i]+(kind==='over-five'?'여섯째이후':'');});
   if(kind==='terms'){item.startPrice=2150000;d.pricing.bidUnitManwon=0.5;item.bidLog[0].amount=215.5;}
   item.attributes.parents=[{role:'sire',name:long?'아잔틱 프리미엄 브리딩 스튜디오 종모 개체':'부 개체',media:[{url:'/assets/broadcast-materials/demo-gecko.webp'}]}];
   d.items=d.items.slice(0,1).concat(['체크메이트','YYC','더블디게코','셀렙','도레미','크레에이트','크레용 대구본점','크레용 대전점'].map((v,n)=>({...item,id:'sold-'+n,name:'A'+(n+2),vendorId:'vendor-'+n,vendorName:long&&n===3?'아주 긴 업체명 프리미엄 크레스티드 게코 스튜디오':v,status:'sold',soldPrice:long?987654321-n*15000:1560000-n*120000,vendorLogoUrl:'',attributes:{},bidLog:[]})));

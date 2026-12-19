@@ -8,15 +8,15 @@ async function main(){
  const failures=[],records=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
  try{
-  for(const width of [1920,1280])for(const [p,kind]of [[1,'normal'],[2,'normal'],[3,'normal'],[3,'moved'],[2,'short'],[2,'long'],[2,'narrow'],[2,'logo'],[2,'font'],[2,'empty'],[2,'sold'],[2,'price'],[2,'terms'],[2,'zero-unit'],[3,'long'],[3,'empty'],[3,'off'],[3,'quiz']]){
+  for(const width of [1920,1280])for(const [p,kind]of [[1,'normal'],[2,'normal'],[3,'normal'],[3,'moved'],[2,'short'],[2,'five'],[2,'over-five'],[2,'long'],[2,'narrow'],[2,'logo'],[2,'font'],[2,'empty'],[2,'sold'],[2,'price'],[2,'terms'],[2,'zero-unit'],[3,'long'],[3,'empty'],[3,'off'],[3,'quiz']]){
    await page.setViewport({width,height:width*9/16,deviceScaleFactor:1});
    await page.goto(`http://127.0.0.1:${server.address().port}/auction-live.html?previewTheme=material-clab-throne&page=${p}&qaCase=${kind}`,{waitUntil:'networkidle0'});
    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
    const m=await page.evaluate(()=>{
     const rect=e=>{const b=e.getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height,r:b.right,b:b.bottom};},visible=e=>e.getBoundingClientRect().width>0&&getComputedStyle(e).display!=='none';
     const over=[],leaves=[...document.querySelectorAll('.th-scene strong,.th-scene span,.th-scene h1,.th-scene h2,.th-scene p')].filter(e=>visible(e)&&e.textContent.trim());
-    for(const e of leaves){if(e.classList.contains('th-buyer-name')&&getComputedStyle(e).textOverflow==='ellipsis'&&getComputedStyle(e).overflow==='hidden')continue;const r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);for(const b of range.getClientRects()){if(b.width>0&&(b.right>innerWidth+2||b.left< -2||b.bottom>innerHeight+2||b.top< -2||b.right>r.right+3||b.left<r.left-3))over.push({text:e.textContent,box:rect(e),glyph:{l:b.left,r:b.right,t:b.top,b:b.bottom}});}}
-    return{error:document.querySelector('#error')?.textContent,over,slots:[...document.querySelectorAll('.th-slot')].filter(visible).map(e=>({id:e.dataset.layoutSlot,...rect(e)})),font:document.querySelector('.th-lot')&&getComputedStyle(document.querySelector('.th-lot')).fontSize,names:[...document.querySelectorAll('.th-bid-name')].map(e=>({text:e.textContent,font:getComputedStyle(e).fontSize,overflow:getComputedStyle(e).textOverflow,...rect(e)})),images:[...document.querySelectorAll('.th-scene img')].map(i=>({src:i.getAttribute('src'),ok:i.complete&&i.naturalWidth>0})),board:!!document.querySelector('.th-board'),info:!!document.querySelector('.th-info'),bodyBg:getComputedStyle(document.body).backgroundColor,allText:document.querySelector('.th-scene')?.textContent};
+    for(const e of leaves){if(e.matches('.th-buyer-name,.th-bid-name')&&getComputedStyle(e).textOverflow==='ellipsis'&&getComputedStyle(e).overflow==='hidden')continue;const r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);for(const b of range.getClientRects()){if(b.width>0&&(b.right>innerWidth+2||b.left< -2||b.bottom>innerHeight+2||b.top< -2||b.right>r.right+3||b.left<r.left-3))over.push({text:e.textContent,box:rect(e),glyph:{l:b.left,r:b.right,t:b.top,b:b.bottom}});}}
+    return{error:document.querySelector('#error')?.textContent,over,slots:[...document.querySelectorAll('.th-slot')].filter(visible).map(e=>({id:e.dataset.layoutSlot,...rect(e)})),font:document.querySelector('.th-lot')&&getComputedStyle(document.querySelector('.th-lot')).fontSize,names:[...document.querySelectorAll('.th-bid-name')].map(e=>({text:e.textContent,title:e.title,clipped:e.scrollWidth>e.clientWidth+1,font:getComputedStyle(e).fontSize,overflow:getComputedStyle(e).textOverflow,...rect(e)})),images:[...document.querySelectorAll('.th-scene img')].map(i=>({src:i.getAttribute('src'),ok:i.complete&&i.naturalWidth>0})),board:!!document.querySelector('.th-board'),info:!!document.querySelector('.th-info'),bodyBg:getComputedStyle(document.body).backgroundColor,allText:document.querySelector('.th-scene')?.textContent};
    });records.push({width,page:p,kind,...m});
    if(m.error||m.over.length||m.images.some(i=>!i.ok))failures.push({width,p,kind,error:m.error,over:m.over,images:m.images.filter(i=>!i.ok)});
    if(kind==='empty'&&m.info||kind==='off'&&(m.board||m.slots.length))failures.push({width,p,kind,error:'Stale content'});
@@ -44,7 +44,19 @@ async function main(){
     if(kind==='normal'&&p!==3){await page.addStyleTag({content:"body{background:linear-gradient(#07152477,#07152477),url('/assets/clab-throne/throne-studio.webp') center/cover!important}"});await page.screenshot({path:path.join(out,`p${p}-composite.jpg`)});}
    }
   }
-  for(const width of [1920,1280]){const normal=records.find(r=>r.width===width&&r.page===2&&r.kind==='normal');for(const r of records.filter(r=>r.width===width&&r.page===2&&['long','narrow'].includes(r.kind)))if(r.font!==normal.font||r.names.some((n,i)=>n.font!==normal.names[i]?.font||n.overflow==='ellipsis'))failures.push({width,kind:r.kind,error:'Long content reduced text size or uses ellipsis'});}
+  for(const width of [1920,1280]){
+   const sample=kind=>records.find(r=>r.width===width&&r.page===2&&r.kind===kind);
+   const panelWidth=r=>r.slots.find(s=>s.id==='p2-bidders').w;
+   const five=sample('five'),long=sample('over-five');
+   if(five.names.length!==3||long.names.length!==3||five.names.some(n=>n.clipped)||long.names.some(n=>!n.clipped)||Math.abs(panelWidth(long)-panelWidth(five))>1)
+    failures.push({width,error:'Five Hangul characters must fit. Longer names must not expand the panel.'});
+   for(const kind of ['five','over-five','long','narrow']){
+    const names=sample(kind).names;
+    if(names.some((n,i)=>n.font!==five.names[i]?.font||n.overflow!=='ellipsis'||n.title!==n.text||n.w>5*parseFloat(n.font)+1||n.h>1.4*parseFloat(n.font)+1))
+     failures.push({width,kind,error:'Keep one line and the full bidder name at the selected font size',names});
+   }
+   if(['long','narrow'].some(kind=>sample(kind).font!==five.font))failures.push({width,error:'Long content reduced lot font size'});
+  }
   for(const width of [1920,1280]){const a=records.find(r=>r.width===width&&r.page===2&&r.kind==='normal'),b=records.find(r=>r.width===width&&r.page===2&&r.kind==='font');if(Math.abs(parseFloat(b.font)/parseFloat(a.font)-1.1)>.01||Math.abs(parseFloat(b.names[0].font)/parseFloat(a.names[0].font)-1.1)>.01)failures.push({width,error:'Explicit font controls ignored'});}
   if(errors.length)failures.push({runtimeErrors:errors});
   fs.writeFileSync(path.join(out,'verification.json'),JSON.stringify({records,failures},null,2));
