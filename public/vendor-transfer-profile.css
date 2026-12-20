@@ -52,7 +52,14 @@ button[data-transfer-preferences] {
 .vendor-transfer-profile button[data-forget] {color:#a52b32;}
 .vendor-transfer-profile .vtp-field {margin-block:12px 16px; text-align:start;}
 .vendor-transfer-profile .vtp-field label {display:flex; margin:0; width:auto; font:inherit; font-weight:650; font-size:15px; color:inherit;}
-.vendor-transfer-profile label.vtp-option {cursor:pointer; min-height:44px; align-items:center; gap:7px; font-size:14px; font-weight:500;}
+.vendor-transfer-profile label.vtp-option {display:flex; cursor:pointer; min-height:44px; align-items:center; gap:7px; font-size:14px; font-weight:500; margin:0; color:var(--vtp-ink);}
+.vendor-transfer-profile .vtp-row > label:first-child {margin-right:auto;}
+.vendor-transfer-profile .vtp-provision {border-top:1px solid var(--vtp-line); padding-top:14px;}
+.vendor-transfer-profile .vtp-provision strong + p {margin-top:6px;}
+.vendor-transfer-profile .vtp-provision strong {font-size:16px;}
+.vendor-transfer-profile .vtp-provision p + p {margin-top:5px;}
+.vendor-transfer-profile p.vtp-change {color:#904407; font-size:14px;}
+.vendor-transfer-profile .vtp-status:focus {outline-offset:1px;}
 .vendor-transfer-profile input[type="checkbox"],.vtp-inquiry-choice input[type="checkbox"] {width:20px; height:20px; margin:0; accent-color:#214f79; flex-shrink:0; appearance:auto;}
 .vendor-transfer-profile input:not([type="checkbox"]),.vendor-transfer-profile textarea {
   box-sizing:border-box; font:inherit; font-size:16px; line-height:1.45; color:inherit; width:100%; min-height:48px;
@@ -61,7 +68,10 @@ button[data-transfer-preferences] {
 .vendor-transfer-profile p.vtp-status:not(:empty),
 .vendor-transfer-profile p.vtp-error {margin-block-start:16px; font-size:14px; color:var(--vtp-action);}
 .vendor-transfer-profile p.vtp-error {color:#a12222;}
-.vendor-transfer-profile button[data-save] {background:var(--vtp-action); color:white; width:100%; margin-top:16px; min-height:48px; border-radius:10px;}
+.vendor-transfer-profile .vtp-actions {position:sticky; bottom:0; background:white; z-index:1; padding-block:2px;}
+.vendor-transfer-profile [data-manage][open] ~ .vtp-actions {position:static;}
+.vendor-transfer-profile {scroll-padding-block:64px 88px;}
+.vendor-transfer-profile button[data-save] {background:var(--vtp-action); color:white; width:100%; margin-top:10px; min-height:48px; border-radius:10px;}
 .vendor-transfer-profile button[data-save]:disabled {background:#e9edf1; color:#53606f; cursor:default;}
 .vendor-transfer-profile :focus-visible,button[data-transfer-preferences]:focus-visible,.vtp-inquiry-choice input:focus-visible {outline:3px solid #3073af; outline-offset:2px;}
 .vtp-inquiry-choice {display:flex; gap:9px; align-items:center; min-height:44px; margin:8px 0 0; font-size:15px; cursor:pointer;}
@@ -72,7 +82,7 @@ button[data-transfer-preferences] {
   .vendor-transfer-profile .vtp-row {gap:0 4px;}
 }
 @media (max-height:660px) {
-  .vendor-transfer-profile {padding-bottom:12px;scroll-padding-block:60px 16px;}
+  .vendor-transfer-profile {padding-bottom:12px;scroll-padding-block:60px 72px;}
   .vendor-transfer-profile .vtp-field {margin-block:6px 10px;}
   .vendor-transfer-profile [data-manage] summary {padding-block:10px;}
   .vendor-transfer-profile button[data-save] {margin-top:8px;}

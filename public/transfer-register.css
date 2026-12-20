@@ -1,0 +1,90 @@
+/* The same compact entry and native dialog are used by both checkout roles. */
+.transfer-register-launch[hidden],.transfer-register-dialog[hidden],
+.transfer-register-dialog:not([open]),.transfer-register-dialog [hidden] {display:none!important;}
+.transfer-register-launch button[data-open-register] {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:2px 8px; width:100%; min-height:50px; padding:10px 0; margin:0; font:inherit;
+  background:transparent; color:#214f79; border:none; border-radius:0; cursor:pointer;
+  text-align:left; letter-spacing:-.02em; line-height:1.45; word-break:keep-all;
+}
+.transfer-register-launch button[data-open-register] span {font:inherit; font-size:16px; font-weight:700; color:#214f79;}
+.transfer-register-launch button[data-open-register] small {font:inherit; font-size:14px; color:#475e75;}
+.transfer-register-launch {border-bottom:1px solid #dfe5eb; margin-block:0 12px;}
+.transfer-register-dialog {
+  --tr-ink:#151e2a; --tr-muted:#536273; --tr-active:#214f79; --tr-line:#dce4ec;
+  width:min(540px, calc(100% - 24px)); max-width:100%; padding:0 20px 20px; margin:auto; inset:0;
+  position:fixed; max-height:calc(100% - 28px);
+  max-height:calc(100dvh - max(env(safe-area-inset-top), 14px) - max(env(safe-area-inset-bottom), 14px));
+  border:0; border-radius:16px; background:#fff; color:var(--tr-ink);
+  font:inherit; letter-spacing:-.015em; overflow-y:auto; overscroll-behavior:contain; scroll-padding-block:66px 14px;
+  box-shadow:0 18px 55px rgb(17 37 61 / 18%); text-align:left; word-break:keep-all; overflow-wrap:anywhere;
+  line-height:1.45; font-size:16px;
+}
+.transfer-register-dialog, .transfer-register-dialog * {box-sizing:border-box;}
+.transfer-register-dialog::backdrop {background:rgb(14 27 42 / 42%);}
+.transfer-register-dialog :is(h2,h3,h4,form,fieldset,ul,dl,dt,dd,p,details,summary,label) {
+  padding:0; border:none; margin:0; min-width:0; color:inherit; background:none;
+  text-align:inherit; font:inherit; line-height:1.5; letter-spacing:inherit; box-shadow:none;
+}
+.transfer-register-dialog h2 {font-size:20px; font-weight:700;}
+.transfer-register-dialog h3 {font-size:17px; font-weight:700;}
+.transfer-register-dialog h4 {font-weight:700; margin-top:12px;}
+.transfer-register-dialog .tfr-muted, .transfer-register-dialog [role=status], .transfer-register-dialog [role=alert] {
+  color:var(--tr-muted); font-size:14px; margin:4px 0;
+}
+.transfer-register-dialog [role=status]:empty {display:none;}
+.transfer-register-dialog [role=status] {color:#165d47;}
+.transfer-register-dialog [role=alert], .transfer-register-dialog [data-forget] {color:#a12432;}
+.transfer-register-dialog [role=alert] button {display:block;}
+.transfer-register-dialog .tfr-bar, .transfer-register-dialog .tfr-actions {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0 8px;
+}
+.transfer-register-dialog .tfr-head {position:sticky; top:0; z-index:2; background:white; padding:8px 0 4px;}
+.transfer-register-dialog .tfr-summary {border-block:1px solid var(--tr-line); padding-block:4px; margin-bottom:14px;}
+.transfer-register-dialog .tfr-summary strong {font-size:15px;}
+.transfer-register-dialog .tfr-bar > div {display:flex; gap:16px;}
+.transfer-register-dialog :is(button,a) {
+  display:inline-flex; align-items:center; justify-content:center; border:none; border-radius:6px;
+  min-height:44px; min-width:44px; width:auto; padding:6px 0; margin:0; background:none; color:var(--tr-active);
+  font:inherit; font-weight:600; font-size:15px; text-align:center; line-height:1.35; text-decoration:none; cursor:pointer;
+}
+.transfer-register-dialog button:disabled {opacity:.65; cursor:wait;}
+.transfer-register-dialog .tfr-identity {display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap:12px; margin-top:12px;}
+.transfer-register-dialog label {display:block; color:var(--tr-ink); font-size:15px; font-weight:600;}
+.transfer-register-dialog input:not([type=checkbox]),.transfer-register-dialog textarea {
+  display:block; width:100%; min-height:46px; margin:5px 0; padding:10px 11px; border:1px solid #83909f; border-radius:8px;
+  background:#fff; font:inherit; font-weight:400; color:var(--tr-ink); font-size:16px; line-height:1.4; resize:vertical;
+}
+.transfer-register-dialog textarea {margin-top:0;}
+.transfer-register-dialog label.tfr-check {display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;}
+.transfer-register-dialog input[type=checkbox] {appearance:auto; width:20px; height:20px; flex:0 0 auto; margin:0; accent-color:var(--tr-active);}
+.transfer-register-dialog .tfr-agree {margin-top:14px; padding-top:14px; border-top:1px solid var(--tr-line);}
+.transfer-register-dialog .tfr-agree ul {margin:7px 0; list-style:none; font-size:15px; color:var(--tr-muted);}
+.transfer-register-dialog .tfr-agree b {color:var(--tr-ink); font-weight:600;}
+.transfer-register-dialog button.tfr-primary {width:100%; min-height:48px; margin:12px 0 18px; border-radius:10px; background:var(--tr-active); color:white; font-size:16px;}
+.transfer-register-dialog .tfr-list-title + .tfr-muted {margin:0 0 12px;}
+.transfer-register-dialog .tfr-filters {display:flex; flex-wrap:wrap; gap:0 12px; margin:0 0 6px;}
+.transfer-register-dialog .tfr-filters button {color:var(--tr-muted); font-size:14px; font-weight:500; border-radius:0; border-bottom:2px solid transparent;}
+.transfer-register-dialog .tfr-filters [aria-pressed=true] {color:var(--tr-active); border-color:currentColor; font-weight:700;}
+.transfer-register-dialog details {border-top:1px solid var(--tr-line);}
+.transfer-register-dialog summary {min-height:48px; padding:12px 0; cursor:pointer; list-style:revert; color:var(--tr-active); font-size:15px;}
+.transfer-register-dialog summary::marker {font-size:12px; color:var(--tr-active);}
+.transfer-register-dialog summary small {display:inline-block; margin-left:8px; font-weight:600; font-size:13px;}
+.transfer-register-dialog .tfr-good {color:#11624a;}
+.transfer-register-dialog .tfr-pending {color:#92470a;}
+.transfer-register-dialog .tfr-lot[open] summary {background:#f1f6fb;}
+.transfer-register-dialog .tfr-body {padding:2px 0 10px;}
+.transfer-register-dialog dl > div {display:grid; align-items:baseline; grid-template-columns:62px 1fr; gap:8px;}
+.transfer-register-dialog dt {font-size:14px; color:var(--tr-muted);}
+.transfer-register-dialog dd {display:flex; gap:5px; align-items:baseline; justify-content:space-between;}
+.transfer-register-dialog dd span {word-break:keep-all; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; font-variant-numeric:tabular-nums;}
+.transfer-register-dialog dd button {flex-shrink:0; font-weight:500; font-size:14px;}
+.transfer-register-dialog .tfr-actions {margin-top:12px;}
+.transfer-register-dialog .tfr-actions a {background:#eaf2fa; padding:8px 12px; margin-inline-start:auto;}
+.transfer-register-dialog :focus-visible,.transfer-register-launch button:focus-visible {outline:3px solid #3073af; outline-offset:2px;}
+@media (max-width:380px) {
+  .transfer-register-dialog {padding-inline:14px; width:calc(100% - 12px);}
+  .transfer-register-dialog .tfr-identity {grid-template-columns:1fr; gap:6px;}
+  .transfer-register-dialog .tfr-filters {gap:0 8px;}
+  .transfer-register-dialog .tfr-bar > div {gap:10px;}
+}

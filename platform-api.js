@@ -1456,13 +1456,14 @@ function createPlatformApi({
         const requester=caller&&!preset?{...caller,channelId,vendorId:vendor.id,contact:vendor.phone}:undefined;
         const {companyId,presetEpoch,filingEpoch}=await filingIdentity(channelId,vendor,membership,requester);
         const registeredProfile=await transferRegistration(channelId,vendor,membership);
-        const commitRows=rows=>vendorDirectory.lifecycle(channelId,vendor.id,async directory=>{
+        const commitRows=(rows,validateSnapshot)=>vendorDirectory.lifecycle(channelId,vendor.id,async directory=>{
             if(authorize)await authorize();
             const fresh=await filingIdentity(channelId,vendor,directory,requester);
             if(fresh.companyId!==companyId||fresh.filingEpoch!==filingEpoch||fresh.presetEpoch!==presetEpoch)
                 throw buyerInputError('업체 대표가 변경됐어요. 다시 확인해 주세요.',409);
             const current=await transferRegistration(channelId,vendor,directory);
             if(JSON.stringify(current)!==JSON.stringify(registeredProfile))throw buyerInputError('업체 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
+            await validateSnapshot?.();
             return repository.upsertRows(rows);
         });
         return {vendorSubject:preset||vendorSubject,filingEpoch:preset?presetEpoch:filingEpoch,presetEpoch,registeredProfile,commitRows,clabPreset:!!preset};
@@ -1503,6 +1504,9 @@ function createPlatformApi({
             if(role==='vendor'&&!canManageTransfer(source))throw buyerInputError('업체 대표가 양도 신고서를 작성할 수 있어요.',403);
             item=(role==='buyer'?source.bundleItems:source.items).find(i=>i.id===input.itemId);
         }
+        return transferPartyContext(role,source,item,req,identity);
+    }
+    async function transferPartyContext(role,source,item,req,identity,register){
         // A retained soldPrice, display name or bid record is insufficient
         // evidence of identity for a personal signature or home address.
         if(item?.status!=='sold'||role==='vendor'&&(!item.vendorId||item.vendorId!==source.vendorKey))throw buyerInputError('이 개체의 접근 권한을 확인해 주세요.',403);
@@ -1513,24 +1517,92 @@ function createPlatformApi({
         const vendor=source.vendors.find(v=>v.id===item.vendorId);
         if(!vendor||vendor.deletedAt)throw buyerInputError('출품업체 정보를 확인해 주세요.',409);
         const channelId=source.channel.id;
-        const presetSubject=role==='vendor'?clabPresetSubject(source):'';
-        const caller=role==='vendor'?{req,access:source.access,presetSubject}:undefined;
+        const presetSubject=clabPresetSubject({channel:source.channel,vendor});
+        const caller=role==='vendor'?{req,access:source.access,presetSubject,register:!!register}:undefined;
         const reauthorize=role==='vendor'&&source.access?async()=>{
             const current=await vendorAccess.authorize({...source.token,...source.token.accessOrigin});
             if(!current||current.role!=='owner'||current.actorId!==source.access.actorId)
                 throw buyerInputError('업체 대표 계정으로 다시 로그인해 주세요.',403);
         }:null;
-        const {vendorSubject,filingEpoch,presetEpoch,registeredProfile,commitRows}=await transferCompany(channelId,vendor,reauthorize,caller);
+        let company=register?.companies.get(vendor.id);
+        if(!company){
+            company=await transferCompany(channelId,vendor,reauthorize,caller);
+            register?.companies.set(vendor.id,company);
+        }
+        const {vendorSubject,filingEpoch,presetEpoch,registeredProfile,commitRows}=company;
         const shipment=role==='buyer'&&Checkout.newestShipment((source.shipments||await repository.listRecords(source.channel.id,'shipment')).filter(s=>s.itemId===item.id&&normalizePhone(s.recipientPhone)===originalPhone));
         // Never take a list of additional recipients or lots from the client.
         // Both checkout contexts are already bound to a single selected round.
-        const related=(role==='buyer'?source.bundleItems:source.items)
+        const related=register?.groups.get(JSON.stringify([item.vendorId,originalPhone]))||(role==='buyer'?source.bundleItems:source.items)
             .filter(i=>i.status==='sold'&&i.vendorId===item.vendorId&&normalizePhone(i.winnerPhone)===originalPhone)
             .map(i=>({identity:transferDocuments.identity(channelId,i),review:transferDocuments.identity(channelId,LegacySale.operationalItem(i)),name:i.name||'개체'}));
         const recipient=role==='buyer'?vendor.name||item.vendorName||'출품업체':buyerDisplayName(item);
+        const date=source.round?.key?.startsWith('date:')?source.round.key.slice(5):Checkout.broadcastDate(item)||
+            source.channel.nationalRound?.date||source.channel.shippingDefaults?.deliverySchedule?.auctionDate||'';
+        const broadcastDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'';
+        const activeSale=source.channel.status==='active'&&!item.auctionArchiveId&&!source.round?.archiveId;
         return {role,identity:identity||transferDocuments.identity(channelId,item),buyerSubject:'buyer:'+phone,vendorSubject,channelId,item,vendorName:vendor.name||item.vendorName||'',
+            broadcastDate,activeSale,
             related,recipient,filingEpoch,presetSubject,presetEpoch,requireReview:true,
             registeredProfile,commitRows,defaults:role==='vendor'?registeredProfile:{name:shipment?.recipientName||'',phone:originalPhone,address:''}};
+    }
+    function prepareLegacySale(context){
+        if(context.readOnly||context.item.buyerSaleId)return;
+        const item=LegacySale.freeze(context.item);
+        context.pendingSale={identity:transferDocuments.identity(context.channelId,item),
+            row:{key:channelKey(context.channelId,'item',item.id),value:JSON.stringify(item)}};
+    }
+    async function registerSource(role,input){
+        const source=role==='buyer'?await buyerBundleContext(await resolveBuyerShippingCredential(input),{allowArchived:true}):
+            await vendorCheckoutContext(await resolveVendorCheckoutCredential(input),input.event||'');
+        if(!source)throw buyerInputError('낙찰·업체 페이지에서 다시 열어 주세요.',401);
+        if(role==='vendor'&&!canManageTransfer(source))throw buyerInputError('업체 대표만 신고 내역을 열 수 있어요.',403);
+        if(input.event&&input.event!==source.channel.id)throw buyerInputError('방송 회차를 다시 확인해 주세요.',409);
+        return source;
+    }
+    async function registerContexts(role,source,req){
+        const channelId=source.channel.id,register={companies:new Map(),groups:new Map()};
+        const items=(role==='buyer'?source.bundleItems:source.items).filter(i=>i.status==='sold'&&i.vendorId&&
+            (role==='buyer'||i.vendorId===source.vendorKey)&&normalizePhone(i.winnerPhone)).sort(Checkout.itemOrder);
+        for(const i of items){
+            const key=JSON.stringify([i.vendorId,normalizePhone(i.winnerPhone)]);
+            if(!register.groups.has(key))register.groups.set(key,[]);
+            register.groups.get(key).push({identity:transferDocuments.identity(channelId,i),
+                review:transferDocuments.identity(channelId,LegacySale.operationalItem(i)),name:i.name||'개체'});
+        }
+        const contexts=[];
+        for(const item of items)contexts.push(await transferPartyContext(role,source,item,req,null,register));
+        return contexts;
+    }
+    async function transferRegisterResponse(req,res,role,input){
+        const initial=await registerSource(role,input);
+        const apply=input.action==='read'?null:await transferDocuments.register.prepare(input,role);
+        const channelId=initial.channel.id;
+        const load=async()=>{
+            const source=await registerSource(role,input);
+            if(source.channel.id!==channelId||source.round?.key!==initial.round?.key||
+                source.token.phoneHash!==initial.token.phoneHash||source.vendorKey!==initial.vendorKey)
+                throw buyerInputError('낙찰 내역을 다시 열어 주세요.',409);
+            return registerContexts(role,source,req);
+        };
+        const binding=list=>JSON.stringify(list.map(c=>[c.identity,c.buyerSubject,c.vendorSubject,c.filingEpoch,
+            c.presetEpoch,c.presetSubject,c.activeSale,c.broadcastDate,c.item.vendorId,c.vendorName,c.item.name,c.registeredProfile]));
+        const result=await withMutationLock('channel:'+channelId,async()=>{
+            const contexts=await load();
+            if(!apply)return transferDocuments.register.view(contexts);
+            if(contexts.length){
+                // The directory lock covers every participating company. One
+                // atomic upsert also includes any legacy sale IDs and receipt.
+                contexts[0].commitRows=(rows,validateSnapshot)=>vendorDirectory.lifecycle(channelId,contexts[0].item.vendorId,async()=>{
+                    if(binding(contexts)!==binding(await load()))throw buyerInputError('업체 정보가 바뀌었어요. 다시 확인해 주세요.',409);
+                    await validateSnapshot?.();
+                    return repository.upsertRows(rows);
+                });
+            }
+            if(input.action==='save')contexts.forEach(prepareLegacySale);
+            return apply(contexts);
+        });
+        replyJson(res,200,result,{'Cache-Control':'no-store, private'});
     }
     async function transferResponse(req,res,role,input,method,pdf,account){
         const initial=await transferContext(role,input,account,req);
@@ -1547,11 +1619,7 @@ function createPlatformApi({
             const context=await refresh();
             let result;
             if(method==='POST'){
-                if(input.action!=='forget'&&!context.readOnly&&!context.item.buyerSaleId){
-                    const item=LegacySale.freeze(context.item);
-                    context.pendingSale={identity:transferDocuments.identity(context.channelId,item),
-                        row:{key:channelKey(context.channelId,'item',item.id),value:JSON.stringify(item)}};
-                }
+                if(input.action!=='forget')prepareLegacySale(context);
                 result=await commit(context);
             }else if(pdf){
                 res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':file.bytes.length,'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Content-Disposition':"attachment; filename=transfer.pdf; filename*=UTF-8''"+encodeURIComponent(file.filename)});res.end(file.bytes);return;
@@ -4231,6 +4299,12 @@ function createPlatformApi({
                     const result=await submitCheckoutChange(req,fresh,body);
                     replyJson(res,200,{...result.payload,duplicate:result.duplicate,notification:result.notification},buyerCorsHeaders(req));
                 });return true;
+            }
+            if(segments.length===2&&['buyer-shipping','vendor-checkout'].includes(segments[0])&&segments[1]==='transfer-register'&&method==='POST'){
+                if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
+                    throw buyerInputError('낙찰·업체 페이지에서 다시 요청해 주세요.',403);
+                await transferRegisterResponse(req,res,segments[0]==='buyer-shipping'?'buyer':'vendor',await readJson(req));
+                return true;
             }
             if(segments.length===2&&segments[0]==='vendor-checkout'&&segments[1]==='transfer-profile'&&method==='POST'){
                 if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)

@@ -145,7 +145,10 @@
     $('clear-signature').disabled = locked || !hasInk;
     $('save').hidden = $('sharing').hidden = (same && savedInk && !dirty()) || data.readOnly;
     $('save').disabled = $('reload-profile').disabled = $('remember').disabled = locked;
-    $('save').textContent = busy === 'save' ? '저장 중…' : '정보 제공에 동의하고 저장';
+    const signing = same && data.profileSaved;
+    $('share-details').hidden = $('share-terms').hidden = signing;
+    $('save').setAttribute('aria-describedby', signing ? 'reuse-help' : 'share-target share-terms reuse-help');
+    $('save').textContent = busy === 'save' ? '저장 중…' : signing ? '내 서명 저장' : '정보 제공에 동의하고 저장';
     $('reuse-unchanged').hidden = !data.reusableUntil || $('remember').checked;
     $('forget').disabled = locked;
     $('document-section').hidden = !ready;
@@ -312,6 +315,10 @@
   }
   $('reload').onclick = () => load(data ? 'replace' : 'load');
   $('reload-profile').onclick = () => load('replace');
+  if (window.CreoTransferAddress && $('address-search')) {
+    $('address-search').hidden = false;
+    $('address-search').onclick = () => window.CreoTransferAddress.open($('address'));
+  }
   $('refresh-other').onclick = () => load('refresh');
   $('same').onchange = () => {
     if ($('same').checked) restoreFields();
@@ -434,7 +441,8 @@
     const profile = fields();
     const issue = profileIssue(profile);
     if (issue) return invalid(...issue);
-    if (!hasInk && (editingSignature || ($('same').checked && !data.signature && !dirty()))) {
+    const signing = data.profileSaved && $('same').checked;
+    if (!hasInk && (editingSignature || (signing && !data.signature))) {
       return profileError(editingSignature ? '다시 서명하거나 기존 서명을 복원해 주세요.' : '서명 칸에 직접 그리거나 서명 이미지를 선택해 주세요.');
     }
     setBusy('save');
@@ -444,12 +452,13 @@
       const next = await api(endpoint, {
         action:'profile', profile, expectedRevision:data.profileRevision,
         shareConfirmed:true,sharingVersion:data.sharing.version,
+        ...(signing ? {signatureOnly:true,sourceVersion:data.sourceVersion} : {}),
         remember:$('remember').checked,
         ...(vendor ? {registrationVersion:data.registrationVersion,restoreFields:[...restored]} : {}),
         ...(hasInk ? {signature:signaturePng()} : {})
       });
       render(next,{keepDraft:true});
-      $('status').textContent = data.signature
+      $('status').textContent = signing ? '내 서명을 저장했어요.' : data.signature
         ? '이번 거래에 제공할 정보와 내 서명을 저장했어요.' + (data.remember ? ' 다음에는 자동으로 채워져요.' : '')
         : '상대에게 제공할 신고 정보를 저장했어요. 내 PDF를 만들려면 서명을 추가해 주세요.';
       $('status').focus();

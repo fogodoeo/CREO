@@ -87,9 +87,10 @@ async function main() {
         await clab.goto(clabLink);
         await click(clab,'[data-transfer-preferences]');
         await select(clab,'#vtp-phone-own');
-        assert.match(await clab.$eval('#vtp-help',e=>e.textContent),/씨랩 공유 링크/);
+        assert.doesNotMatch(await clab.$eval('.vendor-transfer-profile',e=>e.textContent),/씨랩 공유 링크/);
+        assert.match(await clab.$eval('#vtp-terms',e=>e.textContent),/이번 씨랩 방송의 낙찰자/);
         assert.doesNotMatch(await clab.evaluate(()=>document.body.innerText),/양도로 10|01000000008/);
-        await click(clab,'#vtp-address-own');
+        await select(clab,'#vtp-address');
         await clab.type('#vtp-address','가상시 씨랩로 12');
         await click(clab,'[data-save]');
         await clab.waitForFunction(()=>document.querySelector('.vtp-status')?.textContent.includes('저장했어요'));
@@ -109,8 +110,11 @@ async function main() {
         const shortLink=origin+'/w/'+code;
         await fresh.goto(shortLink);
         await click(fresh,'#profile-dialog[open] [data-transfer-preferences]');
-        await click(fresh,'#vtp-phone-own');
+        await select(fresh,'#vtp-phone');
+        assert.equal(await fresh.$eval('#vtp-phone-own',input=>input.closest('label').hidden),true);
         await fresh.type('#vtp-phone','01000000009');
+        assert.equal(await fresh.$eval('.vendor-transfer-profile',e=>!!e.querySelector('#vtp-auto')),false);
+        await fresh.type('#vtp-address','가상시 신규로 101');
         await click(fresh,'[data-save]');
         await fresh.waitForFunction(()=>document.querySelector('.vtp-status')?.textContent.includes('저장했어요'));
         await shot(fresh,'clab-empty-saved-320');
@@ -133,6 +137,7 @@ async function main() {
         await shot(fresh,'clab-empty-reopened-320');
         await fresh.close();
         const sale=await f.sell(seller);
+        await require('./transfer-register-check.cjs')({f,sale,origin,pageFor,click,select,shot,dir});
         const page=await pageFor(390,f.owner);
         await page.goto(start);
         await select(page,'#edit-inquiry');

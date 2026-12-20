@@ -23,7 +23,7 @@
     <div id="app" hidden>
         <header class="top"><div class="brand"><b data-ongdong-brand>옹동2</b><span class="page-context">배송·결제</span><div class="brand-right" hidden><span id="channel-name"></span><i class="sync" id="sync" role="status">실시간</i></div></div><p class="buyer-event-label" id="buyer-event-label"></p><div class="buyer-greeting"><span id="buyer-name"></span>님</div><div class="flow-steps" aria-label="진행 단계"><span id="step-shipping">1 수령지</span><span aria-hidden="true">›</span><span id="step-payment">2 결제</span></div><div id="flow-symbol" class="flow-symbol" aria-hidden="true" hidden></div><h1 id="flow-title" tabindex="-1">어디서 받으시나요?</h1><div class="status" id="status" hidden><span id="status-label"></span><small id="status-detail"></small></div><div class="saved" id="saved" role="status" aria-live="polite" hidden><b>저장 완료</b></div></header>
         <main>
-            <div id="change-banner" class="waiting-note" role="status" hidden></div>
+            <div id="transfer-register" hidden></div><div id="change-banner" class="waiting-note" role="status" hidden></div>
             <section class="section" id="shipping-section"><div id="destination-summary" class="destination-summary" hidden><div><small>수령지</small><b id="destination-value"></b></div><button id="change-destination" type="button">변경</button></div><div id="destination-editor"><div id="saved-destination" class="saved-destination" hidden></div><div id="destination-options"><div class="head"><h2>수령 방법</h2><button id="cancel-destination" type="button" hidden>변경 취소</button></div><div class="choices" id="destinations"></div><div class="parge" id="parge" hidden><label for="parge-search">수령 지점 찾기</label><input class="search" id="parge-search" type="search" placeholder="지역 또는 지점명" autocomplete="off"><div class="tabs" id="parge-tabs" role="group" aria-label="지역"></div><div class="search-summary"><p id="parge-count" role="status"></p><button id="parge-reset" type="button" hidden>전체 지점 보기</button></div><div class="results" id="parge-results"></div><button id="parge-more" type="button" hidden>지점 더 보기</button><p class="note" id="parge-note"></p></div></div></div>
             <p id="destination-lock" class="destination-lock" hidden><span id="destination-lock-message"></span> <button id="destination-contact" type="button" hidden>업체 연락처 보기</button></p></section>
             <div id="buyer-carrier-request" class="buyer-carrier-request" hidden></div>
@@ -32,7 +32,7 @@
             <details class="order-details" id="order-overview"><summary><b>낙찰 내역</b><span id="item-count"></span></summary><div class="items" id="items"></div></details>
             <section id="buyer-collection" hidden>
               <div class="collection-heading"><h1 id="collection-title" tabindex="-1">내 개체</h1><span id="collection-count"></span></div>
-              <p id="collection-transfer-help" class="muted" hidden>개체별 ‘상세 보기’에서 양수 신고서를 작성할 수 있어요.</p>
+              <div id="collection-transfer-help" hidden></div>
               <div id="collection-items"></div><p id="collection-empty" hidden>낙찰 내역이 없어요</p>
             </section>
 
@@ -50,7 +50,7 @@
 <script src="/contact-number.js?v=20261213-1"></script><script src="/checkout-client.js?v=20261213-reuse"></script>
 <script src="/checkout-item-view.js?v=20261212-reference"></script>
 <script src="/checkout-inquiry.js?v=20261213-share"></script>
-<script src="/buyer-navigation.js?v=20261213-share"></script>
+<link rel="stylesheet" href="/transfer-address.css?v=20261220-1"><script src="/transfer-address.js?v=20261220-1"></script><link rel="stylesheet" href="/transfer-register.css?v=20261220-1"><script src="/transfer-register.js?v=20261220-1"></script><script src="/buyer-navigation.js?v=20261213-share"></script>
 <script src="/buyer-library-link.js" defer></script>
 <script src="/buyer-payment-report.js?v=20261119-vendor-version"></script>
 <script src="/carrier-search.js"></script>
@@ -230,7 +230,7 @@ function renderPaymentSummary(){
 }
 function render(){
  const data=state.data;
- $('channel-name').textContent=data.channel.name;
+ window.CreoTransferRegister?.mount($('transfer-register'),{role:'buyer',data,client});$('channel-name').textContent=data.channel.name;
  $('channel-name').dataset.testDelivery=String(data.testDeliveryEnabled===true);
  $('buyer-name').textContent=data.buyer.name;
  $('item-count').textContent=`${data.items.length}개체 · ${data.vendors.length}업체`;

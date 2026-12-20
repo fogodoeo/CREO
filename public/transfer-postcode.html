@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>신고용 주소 검색</title>
+  <style>html,body,#lookup {height:100%; margin:0; overflow:hidden;}</style>
+</head>
+<body>
+<div id="lookup"></div>
+<script>
+  // The provider creates and populates an inner frame. Its documented embed
+  // requires ordinary frame origins. Do not import checkout or session code.
+  if (window.parent !== window) {
+    const send=(type,address)=>window.parent.postMessage({type,address},location.origin);
+    const sdk=document.createElement('script');
+    sdk.src='https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+    sdk.referrerPolicy='no-referrer';
+    sdk.onerror=()=>send('address-lookup-error');
+    sdk.onload=()=>{
+      try {
+        new kakao.Postcode({
+          width:'100%',height:'100%',
+          oncomplete:result=>send('address-selected',result.address),
+          onresize:()=>send('address-lookup-ready')
+        }).embed(document.getElementById('lookup'),{autoClose:false});
+      } catch { send('address-lookup-error'); }
+    };
+    document.head.append(sdk);
+  }
+</script>
+</body>
+</html>

@@ -90,6 +90,17 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  const roles=['buyer','vendor'];
  const opposite=role=>role==='buyer'?'vendor':'buyer';
  const notice='transfer-share-20261213-1y';
+ const provisionNotice='vendor-automatic-20261220-1y';
+ // The publication is a separate encrypted projection of the three approved
+ // fields. A buyer never reads another person's defaults, signature or login.
+ const publicationKey=c=>profileKey('approved-for-sales:'+vendorSigner(c.presetSubject
+  ?{vendorSubject:c.presetSubject,filingEpoch:c.presetEpoch}:c));
+ function approvedSeller(c,grant){
+  if(!c.activeSale||!grant?.party||grant.notice!==provisionNotice)return null;
+  if(!c.presetSubject&&c.broadcastDate&&c.broadcastDate<grant.since)return null;
+  return {id:digest(JSON.stringify(['automatic',grant.id,c.identity])),automatic:true,
+   notice:provisionNotice,party:grant.party,confirmedAt:grant.updatedAt,overrides:partyFields};
+ }
  const cleanupExpired=Retention.createCleanup({repository,now,openRow,seal,lock});
  const shareKey=(c,role,identity=c.identity)=>ROOT+'sale-party::'+digest(JSON.stringify([c.channelId,c.buyerSubject,vendorSigner(c),identity,role]));
  function sharing(context){
@@ -116,7 +127,18 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   const shares=await readMany(roles.map(role=>shareKey(c,role)));
   return roles.flatMap((role,index)=>shares[index]?[seal(shareKey(c,role,identity),shares[index])]:[]);
  }
- const persist=(context,rows)=>context.commitRows?context.commitRows(rows):repository.upsertRows(rows);
+ const persist=async(context,rows,validateSnapshot)=>{
+  if(context.commitRows)return context.commitRows(rows,validateSnapshot);
+  await validateSnapshot?.();
+  return repository.upsertRows(rows);
+ };
+ function verifyPublication(c,s){
+  if(!s.unpinned)return;
+  return async()=>{
+   const current=approvedSeller(c,await read(publicationKey(c)));
+   if(current?.id!==s.vendor.id)throw fail('업체 신고 정보가 바뀌었어요. 다시 확인해 주세요.',409);
+  };
+ }
  function registration(context,stored,presetRevision=0){
   if(!context.registeredProfile)return null;
   const {name,phone,address}=context.registeredProfile;
@@ -138,7 +160,10 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  // They do not grant a counterparty access to a new phone, address or signature.
  async function preparePreferences(body={}){
   let preferences;
-  if(body.action==='save'){
+  if(body.action==='save'||body.action==='register'){
+   // Old tabs can save private drafts only. Every completed registration
+   // made in the new form publishes the reviewed values, with no on/off flag.
+   if(body.action==='register'&&body.provisionNotice!==provisionNotice)throw fail('신고 정보 제공 안내를 다시 확인해 주세요.',409);
    preferences=overridesFrom(body.preferences);
    await require('./transfer-pdf').validateParty(preferences,'vendor',{partial:true});
   }
@@ -147,33 +172,47 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  async function vendorPreferences(context,body,preferences){
   if(context.role!=='vendor'||!context.vendorSubject||!context.registeredProfile||context.readOnly)
    throw fail('업체의 양도 신고 정보를 확인할 권한이 없어요.',403);
-  const name=profileKey(vendorSigner(context));
-  function project(stored){
+  const name=profileKey(vendorSigner(context)),publication=publicationKey(context);
+  function project(stored,grant){
    const {registeredProfile,registrationVersion,profile,profileOverrides}=registration(context,stored);
-   return {registeredProfile,registrationVersion,profile,profileOverrides,revision:stored?.revision||0,
+   const active=grant?.notice===provisionNotice&&!!grant.party;
+   return {registeredProfile,registrationVersion,profile,profileOverrides,revision:stored?.revision||0,provisionNotice,
+    registeredForSales:active,
+    ...(active&&partyFields.some(k=>grant.party[k]!==profile[k])?{publishedProfile:grant.party}:{}),
     reusableUntil:Retention.expiry(name,stored),...(context.clabPreset?{clabPreset:true}:{})};
   }
-  if(!body.action||body.action==='read')return project(await read(name));
+  if(!body.action||body.action==='read')return project(...await readMany([name,publication]));
   if(body.action==='forget'){
-   const result=await forget(context,body);
-   return {...project(result.value),duplicate:result.duplicate};
+   const result=await forget(context,body,publication);
+   return {...project(result.value,await read(publication)),duplicate:result.duplicate};
   }
-  if(body.action!=='save')throw fail('신고 정보 요청을 확인해 주세요.');
+  if(!['save','register'].includes(body.action))throw fail('신고 정보 요청을 확인해 주세요.');
   const id=request(body);
   const receipt=ROOT+'receipt::'+digest(vendorSigner(context)+':defaults:'+id);
-  const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences]));
+  const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice]));
   return lock(name,async()=>{
-   const [stored,old]=await Promise.all([read(name),read(receipt)]);
+   const [stored,old,grant]=await readMany([name,receipt,publication]);
    if(old){
     if(old.signature!==fingerprint)throw fail('같은 요청으로 다른 신고 정보를 저장할 수 없어요.',409);
-    return {...project(stored),duplicate:true};
+    return {...project(stored,grant),duplicate:true};
    }
-   const current=project(stored);
+   const current=project(stored,grant);
    if(current.registrationVersion!==body.registrationVersion||current.revision!==body.expectedRevision)
     throw fail('업체 또는 신고 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
-   const next={...stored,revision:current.revision+1,updatedAt:now(),lastUsedAt:now(),preferences,registrationVersion:current.registrationVersion};
-   await persist(context,[seal(name,next),seal(receipt,{signature:fingerprint,createdAt:now()})]);
-   return {...project(next),duplicate:false};
+   const at=now(),next={...stored,revision:current.revision+1,updatedAt:at,lastUsedAt:at,preferences,registrationVersion:current.registrationVersion};
+   const rows=[],revision=(grant?.revision||0)+1;
+   let approved=grant;
+   if(body.action==='register'){
+    const value=party(registration(context,next).profile);
+    await require('./transfer-pdf').validateParty(value,'vendor');
+    const same=grant?.notice===provisionNotice&&partyFields.every(k=>grant.party?.[k]===value[k]);
+    approved={revision,id:digest(receipt),notice:provisionNotice,party:value,updatedAt:at,lastUsedAt:at,
+     since:same?grant.since:new Date(at+9*3600000).toISOString().slice(0,10)};
+    next.publicationAt=at;
+    rows.push(seal(publication,approved));
+   }
+   await persist(context,[...rows,seal(name,next),seal(receipt,{signature:fingerprint,createdAt:at})]);
+   return {...project(next,approved),duplicate:false};
   });
  }
  const itemInfo=c=>({id:c.item.id,name:c.item.name||'개체',vendorName:c.vendorName||'',morph:c.item.category||c.item.traits?.morph||''});
@@ -195,24 +234,28 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    if(!document)throw fail('이 보관 개체의 작성된 PDF가 없어요.',404);
    return {document,sourceVersion:''};
   }
-  // The counterparty's reusable profile and signature are never read. Only
-  // the details explicitly confirmed for this exact sale can enter the PDF.
+  // Per-sale edits take priority over the registered seller details.
   const presetKey=context.role==='vendor'&&context.presetSubject
    ?profileKey(vendorSigner({vendorSubject:context.presetSubject,filingEpoch:context.presetEpoch})):null;
-  const [personal,buyer,vendor,saved,eventDefault]=await readMany([profileKey(subject(context)),
-   shareKey(context,'buyer'),shareKey(context,'vendor'),ownDocumentKey(context),...(presetKey?[presetKey]:[])]);
+  const [personal,buyer,confirmed,saved,grant,eventDefault]=await readMany([profileKey(subject(context)),
+   shareKey(context,'buyer'),shareKey(context,'vendor'),ownDocumentKey(context),publicationKey(context),...(presetKey?[presetKey]:[])]);
+  const vendor=confirmed||approvedSeller(context,grant);
   const document=verifyDocument(context,saved),own=context.role==='buyer'?buyer:vendor;
-  // A link may supply draft fields, never a signature or an approval. Once
-  // confirmed, the transaction is independent of subsequent link edits.
+  // Old draft fields are private. A new registration provides only approved
+  // contact fields. Confirmed exchanges are independent of later edits.
   const preset=!vendor&&Object.keys(eventDefault?.preferences||{}).length?eventDefault:null;
   const business=registration(context,vendor||(context.role==='vendor'?preset||personal:null),preset?.revision);
   const ink=own?.ink?await read(own.ink):null;
-  const ownSignature=own?(ink?.signature||''):(personal?.signature||'');
+  // A saved signature belongs to this signer alone. It is only proposed for
+  // an identical profile, and still requires confirmation for each PDF.
+  const reuseInk=!own?.ink&&!!personal?.signature&&(!own||((own.remember||own.automatic)&&
+   partyFields.every(k=>own.party?.[k]===personal.party?.[k])));
+  const ownSignature=ink?.signature||(reuseInk?personal.signature:'');
   // Changes to a reusable default for a different sale do not invalidate a
   // previously reviewed document. A change to either confirmed party does.
-  const revisions={buyer:buyer?.id,vendor:vendor?.id,document:document?.revision||0};
+  const revisions={buyer:buyer?.id,vendor:vendor?.id,document:document?.revision||0,...(reuseInk?{ink:digest(ownSignature)}:{})};
   const source=[context.channelId,context.identity,context.role,context.buyerSubject,context.vendorSubject,itemInfo(context),revisions,business?.registrationVersion];
-  return {personal,buyer,vendor,document,business,presetKey,preset,ownSignature,sourceVersion:digest(JSON.stringify(source))};
+  return {personal,buyer,vendor,document,business,presetKey,preset,ownSignature,unpinned:!!vendor&&!confirmed,sourceVersion:digest(JSON.stringify(source))};
  }
  async function view(context){
   const s=await state(context),own=s[context.role],other=s[opposite(context.role)];
@@ -226,7 +269,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   return {role:context.role,item:itemInfo(context),...business,profile,counterparty,signature:snapshot?.signatures[context.role]||s.ownSignature||'',
    profileRevision:s.personal?.revision||0,profileSaved,sourceVersion:s.sourceVersion,
    ...(!snapshot?{sharing:sharing(context),hasReusable:!!s.personal?.party,
-    remember:!s.preset&&!!s.personal?.party&&(!own||!!own.remember&&partyFields.every(k=>profile[k]===reusable[k])&&s.ownSignature===(s.personal.signature||'')),
+    remember:!s.preset&&!!s.personal?.party&&(!own||(!!own.remember||!!own.automatic)&&partyFields.every(k=>profile[k]===reusable[k])&&s.ownSignature===(s.personal.signature||'')),
     reusableUntil:Retention.expiry(profileKey(subject(context)),s.personal),
     ...(own&&reusable&&partyFields.some(k=>profile[k]!==reusable[k])?{reusableProfile:reusable}:{})}:{}),
    ready:profileSaved&&complete(profile)&&complete(counterparty),readOnly:context.readOnly===true,
@@ -235,7 +278,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  function request(body){if(typeof body.requestId!=='string'||!/^[A-Za-z0-9_-]{12,80}$/.test(body.requestId))throw fail('저장 요청을 다시 확인해 주세요.');return body.requestId;}
  // Clear only the signer's optional cross-sale defaults. A receipt records
  // the revision, never the contact data or signature being removed.
- async function forget(context,body){
+ async function forget(context,body,publication){
   const id=request(body);
   if(body.confirmForget!==true||!Number.isSafeInteger(body.expectedRevision))throw fail('자동 입력 삭제를 확인해 주세요.');
   const name=profileKey(subject(context)),receipt=ROOT+'receipt::'+digest(subject(context)+':forget:'+id);
@@ -245,14 +288,15 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    if(old||!stored||stored.revision!==body.expectedRevision||Retention.expiry(name,stored)===null)
     throw fail('자동 입력 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
    const value=Retention.clearProfile(stored);
-   await persist(context,[seal(name,value),seal(receipt,{revision:stored.revision,createdAt:now()})]);
+   const clear=publication?[seal(publication,{revision:value.revision})]:[];
+   await persist(context,[...clear,seal(name,value),seal(receipt,{revision:stored.revision,createdAt:now()})]);
    return {value,duplicate:false};
   });
  }
  async function forgetDefaults(context,body){
   assert(context);
   if(context.readOnly)throw fail('보관된 문서는 수정할 수 없어요.',409);
-  const {duplicate}=await forget(context,body);
+  const {duplicate}=await forget(context,body,context.role==='vendor'&&!context.presetSubject?publicationKey(context):null);
   return {...await view(context),duplicate};
  }
  function vendorChoices(business,stored,value,restore=[]){
@@ -284,7 +328,8 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   const remember=body.remember??(!context.presetSubject&&(context.role==='vendor'||!context.requireReview));
   if(typeof remember!=='boolean')throw fail('자동 입력 여부를 확인해 주세요.');
   const signatureHash=digest(JSON.stringify([context.channelId,context.item.id,context.buyerSubject,context.vendorSubject,
-   value,sign,version,body.sharingVersion,body.shareConfirmed,body.restoreFields,remember,body.expectedRevision]));
+   value,sign,version,body.sharingVersion,body.shareConfirmed,body.restoreFields,remember,body.expectedRevision,
+   ...(body.signatureOnly===true?['signature',body.sourceVersion]:[])]));
   return lock(name,async()=>{
    const [s,old]=await Promise.all([state(context),read(receipt)]);
    if(old){
@@ -296,6 +341,10 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
     throw fail('정보를 제공할 상대와 개체를 다시 확인해 주세요.',409);
    if(body.expectedRevision!==(stored?.revision||0))throw fail('저장된 정보가 바뀌었어요. 다시 불러온 뒤 수정해 주세요.',409);
    const business=context.role==='vendor'?s.business:null;
+   const signatureOnly=body.signatureOnly===true,existing=s[context.role];
+   if(signatureOnly&&(!sign||body.sourceVersion!==s.sourceVersion||business?.registrationChanged||
+    !existing?.party||partyFields.some(k=>existing.party[k]!==value[k])))
+    throw fail('등록한 신고 정보가 바뀌었어요. 다시 확인한 뒤 서명해 주세요.',409);
    if((version!==undefined||stored?.registrationVersion||context.requireReview&&business)&&version!==business?.registrationVersion)
     throw fail('업체 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
    const frozen=frozenContext(context),revision=(stored?.revision||0)+1,updatedAt=now();
@@ -309,16 +358,30 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    // One encrypted signature copy per confirmation, regardless of lot count.
    // Only its signer can resolve it. No address or phone is stored in the key.
    const rows=[...saleRows(context,s,context.role),seal(name,next)];
+   const identities=signatureOnly?[frozen.identity]:[...new Set(frozen.related?.map(l=>l.identity)||[frozen.identity])];
+   // Pin only the affected lots. An ink-only update must never overwrite a
+   // different address on another lot belonging to the very same buyer.
+   if(signatureOnly&&existing.overrides)share.overrides=existing.overrides;
+   if(context.role==='buyer'&&s.unpinned){
+    const others=identities.filter(id=>id!==frozen.identity);
+    if(!context.pendingSale)rows.push(seal(shareKey(frozen,'vendor'),{...s.vendor,confirmedAt:updatedAt}));
+    if(others.length){
+     const names=others.map(id=>shareKey(frozen,'vendor',id));
+     const pinned=await readMany(names);
+     for(const [i,identity] of others.entries())if(!pinned[i])
+      rows.push(seal(names[i],{...s.vendor,id:digest(JSON.stringify([s.vendor.id,identity])),confirmedAt:updatedAt}));
+    }
+   }
    if(s.preset&&partyFields.every(k=>value[k]===s.business.profile[k]))
     rows.push(seal(s.presetKey,{...s.preset,lastUsedAt:updatedAt}));
    if(ink){
     share.ink=ROOT+'ink::'+digest(JSON.stringify([subject(context),ink]));
     rows.push(seal(share.ink,{signature:ink,lastUsedAt:updatedAt}));
    }
-   for(const identity of new Set(frozen.related?.map(l=>l.identity)||[frozen.identity]))
+   for(const identity of identities)
     rows.push(seal(shareKey(frozen,context.role,identity),share));
    rows.push(seal(receipt,{identity:frozen.identity,signature:signatureHash,createdAt:updatedAt}));
-   await persist(context,rows);
+   await persist(context,rows,verifyPublication(context,s));
    return {...await view(frozen),duplicate:false};
   });
  }
@@ -376,15 +439,18 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
      if(!validated||JSON.stringify(checked)!==JSON.stringify(validated))throw fail('거래 정보가 바뀌었어요. 다시 확인해 주세요.',409);
      const record={...checked,identity:frozen.identity,createdAt:now()};
      const own=s[fresh.role],renew=[];
+     if(fresh.role==='buyer'&&s.unpinned&&!fresh.pendingSale)
+      renew.push(seal(shareKey(frozen,'vendor'),{...s.vendor,confirmedAt:record.createdAt}));
      // Reissuing a form is an active use by its signer. Do not renew the
      // other person's data, or resurrect superseded/one-time defaults.
-     renew.push(seal(shareKey(frozen,fresh.role),{...own,lastUsedAt:record.createdAt}));
-     if(own.ink)renew.push(seal(own.ink,{signature:s.ownSignature,lastUsedAt:record.createdAt}));
-     if(own.remember&&s.personal?.signature===s.ownSignature&&
+     const ink=own.ink||ROOT+'ink::'+digest(JSON.stringify([subject(fresh),s.ownSignature]));
+     renew.push(seal(shareKey(frozen,fresh.role),{...own,ink,lastUsedAt:record.createdAt}));
+     renew.push(seal(ink,{signature:s.ownSignature,lastUsedAt:record.createdAt}));
+     if((own.remember||own.automatic)&&s.personal?.signature===s.ownSignature&&
         partyFields.every(k=>s.personal.party?.[k]===own.party[k]))
       renew.push(seal(profileKey(subject(fresh)),{...s.personal,lastUsedAt:record.createdAt}));
      await persist(fresh,[...saleRows(fresh,s,fresh.role),...renew,seal(name,record),seal(name+'::revision::'+record.revision,record),
-      seal(receipt,{signature:signatureHash,revision:record.revision,createdAt:record.createdAt})]);
+      seal(receipt,{signature:signatureHash,revision:record.revision,createdAt:record.createdAt})],verifyPublication(fresh,s));
      return {...await view(frozen),duplicate:false,issuedRevision:record.revision};
     })));
    });
@@ -403,6 +469,8 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   if(!document||document.buyerSubject!==context.buyerSubject||document.item?.channelId!==context.channelId||document.item.id!==context.item.id)throw fail('이 보관 개체의 작성된 PDF가 없어요.',404);
   return {...context,vendorSubject:document.vendorSubject,readOnly:true};
  }
-  return {view,save,create,pdf,preparePreferences,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity};
+ const register=require('./transfer-register').createRegister({readMany,digest,seal,now,lock,fail,party,assert,request,itemInfo,profileKey,shareKey,
+  publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget});
+ return {view,save,create,pdf,preparePreferences,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
 }
 module.exports={createTransferDocuments,party,complete};

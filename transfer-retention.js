@@ -20,7 +20,7 @@ function anniversary(stamp){
 function expiry(key,value){
  if(!value)return null;
  if(key.startsWith(PROFILE)){
-  if(!value.party&&!value.signature&&!Object.keys(value.preferences||{}).length)return null;
+  if(!value.party&&!value.signature&&!value.publicationAt&&!Object.keys(value.preferences||{}).length)return null;
   // The original profile schema recorded only updatedAt.
   return anniversary(value.lastUsedAt??value.updatedAt);
  }

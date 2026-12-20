@@ -1,0 +1,16 @@
+dialog.tf-address-dialog {
+  position:fixed; inset:0; margin:auto; width:min(480px, calc(100vw - 16px)); max-width:100%;
+  height:min(620px, 92vh); height:min(620px, 92dvh); max-height:100%; box-sizing:border-box;
+  padding:0; background:#fff; border:0; border-radius:16px; color:#151e2a; font:inherit;
+}
+dialog.tf-address-dialog[open] {display:flex; flex-direction:column;}
+dialog.tf-address-dialog::backdrop {background:rgb(14 27 42 / 42%);}
+dialog.tf-address-dialog div {display:flex; padding:6px 16px 0; align-items:center; justify-content:space-between;}
+dialog.tf-address-dialog button {
+  border:0; min-height:44px; min-width:44px; width:auto; font:inherit; font-size:15px;
+  color:#214f79; padding:4px; background:transparent; cursor:pointer;
+}
+dialog.tf-address-dialog p {font:inherit; font-size:14px; margin:0 16px 10px; color:#546171;}
+dialog.tf-address-dialog iframe {width:100%; min-height:0; border:0; flex:1;}
+dialog.tf-address-dialog iframe[hidden] {display:none!important;}
+dialog.tf-address-dialog:has(iframe[hidden]) {height:max-content;}

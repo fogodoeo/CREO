@@ -565,7 +565,7 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   if(!company){
    // Keep old post-sale forms available for legacy unclaimed vendors.
    // A new reusable preset must wait for actual representative enrollment.
-   if(caller?.preferences||caller?.presetSubject)throw Object.assign(fail('대표 번호를 연결한 뒤 신고 정보를 설정해 주세요.',403),{filingLogin:companyId});
+   if(caller?.preferences||caller?.presetSubject||caller?.register)throw Object.assign(fail('대표 번호를 연결한 뒤 신고 정보를 설정해 주세요.',403),{filingLogin:companyId});
    return '';
   }
   if(company.deletedAt)throw fail('업체 연결을 확인해 주세요.',403);

@@ -62,7 +62,7 @@
             <p id="phone-help" class="field-help"></p>
             <button type="button" id="restore-phone" class="text-button" hidden>연락처만 업체 번호로 변경</button>
             <label><span id="address-label">신고용 주소</span><textarea id="address" name="address" autocomplete="street-address" rows="2" maxlength="100" aria-describedby="address-help" required></textarea></label>
-            <p id="address-help" class="field-help">수령할 정거샵이나 직수령 장소와 구분해 주세요.</p>
+            <button id="address-search" class="text-button" type="button" hidden>주소 검색</button><p id="address-help" class="field-help">수령할 정거샵이나 직수령 장소와 구분해 주세요.</p>
           </fieldset>
           <div class="heading signature-heading">
             <h3>내 서명</h3>
@@ -82,7 +82,7 @@
             <details id="share-details">
               <summary id="share-target"></summary>
               <p id="share-lots"></p>
-              <p>같은 회차에 이 상대와 거래한 위 개체에만 제공해요. 다른 거래에 제공하려면 다시 동의해야 해요.</p>
+              <p>이 화면에서 수정한 신고 정보는 같은 회차에 이 상대와 거래한 위 개체에만 반영돼요.</p>
             </details>
             <div class="field-help" id="share-terms">
               <p>상대에게 양도·양수 신고용 <strong>성명 또는 상호, 연락처, 주소</strong>를 제공해요. 상대는 신고 후 파기해야 해요. 법정 보관 기간은 예외예요.</p>
@@ -164,6 +164,6 @@
   </div>
 </dialog>
 <script src="/contact-number.js?v=20261213-1"></script><script src="/checkout-client.js?v=20261213-reuse"></script>
-<script src="/transfer-document.js?v=20261213-reuse"></script>
+<link rel="stylesheet" href="/transfer-address.css?v=20261220-1"><script src="/transfer-address.js?v=20261220-1"></script><script src="/transfer-document.js?v=20261220-register"></script>
 </body>
 </html>

@@ -109,6 +109,49 @@ test('new issuance by the signer refreshes matching saved data only, never a dif
  assert.equal((await s.view(another)).reusableUntil,state.reusableUntil);
  assert.deepEqual((await s.view(buyer)).document.parties.vendor,party);
 });
+test('automatic seller information is bounded by sale ownership, activation, broadcast date and one year',async t=>{
+ const f=await setup(t),s=f.service();
+ const settings=async body=>(await s.preparePreferences(body))(directory);
+ const before=await settings();
+ const posted=await settings({action:'register',preferences:{phone:party.phone},requestId:'registration-window-01',
+  expectedRevision:0,registrationVersion:before.registrationVersion,provisionNotice:before.provisionNotice});
+ const context={...buyer,registeredProfile:directory.registeredProfile,activeSale:true,broadcastDate:'2026-12-13'};
+ assert.equal(posted.registeredForSales,true);
+ assert.deepEqual((await s.view(context)).counterparty,party);
+ for(const change of [{activeSale:false},{broadcastDate:'2026-12-12'},{filingEpoch:2},{vendorSubject:'other'},
+  {presetSubject:'clab-preset:other',presetEpoch:7}])
+  assert.equal((await s.view({...context,...change})).counterparty,null);
+ f.set(year-1);
+ assert.deepEqual((await s.view(context)).counterparty,party);
+ f.set(year);
+ assert.equal((await s.view(context)).counterparty,null);
+ assert.equal((await settings()).registeredForSales,false);
+ assert.equal((await f.restart().view(context)).counterparty,null);
+});
+test('seller withdrawal concurrent with a register save cannot be resurrected by a pending buyer snapshot',async t=>{
+ const f=await setup(t),s=f.service();
+ const settings=async body=>(await s.preparePreferences(body))(directory);
+ const before=await settings();
+ const posted=await settings({action:'register',preferences:{phone:party.phone},requestId:'registration-window-02',
+  expectedRevision:0,registrationVersion:before.registrationVersion,provisionNotice:before.provisionNotice});
+ let writes=0;
+ const context={...buyer,activeSale:true,registeredProfile:directory.registeredProfile,
+  commitRows:async(rows,validate)=>{
+   await settings({action:'forget',confirmForget:true,expectedRevision:posted.revision,requestId:'withdraw-registration'});
+   await validate();
+   writes++;
+   return f.db.upsertRows(rows);
+  }};
+ const first=await s.register.view([context]);
+ assert.deepEqual(first.rows[0].vendor,party);
+ const apply=await s.register.prepare({action:'save',requestId:'racing-buyer-001',profile:party,
+  target:'missing',shareConfirmed:true,remember:true,expectedRevision:first.revision,sharingVersion:first.sharingVersion},'buyer');
+ await assert.rejects(apply([context]),{status:409});
+ const after=await s.register.view([context]);
+ assert.equal(writes,0);
+ assert.equal(after.rows[0].vendor,null);
+ assert.equal(after.rows[0].buyer,null);
+});
 test('pre-sale vendor overrides expire independently of registration, including a concurrent renewal on a different SQLite connection',async t=>{
  const f=await setup(t),s=f.service();
  const settings=async(server,body)=> (await server.preparePreferences(body))(directory);
