@@ -103,7 +103,8 @@
     if (input.type === 'retry-photo') { await flushPhoto(input.id); return { state: merged(), result: input.id }; }
     if (!['save','submit','withdraw','revise','parent','import','delete'].includes(input.type)) throw Error('업체 페이지에서 실행할 수 없는 작업이에요.');
     mutationEpoch++;
-    const referenced = [...(input.entry?.photoIds || []), input.parent?.photoId, ...Object.values(input.parents || {}).map(p => p?.photoId),...Object.values(input.entry?.referenceDetails||{}).map(p=>p?.photoId)].filter(Boolean);
+    const refs=[input.parent,...Object.values(input.parents||{}),...Object.values(input.entry?.referenceDetails||{})];
+    const referenced = [...(input.entry?.photoIds || []), ...refs.flatMap(p=>[p?.photoId,p?.photoId2])].filter(Boolean);
     if (input.type === 'import') {
       await record('import:' + input.entry.sourceId, input);
       recovery = { importUrl: input.entry.sourceUrl, updatedAt: Date.now() }; await record('draft', recovery);

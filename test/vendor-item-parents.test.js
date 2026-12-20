@@ -12,6 +12,39 @@ function fixture(){
  const command=(photoId,extra={})=>({itemId:item.id,side:'sire',photoId,expectedUpdatedAt:item.updatedAt,requestId:randomUUID(),...extra});
  return {rows,repository,context,put,item,service,media,command,options,advance:ms=>clock+=ms};
 }
+test('an assigned sire supports two owned photos, partial changes, replay, stale writes and deletion after restart',async()=>{
+ const f=fixture(),one=await f.media('one'),two=await f.media('two');
+ const start=f.command(one,{photoId2:two,winnerOnly:true});
+ for(const patch of [{side:'dam'},{side:'sibling'},{side:'hatchling'},{photoId2:randomUUID()},{photoId2:one},{photoId3:two}]){
+  await assert.rejects(f.service.updateItemParents(f.context,f.command(one,{photoId2:two,...patch})),e=>e.status===422);
+ }
+ assert.deepEqual(await f.repository.getRecord('national-cre','item',f.item.id),f.item);
+ await f.service.updateItemParents(f.context,start);
+ const service=createVendorEntries(f.repository,f.options);
+ assert.equal((await service.updateItemParents(f.context,start)).duplicate,true);
+ await assert.rejects(service.updateItemParents(f.context,{...start,photoId2:''}),e=>e.status===409);
+ const [item]=await service.auctionPhotos(f.context);
+ assert.equal(item.parentPhotoIds.sire,one);
+ assert.equal(item.parentPhotoIds.sire2,two);
+ assert.deepEqual(item.parents[0].media.map(m=>m.url),['/assets/one.webp','/assets/two.webp']);
+ const [onAir]=await service.hydrateItems('national-cre',await f.repository.listRecords('national-cre','item'),{broadcast:true});
+ assert.deepEqual(onAir.attributes.parents[0].media,[]);
+ const patch={side:'sire',itemId:item.id,requestId:randomUUID(),expectedUpdatedAt:item.updatedAt};
+ await service.updateItemParents(f.context,{...patch,name:'부'});
+ await assert.rejects(service.updateItemParents(f.context,{...patch,requestId:randomUUID(),photoId2:''}),e=>e.status===409);
+ const [renamed]=await service.auctionPhotos(f.context);
+ assert.deepEqual(renamed.parentPhotoIds,item.parentPhotoIds);
+ await service.updateItemParents(f.context,f.command('',{expectedUpdatedAt:renamed.updatedAt}));
+ const [promoted]=await service.auctionPhotos(f.context);
+ assert.equal(promoted.parentPhotoIds.sire,two);
+ assert.equal(promoted.parentPhotoIds.sire2,undefined);
+ assert.equal(promoted.parents[0].media.length,1);
+ await service.updateItemParents(f.context,{...patch,requestId:randomUUID(),photoId2:one,expectedUpdatedAt:promoted.updatedAt});
+ const [added]=await service.auctionPhotos(f.context);
+ assert.equal(added.parentPhotoIds.sire,two);
+ assert.equal(added.parentPhotoIds.sire2,one);
+});
+
 test('an assigned vendor can toggle individual parent photos without changing the media or replaying stale changes',async()=>{
  const f=fixture(),photo=await f.media(),save=f.command(photo,{winnerOnly:true});
  await f.service.updateItemParents(f.context,save);

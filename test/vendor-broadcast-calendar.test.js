@@ -38,6 +38,75 @@ test('cross-region panel assignment is visible separately, with a one-entry limi
 });
 function submitted(){const data=payload(),date=data.dates[2],entries=Array.from({length:4},(_,i)=>({id:'entry-'+i,version:1,status:'submitted',sex:'unknown',weight:'3',hatchDate:'2026-09-01'}));data.reservations=[{id:'reservation',date:date.date,status:'confirmed',session:date,completed:4,entryLimit:4,entryIds:entries.map(e=>e.id),entries}];data.entryState.entries=entries;return data;}
 
+test('bulk keeps both sire photos and legacy lot photos through remove, undo, reload and save',async()=>{
+ const data=submitted(),entry=data.entryState.entries[0];
+ data.entryState.parents=[{id:'dad',name:'은하',photoId:'a',photoId2:'b'}];
+ data.entryState.media=['a','b','old1','old2'].map(id=>({id,url:'/'+id}));
+ Object.assign(entry,{status:'draft',sireId:'dad',winnerOnlyPhotos:['sire'],photoIds:['old1','old2']});
+ const f=await fixture(data),open=async page=>{page.$('.vendor-round-card [data-date]').click();await tick();};
+ await open(f);
+ const scope='[data-bulk-row="0"] ',sire=scope+'[data-photo-kind="sire"] ',animal=scope+'[data-photo-kind="animal"] ';
+ const saved=()=>f.recovery().nationalDrafts[entry.id];
+ assert.equal(f.$(sire+'.entry-photo-count').textContent,'2 / 2');
+ assert.equal(f.$(sire+'.entry-photo-trigger input'),null);
+ assert.equal(f.document.querySelectorAll(sire+'.entry-photo-replace input').length,2);
+ assert.equal(f.$(animal+'input[type="file"]'),null);
+ for(const index of [0,1]){
+  f.$(sire+'button[data-photo-index="'+index+'"]').click();await tick();
+  assert.equal(saved().parents.sire.photoId,index?'a':'b');
+  assert.equal(saved().parents.sire.photoId2,'');
+  assert.equal(f.$(sire+'.entry-photo-count').textContent,'1 / 2');
+  assert.ok(f.$(sire+'.entry-photo-thumb-add'));
+  f.$(sire+'.photo-undo').click();await tick();
+  assert.equal(saved().parents.sire.photoId,'a');assert.equal(saved().parents.sire.photoId2,'b');
+ }
+ f.$(animal+'button[data-photo-index="1"]').click();await tick();
+ assert.deepEqual([...saved().photoIds],['old1']);
+ assert.equal(f.$(animal+'.entry-photo-add small').textContent,'1 / 1');
+ f.$(animal+'.photo-undo').click();await tick();
+ const reload=await fixture(data,f.recovery());await open(reload);
+ assert.equal(reload.$(sire+'.entry-photo-count').textContent,'2 / 2');
+ reload.$('[data-action="bulk-save"]').click();await tick();
+ const row=reload.requests[0].entries[0];
+ assert.deepEqual(row.parents.sire,{name:'은하',photoId:'a',photoId2:'b'});
+ assert.deepEqual(row.entry.photoIds,['old1','old2']);
+ assert.deepEqual(row.entry.winnerOnlyPhotos,['sire']);
+});
+
+test('panel editor uses the same single lot selector and two sire slots, and can remove only the second',async()=>{
+ const data=payload(),date=data.dates[3];data.vendor.id='vendor';date.panelAssigned=true;date.panelLimit=1;
+ data.entryState.parents=[{id:'dad',name:'은하',photoId:'a',photoId2:'b'}];
+ data.entryState.media=['a','b'].map(id=>({id,url:'/'+id}));
+ data.entryState.entries=[{id:'panel-1',entryNumber:1,channelId:'national-cre',channelVendorId:'vendor',broadcastDate:date.date,auctionKind:'event',status:'draft',version:1,sireId:'dad'}];
+ const f=await fixture(data);
+ f.$('[data-panel-date="2026-10-26"]').click();await tick();
+ assert.equal(f.$('[data-photo-kind="animal"] .entry-photo-add small').textContent,'0 / 1');
+ assert.equal(f.$('[data-bulk-photo="animal"]').hasAttribute('multiple'),false);
+ assert.equal(f.$('[data-photo-kind="sire"] .entry-photo-count').textContent,'2 / 2');
+ f.$('[data-side="sire"][data-photo-index="1"]').click();await tick();
+ f.$('[data-action="bulk-save"]').click();await tick();
+ assert.equal(f.requests[0].type,'save-panels');
+ assert.deepEqual(f.requests[0].entries[0].parents.sire,{name:'은하',photoId:'a',photoId2:''});
+});
+
+test('assigned items restrict editing to open lots and restore both sire IDs after deleting the first',async()=>{
+ const data=submitted();
+ data.entryState.auctionItems=data.entryState.entries.map((entry,i)=>({id:'lot-'+i,date:data.dates[2].date,displayNumber:'A0'+i,updatedAt:'v1',canEdit:i===0,
+  parents:[{role:'sire',name:'은하',media:[{url:'/a'},{url:'/b'}]}],parentPhotoIds:{sire:'a',sire2:'b'},winnerOnlyPhotos:['sire']}));
+ const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();await tick();
+ const sire='[aria-label="A00"] [data-photo-kind="sire"] ';
+ assert.equal(f.$(sire+'.entry-photo-count').textContent,'2 / 2');
+ assert.equal(f.$('[aria-label="A01"] [data-photo-kind="sire"] input[type="file"]'),null);
+ assert.equal(f.$('[aria-label="A01"] [data-photo-kind="sire"] button'),null);
+ const item=data.entryState.auctionItems[0];item.parents[0].media.shift();item.parentPhotoIds={sire:'b'};item.updatedAt='v2';
+ f.$(sire+'button[data-photo-index="0"]').click();await tick();
+ assert.equal(f.requests[0].photoId,'');assert.equal(f.requests[0].photoId2,undefined);
+ assert.equal(f.$(sire+'.entry-photo-count').textContent,'1 / 2');
+ f.$(sire+'.photo-undo').click();await tick();
+ assert.equal(f.requests[1].photoId,'a');assert.equal(f.requests[1].photoId2,'b');
+ assert.equal(f.requests[1].expectedUpdatedAt,'v2');assert.equal(f.requests[1].winnerOnly,undefined);
+});
+
 test('national bulk note input counts emoji and rejects new overflow before any submission',async()=>{
  const data=submitted();data.reservations[0].entries[0].status='draft';const f=await fixture(data);
  f.$('.vendor-round-card [data-date]').click();await tick();const input=f.$('[name="note-0"]');input.value='🦎'.repeat(41);input.dispatchEvent(f.event('input'));

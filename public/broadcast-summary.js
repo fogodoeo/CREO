@@ -52,15 +52,18 @@
  function photoUrl(value){const url=String(value||'').trim();return !url.startsWith('/__entry_photo__/')&&(/^(https?:\/\/|\/[^/])/.test(url))?url:''}
  function parentPhotos(item){
   const attributes=item?.attributes||{};
-  return ['sire','dam','sibling','hatchling','mating'].map(role=>{
-   if(attributes.winnerOnlyPhotos?.includes?.(role))return null;
-   const parent=(Array.isArray(attributes.parents)?attributes.parents:[]).find(row=>row?.role===role),media=parent?.media?.[0];
+  return ['sire','dam','sibling','hatchling','mating'].flatMap(role=>{
+   if(attributes.winnerOnlyPhotos?.includes?.(role))return [];
+   const parent=(Array.isArray(attributes.parents)?attributes.parents:[]).find(row=>row?.role===role);
    const legacy={sire:'photoSire',dam:'photoDam',sibling:'photoSibling',hatchling:'photoHatchling'}[role];
-   const url=parent?photoUrl(media?.url)||photoUrl(media?.thumbnailUrl):photoUrl(attributes['photo_'+role]||(legacy&&item?.[legacy]));
+   const urls=parent
+    ?(Array.isArray(parent.media)?parent.media:[]).slice(0,role==='sire'?2:1).map(media=>photoUrl(media?.url)||photoUrl(media?.thumbnailUrl))
+    :[photoUrl(attributes['photo_'+role]||(legacy&&item?.[legacy])),role==='sire'?photoUrl(attributes.photo_sire_2):''];
    const name=String(parent?.name||attributes['photo_'+role+'_name']||attributes[role+'_name']||'').trim().slice(0,80);
    const morph=attributes.morph_standard==='rtb-v1'?String(parent?.morph||attributes['photo_'+role+'_morph']||'').trim().slice(0,60):'';
-   return url?{role,label:{sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링',mating:'메이팅'}[role],name,...(morph?{morph}:{}),url}:null;
-  }).filter(Boolean);
+   const label={sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링',mating:'메이팅'}[role];
+   return [...new Set(urls.filter(Boolean))].map(url=>({role,label,name,...(morph?{morph}:{}),url}));
+  });
  }
  function samples(){return [
   ['s1','크레용 대구본점','김민준',450000],['s2','크레용 양산','이서연',320000],['s3','오늘도마뱀','박지훈',280000],

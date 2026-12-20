@@ -106,6 +106,15 @@ test('clearing a parent photo also clears the legacy photo fallback',()=>{
     assert.deepEqual(next.attributes.parents[0].media,[]);
     assert.deepEqual(next.attributes.parentPhotoOverrides,['sire']);
 });
+test('editing the sheet sire column leaves the unlisted second photo in place on assigned lots',()=>{
+    const vendor={id:'v',name:'업체'},second={url:'/second.webp',thumbnailUrl:'/thumb.webp'};
+    const item={id:'a',name:'A01',vendorId:'v',attributes:{parents:[{role:'sire',name:'부모',media:[{url:'/first.webp'},second]}]}};
+    const values=Model.exported(item,[vendor]);values[10]='https://example.com/new.webp';
+    const next=Model.apply(item,values,vendor);
+    assert.deepEqual(next.attributes.parents[0].media,[{url:values[10],thumbnailUrl:values[10]},second]);
+    values[10]='';
+    assert.deepEqual(Model.apply(next,values,vendor).attributes.parents[0].media,[second]);
+});
 test('parent photo overrides preserve all other attributes and fee/buyer data',()=>{
     const item={id:'a',name:'A01',vendorId:'v',status:'waiting',attributes:{vendor_entry:{ownerId:'p',entryId:'e'},organizerFeePolicy:{ratePercent:10},parents:[{role:'sire',name:'기존 부',media:[{url:'/sire.webp',id:'image1'}]},{role:'dam',name:'기존 모',media:[{url:'/dam.webp',id:'image2'}]}]}};
     const vendor={id:'v',name:'업체'},values=Model.exported(item,[vendor]);values[10]='https://example.com/new.webp';const next=Model.apply(item,values,vendor);
@@ -140,6 +149,20 @@ test('submitted vendor entries populate the same sheet without approving them or
     assert.equal(f.grid[0].values[0],'출품 01');assert.equal(f.grid[0].values[8],'https://example.com/original.webp');assert.equal(f.grid[0].values[9],'원래 부모');assert.equal(f.grid[0].status,'검토 대기 · 연결됨');
     assert.equal((await f.items()).length,0);assert.equal(f.read().entries[0].status,'submitted');assert.equal(JSON.stringify(f.grid).includes('다른 채널 비공개'),false);
     await f.sync();assert.equal(f.grid.filter(r=>r.values[0]).length,1);
+});
+
+test('clearing the sheet sire column promotes a pending entry’s second photo without changing shared parents',async()=>{
+    const f=pendingFixture(),state=f.read();
+    state.media.push({id:'second',url:'https://example.com/second.webp',thumbnailUrl:'https://example.com/thumb2.webp'});
+    state.parents[0].photoId2='second';
+    f.put(state);await f.connect();await f.sync();
+    f.grid[0].values[9]='';f.grid[0].values[10]='';
+    await f.sync();
+    const saved=f.read(),entry=saved.entries[0],parent=saved.parents.find(p=>p.id===entry.sireId);
+    assert.equal(parent.photoId,'second');
+    assert.equal(parent.photoId2,undefined);
+    assert.deepEqual(entry.submission.parents[0].media.map(m=>m.url),['https://example.com/second.webp']);
+    assert.deepEqual(saved.parents.find(p=>p.id===f.parentId),state.parents[0]);
 });
 
 test('sheet morph edits update structured selection instead of being silently overwritten by the previous state',async()=>{

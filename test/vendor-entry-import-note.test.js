@@ -17,6 +17,11 @@ function setup({note='원문',pending=null,rtb=false}={}){
  return{ctx,document,window,info,calls,pending,run:()=>ctx.importFeedle({preventDefault(){}}),images:()=>images,metadata:()=>metadata,opened:()=>opened,fail:value=>fail=value,change:value=>{const input=document.getElementById('import-note');input.value=value;input.dispatchEvent(new window.Event('input'));}};
 }
 
+test('Feedle imports one animal image and still imports the sire image',async()=>{
+ const f=setup();f.info.photoUrls=['one','two','three'];await f.run();
+ assert.equal(f.calls[0].entry.photoIds.length,1);
+ assert.equal(f.images(),2);
+});
 test('a long imported parent name is editable before any uploads, without silently dropping characters',async()=>{
  const f=setup({rtb:true});f.info.sire.name='가나다라마바사아자차카타';
  await f.run();const input=f.document.getElementById('import-sire');

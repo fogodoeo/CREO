@@ -5,6 +5,13 @@
  let view='zoom',choice='',ready=false;
  const labels={sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'};
  function parents(){return payload?.items[0]?.attributes?.parents||[];}
+ function photos(){
+  return parents().flatMap(p=>p.media.map((media,i)=>({
+   key:p.role+(i?'-'+(i+1):''),
+   label:labels[p.role]+(p.media.length>1?' '+(i+1):''),
+   parent:{...p,media:[media]}
+  })));
+ }
  function fit(){
   if(!frame||!payload||!dialog.open)return;
   // The broadcast renderer also uses the Web Animations API for its entrance.
@@ -28,12 +35,13 @@
   viewport.style.height=Math.ceil(box.height*scale)+'px';
   frame.style.transform='translate('+((viewport.clientWidth-box.width*scale)/2-box.x*scale)+'px,'+(-box.y*scale)+'px) scale('+scale+')';
   for (const id of ['full','zoom','photos']) $('entry-review-'+id).setAttribute('aria-pressed',String(view===id));
-  $('entry-review-picks').hidden=view!=='photos'||parents().length<2;
-  $('entry-review-caption').textContent=view==='photos'?(parents().length>1?'방송 중 5초마다 사진 전환':''):'개체 번호는 편성 후 확정돼요.';
+  const multiple=photos().length>1;
+  $('entry-review-picks').hidden=view!=='photos'||!multiple;
+  $('entry-review-caption').textContent=view==='photos'?(multiple?'방송 중 5초마다 사진 전환':''):'개체 번호는 편성 후 확정돼요.';
  }
  function previewPhoto(role){
   choice=role;
-  const item=payload.items[0], refs=parents().filter(p=>!role||p.role===role);
+  const item=payload.items[0], refs=photos().filter(p=>p.key===role).map(p=>p.parent);
   const selected=role?{...payload,items:[{...item,attributes:{...item.attributes,parents:refs}}]}:payload;
   frame.contentWindow.postMessage({type:'creo-entry-preview',payload:selected},location.origin);
   for(const button of $('entry-review-picks').children)button.setAttribute('aria-pressed',String(button.dataset.role===role));
@@ -42,9 +50,9 @@
   $('entry-review-photos').hidden=!parents().length;
   const picks=$('entry-review-picks');
   picks.replaceChildren();
-  for(const role of ['',...parents().map(p=>p.role)]){
+  for(const {key:role,label} of [{key:'',label:'자동'},...photos()]){
    const button=document.createElement('button');
-   button.type='button';button.dataset.role=role;button.textContent=labels[role]||'자동';
+   button.type='button';button.dataset.role=role;button.textContent=label;
    button.setAttribute('aria-pressed',String(!role));
    button.onclick=()=>previewPhoto(role);
    picks.append(button);
@@ -141,8 +149,12 @@
    privacy.textContent=hidden.length?hidden.map(r=>labels[r]).join('·')+'개체 사진 · 낙찰자만 공개':'';
    const references=Object.keys(labels).flatMap(role=>{
     if(hidden.includes(role))return [];
-    const p=options.parents?.find(p=>p.id===e[role+'Id']),detail=e.referenceDetails?.[role]||p,url=detail&&options.photoUrl(detail.photoId??p?.photoId);
-    return url?[{role,name:detail.name||'',morph:detail.morph||'',media:[{url}]}]:[];
+    const p=options.parents?.find(p=>p.id===e[role+'Id']),detail=e.referenceDetails?.[role]||p;
+    if(!detail)return [];
+    const ids=[detail.photoId??p?.photoId];
+    if(role==='sire')ids.push(detail.photoId2??p?.photoId2);
+    const media=ids.filter(Boolean).map(id=>options.photoUrl(id)).filter(Boolean).map(url=>({url}));
+    return media.length?[{role,name:detail.name||'',morph:detail.morph||'',media}]:[];
    });
    const item={id:'entry-preview-'+e.id,channelId:options.channelId,name:e.lot||'미정',vendorName:options.vendor?.name||'',status:'live',category:copy.morph,note:e.note||'',startPrice:0,bidLog:[],attributes:{...(options.standard?{morph_standard:'rtb-v1'}:{}),checklist:`gender:${{male:'M',female:'F',unknown:'U'}[e.sex]||'U'}|weight:${safe(e.weight?Number(e.weight):'')}|birth:${safe(e.hatchDate?.slice(2).replace(/-/g,'.'))}|morph:${safe(copy.morph)}|size:${safe(e.size)}`,parents:references}};
    payload={...data,items:[item],assets:data.assets||[],state:{...data.state,mode:'live',activeItemId:item.id,page2InfoOn:true,page2NoteOn:true,page2ParentsOn:references.length>0,page2PhotoOn:false,page2PriceOn:false,page2BiddersOn:false,page2ProgressOn:false,page2TickerOn:false,page2BannerOn:false},itemProgress:{current:0,total:0,completed:0,remaining:0}};

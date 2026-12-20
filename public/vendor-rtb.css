@@ -58,7 +58,6 @@
 .rtb-entries #entry-form .two-fields #entry-weight{padding-right:30px}
 .rtb-entries #entry-form .two-fields .rtb-unit{position:absolute;right:14px;bottom:12px;font-size:15px;font-weight:500;color:var(--muted);margin:0;pointer-events:none}
 @media(min-height:601px){.rtb-entries #entry-form .entry-morph-section :is(input,button){scroll-margin-block-start:210px}}
-.rtb-entries .morph-three-rows .morph-combo-group{margin-top:16px}
 .rtb-entries .morph-three-rows .morph-inline-combos{gap:7px}
 .rtb-entries .morph-inline-combos #entry-morph-reset{grid-column:3/-1;align-self:center;padding-inline:5px;text-align:start;word-break:keep-all;min-height:46px;color:var(--checkout-focus);font-size:14px}
 .rtb-entries #entry-air-morph[hidden],.rtb-entries .morph-inline-combos [hidden]{display:none}

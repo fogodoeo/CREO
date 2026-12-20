@@ -496,12 +496,14 @@ function publicItemAttributes(item = {}) {
     const diceFace = Number.parseInt(attributes.audience_dice_face, 10);
     const matingPhoto = (Array.isArray(attributes.media) ? attributes.media : []).find(media => typeof attributes.broadcast_mating_photo_id === 'string' && media.id === attributes.broadcast_mating_photo_id);
     const matingUrl = String(matingPhoto?.url || matingPhoto?.thumbnailUrl || '').trim();
-    const parentPhoto = role => {
+    const parentPhoto = (role, index = 0) => {
         if(attributes.winnerOnlyPhotos?.includes?.(role))return '';
         const parent = (Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === role);
-        const url = String(parent ? parent.media?.[0]?.url || parent.media?.[0]?.thumbnailUrl || '' : attributes['photo_' + role] || '').trim();
+        const media = parent?.media?.[index];
+        const url = String(parent || index > 0 ? media?.url || media?.thumbnailUrl || '' : attributes['photo_' + role] || '').trim();
         return !url.startsWith('/__entry_photo__/') && /^(https?:\/\/|\/[^/])/.test(url) ? cleanText(url, 1200) : '';
     };
+    const secondSirePhoto = parentPhoto('sire', 1);
     return {
         checklist,
         ...(attributes.morph_standard==='rtb-v1'?{morph_standard:'rtb-v1'}:{}),
@@ -511,6 +513,7 @@ function publicItemAttributes(item = {}) {
         })):{}),
         announce: cleanText(attributes.announce, 1000),
         photo_sire: parentPhoto('sire'),
+        ...(secondSirePhoto ? { photo_sire_2: secondSirePhoto } : {}),
         photo_sire_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'sire')?.name || attributes.photo_sire_name || attributes.sire_name || '', 80),
         photo_dam_name: cleanText((Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === 'dam')?.name || attributes.photo_dam_name || attributes.dam_name || '', 80),
         photo_dam: parentPhoto('dam'),

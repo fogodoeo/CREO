@@ -27,6 +27,17 @@ test('read-only photo usage deduplicates shared parents and retains buyer snapsh
  assert.equal(a.vendors[0].name,'가상 업체');assert.doesNotMatch(JSON.stringify(a),/PRIVATE|__entry_photo__|full.webp|buyer-collection/);
  assert.deepEqual(repository.db.prepare('SELECT * FROM platform_kv ORDER BY key').all(),before,'inventory writes no records, timestamps or cache rows');
 });
+test('the second sire picture stays linked in both the active parent library and parent history',async t=>{
+ const repository=fixture(t),{auth,state,media}=await seed(repository);
+ for(const group of ['parents','parentHistory']){
+  state[group][0].photoId2=media[3].id;
+  await repository.upsertRows([{key:'vendor_entries_v1::'+owner,value:JSON.stringify(state)}]);
+  const result=await createEntryPhotoAudit({repository,decodeBuyerRecord:auth.decodeRow}).inspect();
+  assert.equal(result.totals.linkedPhotoCount,4);
+  assert.equal(result.totals.unlinkedPhotoCount,0);
+  delete state[group][0].photoId2;
+ }
+});
 test('unreadable archive or unknown managed paths suppress unlinked counts instead of claiming deletion candidates',async t=>{
  const repository=fixture(t);await seed(repository);
  let result=await createEntryPhotoAudit({repository,decodeBuyerRecord:()=>{throw Error('key unavailable')}}).inspect();assert.equal(result.referenceScanComplete,false);assert.equal(result.unresolved.unreadableBuyerRecords,1);assert.equal(result.totals.unlinkedPhotoCount,null);assert.equal(result.vendors[0].unlinkedPhotoCount,null);assert.equal(result.uses.find(use=>use.id==='library').photoCount,null);

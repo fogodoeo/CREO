@@ -75,6 +75,10 @@ function apply(item,values,vendor) {
         const next={...old,name:values[ni]};
         if(changed(pi)){
             next.media=values[pi]?[{url:values[pi],thumbnailUrl:values[pi]}]:[];
+            // The sheet edits only the first image. Pending entries retain their
+            // second image by ID in the entry bridge, without copying signed URLs.
+            const second=role==='sire'&&!item._sheetEntry&&old.media?.[1];
+            if(second&&second.url!==values[pi])next.media.push(second);
             delete next.photoUrl;
         }
         a.parents=parents.filter(p=>p.role!==role).concat(next);

@@ -38,7 +38,25 @@ function photoPrivacy(value) {
     return ['sire','dam'].filter(role=>value.includes(role));
 }
 
-function normalizeEntry(input = {}) {
+function entryPhotoIds(input, current) {
+    const previous=current?.photoIds||[];
+    if(!Object.hasOwn(input,'photoIds'))return [...previous];
+    if(!Array.isArray(input.photoIds)||input.photoIds.some(id=>typeof id!=='string'||id.length>80))throw fail('출품 사진을 다시 선택해 주세요.',422);
+    const ids=[...new Set(input.photoIds.map(id=>cleanText(id,80)).filter(Boolean))];
+    // A vendor can keep or remove historical photos without losing them on a text-only edit.
+    if(ids.length>1&&ids.some(id=>!previous.includes(id)))throw fail('출품 개체 사진은 1장만 등록할 수 있어요.',422);
+    return ids;
+}
+
+function validatePhotoSlots(raw, role) {
+    if(Object.keys(raw).some(key=>/^photoId\d+$/.test(key)&&key!=='photoId2'))throw fail('사진 수를 확인해 주세요.',422);
+    for(const key of ['photoId','photoId2']){
+        if(Object.hasOwn(raw,key)&&(typeof raw[key]!=='string'||raw[key].length>80))throw fail('참고 사진을 다시 선택해 주세요.',422);
+    }
+    if(role!=='sire'&&raw.photoId2)throw fail('부개체만 사진을 2장까지 등록할 수 있어요.',422);
+}
+
+function normalizeEntry(input = {}, current) {
     const morphSelection=input.morphSelection==null?null:Morph.selection(input.morphSelection);
     if(input.morphSelection!=null&&!morphSelection)throw fail('모프 선택값이 올바르지 않아요. 입력 화면에서 다시 선택해 주세요.',422);
     const weight=cleanText(input.weight,8), hatchDate=cleanText(input.hatchDate,10);
@@ -50,7 +68,7 @@ function normalizeEntry(input = {}) {
         ...(input.winnerOnlyPhotos!==undefined?{winnerOnlyPhotos:photoPrivacy(input.winnerOnlyPhotos)}:{}),
         morph:morphSelection?Morph.format(morphSelection):cleanText(input.morph,60), ...(morphSelection?{morphSelection}:{}), sex:['male','female','unknown'].includes(input.sex)?input.sex:'unknown',
         weight:morphSelection&&weight?String(Number(weight)):weight, hatchDate, size:['베이비','아성체','준성체','성체'].includes(input.size)?input.size:'', note:morphSelection?EntryNote.inspect(input.note,EntryNote.RTB_LIMITS).text:EntryNote.normalize(input.note),
-        photoIds:[...new Set(Array.isArray(input.photoIds)?input.photoIds:[])].slice(0,3).map(id=>cleanText(id,80)),
+        photoIds:entryPhotoIds(input,current),
         sireId:cleanText(input.sireId,80), damId:cleanText(input.damId,80), siblingId:cleanText(input.siblingId,80), hatchlingId:cleanText(input.hatchlingId,80),
         sourceId, sourceUrl:sourceId?`https://www.feedle.me/pet/${sourceId}`:''
     };
@@ -155,6 +173,17 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return {url:media.url,thumbnailUrl:media.thumbnailUrl,label:media.label||''};
         });
     }
+    function parentPhotoFields(state, role, raw, previous) {
+        validatePhotoSlots(raw,role);
+        const fields=role==='sire'?['photoId','photoId2']:['photoId'];
+        const ids=fields.map(key=>Object.hasOwn(raw,key)?cleanText(raw[key],80):previous?.[key]||'').filter(Boolean);
+        if(ids.length===2&&ids[0]===ids[1])throw fail('서로 다른 부개체 사진을 선택해 주세요.',422);
+        photos(state,ids);
+        return {photoId:ids[0]||'',...(ids[1]?{photoId2:ids[1]}:{})};
+    }
+    function parentMedia(state, role, value) {
+        return photos(state,role==='sire'?[value.photoId,value.photoId2]:[value.photoId]);
+    }
     function parent(state, id, role) {
         if(!id)return null;
         const value=state.parents.find(parent=>parent.id===id);
@@ -164,7 +193,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     function parentPhotos(state, source) {
         return ['sire','dam','sibling','hatchling'].map(role=>{
             const value=parent(state,source[role+'Id'],role);
-            return value?{role,id:value.id,name:value.name,morph:value.morph,version:value.version,media:photos(state,[value.photoId])}:null;
+            return value?{role,id:value.id,name:value.name,morph:value.morph,version:value.version,media:parentMedia(state,role,value)}:null;
         }).filter(Boolean);
     }
     function applyReferenceDetails(state, entry, details, ownerId) {
@@ -174,21 +203,20 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         for(const role of roles){
             if(!Object.hasOwn(details,role))continue;
             const raw=details[role];
-            if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(key=>!['name','morph','photoId'].includes(key)))throw fail('부모·참고 정보를 다시 확인해 주세요.',422);
+            if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(key=>!['name','morph','photoId','photoId2'].includes(key)))throw fail('부모·참고 정보를 다시 확인해 주세요.',422);
             if(typeof raw.morph!=='string'||raw.morph.length>60||/[\r\n]/.test(raw.morph))throw fail('참고 개체 정보는 한 줄로 60자까지 입력해 주세요.',422);
-            if(Object.hasOwn(raw,'photoId')&&(typeof raw.photoId!=='string'||raw.photoId.length>80))throw fail('참고 사진을 다시 선택해 주세요.',422);
-            const existing=parent(state,entry[role+'Id'],role),name=referenceName(raw.name,existing?.name),morph=cleanText(raw.morph,60),photoId=Object.hasOwn(raw,'photoId')?cleanText(raw.photoId,80):existing?.photoId||'';
-            photos(state,[photoId]);
-            if(existing&&existing.name===name&&(existing.morph||'')===morph&&(existing.photoId||'')===photoId)continue;
-            if(!name&&!morph&&!photoId){entry[role+'Id']='';continue;}
+            const existing=parent(state,entry[role+'Id'],role),name=referenceName(raw.name,existing?.name),morph=cleanText(raw.morph,60);
+            const fields=parentPhotoFields(state,role,raw,existing);
+            if(existing&&existing.name===name&&(existing.morph||'')===morph&&(existing.photoId||'')===fields.photoId&&(role!=='sire'||existing.photoId2===fields.photoId2))continue;
+            if(!name&&!morph&&!fields.photoId){entry[role+'Id']='';continue;}
             // Copy on edit: another offspring and already approved facts keep the old parent.
             const id=crypto.randomUUID();
-            state.parents.push({id,vendorId:ownerId,name,morph,code:'REF-'+id.slice(0,20),sex:existing?.sex||(role==='sire'?'male':role==='dam'?'female':'unknown'),photoId,sourceId:'',version:1,updatedAt:now()});
+            state.parents.push({id,vendorId:ownerId,name,morph,code:'REF-'+id.slice(0,20),sex:existing?.sex||(role==='sire'?'male':role==='dam'?'female':'unknown'),...fields,sourceId:'',version:1,updatedAt:now()});
             entry[role+'Id']=id;
         }
     }
     function snapshot(state, entry) {
-        const facts={...normalizeEntry(entry), media:photos(state,entry.photoIds), parents:parentPhotos(state,entry)};
+        const facts={...normalizeEntry(entry,entry), media:photos(state,entry.photoIds), parents:parentPhotos(state,entry)};
         const privateRoles=facts.winnerOnlyPhotos||[];
         const hidden=new Set(facts.parents.filter(p=>privateRoles.includes(p.role)).flatMap(p=>p.media.map(m=>m.url)));
         if([...facts.media,...facts.parents.filter(p=>!privateRoles.includes(p.role)).flatMap(p=>p.media)].some(m=>hidden.has(m.url)))throw fail('낙찰자 전용 사진을 공개 사진으로 함께 쓸 수 없어요.',422);
@@ -215,7 +243,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     function view(state, context) {
         const memberships=context.profile.members;
         const entries=state.entries.filter(entry=>entry.status!=='deleted'&&memberships.some(member=>member.channelId===entry.channelId&&member.vendorId===entry.channelVendorId));
-        const mediaIds=new Set([...state.parents.map(parent=>parent.photoId),...entries.flatMap(entry=>[...(entry.photoIds||[]),...(entry.approved?.photoIds||[]),...(entry.submission?.photoIds||[])])].filter(Boolean));
+        const mediaIds=new Set([...state.parents.flatMap(parent=>[parent.photoId,parent.photoId2]),...entries.flatMap(entry=>[...(entry.photoIds||[]),...(entry.approved?.photoIds||[]),...(entry.submission?.photoIds||[])])].filter(Boolean));
         // Recent unattached uploads survive a lost response or an interrupted draft.
         const recent = new Set(state.media.filter(media=>!mediaIds.has(media.id)).slice(-12).map(media=>media.id));
         return {version:state.version,ownerId:state.ownerId,entries:copy(entries),parents:copy(state.parents),media:copy(state.media.filter(media=>mediaIds.has(media.id)||recent.has(media.id))),mediaUsage:{bytes:state.media.reduce((sum,media)=>sum+media.size+media.thumbnailSize,0),limitBytes:maxMediaBytes}};
@@ -301,10 +329,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                     if(existing&&existing.sex!==sex)throw fail('등록한 부모의 성별이 달라요. 부모 목록을 확인해 주세요.',422);
                     if(!existing){
                         if(state.parents.some(parent=>parent.id===raw.id))throw fail('부모 정보가 변경됐어요. 다시 불러와 주세요.');
-                        const value={id:raw.id,vendorId:ownerId,name:referenceName(raw.name??''),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex,photoId:cleanText(raw.photoId,80),sourceId:raw.sourceId.toLowerCase(),version:1,updatedAt:now};
+                        const value={id:raw.id,vendorId:ownerId,name:referenceName(raw.name??''),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex,...parentPhotoFields(state,role,raw),sourceId:raw.sourceId.toLowerCase(),version:1,updatedAt:now};
                         if(!value.name&&!value.code)throw fail('부모 이름을 입력해 주세요.',422);
                         if(value.code&&state.parents.some(parent=>parent.code.toLowerCase()===value.code.toLowerCase()))throw fail('같은 관리번호의 부모가 있어요. 기존 부모를 선택해 주세요.');
-                        photos(state,[value.photoId]);state.parents.push(value);existing=value;
+                        state.parents.push(value);existing=value;
                     }
                     normalized[role+'Id']=existing.id;
                 }
@@ -315,11 +343,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 const raw=input.parent||{},id=cleanText(raw.id,80),current=state.parents.find(parent=>parent.id===id);
                 if(!uuid(id))throw fail('부모 정보를 다시 열어 주세요.',422);
                 if(current&&current.version!==input.expectedVersion)throw fail('다른 화면에서 부모 정보가 변경됐어요. 다시 확인해 주세요.');
-                const value={id,vendorId:ownerId,name:referenceName(raw.name??'',current?.name),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex:raw.sex,photoId:cleanText(raw.photoId,80),sourceId:current?.sourceId||(uuid(raw.sourceId)?raw.sourceId.toLowerCase():''),version:(current?.version||0)+1,updatedAt:now};
+                const value={id,vendorId:ownerId,name:referenceName(raw.name??'',current?.name),code:cleanText(raw.code,30),morph:cleanText(raw.morph,60),sex:raw.sex,...parentPhotoFields(state,raw.sex==='male'?'sire':'dam',raw,current),sourceId:current?.sourceId||(uuid(raw.sourceId)?raw.sourceId.toLowerCase():''),version:(current?.version||0)+1,updatedAt:now};
                 if((!value.name&&!value.code)||!['male','female','unknown'].includes(value.sex))throw fail('부모 이름 또는 관리번호와 성별을 입력해 주세요.',422);
                 if(current&&current.sex!==value.sex)throw fail('연결된 개체를 위해 부모의 성별은 변경할 수 없습니다.');
                 if(state.parents.some(parent=>parent.id!==id&&((value.code&&parent.code.toLowerCase()===value.code.toLowerCase())||(value.sourceId&&parent.sourceId===value.sourceId))))throw fail('같은 부모가 이미 등록돼 있어요. 목록에서 선택해 주세요.');
-                photos(state,[value.photoId]);
                 if(current)state.parentHistory.push({...copy(current),replacedAt:now});
                 state.parents=state.parents.filter(parent=>parent.id!==id).concat(value);result=id;
             }else if(['save','submit'].includes(type)){
@@ -333,7 +360,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 const reviewEdit=input.reviewEdit===true;
                 if(reviewEdit&&(replacing||context.channel.id==='national-cre'||context.nationalBroadcast||current?.broadcastDate||type!=='submit'||!['submitted','approved'].includes(current?.status)))throw fail('수정할 접수 상태가 변경됐어요. 목록에서 다시 확인해 주세요.');
                 if(current&&(current.version!==input.expectedVersion||!(['draft','changes_requested'].includes(current.status)||replacing||reviewEdit)))throw fail('출품 상태가 변경됐어요. 목록에서 다시 열어 주세요.');
-                const normalized=normalizeEntry(input.entry);
+                const normalized=normalizeEntry(input.entry,current);
                 // An omitted setting from an old client must never make a private photo public.
                 if(normalized.winnerOnlyPhotos===undefined&&current?.winnerOnlyPhotos)normalized.winnerOnlyPhotos=photoPrivacy(current.winnerOnlyPhotos);
                 if(reviewEdit){
@@ -371,11 +398,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                         const old=state.parents.find(p=>p.id===parentId);
                         const previous=state.parents.find(p=>p.id===current?.[role+'Id']),patch=input.parents?.[role]||{};
                         const name=Object.hasOwn(patch,'name')?referenceName(patch.name,previous?.name):previous?.name||'';
-                        const photoId=cleanText(Object.hasOwn(patch,'photoId')?patch.photoId:previous?.photoId,80);
-                        if(!photoId&&!name)continue;
-                        photos(state,[photoId]);
+                        const fields=parentPhotoFields(state,role,patch,previous);
+                        if(!fields.photoId&&!name)continue;
                         if(old)state.parentHistory.push({...copy(old),replacedAt:now});
-                        const value={id:parentId,vendorId:ownerId,name,code:broadcast.date+'-'+(broadcast.slot+1)+'-'+role,morph:previous?.morph||'',sex:role==='sire'?'male':role==='dam'?'female':'unknown',photoId,version:(old?.version||0)+1,updatedAt:now};
+                        const value={id:parentId,vendorId:ownerId,name,code:broadcast.date+'-'+(broadcast.slot+1)+'-'+role,morph:previous?.morph||'',sex:role==='sire'?'male':role==='dam'?'female':'unknown',...fields,version:(old?.version||0)+1,updatedAt:now};
                         state.parents=state.parents.filter(p=>p.id!==parentId).concat(value);normalized[role+'Id']=parentId;
                     }
                 }
@@ -606,28 +632,33 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const entry = state.entries.find(e=>e.itemId===item.id && (e.auctionChannelId||e.channelId)===context.channel.id && e.channelVendorId===context.vendor.id && e.approved);
             let parents = raw.attributes?.parents || [];
             if(entry)try{parents=mergedParents(raw,parentPhotos(state,entry.approved))}catch{}
+            const parentPhotoIds=Object.fromEntries(['sire','dam','sibling','hatchling'].map(role=>{
+                const url=parents.find(p=>p.role===role)?.media?.[0]?.url;
+                return [role,state.media.find(m=>m.url===url)?.id||''];
+            }));
+            const second=parents.find(p=>p.role==='sire')?.media?.[1];
+            if(second)parentPhotoIds.sire2=state.media.find(m=>m.url===second.url)?.id||'';
             return {
                 ...require('./checkout-item-data').checkoutItem(item), channelId:context.channel.id, date:item.attributes.broadcastDate,
                 status:item.status, updatedAt:item.updatedAt, auctionKind:item.attributes?.auctionKind==='event'?'event':'regular',
                 winnerOnlyPhotos:photoPrivacy(item.attributes?.winnerOnlyPhotos),
                 canEdit:item.attributes.broadcastDate>=new Date(now()+9*3600000).toISOString().slice(0,10)&&!AuctionRounds.isArchived(item)&&['draft','active'].includes(context.channel.status)&&context.vendor.active!==false&&['waiting','live','passed'].includes(item.status),
-                parentPhotoIds:Object.fromEntries(['sire','dam','sibling','hatchling'].map(role=>{
-                    const url=parents.find(p=>p.role===role)?.media?.[0]?.url;
-                    return [role,state.media.find(m=>m.url===url)?.id||''];
-                }))
+                parentPhotoIds
             };
         });
     }
     async function updateItemParents(context,input) {
         const ownerId=owner(context),id=cleanText(input.itemId,64),side=input.side,photoId=cleanText(input.photoId,80),requestId=cleanText(input.requestId,80);
         const hasPhoto=Object.hasOwn(input,'photoId'),hasName=Object.hasOwn(input,'name'),name=cleanText(input.name,40);
+        const hasPhoto2=Object.hasOwn(input,'photoId2'),photoId2=cleanText(input.photoId2,80);
         if((context.channel.id!=='national-cre'&&context.channel.nationalRound?.parentId!=='national-cre')||!['draft','active'].includes(context.channel.status)||context.vendor.active===false)throw fail('현재 방송에서는 부모정보를 변경할 수 없어요.',403);
         const hasPrivacy=Object.hasOwn(input,'winnerOnly');
         if(hasPrivacy&&(!['sire','dam'].includes(side)||typeof input.winnerOnly!=='boolean'))throw fail('사진 공개 범위를 확인해 주세요.',422);
-        if(!['sire','dam','sibling','hatchling'].includes(side)||!id||(!hasPhoto&&!hasName&&!hasPrivacy)||!/^[a-zA-Z0-9_-]{8,80}$/.test(requestId))throw fail('부모정보를 다시 확인해 주세요.',422);
+        if(!['sire','dam','sibling','hatchling'].includes(side)||!id||(!hasPhoto&&!hasPhoto2&&!hasName&&!hasPrivacy)||!/^[a-zA-Z0-9_-]{8,80}$/.test(requestId))throw fail('부모정보를 다시 확인해 주세요.',422);
+        validatePhotoSlots(input,side);
         return locked(ownerId,async()=>{
             const state=await readOwner(ownerId),key=context.channel.id+':item-parents:'+requestId;
-            const signature=hash({id,side,...(hasPhoto?{photoId}:{}),...(hasName?{name}:{}),...(hasPrivacy?{winnerOnly:input.winnerOnly}:{}),expectedUpdatedAt:input.expectedUpdatedAt}),prior=state.requests.find(r=>r.key===key);
+            const signature=hash({id,side,...(hasPhoto?{photoId}:{}),...(hasPhoto2?{photoId2}:{}),...(hasName?{name}:{}),...(hasPrivacy?{winnerOnly:input.winnerOnly}:{}),expectedUpdatedAt:input.expectedUpdatedAt}),prior=state.requests.find(r=>r.key===key);
             if(prior){if(prior.signature!==signature)throw fail('요청 내용이 변경됐어요. 다시 열어 주세요.');return {duplicate:true,itemId:id};}
             const item=await repository.getRecord(context.channel.id,'item',id);
             AuctionRounds.assertCurrent(item);
@@ -640,12 +671,16 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             let parents=item.attributes?.parents||[];
             if(entry)parents=mergedParents(item,parentPhotos(state,entry.approved));
             const existing=parents.find(p=>p.role===side)||{role:side,name:'',morph:''};
-            const replacement={...existing,...(hasName?{name:referenceName(input.name,existing.name)}:{}),media:hasPhoto?photos(state,[photoId]):existing.media||[]};
+            const media=[...(existing.media||[])];
+            if(hasPhoto)media[0]=photos(state,[photoId])[0];
+            if(hasPhoto2)media[1]=photos(state,[photoId2])[0];
+            if((hasPhoto||hasPhoto2)&&media[1]&&media[0]?.url===media[1].url)throw fail('서로 다른 부개체 사진을 선택해 주세요.',422);
+            const replacement={...existing,...(hasName?{name:referenceName(input.name,existing.name)}:{}),media:media.filter(Boolean)};
             const restricted=new Set(photoPrivacy(item.attributes?.winnerOnlyPhotos));
             if(hasPrivacy){if(input.winnerOnly)restricted.add(side);else restricted.delete(side);}
             const saved={...item,updatedAt:nextItemTimestamp(item),attributes:{...item.attributes,
                 ...(hasPrivacy?{winnerOnlyPhotos:[...restricted]}:{}),
-                ...(hasPhoto||hasName?{
+                ...(hasPhoto||hasPhoto2||hasName?{
                 parents:parents.filter(p=>p.role!==side).concat(replacement),
                 parentPhotoOverrides:[...new Set([...(Array.isArray(item.attributes?.parentPhotoOverrides)?item.attributes.parentPhotoOverrides:[]),side])]
                 }:{})
@@ -713,7 +748,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                             // Follow the originally selected parent, not a reused
                             // entry's newly selected sire/dam or its new photos.
                             const value=parent(state,ref.id,ref.role);
-                            return {role:ref.role,name:value.name,morph:value.morph,media:photos(state,[value.photoId])};
+                            return {role:ref.role,name:value.name,morph:value.morph,media:parentMedia(state,ref.role,value)};
                         }catch{fallback=true;return saved;}
                     });
                     if(fallback)item.parentInfoState='snapshot';

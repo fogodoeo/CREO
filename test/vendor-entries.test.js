@@ -13,6 +13,141 @@ function fixture(){
 }
 const draft=()=>({id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'28',photoIds:[]});
 const command=(type,fields={})=>({type,requestId:randomUUID(),...fields});
+async function upload(f,label){
+ const id=randomUUID();
+ await f.service.addMedia(f.context,{id,url:'/assets/'+label+'.webp',thumbnailUrl:'/assets/'+label+'-thumb.webp',size:100,thumbnailSize:20});
+ return id;
+}
+
+test('only one new entry photo is allowed while legacy sets survive resubmission and can shrink',async()=>{
+ const f=fixture(),{repository,context,service}=f;
+ const one=await upload(f,'one'),two=await upload(f,'two'),three=await upload(f,'three'),four=await upload(f,'four');
+ const entry={...draft(),photoIds:[one,two],sourceId:randomUUID()};
+ const row=()=>repository.rows.get('vendor_entries_v1::'+context.profile.id),before=row().value;
+ for(const type of ['save','submit','import']){
+  await assert.rejects(service.command(context,command(type,{entry})),e=>e.status===422&&/1장/.test(e.message));
+  assert.equal(row().value,before);
+ }
+ await service.command(context,command('save',{entry:{...entry,photoIds:[one]}}));
+ const legacy=JSON.parse(row().value);
+ legacy.entries[0].photoIds=[one,two,three];
+ row().value=JSON.stringify(legacy);
+ const restarted=createVendorEntries(repository);
+ const omitted={...entry,note:'과거 출품'};delete omitted.photoIds;
+ const saved=await restarted.command(context,command('save',{entry:omitted,expectedVersion:1}));
+ assert.deepEqual(saved.state.entries[0].photoIds,[one,two,three]);
+ await assert.rejects(restarted.command(context,command('save',{entry:{...entry,photoIds:[one,four]},expectedVersion:2})),e=>e.status===422);
+ const submitted=await restarted.command(context,command('submit',{entry,expectedVersion:2}));
+ assert.deepEqual(submitted.state.entries[0].submission.photoIds,[one,two]);
+ const replaced=await restarted.command(context,command('submit',{entry:{...entry,photoIds:[four]},expectedVersion:3,reviewEdit:true}));
+ assert.deepEqual(replaced.state.entries[0].submission.photoIds,[four]);
+});
+
+test('two sire photos stay together across review, approval, private broadcasts, restarts and buyer hydration',async()=>{
+ const f=fixture(),{repository,context,service}=f;
+ const one=await upload(f,'one'),two=await upload(f,'two'),child=await upload(f,'child');
+ const sire={name:'부',morph:'',photoId:one,photoId2:two};
+ const entry={...draft(),photoIds:[child],referenceDetails:{sire},winnerOnlyPhotos:['sire']};
+ const row=()=>repository.rows.get('vendor_entries_v1::'+context.profile.id),before=row().value;
+ for(const patch of [
+  ...['dam','sibling','hatchling'].map(role=>({referenceDetails:{[role]:sire}})),
+  {referenceDetails:{sire:{...sire,photoId3:child}}},{referenceDetails:{sire:{...sire,photoId2:randomUUID()}}},
+  {referenceDetails:{sire:{...sire,photoId2:one}}},{photoIds:[two]}
+ ]){
+  await assert.rejects(service.command(context,command('submit',{entry:{...entry,...patch}})),e=>e.status===422);
+  assert.equal(row().value,before);
+ }
+ const send=command('submit',{entry});
+ const first=(await service.command(context,send)).state.entries[0];
+ assert.equal((await service.command(context,send)).duplicate,true);
+ const expected=['/assets/one.webp','/assets/two.webp'];
+ const urls=facts=>facts.parents.find(p=>p.role==='sire').media.map(m=>m.url);
+ assert.deepEqual(urls(first.submission),expected);
+ await service.command(context,command('approve',{id:entry.id,lot:'A01',order:1,expectedVersion:1}),{operator:true});
+ const [item]=await repository.listRecords('alpha','item');
+ assert.deepEqual(urls(item.attributes),expected);
+ for(let n=0;n<13;n++)await upload(f,'extra-'+n);
+ const restarted=createVendorEntries(repository);
+ assert.ok((await restarted.read(context)).media.some(m=>m.id===two));
+ const [onAir]=await restarted.hydrateItems('alpha',[item],{broadcast:true});
+ assert.deepEqual(urls(onAir.attributes),[]);
+ const [buyer]=await restarted.hydrateItems('alpha',[item]);
+ assert.deepEqual(urls(buyer.attributes),expected);
+ const [record]=await restarted.hydrateCollectionRecords([{item:{parents:[{role:'sire'}]},parentSource:{ownerId:context.profile.id,refs:[{role:'sire',id:first.sireId}]}}]);
+ assert.deepEqual(urls(record),expected);
+ const changed={...first,referenceDetails:{sire:{name:'새 이름',morph:'',photoId:''}}};
+ const edited=await restarted.command(context,command('submit',{entry:changed,expectedVersion:2,reviewEdit:true}));
+ assert.deepEqual(urls(edited.state.entries[0].submission),[expected[1]]);
+ assert.deepEqual(urls(edited.state.entries[0].approved),expected);
+});
+
+test('parent library preserves the second sire photo on legacy edits and promotes it when the first is removed',async()=>{
+ const f=fixture(),{context,service}=f;
+ const one=await upload(f,'one'),two=await upload(f,'two');
+ const parent={id:randomUUID(),name:'부',sex:'male',photoId:one,photoId2:two};
+ await assert.rejects(service.command(context,command('parent',{parent:{...parent,sex:'female'}})),e=>e.status===422);
+ await service.command(context,command('parent',{parent}));
+ const old={...parent,name:'새 이름'};delete old.photoId2;
+ const saved=await service.command(context,command('parent',{parent:old,expectedVersion:1}));
+ assert.equal(saved.state.parents[0].photoId2,two);
+ const removed=await service.command(context,command('parent',{parent:{...old,photoId:''},expectedVersion:2}));
+ assert.equal(removed.state.parents[0].photoId,two);
+ assert.equal(removed.state.parents[0].photoId2,undefined);
+});
+
+test('an imported sire pair survives a structured RTB submission while the entry itself allows one photo',async()=>{
+ const f=fixture(),{context,repository,service}=f;
+ context.channel.id=context.profile.members[0].channelId='rtb-test';
+ const key='creo_v2::rtb-test::setting::entry-policy';
+ repository.rows.set(key,{key,value:JSON.stringify({open:true,morphStandard:require('../public/entry-morph-template').STANDARD})});
+ const one=await upload(f,'one'),two=await upload(f,'two'),child=await upload(f,'child');
+ const sire={name:'부',id:randomUUID(),sourceId:randomUUID(),photoId:one,photoId2:two};
+ const entry={...draft(),sourceId:randomUUID(),photoIds:[child],hatchDate:'2026-02-01',morphSelection:{version:1,combos:['세이블'],traits:{아잔틱:'het100',초초:''}}};
+ const saved=(await service.command(context,command('import',{entry,parents:{sire}}))).state.entries[0];
+ assert.equal(saved.sireId,sire.id);
+ await assert.rejects(service.command(context,command('submit',{entry:{...saved,photoIds:[child,one]},expectedVersion:1})),e=>e.status===422);
+ const submitted=(await service.command(context,command('submit',{entry:saved,expectedVersion:1}))).state.entries[0].submission;
+ assert.deepEqual(submitted.photoIds,[child]);
+ assert.deepEqual(submitted.parents[0].media.map(m=>m.url),['/assets/one.webp','/assets/two.webp']);
+});
+
+test('national and panel bulk submissions enforce slot limits atomically and keep the remaining sire image on resubmit',async()=>{
+ for(const panel of [false,true]){
+  const f=fixture(),{context,repository,service}=f;
+  context.channel.id=context.profile.members[0].channelId='national-cre';
+  const key='creo_v2::national-cre::setting::entry-policy';
+  repository.rows.set(key,{key,value:JSON.stringify({open:true})});
+  const one=await upload(f,'one'),two=await upload(f,'two'),child=await upload(f,'child');
+  const row=slot=>({
+   broadcast:{id:panel?'panel:2026-12-20':'reservation',slot,panel,today:'2026-12-18',date:'2026-12-20'},
+   input:{type:'submit',entry:{...draft(),hatchDate:'2026-08-11',photoIds:[child],winnerOnlyPhotos:['sire']},
+    parents:{sire:{name:'부',photoId:one,photoId2:two}}}
+  });
+  const rows=[row(0),row(1)],owner=()=>repository.rows.get('vendor_entries_v1::'+context.profile.id).value,before=owner();
+  for(const invalid of [
+   {entry:{...rows[1].input.entry,photoIds:[child,two]}},
+   {parents:{sire:{photoId:one,photoId2:two,photoId3:child}}},
+   {parents:{dam:{photoId:one,photoId2:two}}}
+  ]){
+   await assert.rejects(service.saveMany(context,[rows[0],{...rows[1],input:{...rows[1].input,...invalid}}],randomUUID()),e=>e.status===422);
+   assert.equal(owner(),before);
+  }
+  const requestId=randomUUID();
+  await service.saveMany(context,rows,requestId);
+  const restart=createVendorEntries(repository);
+  assert.equal((await restart.saveMany(context,rows,requestId)).duplicate,true);
+  const edited=rows.map((r,i)=>({...r,input:{...r.input,replaceSubmitted:true,expectedVersion:1,parents:{sire:i?{photoId2:''}:{photoId:''}}}}));
+  const competing=await Promise.allSettled([restart.saveMany(context,edited,randomUUID()),service.saveMany(context,edited,randomUUID())]);
+  assert.deepEqual(competing.map(r=>r.status==='fulfilled'?'saved':r.reason.status).sort(),[409,'saved']);
+  const entries=(await restart.read(context)).entries;
+  for(const [i,r] of rows.entries()){
+   const submission=entries.find(e=>e.id===r.input.entry.id).submission;
+   assert.deepEqual(submission.parents[0].media.map(m=>m.url),[i?'/assets/one.webp':'/assets/two.webp']);
+   assert.deepEqual(submission.winnerOnlyPhotos,['sire']);
+   assert.equal(submission.auctionKind,panel?'event':'regular');
+  }
+ }
+});
 
 test('parent photo restrictions follow each entry through approval, retries and legacy edits without mutating shared photos',async()=>{
  const {repository,context,service}=fixture(),photoId=randomUUID();

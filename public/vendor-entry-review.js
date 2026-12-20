@@ -47,7 +47,7 @@
     const photos=ids=>(ids||[]).map(id=>group.media.find(m=>m.id===id)).filter(Boolean);
     const parents=['sire','dam','sibling','hatchling'].map(role=>{
       const parent=group.parents.find(p=>p.id===s[role+'Id']);
-      if(parent)return {role,name:parent.name||parent.code,morph:parent.morph,media:photos([parent.photoId])};
+      if(parent)return {role,name:parent.name||parent.code,morph:parent.morph,media:photos(role==='sire'?[parent.photoId,parent.photoId2]:[parent.photoId])};
       return s.parents?.find(p=>p.role===role)||null;
     }).filter(Boolean);
     const media=photos(s.photoIds);
@@ -63,9 +63,11 @@
     $('entry-list').innerHTML=visible.length?visible.map(row=>{
       const entry=row.entry,s=source(entry),item=itemView(row),pictures=View.pictures(item,location.origin),picture=pictures.find(p=>p.group==='개체'&&p.thumbnailUrl);
       const traits=[{male:'수컷',female:'암컷',unknown:'미구분'}[s.sex]||'성별 미입력',s.weight?s.weight+'g':'체중 미입력',s.hatchDate?'출생 '+s.hatchDate:''].filter(Boolean).join(' · ');
-      const names=window.CreoEntryLabelPrint.parentNames(row),parentCount=['부','모'].filter(role=>pictures.some(p=>p.group===role)).length;
+      const names=window.CreoEntryLabelPrint.parentNames(row);
+      const [sireCount,damCount]=['부','모'].map(role=>pictures.filter(p=>p.group===role).length);
+      const photoStatus=sireCount>1?`부 ${sireCount}장 · 모 ${damCount}장`:`부모사진 ${Number(!!sireCount)+Number(!!damCount)}/2`;
       const allocation=data.allocation.find(i=>i.id===entry.itemId);
-      return `<article class="entry-row">${status==='draft'?'':`<label class="entry-check"><input type="checkbox" data-check="${esc(key(row))}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 선택" ${checked.has(key(row))?'checked':''}></label>`}${picture?`<img src="${esc(picture.thumbnailUrl)}" alt="" loading="lazy">`:''}<div class="row-text"><small>${allocation&&status==='approved'?`<span class="order-badge">${allocation.order}번째</span> `:''}${esc(row.group.vendor.name)}${entry.broadcastDate&&!broadcastDate?' · '+esc(entry.broadcastDate):''}${entry.approved&&entry.status==='submitted'?' · 변경안':''}</small><strong class="entry-identity">${esc(entry.lot||entry.code)} · ${esc(s.morph||'모프 미입력')}</strong><p class="entry-summary">${esc(traits)}</p>${names?`<p class="entry-parents">${esc(names)}</p>`:''}<span class="entry-photo-status">부모사진 ${parentCount}/2</span></div><button class="row-detail secondary" type="button" data-entry="${esc(entry.id)}" data-vendor="${esc(row.group.vendor.id)}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 상세">상세</button></article>`;
+      return `<article class="entry-row">${status==='draft'?'':`<label class="entry-check"><input type="checkbox" data-check="${esc(key(row))}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 선택" ${checked.has(key(row))?'checked':''}></label>`}${picture?`<img src="${esc(picture.thumbnailUrl)}" alt="" loading="lazy">`:''}<div class="row-text"><small>${allocation&&status==='approved'?`<span class="order-badge">${allocation.order}번째</span> `:''}${esc(row.group.vendor.name)}${entry.broadcastDate&&!broadcastDate?' · '+esc(entry.broadcastDate):''}${entry.approved&&entry.status==='submitted'?' · 변경안':''}</small><strong class="entry-identity">${esc(entry.lot||entry.code)} · ${esc(s.morph||'모프 미입력')}</strong><p class="entry-summary">${esc(traits)}</p>${names?`<p class="entry-parents">${esc(names)}</p>`:''}<span class="entry-photo-status">${photoStatus}</span></div><button class="row-detail secondary" type="button" data-entry="${esc(entry.id)}" data-vendor="${esc(row.group.vendor.id)}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 상세">상세</button></article>`;
     }).join(''):`<p class="empty">${{submitted:'검토할 개체가 없어요',draft:'작성 중인 개체가 없어요',changes_requested:'수정 요청한 개체가 없어요',approved:'검토 대기에서 개체를 선택해 출품해 주세요'}[status]}</p>`;
     $('entry-list').querySelectorAll('[data-entry]').forEach(button=>{
       const row=visible.find(r=>r.entry.id===button.dataset.entry&&r.group.vendor.id===button.dataset.vendor);
@@ -174,8 +176,10 @@
     const photo=(p,label)=>`<button type="button" class="entry-photo" data-photo="${pictures.indexOf(p)}" aria-label="${esc(label)} 사진 보기"><img src="${esc(p.thumbnailUrl||p.url)}" alt="" loading="lazy"></button>`;
     const pairs=[['모프',s.morph||'미입력'],['성별',{male:'수컷',female:'암컷',unknown:'미구분'}[s.sex]||'미입력'],['체중',s.weight?s.weight+'g':'미입력'],['크기',s.size],['출생일',s.hatchDate]];
     $('entry-information').innerHTML=(children.length?`<div class="entry-photos">${children.map(p=>photo(p,'개체')).join('')}</div>`:'')+`<dl class="facts">${pairs.filter(([,v])=>v).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><section class="parent-information"><h3>부모 정보</h3>${['sire','dam'].map(role=>{
-      const parent=item.parents.find(p=>p.role===role),label=role==='sire'?'부':'모',picture=pictures.find(p=>p.group===label);
-      return `<div>${picture?photo(picture,label+'개체 '+(parent?.name||'')):''}<p><span class="parent-role">${label}개체</span><strong>${esc(parent?.name||'이름 미등록')}</strong><small>${picture?'사진 등록됨':'사진 미등록'}${parent?.morph?' · '+esc(parent.morph):''}</small></p></div>`;
+      const parent=item.parents.find(p=>p.role===role),label=role==='sire'?'부':'모';
+      const photos=pictures.filter(p=>p.group===label).slice(0,role==='sire'?2:1);
+      const thumbnails=photos.map((p,i)=>photo(p,[label+'개체',parent?.name,photos.length>1?i+1:''].filter(Boolean).join(' '))).join('');
+      return `<div>${thumbnails}<p><span class="parent-role">${label}개체</span><strong>${esc(parent?.name||'이름 미등록')}</strong><small>${photos.length>1?'사진 2장':photos.length?'사진 등록됨':'사진 미등록'}${parent?.morph?' · '+esc(parent.morph):''}</small></p></div>`;
     }).join('')}${['sibling','hatchling'].map(role=>{const parent=item.parents.find(p=>p.role===role),label=role==='sibling'?'동배':'해츨링',picture=pictures.find(p=>p.group===label);return parent||picture?`<div>${picture?photo(picture,label+' '+(parent?.name||'')):''}<p><span class="parent-role">${label}</span><strong>${esc(parent?.name||'이름 미등록')}</strong><small>${picture?'사진 등록됨':'사진 미등록'}${parent?.morph?' · '+esc(parent.morph):''}</small></p></div>`:'';}).join('')}</section>${s.note?`<details class="entry-note-details"><summary>비고</summary><p class="entry-note">${esc(s.note)}</p></details>`:''}`;
     $('entry-information').querySelectorAll('[data-photo]').forEach(button=>button.onclick=()=>viewer.open(item,button,pictures[Number(button.dataset.photo)]));
   }

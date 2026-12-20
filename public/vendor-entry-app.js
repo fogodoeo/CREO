@@ -360,9 +360,9 @@
         ${radioGroup('sex', '성별', [['unknown', '미구분'], ['male', '수컷'], ['female', '암컷']], entry.sex)}
         <div class="two-fields"><label class="field" for="entry-weight"><span>체중 <span class="optional">g · 선택</span></span><input id="entry-weight" name="weight" inputmode="decimal" maxlength="6" placeholder="예: 28" value="${esc(entry.weight)}"></label><label class="field" for="entry-hatch"><span>해칭일 <span class="optional">선택</span></span><input id="entry-hatch" name="hatchDate" type="date" value="${esc(entry.hatchDate)}" max="${new Date().toLocaleDateString('en-CA')}"></label></div>
         <section id="entry-extras" class="entry-media-group" aria-labelledby="entry-pictures-title">
-          <h2 id="entry-pictures-title">개체 사진과 혈통 <span class="optional">선택</span></h2>
+          <h2 id="entry-pictures-title">사진</h2>
           <div id="entry-photos" class="entry-photo-row"></div>
-          <input id="entry-photo-input" aria-label="출품 개체 사진" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <input id="entry-photo-input" aria-label="출품 개체 사진" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           <div id="photo-error" class="inline-error" role="alert" hidden></div>
           <div id="entry-parents" class="parents"></div>
           <fieldset class="photo-access"><legend>방송 중 송출</legend>
@@ -471,7 +471,7 @@
         errorAt('reference-error','이름은 10자까지 입력해 주세요.');
         $('entry-parents').querySelector(`[data-role-name="${overLimit}"]`)?.focus();return false;
       }
-      const pending=referenceSlots().find(slot=>state.media.find(m=>m.id===referenceValue(slot).photoId)?.pending);
+      const pending=referenceSlots().find(slot=>referencePhotoIds(referenceValue(slot)).some(id=>state.media.find(m=>m.id===id)?.pending));
       if(submit&&pending){errorAt('entry-error','참고사진 업로드를 다시 시도해 주세요.');$('entry-parents').querySelector(`[data-retry-role="${pending}"]`)?.focus();return false;}
     }
     const noteValidation = $('entry-note').entryNoteField.validate();
@@ -515,18 +515,21 @@
     if(!$('entry-photos'))return;
     keepDraft();
     document.querySelectorAll('[data-photo-pending]').forEach(el => el.remove());
-    const count=draft.photoIds.length, full=count>=3;
-    const tiles=draft.photoIds.map((id,index)=>`<div class="photo-tile">
+    const count=draft.photoIds.length,legacy=count>1;
+    const tiles=legacy?draft.photoIds.map((id,index)=>`<div class="photo-tile">
       <button class="photo-open" type="button" data-photo-index="${index}" aria-label="개체 사진 ${index+1} 크게 보기"><img data-media-id="${esc(id)}" alt="개체 사진 ${index+1}"></button>
       <button type="button" class="entry-photo-clear" data-remove-photo="${esc(id)}" aria-label="개체 사진 ${index+1} 제외">×</button>
-    </div>`).join('');
+    </div>`).join(''):'';
     $('entry-photos').innerHTML=`<div class="entry-photo-slot">
-      <button type="button" id="add-photo" class="entry-photo-trigger" aria-label="${full?'출품 개체 사진 보기':'출품 개체 사진 추가'}" ${uploading?'disabled':''}>${camera}<span>출품 개체</span></button>
+      <button type="button" id="add-photo" class="entry-photo-trigger" aria-label="${count?'출품 개체 사진 보기':'출품 개체 사진 추가'}" ${uploading?'disabled':''}>
+        ${count===1?`<img data-media-id="${esc(draft.photoIds[0])}" alt="">`:camera}<span>출품 개체</span>
+      </button>
+      ${count===1?`<button type="button" class="entry-photo-clear" data-remove-photo="${esc(draft.photoIds[0])}" aria-label="출품 개체 사진 제외">×</button>`:''}
       </div><div class="entry-photo-fields">${tiles}
-      ${count ? `<small id="photo-count" class="entry-photo-note ${full?'sr-only':''}">${count} / 3</small>` :
-        `<button type="button" class="entry-photo-add" ${uploading?'disabled':''}>${uploading?'사진 준비 중…':'사진 추가'}<small id="photo-count">0 / 3</small></button>`}
+      ${legacy ? `<small id="photo-count" class="sr-only">기존 사진 ${count}장</small>` :
+        `<button type="button" class="entry-photo-add" ${uploading?'disabled':''}>${uploading?'사진 준비 중…':count?'사진 교체':'사진 추가'}<small id="photo-count">${count} / 1</small></button>`}
       </div>`;
-    $('add-photo').onclick=()=>full?openPhotos(draft.photoIds,'개체 사진',0):$('entry-photo-input').click();
+    $('add-photo').onclick=()=>count?openPhotos(draft.photoIds,'개체 사진',0):$('entry-photo-input').click();
     $('entry-photos').querySelector('.entry-photo-add')?.addEventListener('click',()=>$('entry-photo-input').click());
     document.querySelectorAll('[data-remove-photo]').forEach(button => button.onclick = () => { if (uploading) return; draft.photoIds = draft.photoIds.filter(id => id !== button.dataset.removePhoto); dirty = true; renderEntryPhotos(); });
     images($('entry-photos'));
@@ -627,7 +630,7 @@
       if (pending) {
         const note = importedNote(pending.entry?.note, url); if (note === null) return;
         if (!reviewImportedNames(pending.parents,url)) return;
-        const id = await send({ ...pending, entry: { ...pending.entry, note } });
+        const id = await send({ ...pending, entry: { ...pending.entry, note, photoIds:(pending.entry.photoIds||[]).slice(0,1) } });
         dirty = false; $('import-dialog').close(); editEntry(entries().find(e => e.id === id)); toast('피들 정보를 가져왔어요'); return;
       }
       let info;
@@ -656,7 +659,7 @@
           media.push(optimized); return optimized.id;
         } catch { warnings.push('일부 사진을 가져오지 못했어요. 원본을 확인하고 사진을 추가해 주세요.'); return ''; }
       };
-      for (const url of info.photoUrls) { const id = await loadPhoto(url); if (id) photoIds.push(id); }
+      for (const url of info.photoUrls) { const id = await loadPhoto(url); if (id) {photoIds.push(id);break;} }
       for (const slot of ['sire', 'dam']) {
         const p = info[slot]; if (!p) continue;
         const existingParent = parents().find(x => x.sourceId === p.sourceId);
@@ -671,12 +674,14 @@
   }
   async function addEntryPhotos(input) {
     if (busy || uploading) return;
-    const files = Array.from(input.files || []), room = 3 - draft.photoIds.length;
+    const files = Array.from(input.files || []);
     input.value = ''; errorAt('photo-error', '');
-    if (files.length > room) return errorAt('photo-error', `사진은 ${room}장 더 추가할 수 있어요. 다시 선택해 주세요.`);
+    if (!files.length) return;
+    if (files.length > 1 || draft.photoIds.length > 1) return errorAt('photo-error','출품 개체 사진은 1장만 등록할 수 있어요.');
     uploading = true; $('save-draft').disabled = $('submit-entry').disabled = true; renderEntryPhotos();
     try {
-      for (const file of files) { const media = await compress(file); const id = await send({ type: 'media', media }); draft.photoIds.push(id); dirty = true; }
+      const media=await compress(files[0]);
+      draft.photoIds=[await send({type:'media',media})];dirty=true;
     } catch (e) { errorAt('photo-error', e.message); }
     finally { uploading = false; $('save-draft').disabled = $('submit-entry').disabled = false; renderEntryPhotos(); }
   }
@@ -694,14 +699,17 @@
     host.innerHTML=rows.map(slot=>{
       const value=referenceValue(slot),linked=draft[slot+'Id'];
       const label=({sire:'부개체',dam:'모개체',candidate:'미분류'})[slot]||slotLabel[slot];
-      const pending=state.media.find(m=>m.id===value.photoId)?.pending, open=slot===expanded;
+      const ids=referencePhotoIds(value), sire=slot==='sire', open=slot===expanded;
+      const pending=ids.some(id=>state.media.find(m=>m.id===id)?.pending);
+      const action=sire?(ids.length===2?'보기':'추가'):ids.length?'교체':'추가';
       const manage=!standard&&linked;
       return `<div class="entry-photo-row">
         <div class="entry-photo-slot">
-          <button type="button" class="entry-photo-trigger" data-upload-role="${slot}" aria-label="${label} 사진 ${value.photoId?'교체':'추가'}">
-            ${value.photoId?`<img data-media-id="${esc(value.photoId)}" alt="">`:camera}<span>${label}</span>
+          <button type="button" class="entry-photo-trigger" data-upload-role="${slot}" aria-label="${label} 사진 ${action}${sire?' '+ids.length+' / 2':''}">
+            ${!sire&&value.photoId?`<img data-media-id="${esc(value.photoId)}" alt="">`:camera}<span>${label}</span>
+            ${sire?`<small class="entry-photo-count">${ids.length} / 2</small>`:''}
           </button>
-          ${value.photoId?`<button type="button" data-clear-role="${slot}" class="entry-photo-clear" aria-label="${label} 사진 제외">×</button>`:''}
+          ${!sire&&value.photoId?`<button type="button" data-clear-role="${slot}" class="entry-photo-clear" aria-label="${label} 사진 제외">×</button>`:''}
         </div>
         <div class="entry-photo-identity">
           <div class="entry-photo-fields">
@@ -711,6 +719,7 @@
               `<button type="button" class="text-button" data-pick-parent="${slot}" aria-label="${label} 목록에서 선택">목록</button>`}
           </div>
           ${value.morph&&!open?`<small>${esc(value.morph)}</small>`:''}
+          ${sire&&ids.length?sireThumbnails(ids):''}
         </div>
         ${pending?`<div class="entry-photo-tools"><button type="button" class="text-button" data-retry-role="${slot}">업로드 재시도</button></div>`:''}
         ${manage?`<div class="entry-photo-tools" id="manage-${slot}" hidden>
@@ -728,15 +737,25 @@
       dirty=true;
     };
     host.querySelectorAll('[data-role-name]').forEach(input=>input.oninput=()=>patch(input.dataset.roleName,{name:input.value}));
-    host.querySelectorAll('[data-upload-role]').forEach(button=>button.onclick=()=>{
+    host.querySelectorAll('[data-upload-role],[data-sire-index]').forEach(button=>button.onclick=()=>{
       if(uploading||busy)return;
-      draft.referenceActive=button.dataset.uploadRole;$('lineage-file').click();
+      const slot=button.dataset.uploadRole||'sire',ids=referencePhotoIds(referenceValue(slot));
+      if(slot==='sire'&&ids.length===2&&!button.hasAttribute('data-sire-index'))return openPhotos(ids,'부개체 사진',0);
+      const file=$('lineage-file');
+      draft.referenceActive=slot;
+      file.dataset.index=button.dataset.sireIndex??(slot==='sire'?String(ids.length):'0');
+      file.multiple=slot==='sire'&&!ids.length;
+      file.click();
     });
-    $('lineage-file').onchange=event=>uploadReferencePhoto(event.target.files?.[0]);
+    $('lineage-file').onchange=event=>{
+      const field=event.target,files=Array.from(field.files||[]);
+      field.value='';uploadReferencePhotos(files,Number(field.dataset.index));
+    };
     host.querySelectorAll('[data-clear-role]').forEach(button=>button.onclick=()=>{
       if(busy||uploading)return;
       const slot=button.dataset.clearRole;
-      patch(slot,{photoId:''});renderParents(true,expanded);
+      const kept=referencePhotoIds(referenceValue(slot)).filter((_,i)=>i!==Number(button.dataset.index||0));
+      patch(slot,photoFields(kept,slot==='sire'));renderParents(true,expanded);
       host.querySelector(`[data-upload-role="${slot}"]`).focus();
     });
     host.querySelectorAll('[data-retry-role]').forEach(button=>button.onclick=()=>{draft.referenceActive=button.dataset.retryRole;retryReferencePhoto();});
@@ -765,9 +784,18 @@
   function referenceValue(slot){
     if(slot==='candidate')return draft.referenceCandidate;
     const p=draft.referencePending?.[slot]?.parent||parents().find(p=>p.id===draft[slot+'Id'])||{},v=draft.referenceDetails?.[slot]||p;
-    return {name:v.name||'',morph:v.morph??v.description??p.morph??'',photoId:v.photoId??p.photoId??''};
+    return {name:v.name||'',morph:v.morph??v.description??p.morph??'',photoId:v.photoId??p.photoId??'',
+      ...(slot==='sire'?{photoId2:v.photoId2??p.photoId2??''}:{})};
   }
-  function referenceSlots(){return ['sire','dam','sibling','hatchling'].filter(slot=>{const p=referenceValue(slot);return p.photoId||p.name||p.morph;});}
+  function referencePhotoIds(value){return [value?.photoId,value?.photoId2].filter(Boolean);}
+  function photoFields(ids,sire){return {photoId:ids[0]||'',...(sire?{photoId2:ids[1]||''}:{})};}
+  function sireThumbnails(ids){
+    return `<div class="entry-photo-thumbs">${ids.map((id,i)=>`<div class="entry-photo-thumb">
+      <button type="button" class="entry-photo-replace" data-sire-index="${i}" aria-label="부개체 사진 ${i+1} 교체"><img data-media-id="${esc(id)}" alt=""></button>
+      <button type="button" class="entry-photo-clear" data-clear-role="sire" data-index="${i}" aria-label="부개체 사진 ${i+1} 제외">×</button>
+    </div>`).join('')}${ids.length<2?`<button type="button" class="entry-photo-thumb-add" data-sire-index="${ids.length}" aria-label="부개체 사진 추가">＋</button>`:''}</div>`;
+  }
+  function referenceSlots(){return ['sire','dam','sibling','hatchling'].filter(slot=>{const p=referenceValue(slot);return p.photoId||p.photoId2||p.name||p.morph;});}
   function focusReferenceRole(){
     const root=$('entry-parents');
     const target=root?.querySelector('[data-pick-role]:checked') || root?.querySelector('[data-pick-role]:enabled');
@@ -786,7 +814,7 @@
         <legend>사진 구분</legend>
         ${slots.map(slot=>`<label class="reference-role-option">
           <input type="radio" name="referenceRole" data-pick-role="${slot}" value="${slot}"
-            ${active===slot?'checked':filled.includes(slot)?'disabled':''}>
+            ${active===slot?'checked':filled.includes(slot)||value.photoId2?'disabled':''}>
           <span>${slotLabel[slot]}</span></label>`).join('')}
       </fieldset>
       <label class="reference-text-field" for="reference-morph"><span>정보 · 최대 60자</span>
@@ -801,7 +829,7 @@
       if(active==='candidate')delete draft.referenceCandidate;
       else {
         draft[active+'Id']='';
-        patch(active,{name:'',morph:'',photoId:''});
+        patch(active,{name:'',morph:'',...photoFields([],active==='sire')});
       }
       dirty=true;
       if($('entry-error').textContent==='참고 사진 구분을 선택해 주세요.')errorAt('entry-error','');
@@ -809,6 +837,7 @@
     $('reference-role').onchange=event=>{
       const slot=event.target.dataset.pickRole;
       if(!slots.includes(slot)||slot===active||busy||uploading)return;
+      if(referenceValue(active).photoId2){renderParents(false,active);errorAt('reference-error','다른 구분은 사진 1장만 등록할 수 있어요.');return;}
       if(referenceSlots().includes(slot)){renderParents(false,active);errorAt('reference-error','이미 등록한 구분이에요.');return;}
       const value=referenceValue(active);
       remove();patch(slot,value);
@@ -820,18 +849,27 @@
       ($('entry-parents').querySelector(`[data-role-name="${active}"]`)||$('add-photo')).focus();
     };
   }
-  async function uploadReferencePhoto(file) {
-    if(busy||uploading||!file)return;
+  async function uploadReferencePhotos(files,index) {
+    if(busy||uploading||!files.length)return;
     readDraft();
-    const active=draft.referenceActive;
+    const active=draft.referenceActive,sire=active==='sire';
+    const ids=referencePhotoIds(referenceValue(active));
+    if(files.length>(sire&&!ids.length?2:1)||!Number.isInteger(index)||index<0||index>ids.length||index+files.length>(sire?2:1)){
+      return errorAt('reference-error',sire?'부개체 사진은 최대 2장이에요.':'사진은 1장만 등록할 수 있어요.');
+    }
     uploading=true;eventControls();if($('reference-role'))$('reference-role').disabled=true;
     $('save-draft').disabled=$('submit-entry').disabled=true;
     let failure='';
     try{
-      const photoId=await send({type:'media',media:await compress(file)});readDraft();
-      if(active==='candidate')draft.referenceCandidate={...draft.referenceCandidate,photoId};
-      else {draft.referenceDetails||={};draft.referenceDetails[active]={...referenceValue(active),photoId};}
-      dirty=true;if(state.media.find(m=>m.id===photoId)?.pending)failure='사진 업로드를 다시 시도해 주세요. 입력 내용은 유지돼요.';
+      for(const file of files){
+        const photoId=await send({type:'media',media:await compress(file)});
+        ids[index++]=photoId;
+        const next={...referenceValue(active),...photoFields(ids,sire)};
+        if(active==='candidate')draft.referenceCandidate=next;
+        else {draft.referenceDetails||={};draft.referenceDetails[active]=next;}
+        dirty=true;
+        if(state.media.find(m=>m.id===photoId)?.pending)failure='사진 업로드를 다시 시도해 주세요.';
+      }
     }catch(error){failure=error.message;}
     finally{
       uploading=false;eventControls();$('save-draft').disabled=$('submit-entry').disabled=false;
@@ -839,9 +877,11 @@
     }
   }
   async function retryReferencePhoto(){
-    if(busy||uploading)return;readDraft();const id=referenceValue(draft.referenceActive)?.photoId;if(!id)return;
+    if(busy||uploading)return;readDraft();
+    const pending=referencePhotoIds(referenceValue(draft.referenceActive)).filter(id=>state.media.find(m=>m.id===id)?.pending);
+    if(!pending.length)return;
     uploading=true;eventControls();$('save-draft').disabled=$('submit-entry').disabled=true;let failure='';
-    try{await send({type:'retry-photo',id});}catch(error){failure=error.message;}
+    try{for(const id of pending)await send({type:'retry-photo',id});}catch(error){failure=error.message;}
     finally{uploading=false;eventControls();$('save-draft').disabled=$('submit-entry').disabled=false;renderParents();if(failure)errorAt('reference-error',failure);}
   }
 
@@ -888,31 +928,67 @@
       <label class="field" for="parent-morph"><span>정보 <span class="optional">선택 · 최대 60자</span></span><input id="parent-morph" maxlength="60" placeholder="예) 6개월 때 모습" value="${esc(parentDraft.morph)}" autocomplete="off"></label>
       ${existing ? '<p class="muted">연결된 모든 개체에 함께 반영돼요.</p>' : ''}</form>`;
     $('parent-actions').innerHTML = `<button type="submit" form="parent-form" class="primary full" id="save-parent">${existing ? '저장' : parentManage ? '부모 등록' : '등록하고 선택'}</button>`;
-    $('parent-form').oninput = () => { parentDirty = true; keepDraft(); };
+    $('parent-form').oninput = event => {
+      parentDirty=true;
+      if(event.target.name==='parentSex'){parentDraft.sex=event.target.value;renderParentPhoto();}
+      else keepDraft();
+    };
     $('parent-form').onsubmit = async event => { event.preventDefault(); await saveParent(); };
     $('parent-photo-input').onchange = async event => {
-      const file = event.target.files?.[0]; event.target.value = ''; if (!file || uploading) return;
-      uploading = true; $('save-parent').disabled = true; errorAt('parent-error', '');
-      try { parentDraft.photoId = await send({ type: 'media', media: await compress(file) }); parentDirty = true; renderParentPhoto(); }
-      catch (e) { errorAt('parent-error', e.message); }
-      finally { uploading = false; $('save-parent').disabled = false; }
+      const field=event.target,files=Array.from(field.files||[]);
+      field.value='';
+      if(!files.length||uploading||busy)return;
+      const ids=referencePhotoIds(parentDraft),limit=parentPhotoLimit();
+      let index=Number(field.dataset.index);
+      if(!Number.isInteger(index)||index<0||index>ids.length||index+files.length>limit||files.length>1&&ids.length){
+        return errorAt('parent-error',`사진은 최대 ${limit}장이에요.`);
+      }
+      uploading=true;$('save-parent').disabled=true;errorAt('parent-error','');
+      try{
+        for(const file of files){
+          ids[index++]=await send({type:'media',media:await compress(file)});
+          Object.assign(parentDraft,photoFields(ids,limit===2));parentDirty=true;
+        }
+      }catch(e){errorAt('parent-error',e.message);}
+      finally{uploading=false;$('save-parent').disabled=false;renderParentPhoto();}
     };
     renderParentPhoto(); $('parent-content').scrollTop = 0;
   }
+  function parentPhotoLimit(){
+    return parentDraft.sex==='male'&&(parentManage||parentRole==='sire')?2:1;
+  }
   function renderParentPhoto() {
     keepDraft();
-    $('parent-photo-editor').innerHTML = parentDraft.photoId ? `<div class="photo-tile"><button type="button" class="photo-open" data-photo='${esc(JSON.stringify([parentDraft.photoId]))}' data-photo-title="부모 사진" aria-label="부모 사진 크게 보기"><img data-media-id="${esc(parentDraft.photoId)}" alt="부모 사진"></button></div><div><button type="button" class="text-button" id="change-parent-photo">사진 변경</button><button type="button" class="text-button" id="remove-parent-photo">사진 제외</button></div>` : `<button type="button" class="photo-add" id="change-parent-photo">${camera}<span>사진 추가</span></button>`;
-    $('change-parent-photo').onclick = () => { if (!uploading) $('parent-photo-input').click(); };
-    $('remove-parent-photo')?.addEventListener('click', () => { if (uploading) return; parentDraft.photoId = ''; parentDirty = true; renderParentPhoto(); });
-    images($('parent-photo-editor'));
-    if (state.media.find(media => media.id === parentDraft.photoId)?.pending) {
-      const status = document.createElement('p'); status.className = 'inline-error'; status.setAttribute('role', 'status'); status.textContent = '사진 전송 대기 · 저장할 때 다시 전송해요'; $('parent-photo-editor').append(status);
+    const host=$('parent-photo-editor'),field=$('parent-photo-input');
+    const ids=referencePhotoIds(parentDraft),limit=parentPhotoLimit();
+    const choose=index=>{
+      if(uploading||busy)return;
+      field.dataset.index=String(index);field.multiple=limit===2&&!ids.length;field.click();
+    };
+    host.innerHTML=`<div class="entry-photo-thumbs">${ids.map((id,i)=>`<div class="entry-photo-thumb">
+      <button type="button" class="entry-photo-replace" data-parent-index="${i}" aria-label="사진 ${i+1} 교체"><img data-media-id="${esc(id)}" alt=""></button>
+      <button type="button" class="entry-photo-clear" data-parent-clear="${i}" aria-label="사진 ${i+1} 제외">×</button>
+    </div>`).join('')}
+    ${ids.length<limit?`<button type="button" class="entry-photo-thumb-add" id="change-parent-photo" aria-label="사진 추가">${camera}</button>`:''}
+    <span class="muted">${ids.length} / ${limit}</span>
+    ${ids.length?`<button type="button" class="text-button" data-photo="${esc(JSON.stringify(ids))}" data-photo-title="부모 사진">크게 보기</button>`:''}</div>`;
+    $('change-parent-photo')?.addEventListener('click',()=>choose(ids.length));
+    host.querySelectorAll('[data-parent-index]').forEach(button=>button.onclick=()=>choose(Number(button.dataset.parentIndex)));
+    host.querySelectorAll('[data-parent-clear]').forEach(button=>button.onclick=()=>{
+      if(busy||uploading)return;
+      ids.splice(Number(button.dataset.parentClear),1);
+      Object.assign(parentDraft,photoFields(ids,true));parentDirty=true;errorAt('parent-error','');renderParentPhoto();
+    });
+    images(host);
+    if (state.media.some(media => ids.includes(media.id)&&media.pending)) {
+      const status = document.createElement('p'); status.className = 'inline-error'; status.setAttribute('role', 'status'); status.textContent = '사진 전송 대기 · 저장할 때 다시 전송해요'; host.append(status);
     }
   }
   async function saveParent() {
     if (busy || uploading) return;
     for (const key of ['name', 'code', 'morph']) parentDraft[key] = $('parent-' + key).value.trim();
     const parentSex = document.querySelector('[name=parentSex]:checked'); if (parentSex) parentDraft.sex = parentSex.value;
+    if(parentDraft.photoId2&&parentDraft.sex!=='male')return errorAt('parent-error','부개체만 사진 2장을 등록할 수 있어요.');
     const tooLong = parentDraft.name.length>10 && parentDraft.name!==parents().find(p=>p.id===parentDraft.id)?.name;
     const invalid = tooLong || (!parentDraft.name && !parentDraft.code);
     $('parent-name').setAttribute('aria-invalid', String(invalid));
@@ -948,8 +1024,9 @@
       <div class="read-details">${[['모프', source.morph], ['성별', sexName[source.sex]], ['체중', source.weight ? `${source.weight}g` : ''], ['크기', source.size], ['해칭일', source.hatchDate]].filter(([, v]) => v).map(([key, value]) => `<div class="detail-pair"><span>${key}</span><b>${esc(value)}</b></div>`).join('')}</div>
       ${source.note ? `<p class="detail-note">${esc(source.note)}</p>` : ''}
       ${source.sire || source.dam || source.sibling || source.hatchling ? `<section class="detail-parents"><h3>혈통·참고 정보</h3>${[['부', source.sire], ['모', source.dam], ['동배', source.sibling], ['해츨링', source.hatchling]].filter(([, p]) => p).map(([label, p]) => {
-        const content = `${p.photoId ? avatar(p.photoId) : ''}<span><b><span class="parent-label">${label}</span>${esc(p.name || p.code)}</b><small>${[p.code, p.morph].filter(Boolean).map(esc).join(' · ')}</small></span>${p.photoId ? '<span class="chevron" aria-hidden="true">›</span>' : ''}`;
-        return p.photoId ? `<button type="button" class="detail-parent" data-photo='${esc(JSON.stringify([p.photoId]))}' data-photo-title="${label} · ${esc(p.name || p.code)}" aria-label="${label} ${esc(p.name || p.code)} 사진 크게 보기">${content}</button>` : `<div class="detail-parent">${content}</div>`;
+        const ids=label==='부'?referencePhotoIds(p):[p.photoId].filter(Boolean);
+        const content = `${ids.length?avatar(ids[0]):''}<span><b><span class="parent-label">${label}</span>${esc(p.name || p.code)}</b><small>${[p.code,p.morph,ids.length>1?'사진 2장':''].filter(Boolean).map(esc).join(' · ')}</small></span>${ids.length ? '<span class="chevron" aria-hidden="true">›</span>' : ''}`;
+        return ids.length ? `<button type="button" class="detail-parent" data-photo='${esc(JSON.stringify(ids))}' data-photo-title="${label} · ${esc(p.name || p.code)}" aria-label="${label} ${esc(p.name || p.code)} 사진 ${ids.length}장 크게 보기">${content}</button>` : `<div class="detail-parent">${content}</div>`;
       }).join('')}</section>` : ''}`;
   }
   function detailEntry(entry) {

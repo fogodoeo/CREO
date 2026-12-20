@@ -39,7 +39,7 @@ function createEntryPhotoAudit({repository,decodeBuyerRecord,now=Date.now,maxRow
      for(const id of facts.photoIds||[])byId(id,'entries');retain(facts,'entries');
     }
    }
-   for(const parent of [...state.parents,...state.parentHistory]){byId(parent.photoId,'parents');retain(parent,'parents');}
+   for(const parent of [...state.parents,...state.parentHistory]){byId(parent.photoId,'parents');byId(parent.photoId2,'parents');retain(parent,'parents');}
   }
   const relevant=key=>!key.startsWith('creo_v2::buyer-auth::')&&(!key.startsWith('creo_v2::buyer-collection::')||key.startsWith(ROOT));
   async function pass(consume){

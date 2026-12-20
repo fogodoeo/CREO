@@ -65,6 +65,15 @@ test('a failed middle reference is skipped while sibling still rotates',async()=
  f.advance(5000);assert.equal(f.box.children[2].hidden,false);f.advance(10000);assert.equal(f.box.children[0].hidden,false);
 });
 
+test('two sire photos still leave space for all four other reference photos',async()=>{
+ const f=fixture(['부','부','모','동배','해츨링','메이팅'].map((label,i)=>({label,url:'/'+i+'.webp'})));
+ assert.equal(f.box.children.length,6);
+ for(const child of f.box.children)await child.children[0].onload();
+ for(let i=0;i<=6;i++){
+  f.advance(i*5000);
+  assert.equal(f.box.children.findIndex(c=>!c.hidden),i%6);
+ }
+});
 test('landscape and portrait references retain their own decoded aspect through rotation',async()=>{
  const f=fixture([{label:'부',url:'/wide.webp'},{label:'모',url:'/tall.webp'}]);const [wide,tall]=f.box.children;
  Object.assign(wide.children[0],{naturalWidth:1600,naturalHeight:900});

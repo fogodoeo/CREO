@@ -73,13 +73,14 @@ function createEntryBridge({directory,entries}){
             if(before[8]!==values[8])fields.photoIds=[media(values[8],'item'),...(entry.photoIds||[]).slice(1)].filter(Boolean);
             for(const [role,ni,pi]of [['sire',9,10],['dam',11,12]]){
                 if(before[ni]===values[ni]&&before[pi]===values[pi])continue;
-                if(!values[ni]&&!values[pi]){fields[role+'Id']='';continue;}
                 const old=state.parents.find(p=>p.id===entry[role+'Id'])||{},id=uuid('sheet-parent:'+entry.id+':'+role),existing=state.parents.find(p=>p.id===id);
+                if(!values[ni]&&!values[pi]&&!old.photoId2){fields[role+'Id']='';continue;}
                 const parent={...old,id,vendorId:ref.ownerId,name:values[ni],code:'sheet-'+entry.entryNumber+'-'+entry.id.slice(0,8)+'-'+role,sourceId:'',sex:role==='sire'?'male':'female',photoId:before[pi]===values[pi]?old.photoId||'':media(values[pi],role),version:(existing?.version||0)+1,updatedAt:stamp};
+                if(!parent.photoId&&parent.photoId2){parent.photoId=parent.photoId2;delete parent.photoId2;}
                 if(existing)state.parentHistory.push({...existing,replacedAt:stamp});
                 state.parents=state.parents.filter(p=>p.id!==id).concat(parent);fields[role+'Id']=id;
             }
-            Object.assign(entry,entries.sheetAccess.normalize(fields),{sheetLot:values[0]===entry.code?'':values[0],sheetStartPrice:item.startPrice,version:entry.version+1,updatedAt:stamp});
+            Object.assign(entry,entries.sheetAccess.normalize(fields,entry),{sheetLot:values[0]===entry.code?'':values[0],sheetStartPrice:item.startPrice,version:entry.version+1,updatedAt:stamp});
             if(entry.status==='submitted')entry.submission=entries.sheetAccess.snapshot(state,entry);
             if(item._sheetApprove){
                 const vendor=data.vendors.find(v=>v.id===item.vendorId);

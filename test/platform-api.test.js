@@ -1032,13 +1032,31 @@ class MemoryRepository {
     async setActiveChannel(value) { this.active = value; return value; }
 }
 
+test('P2 carries both public sire photos and drops the second on removal',async()=>{
+    const repository=new MemoryRepository(),api=createPlatformApi({repository,adminSessionSecret:'isolated-public-sire'});
+    await repository.upsertRecord('alpha','vendor',{id:'v1',name:'테스트'});
+    const sire={role:'sire',name:'부개체',media:[{url:'/assets/sire-first.webp'},{url:'/assets/sire-second.webp'}]};
+    const item={id:'public-entry',vendorId:'v1',name:'A01',status:'live',lotNumber:1,attributes:{parents:[sire]}};
+    await repository.upsertRecord('alpha','item',item);
+    await call(api,'PUT','/api/platform/channels/alpha/broadcast-state',{mode:'live',activeItemId:item.id});
+    const broadcast=async()=>{
+        const res=await call(api,'GET','/api/platform/channels/alpha/broadcast?page=2',null,'');
+        assert.equal(res.status,200);assert.match(res.body,/sire-first\.webp/);
+        return res.body;
+    };
+    assert.match(await broadcast(),/sire-second\.webp/);
+    await repository.upsertRecord('alpha','item',{...item,attributes:{parents:[{...sire,media:sire.media.slice(0,1)}]}});
+    assert.doesNotMatch(await broadcast(),/sire-second\.webp/);
+});
+
 test('private parent photos stay out of every public page and only reach the correct buyer checkout after restart',async()=>{
     const repository=new MemoryRepository(),options={repository,adminSessionSecret:'isolated-private-parents'};
     let api=createPlatformApi(options);
     await repository.upsertRecord('alpha','vendor',{id:'v1',name:'테스트'});
     const item={id:'private-entry',vendorId:'v1',name:'A01',status:'live',lotNumber:1,attributes:{
         winnerOnlyPhotos:['sire'],photo_sire:'/assets/restricted-legacy.webp',parents:[
-            {role:'sire',name:'부개체',media:[{url:'/assets/restricted.webp',thumbnailUrl:'/assets/restricted-small.webp'}]},
+            {role:'sire',name:'부개체',media:[{url:'/assets/restricted.webp',thumbnailUrl:'/assets/restricted-small.webp'},
+                                             {url:'/assets/restricted-two.webp',thumbnailUrl:'/assets/restricted-two-small.webp'}]},
             {role:'dam',name:'모개체',media:[{url:'/assets/visible.webp'}]}
         ]}};
     await repository.upsertRecord('alpha','item',item);
@@ -1061,7 +1079,9 @@ test('private parent photos stay out of every public page and only reach the cor
         const response=await call(api,'GET','/api/platform/buyer-shipping?code='+code,null,'');
         assert.equal(response.status,200);return response.body;
     }
-    assert.match(await buyer(item.id),/restricted\.webp/);
+    const mine=await buyer(item.id);
+    assert.match(mine,/restricted\.webp/);
+    assert.match(mine,/restricted-two\.webp/);
     assert.doesNotMatch(await buyer('other'),/restricted/);
 });
 

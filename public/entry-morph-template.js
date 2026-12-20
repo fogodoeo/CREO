@@ -126,8 +126,7 @@
     const actions=strict?`<button type="button" class="morph-state-button" id="entry-morph-normal" aria-pressed="false">노말</button>
       <button type="button" class="text-button" id="entry-morph-reset">비고만 표시</button>`:'';
     host.innerHTML=`<div class="morph-tap-traits">${traits.map(traitGroup).join('')}</div>
-      <fieldset class="morph-combo-group">
-        <legend>추가 모프 <span class="optional">${strict?'복수 선택 · 노말 단독':'복수 선택'}</span></legend>
+      <fieldset class="morph-combo-group" aria-label="${strict?'모프 복수 선택, 노말은 단독 선택':'모프 복수 선택'}">
         <div class="morph-inline-combos">${combos.map(comboChip).join('')}${actions}</div>
       </fieldset>
       <p id="morph-legacy-hint" class="morph-inline-hint" hidden>선택 시 기존 모프가 변경돼요.</p><p id="morph-inline-error" class="inline-error" role="alert" hidden></p>`;
