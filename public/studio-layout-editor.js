@@ -103,7 +103,7 @@
   if(slot==='p2-info'||slot==='p2-progress')element.style.setProperty('--layout-content-width',Math.min(slot==='p2-info'?92:100-value.x,value.width*1.2)+'%');
   if(slot==='p2-progress')element.style.setProperty('--layout-content-height',Math.min(100-value.y,value.height*1.2)+'%');
   if(slot==='p1-ticker'||slot==='p2-ticker')frame.contentWindow?.CreoApplyTickerFontScale?.(element,value.fontScale);
-  if(element.classList.contains('th-bid-box'))frame.contentWindow?.CreoBroadcastThrone?.hydrate(element.closest('.th-scene')?.parentElement);
+  if(element.classList.contains('th-bid-box')||element.classList.contains('th-parent')||element.classList.contains('th-ticker'))frame.contentWindow?.CreoBroadcastThrone?.hydrate(element.closest('.th-scene')?.parentElement);
  }
  function change(slot,value){
   const next={x:clamp(value.x,0,96),y:clamp(value.y,0,96),width:clamp(value.width,4,100),height:clamp(value.height,4,100),fontScale:clamp(value.fontScale,.5,2.5),opacity:clamp(value.opacity??100,0,100),visible:value.visible!==false};

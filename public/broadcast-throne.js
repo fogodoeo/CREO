@@ -185,15 +185,29 @@
    }else if(parent){
     const top=Math.max(logo?logoTop+logo.offsetHeight+18*ratio:bottom+24*ratio,anchor(parent,.55));
     const boundary=ticker?ticker.offsetTop-20*ratio:stage.clientHeight*.97;
-    const caption=parent.querySelector('figcaption')?.offsetHeight||0;
+    const caption=parseFloat(view.getComputedStyle(parent.querySelector('figure')).paddingBottom)||parent.querySelector('figcaption')?.offsetHeight||0;
     parent.style.setProperty('--th-parent-top',top+'px');
     parent.style.setProperty('--th-parent-image-height',Math.max(60*ratio,Math.min(190*ratio,boundary-top-caption))+'px');
+   }
+   if(parent&&parent.offsetWidth){
+    // Preserve the photo and drag handles. Only the caption grows toward the center.
+    const left=parent.offsetLeft,right=left+parent.offsetWidth,fromLeft=left+right<stage.clientWidth;
+    parent.dataset.captionEdge=fromLeft?'left':'right';
+    parent.style.setProperty('--th-caption-room',(fromLeft?stage.clientWidth-left:right)+'px');
+    const caption=parent.querySelector('figcaption'),line=ticker?.querySelector('span');
+    const foot=parent.offsetTop+parent.offsetHeight;
+    let rise=0;
+    if(line?.offsetWidth&&foot>ticker.offsetTop&&foot-caption.offsetHeight<ticker.offsetTop+ticker.offsetHeight){
+     const x=ticker.offsetLeft+line.offsetLeft,start=fromLeft?left:right-caption.offsetWidth;
+     if(start<x+line.offsetWidth+8*ratio&&start+caption.offsetWidth>x-8*ratio)rise=foot-ticker.offsetTop+8*ratio;
+    }
+    caption.style.setProperty('--th-caption-rise',rise+'px');
    }
   };
   update();
   if(!view?.ResizeObserver)return;
   let watch=watches.get(stage);if(!watch){watch={nodes:new Set(),pending:false};watch.observer=new view.ResizeObserver(()=>{if(watch.pending)return;watch.pending=true;view.requestAnimationFrame(()=>{watch.pending=false;if(stage.isConnected)watch.update();});});watches.set(stage,watch);stage.ownerDocument.fonts?.ready.then(()=>{if(stage.isConnected&&watches.get(stage)===watch)watch.update();});}watch.update=update;
-  const nodes=[stage,...scene.querySelectorAll('.th-info,.th-parent figcaption,.th-vendor-logo,.th-buyer-panel')];
+  const nodes=[stage,...scene.querySelectorAll('.th-info,.th-parent,.th-parent figcaption,.th-ticker,.th-vendor-logo,.th-buyer-panel')];
   for(const old of watch.nodes)if(!nodes.includes(old)){watch.observer.unobserve(old);watch.nodes.delete(old);}
   for(const node of nodes)if(!watch.nodes.has(node)){watch.observer.observe(node);watch.nodes.add(node);}
  }

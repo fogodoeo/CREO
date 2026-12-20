@@ -1,0 +1,76 @@
+'use strict';
+// Local synthetic P2, including a narrow saved photo and a bottom-right broadcast placement.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),puppeteer=require('puppeteer');
+const {create}=require('./preview-throne.cjs');
+const output=path.resolve(__dirname,'../outputs/throne-review');
+async function main(){
+ fs.mkdirSync(output,{recursive:true});
+ const server=create();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ let browser;
+ try{
+  browser=await puppeteer.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-first-run']});
+  const page=await browser.newPage(),errors=[],samples=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+  await page.goto('http://127.0.0.1:'+server.address().port+'/auction-live.html?previewTheme=material-clab-throne&page=2&qaCase=normal&backdrop=1',{waitUntil:'networkidle0'});
+  const cases=[
+   ['short','루나'],['long','아잔틱 프리미엄 브리딩 스튜디오 종모 개체 · 블루문'],
+   ['dam','화이트 핀스트라이프 모개체 스텔라'],['back','루나'],
+   ['max','가'.repeat(80)],['empty','']
+  ];
+  for(const width of [1920,1280]){
+   await page.setViewport({width,height:width*9/16});
+   for(const [layout,geometry] of [['auto',null],['saved',[72.67,70.33,26.81,28.27]],['ticker',[72.67,70.33,26.81,28.27]],['narrow',[82,40,14,24]],['left',[1,48,17,26]]]){
+    for(const [kind,name] of cases){
+     const m=await page.evaluate(async({geometry,kind,layout,name})=>{
+      const data=window.__throneFixture,item=data.items[0],state=data.state;
+      const placements={};
+      if(geometry){
+       const [x,y,width,height]=geometry;
+       placements['p2-parents']={x,y,width,height,fontScale:1,opacity:100,visible:true};
+      }
+      if(['saved','ticker'].includes(layout))placements['p1-ticker']=placements['p2-ticker']={x:2.5,y:91.8,width:95,height:5,fontScale:1.6,visible:true};
+      state.themeLayoutPlacements={'material-clab-throne':placements};
+      state.page2Ticker=layout==='ticker'?'씨랩 노멀 특집 · 오늘의 출품 개체는 방송 화면에서 확인하세요':'씨랩 노멀 특집   ·   가상 송출 예시';
+      const media=[{url:'/assets/broadcast-materials/demo-gecko.webp'}];
+      item.attributes.parents=[{role:kind==='dam'?'dam':'sire',name,media}];
+      data.revision=layout+kind+innerWidth;
+      renderIfChanged(data);
+      const parent=document.querySelector('.th-parent'),photo=parent.querySelector('img'),caption=parent.querySelector('figcaption');
+      await Promise.all([photo.decode(),document.fonts.ready]);
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const rect=e=>{const {x,y,right,bottom,width,height}=e.getBoundingClientRect();return{x,y,right,bottom,width,height};};
+      const label=caption.querySelector('span'),text=caption.querySelector('strong'),count=caption.querySelector('small');
+      return {photo:rect(photo),caption:rect(caption),label:label.textContent,name:text?.textContent||'',font:text&&getComputedStyle(text).fontSize,
+       fits:[label,text,count].filter(Boolean).every(el=>rect(el).x>=rect(caption).x-1&&rect(el).right<=rect(caption).right+1&&el.scrollWidth<=el.clientWidth+1),
+       ticker:rect(document.querySelector('.th-ticker>span')),oneLine:[text,count].filter(Boolean).every(el=>rect(el).bottom>rect(label).y&&rect(el).y<rect(label).bottom)};
+     },{layout,geometry,name,kind});
+     samples.push({width,layout,kind,name,...m});
+     if(width===1920&&layout==='saved'&&['long','short'].includes(kind)){
+      const suffix=process.argv.includes('--baseline')?'-before':'';
+      await page.screenshot({path:path.join(output,'parent-'+kind+suffix+'.png'),clip:{x:1250,y:734,width:670,height:346}});
+      if(kind==='long')await page.screenshot({path:path.join(output,'parent-full'+suffix+'.jpg'),quality:93});
+     }
+    }
+   }
+  }
+  const near=(a,b)=>Math.abs(a-b)<2;
+  console.log(JSON.stringify(samples.filter(s=>s.width===1920&&s.layout==='saved').map(s=>[s.kind,s.caption.width,s.caption.height,s.photo.height,s.oneLine])));
+  assert.deepEqual(errors,[]);
+  for(const s of samples){
+   const id=[s.width,s.layout,s.kind].join('/'),base=samples.find(r=>r.width===s.width&&r.layout===s.layout&&r.kind==='short');
+   assert.equal(s.name,s.kind==='max'?'가'.repeat(80):cases.find(c=>c[0]===s.kind)[1],id);
+   assert.equal(s.label,s.kind==='dam'?'모':'부',id);
+   assert.ok(s.fits&&s.caption.x>=-1&&s.caption.right<=s.width+1&&s.caption.bottom<=s.width*9/16+1,id+' name and counter inside viewport');
+   assert.ok(s.layout==='left'?near(s.caption.x,s.photo.x):near(s.caption.right,s.photo.right),id+' anchored to the photo');
+   if(s.kind!=='max')assert.ok(s.oneLine,id+' keep the entire caption on one line');
+   assert.ok(near(s.photo.height,base.photo.height)&&near(s.photo.width,base.photo.width),id+' same photo dimensions');
+   assert.ok(s.caption.bottom<=s.ticker.y||s.caption.x>=s.ticker.right||s.caption.right<=s.ticker.x||s.caption.y>=s.ticker.bottom,id+' keep ticker text clear');
+   if(s.name)assert.equal(s.font,base.font,id);
+   if(s.kind==='long')assert.ok(s.caption.width>base.caption.width+100&&s.caption.width>s.photo.width,id+' grow beyond the photo');
+   if(s.kind==='back')assert.ok(near(s.caption.width,base.caption.width),id+' contract after rotation');
+  }
+  console.log('PASS',samples.length,'parent caption cases');
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
+}
+main().catch(e=>{console.error(e.stack);process.exitCode=1});
