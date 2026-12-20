@@ -2,6 +2,30 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createPromoPartners,makeCatalog,publicCatalog,selection,safeLogoURL,logoBytes,curatedId}=require('../promo-partners');
 const curated=require('../tools/promo-partners.json');
+test('AMJI is panel-only on all and regional boards, without filtering ordinary vendors or changing eligibility',async()=>{
+ const f=fixture(),id='va-1f5076c05fbd46e6a08d1228cefd6c5a';
+ const panel={id,name:'AMJI',active:true,nationalParticipation:{enabled:true,region:null}};
+ const ordinary={id:'ordinary',name:'아직 지역 없는 업체',active:true};
+ f.vendors=[...f.vendors,ordinary];
+ const service=createPromoPartners(f.options),baseline=await service.view();
+ f.vendors.push(panel);
+ const catalog=await service.view();
+ assert.deepEqual(catalog,baseline);
+ assert.equal(catalog.unassigned,1);
+ assert.equal(catalog.items.find(x=>x.key===ordinary.id).name,ordinary.name);
+ assert.equal(require('../national-broadcast').participationFor(panel).enabled,true);
+ const all=await service.image({mode:'all',catalogVersion:catalog.version});
+ assert.equal(all.vendorCount,baseline.vendorCount);
+ assert.doesNotMatch(all.images[0].alt,/AMJI/);
+ assert.match(all.images[0].alt,/아직 지역 없는 업체/);
+ f.vendors=f.vendors.map(v=>v.id===id?{...v,name:'앰지',nationalParticipation:{enabled:true,region:1},logoUrl:'/api/broadcast-assets/vendor-logos/amji.webp'}:v);
+ const restarted=createPromoPartners(f.options);
+ assert.deepEqual(await restarted.view(),baseline);
+ const regional=await restarted.image({mode:'regions',regions:[1],catalogVersion:baseline.version});
+ assert.equal(regional.vendorCount,1);
+ assert.doesNotMatch(regional.images[0].alt,/앰지/);
+ assert.ok(makeCatalog([{...ordinary,name:'AMJI'}]).items.some(x=>x.vendorId===ordinary.id));
+});
 test('excluded regional vendors stay out of all promotion selections without disabling their accounts',()=>{
  const approved=curated[0];
  const vendors=[{id:curatedId(approved),name:approved.name,active:true,broadcastRegion:'참여 제외'},{id:'excluded-new',name:'불참 업체',active:true,broadcastRegion:'참여 제외'},{id:'participating',name:'참가 업체',active:true,broadcastRegion:'경기'}];

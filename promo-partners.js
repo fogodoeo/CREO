@@ -3,6 +3,11 @@ const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:pat
 const National=require('./national-broadcast'),curated=require('./tools/promo-partners.json');
 const ASSETS=path.join(__dirname,'public/promo-assets/partner-logos');
 const VERSION='partners-layout-6-current-promotion-brands';
+// A panelist can retain an active channel account without being advertised
+// as an exhibitor. A missing region or logo alone is not a panel role.
+const PANEL_ONLY_VENDOR_IDS=new Set([
+ 'va-1f5076c05fbd46e6a08d1228cefd6c5a', // AMJI
+]);
 const fail=(message,status=422)=>Object.assign(Error(message),{status});
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const curatedId=v=>v.vendorId||v.url?.match(/vendor-logos\/((?:va|nv)-[a-f0-9]+)/)?.[1];
@@ -20,7 +25,7 @@ function makeCatalog(vendors){
  const supplements=approved.filter(x=>x.displayOnly&&!vendors.some(v=>v.id===x.vendorId||sameName(v.name,x.name)))
   .map(x=>({id:x.vendorId,name:x.name,broadcastRegion:x.region}));
  for(const v of [...vendors,...supplements]){
-  if(!v.id||seen.has(v.id)||v.active===false||v.deletedAt)continue;
+  if(!v.id||seen.has(v.id)||v.active===false||v.deletedAt||PANEL_ONLY_VENDOR_IDS.has(v.id))continue;
   seen.add(v.id);
   // Once a split brand has its own record, even an inactive one, the old
   // combined registration must no longer create an extra copy of that brand.
