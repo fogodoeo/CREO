@@ -12,11 +12,11 @@ async function fixture(initial=payload(),savedRecovery={}){
   const {document,window:dom}=parseHTML(html);let data=initial,recovery=savedRecovery;const requests=[];
   const sheet=document.querySelector('#sheet');sheet.showModal=()=>{sheet.open=true};sheet.close=()=>{sheet.open=false;sheet.dispatchEvent(new dom.Event('close'))};
   const Store={token:'isolated',read:async()=>{},getState:()=>data.entryState,recovery:{read:()=>recovery,save:async value=>{recovery=structuredClone(value)}},pageUrl:()=>'/vendor-checkout.html'};
- const window={EntryPreviewStore:Store,EntryNotePolicy:require('../public/entry-note-policy'),CreoVendorShell:{mount(){}},addEventListener(){}};
+ const window={EntryPreviewStore:Store,EntryNotePolicy:require('../public/entry-note-policy'),CreoEntryReview:{confirmEntries:async()=>true,confirmPanel:async()=>true},CreoVendorShell:{mount(){}},addEventListener(){}};
   const storage=new Map();
   vm.runInNewContext(source,{document,window,location:{search:'',pathname:'/vendor-broadcast.html'},URLSearchParams,structuredClone,setTimeout:()=>0,crypto:require('node:crypto'),sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},CreoVendorTasks:Tasks,AbortSignal,fetch:async(_url,options)=>{if(options.method==='POST')requests.push(JSON.parse(options.body));return {ok:true,json:async()=>structuredClone(data)}}});
  await tick();assert.equal(document.querySelector('#load-error').textContent,'');
-  return {document,$:s=>document.querySelector(s),event:type=>new dom.Event(type,{bubbles:true,cancelable:true}),set:next=>data=next,requests,recovery:()=>recovery};
+  return {document,review:window.CreoEntryReview,$:s=>document.querySelector(s),event:type=>new dom.Event(type,{bubbles:true,cancelable:true}),set:next=>data=next,requests,recovery:()=>recovery};
 }
 test('five-date calendar disables empty month navigation and preserves the five region labels',async()=>{
  const f=await fixture();
@@ -65,6 +65,26 @@ test('removed panel assignment keeps existing panel readable without add, delete
  assert.equal(f.$('[data-action="panel-add"]'),null);assert.equal(f.$('[data-action="panel-delete"]'),null);assert.equal(f.$('[data-bulk-photo]'),null);assert.equal(f.requests.length,0);
 });
 
+test('canceling the panel warning never creates a draft or switches the current registration',async()=>{
+ const f=await fixture(submitted());let warnings=0;
+ f.review.confirmPanel=async()=>{warnings++;return false};
+ f.$('[data-panel-date]').click();await tick();
+ assert.equal(warnings,1);assert.equal(f.requests.length,0);assert.equal(f.$('.bulk-row'),null);
+});
+test('all five photo groups start open, and returning from P2 keeps the national edit unsubmitted',async()=>{
+ const data=submitted();data.dates[2].previewChannelId='national-cre-20261021';
+ const f=await fixture(data);
+ f.$('.vendor-round-card [data-date]').click();f.$('[data-action="bulk-reopen"]').click();await tick();
+ assert.ok(f.$('.bulk-details').hasAttribute('open'));
+ assert.equal(f.document.querySelectorAll('[data-bulk-row="0"] [data-bulk-photo]').length,5);
+ assert.equal(f.document.querySelectorAll('[data-bulk-row="0"] [data-photo-access]:checked').length,2);
+ f.$('[data-photo-access="dam"]').removeAttribute('checked');
+ for(const input of f.document.querySelectorAll('input,select'))input.checkValidity=()=>true;
+ let preview;f.review.confirmEntries=async value=>{preview=value;return false};
+ f.$('#bulk-entry-form').dispatchEvent(f.event('submit'));await tick();await tick();
+ assert.equal(f.requests.length,0);assert.equal(preview.channelId,data.dates[2].previewChannelId);
+ assert.equal(preview.entries.length,1);assert.equal(preview.entries[0].winnerOnlyPhotos.join(','),'dam');
+});
 test('panel editor shows a separate count and preserves stable rows and the normal four-entry route',async()=>{
  const data=submitted();data.vendor.id='vendor';
  const panels=[2,1].map(i=>({id:'panel-'+i,entryNumber:i,channelId:'national-cre',channelVendorId:'vendor',broadcastDate:data.dates[2].date,auctionKind:'event',status:'draft',version:1,sex:'unknown',weight:String(i+10),hatchDate:'2025-01-01'}));data.entryState.entries.push(...panels);

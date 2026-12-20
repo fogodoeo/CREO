@@ -8,10 +8,29 @@ function setup(entry=blank){
  class FormData{constructor(form){this.form=form}get(key){return this.form.querySelector('[name="'+key+'"]'+(key==='sex'?':checked':''))?.value}}
  const ctx=vm.createContext({document,window:{scrollTo(){}},FormData,structuredClone,Date,draft:null,dirty:false,busy:false,uploading:false,profileSequence:0,profile:null,profileEventId:'',eventId:'clab',state:{},$:id=>document.getElementById(id),esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),editorNavigation(){},canDeleteEntry:()=>false,renderEntryPhotos(){},renderParents(){},leave(){},openImport(){},addEntryPhotos(){},renderList(){},toast(){},profileApi:async()=>({phone:'synthetic'}),profileReady:()=>true,entries:()=>stored,Store:{recovery:{clear:async()=>{recovery=null}}},errorAt:(id,text)=>{document.getElementById(id).textContent=text},keepDraft:()=>{recovery=structuredClone(ctx.readDraft())},send:async command=>{calls.push(structuredClone(command));if(fail)throw Error('저장 실패. 다시 시도해 주세요.');stored=[{...structuredClone(command.entry),version:command.entry.version+1}];return command.entry.id}});
  ctx.window.EntryNotePolicy=require('../public/entry-note-policy');
+ ctx.parents=()=>[];ctx.photoUrl=()=>'';ctx.window.CreoEntryReview={confirmEntries:async()=>true};
  const programStates=[];ctx.eventControls=()=>programStates.push(ctx.busy||ctx.uploading);ctx.Store.live=true;ctx.Store.recovery.save=async value=>{recovery=structuredClone(value)};ctx.Store.recovery.read=()=>structuredClone(recovery);
  vm.runInContext(editor,ctx);ctx.editEntry(entry);return {ctx,document,window,calls,programStates,fail:v=>fail=v,recovery:()=>recovery};
 }
+test('editing from P2 keeps all changes local until explicit confirmation',async()=>{
+ const f=setup({...blank,status:'submitted',version:2,winnerOnlyPhotos:['dam']});
+ const choices=f.document.querySelectorAll('[name=broadcastPhotos]');
+ assert.equal(choices.length,2);
+ assert.equal(choices[0].hasAttribute('checked'),true);
+ assert.equal(choices[1].hasAttribute('checked'),false);
+ f.document.getElementById('entry-weight').value='18';
+ let seen;
+ f.ctx.window.CreoEntryReview.confirmEntries=async opts=>{seen=opts;return false};
+ await f.ctx.saveEntry(true);
+ assert.equal(f.calls.length,0);assert.equal(seen.entry.weight,'18');assert.equal(f.ctx.draft.version,2);
+ assert.equal(seen.entry.winnerOnlyPhotos.join(','),'dam');
+ f.ctx.window.CreoEntryReview.confirmEntries=async()=>true;
+ await f.ctx.saveEntry(true);
+ assert.equal(f.calls.length,1);assert.equal(f.calls[0].reviewEdit,true);
+});
 test('direct entry records morph separately from notes for both draft save and submission',async()=>{
+ const fresh=setup();assert.equal(fresh.document.querySelectorAll('[name=broadcastPhotos]:checked').length,2);
+ assert.equal(fresh.document.querySelector('.photo-access legend').textContent,'방송 중 송출');
  const f=setup(),morph=f.document.getElementById('entry-morph');assert.equal(f.document.querySelector('label[for="entry-morph"]').textContent,'모프 선택');assert.equal(morph.getAttribute('maxlength'),'60');
  morph.value='릴리화이트';f.document.getElementById('entry-note').value='꼬리 특징';await f.ctx.saveEntry(false,false);await f.ctx.saveEntry(true,false);
  assert.deepEqual(f.calls.map(c=>[c.type,c.entry.morph,c.entry.note]),[['save','릴리화이트','꼬리 특징'],['submit','릴리화이트','꼬리 특징']]);assert.equal(f.calls[1].expectedVersion,1);assert.deepEqual(f.programStates,[true,false,true,false]);
@@ -28,7 +47,8 @@ test('entry editor blocks new overlong notes before requests and reports code-po
  const f=setup(),input=f.document.getElementById('entry-note');input.value='🦎'.repeat(41);input.dispatchEvent(new f.window.Event('input'));
  assert.equal(input.getAttribute('maxlength'),null);assert.match(f.document.getElementById('entry-note-count').textContent,/41\/40자/);
  assert.equal(await f.ctx.saveEntry(false,false),false);assert.equal(f.calls.length,0);assert.equal(input.value,'🦎'.repeat(41));
- assert.equal(f.document.getElementById('entry-extras').open,true);
+ assert.equal(f.document.getElementById('entry-extras').tagName,'SECTION');
+ assert.equal(input.closest('details'),null);
  input.value='한\n두\n세';input.dispatchEvent(new f.window.Event('input'));assert.equal(f.document.getElementById('entry-error').textContent,'');assert.equal(await f.ctx.saveEntry(false,false),true);assert.equal(f.calls[0].entry.note,input.value);
 });
 test('entry editor preserves untouched legacy text but blocks changes until within policy',async()=>{

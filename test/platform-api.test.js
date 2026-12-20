@@ -1032,6 +1032,39 @@ class MemoryRepository {
     async setActiveChannel(value) { this.active = value; return value; }
 }
 
+test('private parent photos stay out of every public page and only reach the correct buyer checkout after restart',async()=>{
+    const repository=new MemoryRepository(),options={repository,adminSessionSecret:'isolated-private-parents'};
+    let api=createPlatformApi(options);
+    await repository.upsertRecord('alpha','vendor',{id:'v1',name:'테스트'});
+    const item={id:'private-entry',vendorId:'v1',name:'A01',status:'live',lotNumber:1,attributes:{
+        winnerOnlyPhotos:['sire'],photo_sire:'/assets/restricted-legacy.webp',parents:[
+            {role:'sire',name:'부개체',media:[{url:'/assets/restricted.webp',thumbnailUrl:'/assets/restricted-small.webp'}]},
+            {role:'dam',name:'모개체',media:[{url:'/assets/visible.webp'}]}
+        ]}};
+    await repository.upsertRecord('alpha','item',item);
+    await call(api,'PUT','/api/platform/channels/alpha/broadcast-state',{mode:'live',activeItemId:item.id});
+    const check=async()=>{
+        for(const suffix of ['','?page=1','?page=2','?page=3']){
+            const response=await call(api,'GET','/api/platform/channels/alpha/broadcast'+suffix,null,'');
+            assert.equal(response.status,200);assert.doesNotMatch(response.body,/restricted/);
+            if(suffix==='?page=2')assert.match(response.body,/visible\.webp/);
+        }
+    };
+    await check();
+    const sold={...item,status:'sold',soldPrice:10000,winnerName:'가상 낙찰자',winnerPhone:'01012345678'};
+    await repository.upsertRecord('alpha','item',sold);
+    await repository.upsertRecord('alpha','item',{...sold,id:'other',name:'A02',lotNumber:2,winnerPhone:'01099998888',attributes:{}});
+    await call(api,'PUT','/api/platform/channels/alpha/broadcast-state',{mode:'sold',activeItemId:item.id});
+    api=createPlatformApi(options);await check();
+    async function buyer(itemId){
+        const {code}=(await call(api,'POST','/api/platform/channels/alpha/buyer-shipping-link',{itemId})).json();
+        const response=await call(api,'GET','/api/platform/buyer-shipping?code='+code,null,'');
+        assert.equal(response.status,200);return response.body;
+    }
+    assert.match(await buyer(item.id),/restricted\.webp/);
+    assert.doesNotMatch(await buyer('other'),/restricted/);
+});
+
 test('checkout media is identical for buyer and selling vendor, isolated by buyer and channel, and survives restart', async () => {
     const repository = new MemoryRepository();
     for (const id of ['v1','v2']) await repository.upsertRecord('alpha','vendor',{id,name:id});

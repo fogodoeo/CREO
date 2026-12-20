@@ -53,6 +53,7 @@
  function parentPhotos(item){
   const attributes=item?.attributes||{};
   return ['sire','dam','sibling','hatchling','mating'].map(role=>{
+   if(attributes.winnerOnlyPhotos?.includes?.(role))return null;
    const parent=(Array.isArray(attributes.parents)?attributes.parents:[]).find(row=>row?.role===role),media=parent?.media?.[0];
    const legacy={sire:'photoSire',dam:'photoDam',sibling:'photoSibling',hatchling:'photoHatchling'}[role];
    const url=parent?photoUrl(media?.url)||photoUrl(media?.thumbnailUrl):photoUrl(attributes['photo_'+role]||(legacy&&item?.[legacy]));

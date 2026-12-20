@@ -63,6 +63,17 @@ test('panel correction fails closed on storage errors, stale revisions, orphaned
  assert.deepEqual(await f.doc(),before);
  assert.equal((await f.repository.listRecords(f.channel.id,'item'))[0].attributes.auctionKind,'event');
 });
+test('a restriction takes effect while an assigned revision is pending, release requires approval',async t=>{
+ const f=await setup(t);assert.equal((await f.approve(1)).status,200);
+ const read=async()=>(await f.repository.listRecords(f.channel.id,'item'))[0];
+ for(const [expectedVersion,winnerOnlyPhotos] of [[2,['sire']],[3,[]]]){
+  const r=await f.send(f.edit({expectedVersion,entry:{...f.entry,winnerOnlyPhotos}}));
+  assert.equal(r.status,200,r.body);
+  assert.deepEqual((await read()).attributes.winnerOnlyPhotos,['sire']);
+ }
+ assert.equal((await f.approve(4)).status,200);
+ assert.deepEqual((await read()).attributes.winnerOnlyPhotos,[]);
+});
 test('direct submitted edit atomically replaces the snapshot once, preserves identity, and replays after restart and close',async t=>{
  const f=await setup(t),body=f.edit(),before=(await f.read()).entries[0];
  const responses=await Promise.all([f.send(body),f.send(body)]);assert.ok(responses.every(r=>r.status===200),responses.map(r=>r.body).join('\n'));assert.equal(responses.filter(r=>r.json().duplicate).length,1);

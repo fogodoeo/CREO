@@ -14,6 +14,31 @@ function fixture(){
 const draft=()=>({id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'28',photoIds:[]});
 const command=(type,fields={})=>({type,requestId:randomUUID(),...fields});
 
+test('parent photo restrictions follow each entry through approval, retries and legacy edits without mutating shared photos',async()=>{
+ const {repository,context,service}=fixture(),photoId=randomUUID();
+ await service.addMedia(context,{id:photoId,url:'/assets/private.webp',thumbnailUrl:'/assets/thumb.webp',size:100,thumbnailSize:20});
+ const entry={...draft(),winnerOnlyPhotos:['sire'],referenceDetails:{sire:{photoId,name:'부',morph:''}}};
+ for(const patch of [{winnerOnlyPhotos:['unknown']},{winnerOnlyPhotos:'sire'},{photoIds:[photoId]}]){
+  await assert.rejects(service.command(context,command('submit',{entry:{...entry,...patch}})),e=>e.status===422);
+ }
+ const send=command('submit',{entry});
+ const first=await service.command(context,send);
+ assert.equal((await service.command(context,send)).duplicate,true);
+ const old={...first.state.entries[0]};delete old.winnerOnlyPhotos;
+ const next=await service.command(context,command('submit',{entry:old,reviewEdit:true,expectedVersion:1}));
+ assert.deepEqual(next.state.entries[0].submission.winnerOnlyPhotos,['sire']);
+ await service.command(context,command('approve',{id:entry.id,lot:'A01',order:1,expectedVersion:2}),{operator:true});
+ const [item]=await repository.listRecords('alpha','item');
+ const restarted=createVendorEntries(repository);
+ const [onAir]=await restarted.hydrateItems('alpha',[item],{broadcast:true});
+ assert.deepEqual(onAir.attributes.parents[0].media,[]);
+ const [buyer]=await restarted.hydrateItems('alpha',[item]);
+ assert.equal(buyer.attributes.parents[0].media[0].url,'/assets/private.webp');
+ const second={...draft(),sireId:old.sireId,winnerOnlyPhotos:[]};
+ const other=await restarted.command(context,command('submit',{entry:second}));
+ assert.deepEqual(other.state.entries.find(e=>e.id===second.id).submission.winnerOnlyPhotos,[]);
+});
+
 test('new note validation returns 400 without durable changes, including imports and Unicode limits',async()=>{
  const {repository,context,service}=fixture();
  for(const type of ['save','submit','import'])for(const note of ['가'.repeat(41),'🦎'.repeat(41),'일\n이\n삼\n사']){

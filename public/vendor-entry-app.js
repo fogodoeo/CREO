@@ -172,8 +172,10 @@
       }
     }
     if ($('add-entry')) {
-      $('content').querySelector('.entry-create-actions').insertAdjacentHTML('afterend','<section class="entry-section panel-entry-bar"><div><h2>패널개체</h2><p class="muted">낙찰 수수료·개체등록비 1만 원 면제</p></div><button class="secondary" type="button" id="add-panel-entry">패널개체 등록</button></section>');
-      $('add-panel-entry').onclick = () => editEntry({...blankEntry(), auctionKind:'event'});
+      $('content').querySelector('.entry-create-actions').insertAdjacentHTML('afterend','<section class="entry-section panel-entry-bar"><div><h2>패널개체</h2><p class="muted">선정된 방송 패널 전용</p></div><button class="secondary" type="button" id="add-panel-entry">패널개체 등록</button></section>');
+      $('add-panel-entry').onclick = async () => {
+        if (await window.CreoEntryReview.confirmPanel()) editEntry({...blankEntry(), auctionKind:'event'});
+      };
     }
     document.querySelectorAll('[data-entry]').forEach(button => {
       if (entries().find(e=>e.id===button.dataset.entry)?.auctionKind==='event') button.querySelector('.row-info').insertAdjacentHTML('beforeend','<small>패널 · 수수료 면제</small>');
@@ -354,18 +356,26 @@
       ${entry.sourceUrl ? `<div class="source-link"><span>피들에서 가져온 개체</span><a href="${esc(entry.sourceUrl)}" target="_blank" rel="noopener noreferrer">원본 보기 ↗</a></div>` : ''}
       ${entry.reason ? `<div class="request-note"><b>수정 요청</b>${esc(entry.reason)}</div>` : ''}
       <form id="entry-form" novalidate>
-        <section class="entry-section"><div class="section-head"><h2>개체 사진 <span class="optional">선택</span></h2><small id="photo-count"></small></div><div id="entry-photos" class="photo-strip"></div><input id="entry-photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="photo-error" class="inline-error" role="alert" hidden></div></section>
         <section class="entry-morph-section"><div class="morph-inline-heading" ${standard?'hidden':''}><label for="entry-morph">모프 <span class="optional">선택</span></label><button type="button" id="entry-morph-mode" class="text-button" aria-controls="entry-morph">직접 입력</button></div><div id="entry-morph-controls"></div><input id="entry-morph" name="morph" maxlength="60" autocomplete="off" placeholder="모프를 직접 입력하세요" value="${esc(entry.morph)}"><output id="entry-morph-result" aria-live="polite"></output></section>
         ${radioGroup('sex', '성별', [['unknown', '미구분'], ['male', '수컷'], ['female', '암컷']], entry.sex)}
         <div class="two-fields"><label class="field" for="entry-weight"><span>체중 <span class="optional">g · 선택</span></span><input id="entry-weight" name="weight" inputmode="decimal" maxlength="6" placeholder="예: 28" value="${esc(entry.weight)}"></label><label class="field" for="entry-hatch"><span>해칭일 <span class="optional">선택</span></span><input id="entry-hatch" name="hatchDate" type="date" value="${esc(entry.hatchDate)}" max="${new Date().toLocaleDateString('en-CA')}"></label></div>
-        <details class="entry-extras" id="entry-extras"><summary>부모·혈통 및 비고 <small id="entry-extras-summary">필요한 정보만 추가하세요</small></summary>
-        <section class="entry-section"><div class="section-head"><h2>개체 혈통·참고 정보 <span class="optional">선택</span></h2></div><div id="entry-parents" class="parents"></div></section>
+        <section id="entry-extras" class="entry-media-group" aria-labelledby="entry-pictures-title">
+          <h2 id="entry-pictures-title">개체 사진과 혈통 <span class="optional">선택</span></h2>
+          <p class="media-guide">출품하는 개체와 부모 사진을 구분해서 올려 주세요.</p>
+          <div class="entry-animal"><div class="section-head"><strong>출품 개체</strong><small id="photo-count"></small></div><div id="entry-photos" class="photo-strip"></div><input id="entry-photo-input" aria-label="출품 개체 사진" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="photo-error" class="inline-error" role="alert" hidden></div></div>
+          <div id="entry-parents" class="parents"></div>
+          <fieldset class="photo-access"><legend>방송 중 송출</legend>
+            <p>끄면 낙찰자만 볼 수 있어요.</p>
+            <div>${['sire','dam'].map((role,i)=>`<label><input type="checkbox" role="switch" name="broadcastPhotos" value="${role}" ${entry.winnerOnlyPhotos?.includes(role)?'':'checked'}><span>${i?'모':'부'}개체 사진</span></label>`).join('')}</div>
+          </fieldset>
+        </section>
 
         <label class="field" for="entry-note"><span>비고 <span class="optional">선택 · 40자, 최대 3줄</span></span><textarea id="entry-note" name="note" rows="3" aria-describedby="entry-note-count entry-note-hint" placeholder="개체 특징 등 추가로 알릴 내용">${esc(entry.note)}</textarea><small id="entry-note-count" class="entry-note-counter" aria-live="polite"></small><small id="entry-note-hint" class="entry-note-hint" role="status" hidden></small></label>
-        </details><details class="entry-preview" id="entry-live-preview"><summary>개체 정보·부모 사진 미리보기</summary><div id="entry-preview-body"></div></details>
+        <details class="entry-preview" id="entry-live-preview"><summary>등록한 사진과 정보 확인</summary><div id="entry-preview-body"></div></details>
         <p id="entry-error" class="inline-error" role="alert" tabindex="-1" hidden></p>
         <div class="form-actions"><button class="secondary" type="button" id="save-draft">${draft.reviewEdit?'수정 취소':'임시 저장'}</button><button class="primary" type="submit" id="submit-entry">${draft.reviewEdit?(entry.approved?'변경안 보내기':'수정 저장'):'검토 요청'}</button></div>
       </form>`;
+    $('entry-live-preview').hidden=!!Store.live;
     if (draft.auctionKind==='event') {
       $('content').querySelector('h1').textContent = draft.reviewEdit ? '패널개체 수정' : '패널개체 등록';
       $('content').querySelector('.entry-caption').insertAdjacentHTML('afterend','<p class="muted">낙찰 수수료와 개체등록비 1만 원 면제</p>');
@@ -396,16 +406,14 @@
       $('entry-weight').placeholder='예) 28';
       $('entry-weight').insertAdjacentHTML('afterend','<span class="rtb-unit">g</span>');
       $('entry-hatch').closest('label').querySelector('.optional').textContent='';
-      $('entry-photos').closest('section').remove();
       $('entry-morph').closest('section').querySelector('.optional').textContent='';
       $('entry-note').rows=3;$('entry-note').classList.add('entry-note-standard');
       const noteLabel=$('entry-note').closest('label');
       noteLabel.querySelector('.optional').textContent='한 줄 10자, 최대 3줄';
       noteLabel.querySelector('span').append($('entry-note-count'));
-      const extras=$('entry-extras');for(const child of [...extras.children])if(child.tagName!=='SUMMARY')extras.before(child);extras.remove();
-      $('entry-parents').closest('section').querySelector('h2').innerHTML='참고 사진 <span class="optional">부, 모, 동배, 해츨링</span>';
       $('entry-live-preview').hidden=true;
     }
+    $('submit-entry').setAttribute('aria-haspopup','dialog');
     $('entry-form').onsubmit = event => { event.preventDefault(); saveEntry(true); };
     $('save-draft').onclick = () => draft.reviewEdit ? leave(backToList) : saveEntry(false);
     if($('entry-photo-input'))$('entry-photo-input').onchange = event => addEntryPhotos(event.target);
@@ -427,6 +435,7 @@
       $('entry-air-note').hidden=!copy.note;
       return;
     }
+    if(Store.live)return;
     const emptyPhoto = current.photoIds.length ? '' : `<div class="entry-preview-empty"><span>${camera}<br>개체 사진을 추가하면 여기에 보여요</span></div>`;
     const noParents = ['sire','dam','sibling','hatchling'].some(slot => parents().some(p => p.id === current[slot + 'Id'])) ? '' : '<p class="entry-preview-parent-empty">부·모·동배·해츨링을 연결하면 사진과 이름이 함께 보여요.</p>';
     const markup = emptyPhoto + renderInformation(current) + noParents;
@@ -441,13 +450,10 @@
     if(state.entryRules?.morphStandard==='rtb-v1')draft.morphSelection=$('entry-morph').morphSelection||null;
     else delete draft.morphSelection;
     if(state.entryRules?.morphStandard==='rtb-v1')readReferenceDraft();
-    if ($('entry-extras-summary')) {
-      const linked = [['sire','부'],['dam','모'],['sibling','동배'],['hatchling','해츨링']].filter(([slot]) => draft[slot + 'Id']).map(([, label]) => label);
-      $('entry-extras-summary').textContent = [linked.length ? linked.join('·') + ' 연결됨' : '', draft.note.trim() ? '비고 있음' : ''].filter(Boolean).join(' / ') || '필요한 정보만 추가하세요';
-    }
+    draft.winnerOnlyPhotos=Array.from($('entry-form').querySelectorAll('[name="broadcastPhotos"]:not(:checked)'),input=>input.value);
     return draft;
   }
-  async function saveEntry(submit, navigate = true, previewConfirmed = false) {
+  async function saveEntry(submit, navigate = true) {
     if (busy || uploading) return false;
     if (draft?.reviewEdit && !submit) return false;
     readDraft();
@@ -471,16 +477,17 @@
       if(submit&&pending){draft.referenceActive=pending;renderParents(false);errorAt('entry-error','참고사진 업로드를 다시 시도해 주세요.');$('reference-retry')?.focus();return false;}
     }
     const noteValidation = $('entry-note').entryNoteField.validate();
-    if (!noteValidation.valid) { if($('entry-extras'))$('entry-extras').open = true; errorAt('entry-error', noteValidation.message); $('entry-note').focus(); return false; }
+    if (!noteValidation.valid) { errorAt('entry-error', noteValidation.message); $('entry-note').focus(); return false; }
     if(submit&&state.entryRules?.morphStandard==='rtb-v1'){
       const message=window.CreoMorphTemplate?.submissionError(draft)||(!window.CreoMorphTemplate?'모프 입력 화면을 다시 불러와 주세요.':'');
       if(message){errorAt('entry-error',message);if(message.startsWith('모프·헷 정보')||message.startsWith('비고')){$('entry-note').focus();}else ($('morph-source-review')?.querySelector('button')||$('entry-morph-controls').querySelector('button'))?.focus();return false;}
       if(draft.weight&&(!/^\d+(\.\d{1,2})?$/.test(draft.weight)||Number(draft.weight)<=0||Number(draft.weight)>1000)){errorAt('entry-error','체중은 0보다 크고 1,000g 이하로 입력해 주세요.');$('entry-weight').focus();return false;}
       if($('entry-hatch').validity&&!$('entry-hatch').validity.valid){errorAt('entry-error','해칭일을 다시 확인해 주세요.');$('entry-hatch').focus();return false;}
-      if(!previewConfirmed){
-        if(!window.CreoEntryReview){errorAt('entry-error','미리보기를 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.');return false;}
-        await window.CreoEntryReview.open({entry:structuredClone(draft),channelId:eventId,vendor:state.vendor,parents:parents(),photoUrl,onSubmit:()=>saveEntry(true,true,true),error:()=> $('entry-error')?.textContent||'제출하지 못했어요. 다시 시도해 주세요.'});return false;
-      }
+    }
+    if (submit && Store.live) {
+      if(!window.CreoEntryReview){errorAt('entry-error','미리보기를 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.');return false;}
+      if (!await window.CreoEntryReview.confirmEntries({entry:structuredClone(draft),channelId:eventId,vendor:state.vendor,standard:state.entryRules?.morphStandard==='rtb-v1',
+        parents:parents(),photoUrl,submitLabel:draft.approved?'변경안 보내기':draft.reviewEdit?'이대로 수정 저장':'이대로 검토 요청'}))return false;
     }
     busy = true; eventControls(); $('save-draft').disabled = $('submit-entry').disabled = true; errorAt('entry-error', '');
     try {
@@ -511,7 +518,7 @@
     keepDraft();
     document.querySelectorAll('[data-photo-pending]').forEach(el => el.remove());
     $('photo-count').textContent = `${draft.photoIds.length} / 3`;
-    $('entry-photos').innerHTML = draft.photoIds.map((id, index) => `<div class="photo-tile"><button class="photo-open" type="button" data-photo='${esc(JSON.stringify(draft.photoIds))}' data-photo-index="${index}" aria-label="개체 사진 ${index + 1} 크게 보기"><img data-media-id="${esc(id)}" alt="개체 사진 ${index + 1}"></button><button type="button" class="photo-remove" data-remove-photo="${esc(id)}" aria-label="개체 사진 ${index + 1} 제외">×</button></div>`).join('') + (draft.photoIds.length < 3 ? `<button class="photo-add" type="button" id="add-photo" ${uploading ? 'disabled' : ''}>${camera}<span>${uploading ? '사진 준비 중…' : '사진 추가'}</span></button>` : '');
+    $('entry-photos').innerHTML = draft.photoIds.map((id, index) => `<div class="photo-tile"><button class="photo-open" type="button" data-photo='${esc(JSON.stringify(draft.photoIds))}' data-photo-index="${index}" aria-label="개체 사진 ${index + 1} 크게 보기"><img data-media-id="${esc(id)}" alt="개체 사진 ${index + 1}"></button><button type="button" class="photo-remove" data-remove-photo="${esc(id)}" aria-label="개체 사진 ${index + 1} 제외">×</button></div>`).join('') + (draft.photoIds.length < 3 ? `<button class="photo-add" type="button" aria-label="출품 개체 사진 추가" id="add-photo" ${uploading ? 'disabled' : ''}>${camera}<span>${uploading ? '사진 준비 중…' : '출품 개체 사진'}</span></button>` : '');
     $('add-photo')?.addEventListener('click', () => $('entry-photo-input').click());
     document.querySelectorAll('[data-remove-photo]').forEach(button => button.onclick = () => { if (uploading) return; draft.photoIds = draft.photoIds.filter(id => id !== button.dataset.removePhoto); dirty = true; renderEntryPhotos(); });
     images($('entry-photos'));
@@ -671,16 +678,38 @@
     if(state.entryRules?.morphStandard==='rtb-v1'){
       renderReferenceEditor();return;
     }
-    const unselected = slots.filter(slot => !parents().some(p => p.id === draft[slot + 'Id']));
-    const selectedRows = slots.map(slot => { const p = parents().find(p => p.id === draft[slot + 'Id']), label = slotLabel[slot]; return p ? `<div class="parent-selected"><button type="button" class="parent-choice" data-pick-parent="${slot}" aria-label="${label} ${esc(p.name || p.code)} 변경">${avatar(p.photoId, label)}<span><b><span class="parent-label">${label}</span>${esc(p.name || p.code)}</b><small>${[p.code, p.morph].filter(Boolean).map(esc).join(' · ')}</small></span></button><div class="parent-tools"><button class="text-button" type="button" data-edit-parent="${slot}">수정</button><button class="icon-button" type="button" data-unlink-parent="${slot}" aria-label="${label} 연결 해제">×</button></div></div>` : ''; }).filter(Boolean).join('');
-    $('entry-parents').innerHTML = `${unselected.length ? `<div class="parent-chip-row">${unselected.map(slot => `<button type="button" class="parent-chip" data-pick-parent="${slot}">＋ ${slotLabel[slot]}</button>`).join('')}</div>` : ''}${selectedRows}`;
+    const host=$('entry-parents');
+    host.innerHTML='<div class="lineage-grid">'+slots.map(slot=>{
+      const value=referenceValue(slot),label=slotLabel[slot],linked=draft[slot+'Id'];
+      const pending=state.media.find(m=>m.id===value.photoId)?.pending;
+      return `<div class="lineage-cell">
+        <button type="button" data-upload-role="${slot}" aria-label="${label} 사진 ${value.photoId?'교체':'추가'}">
+          ${value.photoId?`<img data-media-id="${esc(value.photoId)}" alt="">`:camera}
+          <span><strong>${label}</strong>${value.photoId?'사진 교체':'사진 추가'}</span>
+        </button>
+        ${value.photoId?`<button type="button" data-clear-role="${slot}" class="photo-remove" aria-label="${label} 사진 제외">×</button>`:''}
+        <input aria-label="${label} 이름" maxlength="10" placeholder="${label} 이름 (선택)" value="${esc(value.name)}" data-role-name="${slot}">
+        <div class="lineage-links">
+          <button type="button" class="text-button" data-pick-parent="${slot}">${linked?'다시 선택':'목록에서 선택'}</button>
+          ${linked?`<button type="button" class="text-button" data-edit-parent="${slot}">수정</button><button type="button" class="text-button" data-unlink-parent="${slot}">해제</button>`:''}
+          ${pending?`<button type="button" data-retry-role="${slot}">업로드 재시도</button>`:''}
+        </div>
+        ${value.morph?`<small>${esc(value.morph)}</small>`:''}
+      </div>`;
+    }).join('')+'</div><input type="file" hidden id="lineage-file" accept="image/jpeg,image/png,image/webp"><p id="reference-error" class="inline-error" role="alert" hidden></p>';
+    const patch=(slot,changes)=>{draft.referenceDetails||={};draft.referenceDetails[slot]={...referenceValue(slot),...changes};dirty=true;keepDraft();};
+    host.querySelectorAll('[data-role-name]').forEach(input=>input.oninput=()=>patch(input.dataset.roleName,{name:input.value}));
+    host.querySelectorAll('[data-upload-role]').forEach(button=>button.onclick=()=>{if(uploading||busy)return;draft.referenceActive=button.dataset.uploadRole;$('lineage-file').click();});
+    $('lineage-file').onchange=event=>uploadReferencePhoto(event.target.files?.[0],false);
+    host.querySelectorAll('[data-clear-role]').forEach(button=>button.onclick=()=>{patch(button.dataset.clearRole,{photoId:''});renderParents();});
+    host.querySelectorAll('[data-retry-role]').forEach(button=>button.onclick=()=>{draft.referenceActive=button.dataset.retryRole;retryReferencePhoto();});
 
 
 
 
     document.querySelectorAll('[data-pick-parent]').forEach(button => button.onclick = () => openParent(button.dataset.pickParent));
     document.querySelectorAll('[data-edit-parent]').forEach(button => button.onclick = () => openParent(button.dataset.editParent, true));
-    document.querySelectorAll('[data-unlink-parent]').forEach(button => button.onclick = () => { draft[button.dataset.unlinkParent + 'Id'] = ''; dirty = true; renderParents(); });
+    document.querySelectorAll('[data-unlink-parent]').forEach(button => button.onclick = () => { draft[button.dataset.unlinkParent + 'Id'] = ''; if(draft.referenceDetails)delete draft.referenceDetails[button.dataset.unlinkParent]; dirty = true; renderParents(); });
     images($('entry-parents'));
     renderEntryPreview();
   }
@@ -738,12 +767,12 @@
         <div class="reference-tools"><button type="button" class="text-button" id="reference-change">${p.photoId?'사진 변경':'사진 추가'}</button>${pending?'<button type="button" class="text-button" id="reference-retry">업로드 재시도</button>':''}<button type="button" class="text-button" id="reference-remove">삭제</button></div>
       </div>`;
     }
-    host.innerHTML=`<div class="reference-strip">${tabs?`<div class="reference-items" role="tablist" aria-label="등록한 참고 정보">${tabs}</div>`:''}${add}</div>${panel}
+    host.innerHTML=`<div class="reference-quick">${canAdd?slots.filter(key=>!filled.includes(key)).map(key=>`<button type="button" data-quick-role="${key}">＋ ${slotLabel[key]}</button>`).join(''):''}</div><div class="reference-strip">${tabs?`<div class="reference-items" role="tablist" aria-label="등록한 참고 정보">${tabs}</div>`:''}${add}</div>${panel}
       ${canAdd?'<button type="button" class="text-button" id="reference-text-only">사진 없이 입력</button>':''}
       <input type="file" id="reference-add-file" accept="image/jpeg,image/png,image/webp" hidden>
       <input type="file" id="reference-change-file" accept="image/jpeg,image/png,image/webp" hidden>
       <p id="reference-error" class="inline-error" role="alert" hidden></p>`;
-    const hint=host.closest('section')?.querySelector('h2 .optional');if(hint)hint.hidden=!!active;
+    host.querySelectorAll('[data-quick-role]').forEach(b=>b.onclick=()=>{if(busy||uploading)return;readDraft();draft.referenceAdded=[...(draft.referenceAdded||[]),b.dataset.quickRole];draft.referenceActive=b.dataset.quickRole;renderParents(false);$('reference-change-file').click();});
     const switchTo=key=>{readDraft();draft.referenceActive=key;renderParents(false);$('reference-tab-'+key)?.focus();keepDraft();};
     host.querySelectorAll('[data-reference-tab]').forEach(button=>{button.onclick=()=>switchTo(button.dataset.referenceTab);button.onkeydown=event=>{const index=keys.indexOf(button.dataset.referenceTab),next=event.key==='ArrowRight'?keys[(index+1)%keys.length]:event.key==='ArrowLeft'?keys[(index+keys.length-1)%keys.length]:event.key==='Home'?keys[0]:event.key==='End'?keys.at(-1):'';if(next){event.preventDefault();switchTo(next);}};});
     if($('reference-role'))$('reference-role').onchange=event=>{
@@ -816,7 +845,7 @@
     $('parent-results').innerHTML = list.map(p => `<button type="button" class="parent-result" data-select-parent="${esc(p.id)}" ${parentManage ? '' : `aria-pressed="${draft[parentRole + 'Id'] === p.id}"`}>${avatar(p.photoId, p.sex === 'male' ? '부' : p.sex === 'female' ? '모' : '개')}<span class="row-info"><strong>${esc(p.name || p.code)}</strong><small>${[(parentManage || parentRole === 'sibling' || parentRole === 'hatchling') ? sexName[p.sex] : '', p.code, p.morph].filter(Boolean).map(esc).join(' · ')}</small></span><span class="chevron" aria-hidden="true">${!parentManage && draft[parentRole + 'Id'] === p.id ? '✓' : '›'}</span></button>`).join('') || `<p class="empty-search">${query ? '검색한 개체가 없어요' : '등록한 개체가 없어요'}</p>`;
     $('parent-results').querySelectorAll('[data-select-parent]').forEach(button => button.onclick = () => {
       if (parentManage) { const p = parents().find(p => p.id === button.dataset.selectParent); parentRole = p.sex === 'male' ? 'sire' : p.sex === 'female' ? 'dam' : 'hatchling'; parentForm(p); }
-      else { draft[parentRole + 'Id'] = button.dataset.selectParent; dirty = true; renderParents(); $('parent-dialog').close(); }
+      else { draft[parentRole + 'Id'] = button.dataset.selectParent; if(draft.referenceDetails)delete draft.referenceDetails[parentRole]; dirty = true; renderParents(); $('parent-dialog').close(); }
     });
     images($('parent-results'));
   }
@@ -870,7 +899,7 @@
       const id = await send({ type: 'parent', parent: parentDraft, expectedVersion: parentDraft.version });
       parentDirty = false;
       if (parentManage) { await Store.recovery?.clear(); parentListWasEmpty = false; parentList(); toast('부모 정보를 저장했어요'); }
-      else { draft[parentRole + 'Id'] = id; dirty = true; renderParents(); $('parent-dialog').close(); toast('부모를 선택했어요'); }
+      else { draft[parentRole + 'Id'] = id; if(draft.referenceDetails)delete draft.referenceDetails[parentRole]; dirty = true; renderParents(); $('parent-dialog').close(); toast('부모를 선택했어요'); }
     } catch (e) {
       state = Store.getState?.() || state; keepDraft(); errorAt('parent-error', e.message);
       if (e.status === 409 && Store.live) {

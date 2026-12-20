@@ -4311,6 +4311,7 @@ function createPlatformApi({
                     const result=await vendorEntries.command(context,body);
                     result.state.bookingSummary=await vendorBookingSummary(context);
                     if(!result.duplicate)touchCheckout(context.channel.id);
+                    if(!result.duplicate&&result.itemId)touchChannel(context.channel.id);
                     if(!result.duplicate&&body.type==='parent')await touchVendorChannels(context.channel.id,context.vendor.id);
                     replyJson(res,200,result);
                 });return true;
@@ -5622,7 +5623,7 @@ function createPlatformApi({
                 }
                 // Publish entry photos only for the specimen currently on P2, not waiting submissions.
                 const visiblePhotoItems = !requestedPage || requestedPage === 2 ? pageItems.filter(item => item.id === activeItemId || (!activeItemId && data.broadcast?.mode === 'live' && item.status === 'live')) : [];
-                const hydratedPhotos = new Map((await vendorEntries.hydrateItems(channelId, visiblePhotoItems)).map(item => [item.id, item]));
+                const hydratedPhotos = new Map((await vendorEntries.hydrateItems(channelId, visiblePhotoItems,{broadcast:true})).map(item => [item.id, item]));
                 const photoItems = pageItems.map(item => hydratedPhotos.get(item.id) || item);
                 const broadcastItems = await Promise.all(photoItems.map(async (item) => {
                     const isActiveItem = item.status === 'live' || (activeItemId && item.id === activeItemId);
@@ -5799,7 +5800,7 @@ function createPlatformApi({
                             id: current.id
                         }, current);
                         // Desktop transitions cannot discard operator-only fee/date metadata.
-                        for (const key of ['organizerFeePolicy','broadcastDate','auctionKind']) {
+                        for (const key of ['organizerFeePolicy','broadcastDate','auctionKind','winnerOnlyPhotos']) {
                             if (current.attributes?.[key] !== undefined) candidate.attributes[key] = current.attributes[key];
                         }
                         candidate = NationalRounds.assertDate(channel,candidate);

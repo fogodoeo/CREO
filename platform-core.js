@@ -497,6 +497,7 @@ function publicItemAttributes(item = {}) {
     const matingPhoto = (Array.isArray(attributes.media) ? attributes.media : []).find(media => typeof attributes.broadcast_mating_photo_id === 'string' && media.id === attributes.broadcast_mating_photo_id);
     const matingUrl = String(matingPhoto?.url || matingPhoto?.thumbnailUrl || '').trim();
     const parentPhoto = role => {
+        if(attributes.winnerOnlyPhotos?.includes?.(role))return '';
         const parent = (Array.isArray(attributes.parents) ? attributes.parents : []).find(row => row?.role === role);
         const url = String(parent ? parent.media?.[0]?.url || parent.media?.[0]?.thumbnailUrl || '' : attributes['photo_' + role] || '').trim();
         return !url.startsWith('/__entry_photo__/') && /^(https?:\/\/|\/[^/])/.test(url) ? cleanText(url, 1200) : '';

@@ -47,22 +47,6 @@ html:has(.entry-page.entry-editing){scroll-padding-bottom:120px}
 .reference-photo-grid>.inline-error{grid-column:1/-1}
 .reference-photo-card [data-retry-reference]{min-height:44px;color:var(--checkout-focus)}
 .entry-page #entry-note.entry-note-standard{min-height:120px;line-height:1.8}
-.entry-review-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;width:min(1100px,calc(100vw - 32px));max-width:none;max-height:92dvh;overflow:hidden;padding:0;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink)}
-.entry-review-dialog::backdrop{background:rgb(12 20 30 / .5)}
-.entry-review-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line)}
-.entry-review-head h2{margin:0;font-size:20px;font-weight:650}
-.entry-review-head p,.entry-review-caption{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
-.entry-review-body{max-height:calc(92dvh - 172px);overflow:auto;padding:20px 24px}
-.entry-review-switch{display:flex;gap:8px;margin-bottom:12px}
-.entry-review-switch button{min-height:44px;padding:10px 16px;border:1px solid var(--checkout-control-border);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
-.entry-review-switch button[aria-pressed="true"]{border-color:var(--blue);background:var(--checkout-action-soft);color:var(--checkout-focus);font-weight:600}
-#entry-review-message{font-size:14px;line-height:1.5;margin:0 0 12px}
-#entry-review-viewport{position:relative;width:100%;height:0;min-height:120px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#f5f6f8}
-#entry-review-frame{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}
-.entry-review-actions{display:flex;justify-content:flex-end;gap:12px;padding:16px 24px;border-top:1px solid var(--line);background:#fff}
-.entry-review-actions button{min-height:48px}
-.entry-review-dialog button:focus-visible{outline:3px solid var(--checkout-focus);outline-offset:3px}
-@media(max-width:600px){.entry-review-dialog{width:calc(100vw - 16px);max-height:94dvh}.entry-review-head{padding:16px}.entry-review-body{padding:16px;max-height:calc(94dvh - 180px)}.entry-review-actions{padding:12px 16px}.entry-review-actions button{flex:1;padding-inline:8px;font-size:14px}.entry-review-head h2{font-size:18px}}
 .morph-inline-hint{margin-top:12px;font-size:13px;color:var(--muted)}
 .morph-source-review{margin-top:8px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 .morph-source-review p{margin:8px 0;color:var(--muted)}

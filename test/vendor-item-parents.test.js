@@ -12,6 +12,21 @@ function fixture(){
  const command=(photoId,extra={})=>({itemId:item.id,side:'sire',photoId,expectedUpdatedAt:item.updatedAt,requestId:randomUUID(),...extra});
  return {rows,repository,context,put,item,service,media,command,options,advance:ms=>clock+=ms};
 }
+test('an assigned vendor can toggle individual parent photos without changing the media or replaying stale changes',async()=>{
+ const f=fixture(),photo=await f.media(),save=f.command(photo,{winnerOnly:true});
+ await f.service.updateItemParents(f.context,save);
+ const stored=await f.repository.getRecord('national-cre','item',f.item.id);
+ const pub=require('../platform-core').publicItem;
+ assert.equal(pub(stored).attributes.photo_sire,'');
+ assert.equal((await f.service.auctionPhotos(f.context))[0].parents[0].media[0].url,'/assets/photo.webp');
+ const change={itemId:f.item.id,side:'sire',requestId:randomUUID(),expectedUpdatedAt:stored.updatedAt,winnerOnly:false};
+ await f.service.updateItemParents(f.context,change);
+ assert.equal((await f.service.updateItemParents(f.context,save)).duplicate,true);
+ await assert.rejects(f.service.updateItemParents(f.context,{...change,requestId:randomUUID(),winnerOnly:true}),e=>e.status===409);
+ const visible=await f.repository.getRecord('national-cre','item',f.item.id);
+ assert.deepEqual(visible.attributes.parents,stored.attributes.parents);
+ assert.equal(pub(visible).attributes.photo_sire,'/assets/photo.webp');
+});
 test('imported lots accept parent photos without a reservation and preserve auction facts',async()=>{
  const f=fixture(),id=await f.media();await f.service.updateItemParents(f.context,f.command(id));
  const saved=await f.repository.getRecord('national-cre','item',f.item.id);

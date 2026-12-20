@@ -1,15 +1,18 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../public/vendor-broadcast.js'),'utf8');
-function fn(name,next){return source.slice(source.indexOf(' function auctionItem('),source.indexOf(' function auctionPhotoList('))+source.slice(source.indexOf(' function '+name+'('),source.indexOf(' function '+next+'('));}
+function fn(name,next){return source.slice(source.indexOf(' function privacyControls('),source.indexOf(' const privacySelection='))+source.slice(source.indexOf(' function auctionItem('),source.indexOf(' function auctionPhotoList('))+source.slice(source.indexOf(' function '+name+'('),source.indexOf(' function '+next+'('));}
 const rows=Array.from({length:4},(_,i)=>({id:'item-'+i,displayNumber:'A0'+(i+1),traits:{sex:'male',weight:'12',hatchDate:'2026-05-01'},parents:[],canEdit:i!==2}));
 test('assigned auction lots stay together in the spreadsheet view with inline parent uploads',()=>{
  const context={auctionItems:()=>rows,auctionPhotoUndo:new Map(),auctionNameDrafts:new Map(),auctionPhotoPending:null,esc:s=>String(s).replaceAll('<','&lt;').replaceAll('"','&quot;')};
  vm.createContext(context);vm.runInContext(fn('auctionPhotoList','openAuctionList'),context);const html=context.auctionPhotoList();
  assert.equal((html.match(/class="auction-photo-row"/g)||[]).length,4);
  for(const row of rows)assert.ok(html.includes('aria-label="'+row.displayNumber+'"'));
- assert.equal((html.match(/type="file"/g)||[]).length,9,'each editable item has its own sire/dam/sibling upload');
- assert.equal((html.match(/data-auction-name=/g)||[]).length,9,'each editable parent can be named without uploading a photo');
+ assert.equal((html.match(/type="file"/g)||[]).length,12,'each editable item has its own sire/dam/sibling/hatchling upload');
+ assert.equal((html.match(/data-auction-name=/g)||[]).length,12,'each reference can be named without uploading a photo');
+ assert.equal((html.match(/<legend>방송 중 송출<\/legend>/g)||[]).length,4);
+ assert.equal((html.match(/role="switch"[^>]+checked/g)||[]).length,8);
+ assert.match(html,/<fieldset class="photo-access" disabled>/);
  assert.ok(html.includes('data-item="item-0"'));assert.ok(!html.includes('data-item="item-2"'),'sold rows cannot upload or delete');
  assert.ok(!html.includes('data-auction-photo'),'no detour through an individual photo page');
  assert.ok(html.includes('성별')&&html.includes('체중(g)')&&html.includes('출생년월일'));
