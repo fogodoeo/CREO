@@ -196,7 +196,19 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return value?{role,id:value.id,name:value.name,morph:value.morph,version:value.version,media:parentMedia(state,role,value)}:null;
         }).filter(Boolean);
     }
-    function applyReferenceDetails(state, entry, details, ownerId) {
+    function addReference(state,sex,name,morph,fields) {
+        const id=crypto.randomUUID();
+        state.parents.push({id,vendorId:state.ownerId,name,morph,code:'REF-'+id.slice(0,20),sex,...fields,sourceId:'',version:1,updatedAt:now()});
+        return id;
+    }
+    function matchingParent(state,sex,name,fields,previous) {
+        const matches=p=>p.vendorId===state.ownerId&&p.sex===sex&&p.name===name&&
+            (p.photoId||'')===fields.photoId&&(p.photoId2||'')===(fields.photoId2||'');
+        if(previous&&matches(previous))return previous;
+        // A name alone cannot identify a parent from a different entry.
+        return fields.photoId ? state.parents.find(matches) : null;
+    }
+    function applyReferenceDetails(state, entry, details) {
         if(details===undefined)return;
         const roles=['sire','dam','sibling','hatchling'];
         if(!details||typeof details!=='object'||Array.isArray(details)||Object.keys(details).some(role=>!roles.includes(role)))throw fail('부모·참고 정보를 다시 확인해 주세요.',422);
@@ -210,9 +222,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             if(existing&&existing.name===name&&(existing.morph||'')===morph&&(existing.photoId||'')===fields.photoId&&(role!=='sire'||existing.photoId2===fields.photoId2))continue;
             if(!name&&!morph&&!fields.photoId){entry[role+'Id']='';continue;}
             // Copy on edit: another offspring and already approved facts keep the old parent.
-            const id=crypto.randomUUID();
-            state.parents.push({id,vendorId:ownerId,name,morph,code:'REF-'+id.slice(0,20),sex:existing?.sex||(role==='sire'?'male':role==='dam'?'female':'unknown'),...fields,sourceId:'',version:1,updatedAt:now()});
-            entry[role+'Id']=id;
+            const sex=existing?.sex||(role==='sire'?'male':role==='dam'?'female':'unknown');
+            entry[role+'Id']=addReference(state,sex,name,morph,fields);
         }
     }
     function snapshot(state, entry) {
@@ -378,7 +389,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                     }else if(items.some(row=>row.id==='entry-'+id||row.attributes?.vendor_entry?.entryId===id))throw fail('이미 편성된 개체예요. 목록을 다시 확인해 주세요.');
                 }
                 normalized.note=validateEntryNote(input.entry,current);
-                applyReferenceDetails(state,normalized,input.entry.referenceDetails,ownerId);
+                applyReferenceDetails(state,normalized,input.entry.referenceDetails);
                 if(type==='submit'&&(await policy(context.channel)).morphStandard===Morph.STANDARD){
                     const message=Morph.submissionError(normalized);
                     if(message)throw fail(message,422);
@@ -400,6 +411,19 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                         const name=Object.hasOwn(patch,'name')?referenceName(patch.name,previous?.name):previous?.name||'';
                         const fields=parentPhotoFields(state,role,patch,previous);
                         if(!fields.photoId&&!name)continue;
+                        if(role==='sire'||role==='dam'){
+                            // Other channels may already use this slot's original parent. Keep it intact on edit.
+                            const sex=role==='sire'?'male':'female';
+                            const match=matchingParent(state,sex,name,fields,previous);
+                            if(match){
+                                normalized[role+'Id']=match.id;
+                                continue;
+                            }
+                            if(old){
+                                normalized[role+'Id']=addReference(state,sex,name,previous?.morph||'',fields);
+                                continue;
+                            }
+                        }
                         if(old)state.parentHistory.push({...copy(old),replacedAt:now});
                         const value={id:parentId,vendorId:ownerId,name,code:broadcast.date+'-'+(broadcast.slot+1)+'-'+role,morph:previous?.morph||'',sex:role==='sire'?'male':role==='dam'?'female':'unknown',...fields,version:(old?.version||0)+1,updatedAt:now};
                         state.parents=state.parents.filter(p=>p.id!==parentId).concat(value);normalized[role+'Id']=parentId;
@@ -647,6 +671,18 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             };
         });
     }
+    function rememberAssignedParent(state,side,existing,replacement) {
+        if(!['sire','dam'].includes(side)||!replacement.media.length)return;
+        const before=existing.media||[],after=replacement.media;
+        if(after.length<before.length&&after.every(photo=>before.some(old=>old.url===photo.url)))return;
+        if(replacement.name===existing.name&&after.every((photo,i)=>photo.url===before[i]?.url))return;
+        // Imported lots can contain photos uploaded by someone else. Resolve only this owner's media.
+        const ids=after.map(photo=>state.media.find(m=>m.url===photo.url)?.id).filter(Boolean);
+        if(!ids.length)return;
+        const fields={photoId:ids[0],...(side==='sire'&&ids[1]&&ids[1]!==ids[0]?{photoId2:ids[1]}:{})};
+        const sex=side==='sire'?'male':'female',name=replacement.name||'';
+        if(!matchingParent(state,sex,name,fields))addReference(state,sex,name,replacement.morph||'',fields);
+    }
     async function updateItemParents(context,input) {
         const ownerId=owner(context),id=cleanText(input.itemId,64),side=input.side,photoId=cleanText(input.photoId,80),requestId=cleanText(input.requestId,80);
         const hasPhoto=Object.hasOwn(input,'photoId'),hasName=Object.hasOwn(input,'name'),name=cleanText(input.name,40);
@@ -676,6 +712,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             if(hasPhoto2)media[1]=photos(state,[photoId2])[0];
             if((hasPhoto||hasPhoto2)&&media[1]&&media[0]?.url===media[1].url)throw fail('서로 다른 부개체 사진을 선택해 주세요.',422);
             const replacement={...existing,...(hasName?{name:referenceName(input.name,existing.name)}:{}),media:media.filter(Boolean)};
+            if(hasPhoto||hasPhoto2||hasName)rememberAssignedParent(state,side,existing,replacement);
             const restricted=new Set(photoPrivacy(item.attributes?.winnerOnlyPhotos));
             if(hasPrivacy){if(input.winnerOnly)restricted.add(side);else restricted.delete(side);}
             const saved={...item,updatedAt:nextItemTimestamp(item),attributes:{...item.attributes,

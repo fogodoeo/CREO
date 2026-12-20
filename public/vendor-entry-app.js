@@ -454,6 +454,7 @@
   async function saveEntry(submit, navigate = true) {
     if (busy || uploading) return false;
     if (draft?.reviewEdit && !submit) return false;
+    if ($('entry-morph')?.checkMorph?.() === false) return false;
     readDraft();
     if(draft.referenceCandidate){
       renderParents(false,'candidate');
@@ -685,6 +686,13 @@
     } catch (e) { errorAt('photo-error', e.message); }
     finally { uploading = false; $('save-draft').disabled = $('submit-entry').disabled = false; renderEntryPhotos(); }
   }
+  function linkDraftParent(slot,id) {
+    draft[slot+'Id']=id;
+    delete draft.referencePending?.[slot];
+    delete draft.referenceDetails?.[slot];
+    dirty=true;
+    renderParents();
+  }
   function renderParents(capture=true, expanded=draft.referenceCandidate?'candidate':'') {
     if(capture)keepDraft();
     const slots=['sire','dam','sibling','hatchling'], standard=state.entryRules?.morphStandard==='rtb-v1';
@@ -741,11 +749,24 @@
       if(uploading||busy)return;
       const slot=button.dataset.uploadRole||'sire',ids=referencePhotoIds(referenceValue(slot));
       if(slot==='sire'&&ids.length===2&&!button.hasAttribute('data-sire-index'))return openPhotos(ids,'부개체 사진',0);
-      const file=$('lineage-file');
-      draft.referenceActive=slot;
-      file.dataset.index=button.dataset.sireIndex??(slot==='sire'?String(ids.length):'0');
-      file.multiple=slot==='sire'&&!ids.length;
-      file.click();
+      const activeDraft=draft;
+      const onUpload=()=>{
+        if(draft!==activeDraft||uploading||busy)return;
+        const file=$('lineage-file');
+        draft.referenceActive=slot;
+        file.dataset.index=button.dataset.sireIndex??(slot==='sire'?String(ids.length):'0');
+        file.multiple=slot==='sire'&&!ids.length;
+        file.click();
+      };
+      if(!ids.length&&(slot==='sire'||slot==='dam')&&window.CreoParentPicker?.open({
+        role:slot,parents:parents(),media:state.media,trigger:button,onUpload,
+        onPick:parent=>{
+          if(draft!==activeDraft||uploading||busy||!parents().some(p=>p.id===parent.id))return;
+          linkDraftParent(slot,parent.id);
+          host.querySelector(`[data-upload-role="${slot}"]`)?.focus({preventScroll:true});
+        }
+      }))return;
+      onUpload();
     });
     $('lineage-file').onchange=event=>{
       const field=event.target,files=Array.from(field.files||[]);
@@ -909,7 +930,7 @@
     $('parent-results').innerHTML = list.map(p => `<button type="button" class="parent-result" data-select-parent="${esc(p.id)}" ${parentManage ? '' : `aria-pressed="${draft[parentRole + 'Id'] === p.id}"`}>${avatar(p.photoId, p.sex === 'male' ? '부' : p.sex === 'female' ? '모' : '개')}<span class="row-info"><strong>${esc(p.name || p.code)}</strong><small>${[(parentManage || parentRole === 'sibling' || parentRole === 'hatchling') ? sexName[p.sex] : '', p.code, p.morph].filter(Boolean).map(esc).join(' · ')}</small></span><span class="chevron" aria-hidden="true">${!parentManage && draft[parentRole + 'Id'] === p.id ? '✓' : '›'}</span></button>`).join('') || `<p class="empty-search">${query ? '검색한 개체가 없어요' : '등록한 개체가 없어요'}</p>`;
     $('parent-results').querySelectorAll('[data-select-parent]').forEach(button => button.onclick = () => {
       if (parentManage) { const p = parents().find(p => p.id === button.dataset.selectParent); parentRole = p.sex === 'male' ? 'sire' : p.sex === 'female' ? 'dam' : 'hatchling'; parentForm(p); }
-      else { draft[parentRole + 'Id'] = button.dataset.selectParent; if(draft.referenceDetails)delete draft.referenceDetails[parentRole]; dirty = true; renderParents(); $('parent-dialog').close(); }
+      else { linkDraftParent(parentRole,button.dataset.selectParent); $('parent-dialog').close(); }
     });
     images($('parent-results'));
   }
@@ -999,7 +1020,7 @@
       const id = await send({ type: 'parent', parent: parentDraft, expectedVersion: parentDraft.version });
       parentDirty = false;
       if (parentManage) { await Store.recovery?.clear(); parentListWasEmpty = false; parentList(); toast('부모 정보를 저장했어요'); }
-      else { draft[parentRole + 'Id'] = id; if(draft.referenceDetails)delete draft.referenceDetails[parentRole]; dirty = true; renderParents(); $('parent-dialog').close(); toast('부모를 선택했어요'); }
+      else { linkDraftParent(parentRole,id); $('parent-dialog').close(); toast('부모를 선택했어요'); }
     } catch (e) {
       state = Store.getState?.() || state; keepDraft(); errorAt('parent-error', e.message);
       if (e.status === 409 && Store.live) {

@@ -8,11 +8,11 @@ function payload(){
  const regions=['서울·인천','경기','전라·충청','대구·경북','부산·울산·경남'];
  return {mode:'regional-cycle-v1',now:'2026-10-20T00:00:00Z',vendor:{name:'가상 업체',region:regions[2]},dates:['2026-10-14','2026-10-19','2026-10-21','2026-10-26','2026-10-28'].map((date,i)=>({date,regionName:regions[i],startsAt:date+'T11:00:00Z',maxQuantityAvailable:i===2?4:0})),reservations:[],entryState:{entries:[],parents:[],media:[],events:[{id:'national-cre',entriesOpen:true}]}};
 }
-async function fixture(initial=payload(),savedRecovery={}){
+async function fixture(initial=payload(),savedRecovery={},picker){
   const {document,window:dom}=parseHTML(html);let data=initial,recovery=savedRecovery;const requests=[];
   const sheet=document.querySelector('#sheet');sheet.showModal=()=>{sheet.open=true};sheet.close=()=>{sheet.open=false;sheet.dispatchEvent(new dom.Event('close'))};
   const Store={token:'isolated',read:async()=>{},getState:()=>data.entryState,recovery:{read:()=>recovery,save:async value=>{recovery=structuredClone(value)}},pageUrl:()=>'/vendor-checkout.html'};
- const window={EntryPreviewStore:Store,EntryNotePolicy:require('../public/entry-note-policy'),CreoEntryReview:{confirmEntries:async()=>true,confirmPanel:async()=>true},CreoVendorShell:{mount(){}},addEventListener(){}};
+ const window={EntryPreviewStore:Store,EntryNotePolicy:require('../public/entry-note-policy'),CreoParentPicker:picker,CreoEntryReview:{confirmEntries:async()=>true,confirmPanel:async()=>true},CreoVendorShell:{mount(){}},addEventListener(){}};
   const storage=new Map();
   vm.runInNewContext(source,{document,window,location:{search:'',pathname:'/vendor-broadcast.html'},URLSearchParams,structuredClone,setTimeout:()=>0,crypto:require('node:crypto'),sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},CreoVendorTasks:Tasks,AbortSignal,fetch:async(_url,options)=>{if(options.method==='POST')requests.push(JSON.parse(options.body));return {ok:true,json:async()=>structuredClone(data)}}});
  await tick();assert.equal(document.querySelector('#load-error').textContent,'');
@@ -37,6 +37,79 @@ test('cross-region panel assignment is visible separately, with a one-entry limi
  assert.ok(f.$('[data-start-registration="true"]'));
 });
 function submitted(){const data=payload(),date=data.dates[2],entries=Array.from({length:4},(_,i)=>({id:'entry-'+i,version:1,status:'submitted',sex:'unknown',weight:'3',hatchDate:'2026-09-01'}));data.reservations=[{id:'reservation',date:date.date,status:'confirmed',session:date,completed:4,entryLimit:4,entryIds:entries.map(e=>e.id),entries}];data.entryState.entries=entries;return data;}
+
+function savedParentLibrary(data){
+ const ownerId='vendor-profile';
+ Object.assign(data.entryState,{ownerId,parents:[
+  {id:'dad',sex:'male',vendorId:ownerId,name:'은하',photoId:'a',photoId2:'b'},
+  {id:'mom',sex:'female',vendorId:ownerId,name:'별',photoId:'c'},
+  {id:'other',sex:'male',vendorId:'other-profile',name:'다른 업체',photoId:'d'}
+ ],media:['a','b','c'].map(id=>({id,url:'/'+id}))});
+ const calls=[];
+ return {calls,open(options){calls.push(options);return options.parents.some(p=>p.sex===(options.role==='sire'?'male':'female'))}};
+}
+test('blank parent slots offer only the profile library, keep privacy and recover both selected sire photos',async()=>{
+ const data=submitted(),picker=savedParentLibrary(data);
+ Object.assign(data.entryState.entries[0],{status:'draft',winnerOnlyPhotos:['sire']});
+ const f=await fixture(data,{},picker);f.$('.vendor-round-card [data-date]').click();await tick();
+ const scope='[data-bulk-row="0"] ',sire=scope+'[data-bulk-photo="sire"]';
+ const name=f.$('[name="sire-name-0"]');name.value='임시';name.dispatchEvent(f.event('input'));
+ const event=f.event('click');f.$(sire).dispatchEvent(event);
+ assert.equal(event.defaultPrevented,true);assert.equal(picker.calls.length,1);
+ const menu=picker.calls[0];
+ assert.equal(menu.role,'sire');assert.deepEqual(menu.parents.map(p=>p.id),['dad','mom']);
+ assert.equal(menu.media.length,3);assert.equal(menu.trigger,f.$(sire));
+ await menu.onPick(menu.parents[0]);
+ const row=f.recovery().nationalDrafts['entry-0'];
+ assert.deepEqual({...row.parents.sire},{name:'은하',photoId:'a',photoId2:'b'});
+ assert.deepEqual([...row.winnerOnlyPhotos],['sire']);
+ assert.equal(f.$(scope+'.entry-photo-count').textContent,'2 / 2');
+ f.$(sire+'[data-photo-index="1"]').click();f.$(scope+'[data-bulk-photo="sibling"]').click();
+ f.$(scope+'[data-side="sire"][data-photo-index="1"]').click();await tick();
+ f.$(scope+'[data-photo-kind="sire"] .entry-photo-trigger input').click();
+ assert.equal(picker.calls.length,1,'replacing, adding a second photo or editing sibling uses the native file picker');
+ assert.equal(f.requests.length,0);
+ const reload=await fixture(data,f.recovery(),picker);reload.$('.vendor-round-card [data-date]').click();await tick();
+ assert.equal(reload.$('[name="sire-name-0"]').value,'은하');
+ assert.equal(reload.$(scope+'.entry-photo-count').textContent,'1 / 2');
+});
+test('panel dam reuses a photo, native upload bypasses the library and closed forms ignore stale actions',async()=>{
+ const data=payload(),picker=savedParentLibrary(data),date=data.dates[3];data.vendor.id='vendor';date.panelAssigned=true;date.panelLimit=1;
+ data.entryState.entries=[{id:'panel-1',entryNumber:1,channelId:'national-cre',channelVendorId:'vendor',broadcastDate:date.date,auctionKind:'event',status:'draft',version:1}];
+ const f=await fixture(data,{},picker);
+ f.$('[data-panel-date="2026-10-26"]').click();await tick();
+ const dam=f.$('[data-bulk-photo="dam"]');let nativeClicks=0;
+ dam.addEventListener('click',()=>nativeClicks++);dam.click();
+ picker.calls[0].onUpload();assert.equal(nativeClicks,2);assert.equal(picker.calls.length,1);
+ dam.click();const menu=picker.calls[1];assert.equal(menu.role,'dam');
+ await menu.onPick(menu.parents[1]);
+ assert.deepEqual({...f.recovery().nationalDrafts['panel-1'].parents.dam},{name:'별',photoId:'c'});
+ f.$('[data-bulk-photo="dam"]').click();assert.equal(picker.calls.length,2);
+ f.$('[data-bulk-photo="sire"]').click();const stale=picker.calls[2];
+ f.$('#sheet').close();await stale.onPick(stale.parents[0]);stale.onUpload();
+ assert.equal(f.recovery().nationalDrafts['panel-1'].parents.sire.photoId,'');assert.equal(f.requests.length,0);
+});
+test('assigned lot uses the selected parent name and IDs without changing the broadcast toggle',async()=>{
+ const data=submitted(),picker=savedParentLibrary(data);
+ data.entryState.auctionItems=data.entryState.entries.map((entry,i)=>({id:'lot-'+i,date:data.dates[2].date,displayNumber:'A0'+i,updatedAt:'v1',canEdit:i===0,
+  parents:[],parentPhotoIds:{},winnerOnlyPhotos:['sire']}));
+ const f=await fixture(data,{},picker);f.$('.vendor-round-card [data-date]').click();await tick();
+ const name=f.$('[data-auction-name="sire"]');name.value='임시';name.dispatchEvent(f.event('input'));
+ f.$('[data-auction-parent="sire"]').click();const menu=picker.calls[0];
+ await menu.onPick(menu.parents[0]);
+ assert.equal(f.requests.length,1);
+ const body=f.requests[0];assert.equal(body.type,'parent-photos');assert.equal(body.side,'sire');
+ assert.equal(body.name,'은하');assert.equal(body.photoId,'a');assert.equal(body.photoId2,'b');
+ assert.equal(body.itemId,'lot-0');assert.equal(body.expectedUpdatedAt,'v1');assert.equal(body.winnerOnly,undefined);
+ assert.equal(f.$('[aria-label="A01"] [data-parent-picker]'),null);
+});
+test('no library for the current role leaves the original file input click uncancelled',async()=>{
+ const data=submitted(),picker=savedParentLibrary(data);
+ data.entryState.entries[0].status='draft';data.entryState.parents.splice(1,1);
+ const f=await fixture(data,{},picker);f.$('.vendor-round-card [data-date]').click();await tick();
+ const event=f.event('click');f.$('[data-bulk-photo="dam"]').dispatchEvent(event);
+ assert.equal(picker.calls.length,1);assert.equal(event.defaultPrevented,false);
+});
 
 test('bulk keeps both sire photos and legacy lot photos through remove, undo, reload and save',async()=>{
  const data=submitted(),entry=data.entryState.entries[0];

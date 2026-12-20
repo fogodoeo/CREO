@@ -112,7 +112,7 @@ test('RTB starts without a morph and can switch between an explicit normal, sele
   normal.click();reset.click();assert.equal(reset.hidden,true);assert.equal(validate(),'');
   assert.equal(note.value,'릴리화이트\n헷100 아잔틱');assert.equal(input.morphSelection.omitted,true);
 });
-test('RTB keeps each lineage independent and pied next to normal through toggles and reopen', () => {
+test('RTB keeps each lineage independent and groups pied with the other morphs through toggles and reopen', () => {
   const { parseHTML } = require('linkedom');
   function open(saved) {
     const { document } = parseHTML('<html><body><button id="entry-morph-mode"></button><input id="morph"><div></div><output id="entry-morph-result"></output></body></html>');
@@ -130,7 +130,8 @@ test('RTB keeps each lineage independent and pied next to normal through toggles
     assert.equal(buttons[0].getAttribute('aria-label'),name+' 발현');
     for (const b of buttons.slice(1)) assert.equal(b.getAttribute('aria-label'), name+' '+b.textContent);
   }
-  assert.equal(pied.closest('label').nextElementSibling,normal);
+  assert.equal(pied.closest('label').nextElementSibling.textContent,'기타');
+  assert.equal(normal.closest('.morph-extra-actions')!==null,true);
   normal.click();
   let changes=0;
   input.addEventListener('input',()=>changes++);
@@ -155,6 +156,37 @@ test('RTB keeps each lineage independent and pied next to normal through toggles
   assert.equal(reopened.input.morphSelection.omitted,true);
   assert.equal(morph.submissionError({morphSelection:reopened.input.morphSelection,note:'파이드'}),'');
   assert.match(morph.submissionError({morphSelection:input.morphSelection,note:'파이드'}),/비고만 표시/);
+});
+test('other morph opens one input and round trips alongside toggles in regular and RTB editors',()=>{
+  const {parseHTML}=require('linkedom');
+  for(const standard of [null,morph.STANDARD]){
+    function open(text='',selection) {
+      const {document}=parseHTML('<button id="entry-morph-mode"></button><input><div></div><output id="entry-morph-result"></output>');
+      const input=document.querySelector('input'),host=document.querySelector('div');
+      input.value=text;morph.bind(input,host,{standard,selection});
+      const other=host.querySelector('#entry-morph-other'),extra=host.querySelector('#entry-morph-extra');
+      return {host,input,extra,other,toggle(checked){other.checked=checked;other.dispatchEvent(new document.defaultView.Event('change',{bubbles:true}));},
+        type(text){extra.value=text;extra.dispatchEvent(new document.defaultView.Event('input',{bubbles:true}));}};
+    }
+    const f=open();
+    assert.deepEqual([...f.host.querySelectorAll('.morph-inline-combos span')].map(el=>el.textContent),['릴리','카푸','세이블','프라푸치노','파이드','기타']);
+    assert.equal(f.extra.hidden,true);f.toggle(true);assert.equal(f.extra.hidden,false);
+    f.type('트라이컬러');assert.equal(f.input.value,'트라이컬러');
+    f.host.querySelector('[data-morph-trait=초초][data-morph-state=het50]').click();
+    assert.equal(f.input.value,standard?'헷50 초초 트라이컬러':'헷50 초초 / 트라이컬러');
+    const r=open(f.input.value,f.input.morphSelection);
+    assert.equal(r.extra.value,'트라이컬러');assert.equal(r.other.checked,true);
+    r.type('가'.repeat(60));assert.equal(r.input.checkMorph(),false);
+    r.type('헷100');assert.equal(r.input.checkMorph(),false);
+    r.type('달마시안');assert.equal(r.input.checkMorph(),true);
+    r.toggle(false);assert.equal(r.input.value,'헷50 초초');assert.equal(r.extra.hidden,true);
+    if(standard){
+      assert.equal(morph.broadcastCopy({morphSelection:f.input.morphSelection}).morph,'헷50 초초 트라이컬러');
+      f.host.querySelector('#entry-morph-normal').click();
+      assert.equal(f.extra.hidden,true);assert.equal(f.input.value,'노말');
+      assert.equal(f.input.morphSelection.extra,undefined);
+    }
+  }
 });
 test('ambiguous legacy, duplicate or contradictory text is never guessed', () => {
   for (const text of ['아잔틱 66헷', '66% 아잔틱?', '세이블 / 세이블', '아잔틱 / 100% 헷 아잔틱', '기존 사장님 문구', '아잔틱/초초']) assert.equal(morph.parse(text), null);

@@ -96,6 +96,7 @@
  function photoRow({side,label,prefix,url,readonly,upload,name,nameAttrs,actions,actionPrefix,undo,uploadId,urls=[]}){
   const camera='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="4"/></svg>';
   const full=prefix+label,verb=url?'교체':'추가',count=urls.length;
+  if(!url&&!count&&(side==='sire'||side==='dam'))upload+=' data-parent-picker';
   const heading=readonly?(count?'등록됨':'미등록'):'사진 '+verb;
   const field=side==='animal'
    ?count>1?`<span class="entry-photo-note">기존 사진 ${count}장</span>`:`<label class="entry-photo-add" ${readonly?'':`for="${uploadId}"`}>${heading}<small>${count} / 1</small></label>`
@@ -434,31 +435,65 @@
    await run(async()=>{try{await saveAuctionParent(side,{winnerOnly});}catch(err){input.checked=winnerOnly;throw err;}});
    return;
   }
-  if(e.target.dataset.auctionParent){
-   if(busy||photoBusy)return;
-   auctionPhotoItem=auctionItem(e.target.dataset.item,e.target.dataset.itemChannel);
-   const side=e.target.dataset.auctionParent,file=e.target.files?.[0];if(!file||busy||photoBusy||!auctionPhotoItem?.canEdit)return;
+  if(e.target.type==='file')await applyPhotoSelection(e.target);
+ });
+ let directUpload=null;
+ document.addEventListener('click',event=>{
+  const input=event.target;
+  if(input===directUpload||!input.matches?.('input[data-parent-picker]'))return;
+  const scope=state.entryState,owner=Store.VENDOR||scope.ownerId;
+  const current=()=>sheet.open&&sheet.contains(input)&&!busy&&!photoBusy&&scope===state.entryState;
+  if(!current()){event.preventDefault();return}
+  if(!owner)return;
+  const role=input.dataset.auctionParent||input.dataset.bulkPhoto||input.dataset.photo;
+  const parents=scope.parents.filter(parent=>parent.vendorId===owner);
+  const opened=window.CreoParentPicker?.open({
+   role,parents,media:scope.media,trigger:input,
+   onPick:parent=>{
+    if(current()&&parents.includes(parent))return applyPhotoSelection(input,parent);
+   },
+   onUpload:()=>{
+    if(!current())return;
+    directUpload=input;
+    try{input.click()}finally{directUpload=null}
+   }
+  });
+  // Keep the native picker and user gesture when the vendor has no saved parent here.
+  if(opened)event.preventDefault();
+ });
+ async function applyPhotoSelection(input,parent){
+  if(busy||photoBusy||!sheet.open||!sheet.contains(input)||(!parent&&!input.files?.length))return;
+  const bulk=!!input.dataset.bulkPhoto,i=Number(input.dataset.index);
+  const side=input.dataset.auctionParent||input.dataset.bulkPhoto||input.dataset.photo;
+  const selectedParent=parent?{name:parent.name||'',photoId:parent.photoId,...(side==='sire'?{photoId2:parent.photoId2||''}:{})}:null;
+  if(input.dataset.auctionParent){
+   auctionPhotoItem=auctionItem(input.dataset.item,input.dataset.itemChannel);
+   if(!auctionPhotoItem?.canEdit)return;
    photoBusy=true;setBusy(true);
    try{
+    if(selectedParent){
+     const name=input.closest('.entry-photo-row').querySelector('[data-auction-name]');
+     name.value=selectedParent.name;captureAuctionName(name);
+    }
     const count=auctionPhotoItem.parents?.find(parent=>parent.role===side)?.media?.length||0;
-    await saveAuctionPhoto(side,await uploadSelection(e.target,side,count));
+    await saveAuctionPhoto(side,selectedParent||await uploadSelection(input,side,count));
    }
    catch(error){refreshAuctionPhotos();auctionPhotoError(error);}
    finally{photoBusy=false;setBusy(false)}return;
   }
-  const bulk=!!e.target.dataset.bulkPhoto,i=Number(e.target.dataset.index),side=e.target.dataset.bulkPhoto||e.target.dataset.photo;
-  if(!side||!e.target.files?.length||busy||photoBusy||(bulk?!bulkEditable(i):!editable()))return;
+  if(!side||(bulk?!bulkEditable(i):!editable()))return;
   capture();photoBusy=true;setBusy(true);
   const row=bulk?bulkDrafts[i]:draft,scroll=$('.bulk-scroll')?.scrollTop;
   try{
-   const ids=sidePhotoIds(row,side),changes=await uploadSelection(e.target,side,ids.length);
+   const ids=sidePhotoIds(row,side),changes=selectedParent||await uploadSelection(input,side,ids.length);
+   if(selectedParent)row.parents[side].name=selectedParent.name;
    setDraftPhotos(row,side,[changes.photoId||ids[0],changes.photoId2||ids[1]].filter(Boolean));
    recovery[row.id]=structuredClone(row);await persistRecovery();dirty=true;
    if(bulk){openBulk();$(`[data-bulk-row="${i}"] details`).open=true;$('.bulk-scroll').scrollTop=scroll}
    else openDate(selected,slot);
   }
   catch(error){$('#step-error').textContent=error.message}finally{photoBusy=false;setBusy(false)}
- });
+ }
  document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||busy||photoBusy)return;
   if(b.dataset.panelDate){run(async()=>{

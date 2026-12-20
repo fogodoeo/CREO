@@ -35,6 +35,60 @@ test('all five photo buttons align with their own fields and editing or clearing
   }
  }
 });
+function pickerEditor(standard,entry={}){
+ const f=setup({...blank,...entry}),{ctx,document}=f;
+ const parents=[{id:'father',name:'코튼',sex:'male',photoId:'s1',photoId2:'s2',morph:'아잔틱'},{id:'mother',name:'솔',sex:'female',photoId:'d'}];
+ const media=['s1','s2','d'].map(id=>({id}));
+ const opened=[],files=[];
+ Object.assign(ctx,{camera:'',images(){},slotLabel:{sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'},parents:()=>parents,state:{media,entryRules:{morphStandard:standard?'rtb-v1':''}}});
+ ctx.window.CreoParentPicker={open(options){opened.push(options);return parents.length>0;}};
+ document.addEventListener('click',e=>{if(e.target.id==='lineage-file')files.push([ctx.draft.referenceActive,e.target.dataset.index,e.target.multiple]);});
+ vm.runInContext(source.slice(source.indexOf('  function renderEntryPhotos('),source.indexOf('  function openParent(')),ctx);
+ ctx.renderParents();
+ return {...f,parents,media,opened,files,button:slot=>document.querySelector('[data-upload-role="'+slot+'"]')};
+}
+test('empty sire and dam photo buttons select a saved parent before upload and refresh the linked name in both editors',()=>{
+ for(const standard of [false,true]){
+  const {button,ctx,document,parents,media,opened,files,recovery}=pickerEditor(standard,{referenceDetails:{sire:{name:'이전 입력',morph:'',photoId:''}}});
+  for(const [i,slot] of ['sire','dam'].entries()){
+   const trigger=button(slot);
+   trigger.click();
+   const options=opened[i];
+   assert.equal(options.trigger,trigger);assert.equal(options.role,slot);
+   assert.equal(options.parents,parents);assert.equal(options.media,media);
+   assert.equal(files.length,0);
+   options.onPick(parents[i]);
+   assert.equal(ctx.readDraft()[slot+'Id'],parents[i].id);
+   assert.equal(recovery()[slot+'Id'],parents[i].id);
+   assert.equal(document.querySelector('[data-role-name="'+slot+'"]').value,parents[i].name);
+   assert.equal(ctx.draft.referenceDetails[slot],undefined);
+  }
+  assert.deepEqual([...ctx.referencePhotoIds(ctx.referenceValue('sire'))],['s1','s2']);
+  assert.equal(ctx.referenceValue('dam').photoId,'d');
+  assert.equal(document.querySelectorAll(standard?'[data-role-info]':'[data-role-manage]').length,standard?4:2);
+  document.querySelector('[data-sire-index="1"]').click();
+  button('dam').click();
+  document.querySelector('[data-clear-role=sire][data-index="1"]').click();
+  button('sire').click();
+  assert.deepEqual(files,[['sire','1',false],['dam','0',false],['sire','1',false]]);
+  assert.equal(opened.length,2);
+ }
+});
+test('upload from the picker or an empty library opens the correct file input without touching the draft',()=>{
+ const {ctx,button,parents,opened,files}=pickerEditor(true);
+ button('sire').click();opened[0].onUpload();
+ parents.length=0;
+ button('dam').click();
+ button('sibling').click();
+ button('hatchling').click();
+ assert.equal(opened.length,2);
+ assert.deepEqual(files,[['sire','0',true],['dam','0',false],['sibling','0',false],['hatchling','0',false]]);
+ assert.equal(ctx.dirty,false);
+ ctx.draft={...blank,id:'another'};
+ opened[0].onPick({id:'foreign'});opened[0].onUpload();
+ assert.equal(ctx.draft.sireId,undefined);
+ assert.equal(files.length,4);
+});
 test('entry editor replaces one animal image and keeps up to two sire images under the same name',async()=>{
  for(const standard of [false,true]){
   const {ctx,document}=setup({...blank,referenceDetails:{sire:{name:'부 이름'}}});
