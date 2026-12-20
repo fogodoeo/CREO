@@ -7,9 +7,9 @@ const typeFile=path.join(__dirname,'assets/promo-grand-1223/GalaSans.ttf');
 const paper='#fff9e9',gold='#ffd287';
 const MODE='grand-1223',revision='grand-regional-logos-v2';
 const prefix='/promo-assets/jeoncre-grand-20261223-';
-const release='fc44ba53d39876ff7b031c12432e7eef0bca9d5fcbf60c72a9e196e40323b52f';
+const release='1fc70d45a5ef9f5645a139b17c8a834fce93bfd1d25c0171ad780d4e3ab0970a';
 const cover={src:prefix+'v1.jpg',title:'행사 안내',alt:'전국 크레大자랑 · 12월 23일 수요일 밤 8시 · 네이버 밴드 전국크레자랑'};
-const regionSource=id=>prefix+'area-'+id+'-v2.jpg';
+const regionSource=id=>prefix+'area-'+id+'-v2.jpg?v='+release.slice(0,12);
 const closing={src:prefix+'partners-v2.jpg',title:'특별 패널과 후원사',
  alt:'특별 패널 해치랩스튜디오 · 후원 및 파트너 실크트리, 도도시, 크레패밀리 · 퀴즈 경품 크레패밀리 브리딩박스'};
 const q=n=>Math.round(n*100)/100;

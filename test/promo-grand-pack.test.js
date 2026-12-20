@@ -156,6 +156,18 @@ test('the library refreshes a stale catalogue once and rejects an archived, part
   await assert.rejects(Client.catalogue(async req=>req?bad:current,signal()),/모두/);
  }
 });
+test('regional links refresh with the reviewed catalogue and both Gyeonggi editions show the GRRR line logo',async()=>{
+ const link=new URL(Grand.regionSource(1),posterOrigin);
+ assert.equal(link.searchParams.get('v'),Grand.release.slice(0,12));
+ // Ninth of ten logos. The old profile photo was dark across the whole badge.
+ const {cx,cy}=Grand.grid(10)[8];
+ for(const [src,y] of [[link.pathname,cy],[Grand.prefix+'area-1-v1.png',1057]]){
+  const logo=await sharp(local(src)).extract({left:cx-80,top:y-56,width:160,height:114})
+   .flatten({background:'#fff'}).greyscale().raw().toBuffer();
+  assert.ok(logo.filter(v=>v>230).length>logo.length*.65,'white field in '+src);
+  assert.ok(logo.filter(v=>v<128).length>logo.length*.035,'black artwork in '+src);
+ }
+});
 test('seven approved print assets are 4:5, named in upload order and usable in one ZIP',async()=>{
  const fetcher=async(url,options)=>{
   assert.equal(options.credentials,'omit');
