@@ -170,7 +170,11 @@
   bind('open-national',()=>navigate('home'));
   bind('other-company',openDirectory);
   if($('directory-region'))$('directory-region').onchange=()=>run(loadDirectory);
-  if($('kakao-form'))$('kakao-form').onsubmit=()=>{sessionStorage.setItem('vendor-remember',String($('remember').checked));};
+  if($('kakao-form'))$('kakao-form').onsubmit=()=>{
+   sessionStorage.setItem('vendor-remember',String($('remember').checked));
+   sessionStorage.removeItem('vendor-pending-profile');
+   if(q.get('section')==='profile'&&company&&company===q.get('company'))sessionStorage.setItem('vendor-pending-profile',company);
+  };
   form('phone-form',async()=>{await sendOtp($('phone').value,'login');});
   form('verify-form',async()=>{const data=await request('verify',{challenge:otp.challenge,code:$('otp-code').value,remember:sessionStorage.getItem('vendor-remember')!=='false'});if(otp.purpose==='login'){await enter();}else{registration.proof=data.proof;registration.verifiedPhone=otp.phone;go('register');}});
   bind('resend',()=>sendOtp(otp.phone,otp.purpose));bind('new-company',()=>{registration={region:directoryRegion,requestId:crypto.randomUUID()};go('register');});bind('find-company',()=>go('search'));
@@ -292,5 +296,18 @@
   if(row)row.seasonResponse=seasonResponse;
   for(const button of document.querySelectorAll('[data-season-company]'))if(button.dataset.seasonCompany===companyId)button.textContent='시즌3 참가 여부 · '+({accepted:'참가',declined:'불참',pending:'미응답'}[seasonResponse?.status]||'미응답');
  });
-  run(async()=>{if(q.get('from')==='kakao'){await refresh();await request('kakao',{remember:sessionStorage.getItem('vendor-remember')!=='false'});history.replaceState(null,'','/vendor-access.html');}await enter();if(q.has('error'))error('카카오 로그인을 완료하지 못했어요. 다시 시도해 주세요.');});
+  run(async()=>{
+   if(q.get('from')==='kakao'){
+    const target=sessionStorage.getItem('vendor-pending-profile');
+    sessionStorage.removeItem('vendor-pending-profile');
+    await refresh();
+    await request('kakao',{remember:sessionStorage.getItem('vendor-remember')!=='false'});
+    // Only restore the same local profile request. enter() still checks membership.
+    const resume=target&&target===company&&!q.has('company')&&!q.has('section')&&!q.has('error');
+    if(resume){q.set('section','profile');q.set('company',company);}
+    history.replaceState(null,'','/vendor-access.html'+(resume?'?section=profile&company='+encodeURIComponent(company):''));
+   }
+   await enter();
+   if(q.has('error'))error('카카오 로그인을 완료하지 못했어요. 다시 시도해 주세요.');
+  });
 })();

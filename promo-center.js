@@ -21,7 +21,7 @@ function normalizeTemplate(body) {
   }
   if (b.type !== 'text' || typeof b.text !== 'string' || b.text.length > 2000) throw fail('본문 문단을 확인해 주세요.');
   const href = b.href ? String(b.href) : '';
-  if (href && !/^https:\/\/(band\.us|cafe\.naver\.com)\/[\w/?#%=&.\-]+$/.test(href)) throw fail('밴드 또는 네이버 카페 링크만 사용할 수 있어요.');
+  if (href && href !== 'https://www.instagram.com/crefamily1/' && !/^https:\/\/(band\.us|cafe\.naver\.com)\/[\w/?#%=&.\-]+$/.test(href)) throw fail('밴드, 네이버 카페 또는 등록된 후원사 링크만 사용할 수 있어요.');
   return { type: 'text', text: b.text, size: [16,18,20,24,26].includes(b.size) ? b.size : 16, bold: !!b.bold, color: b.color === 'green' ? 'green' : 'ink', align: 'center', ...(href ? { href } : {}) };
  });
  if (JSON.stringify(blocks).length > 50000) throw fail('원고가 너무 길어요.');

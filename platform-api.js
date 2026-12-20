@@ -3893,6 +3893,10 @@ function createPlatformApi({
         return { catalog, channelId, channel };
     }
 
+    const profileReminder = require('./vendor-profile-reminder').createProfileReminder({
+        repository, directory:()=>vendorAccess.directory(), vendors:()=>vendorDirectory.list(Booking.CHANNEL_ID),
+        notifications:notificationService, origin:vendorAccessOrigin, secret:sessionSecret, now:vendorAccessNow
+    });
     const promoCenter = require('./promo-center').createPromoCenter({repository, vendorsFor:async()=>(await vendorDirectory.list('national-cre')).filter(v=>!v.deletedAt&&require('./national-broadcast').participationFor(v).enabled), now:vendorAccessNow});
     const promoPartners = require('./promo-partners').createPromoPartners({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), storage:vendorLogoStorage, now:vendorAccessNow});
     async function handle(req, res, url) {
@@ -3934,6 +3938,10 @@ function createPlatformApi({
                 if(method==='POST'){
                     if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin){replyJson(res,403,{error:'운영 페이지에서 다시 요청해 주세요.'});return true;}
                     const body=await readJson(req);
+                    if (['profile-reminder-preview','profile-reminder-send'].includes(body.action)) {
+                        if (req.headers.origin!==vendorAccessOrigin) {replyJson(res,403,{error:'운영 페이지에서 다시 요청해 주세요.'});return true;}
+                        replyJson(res,200,await profileReminder.command(body),{'Cache-Control':'no-store, private'});return true;
+                    }
                     replyJson(res,200,body.action?await vendorAccess.review(body):await vendorAccess.preregister(body),{'Cache-Control':'no-store, private'});
                     touchChannel('national-cre');
                 }else replyJson(res,200,await vendorAccess.directory(),{'Cache-Control':'no-store, private'});
@@ -7045,6 +7053,7 @@ function createPlatformApi({
     }
 
     async function assertBuyerNotificationLink(channelId,notification) {
+        if(notification.templateKey==='vendor_profile_reminder')return profileReminder.assertCurrent(channelId,notification);
         if(notification.templateKey==='buyer_parge_schedule_changed')return pargeDelay.assertCurrent(channelId,notification);
         if(notification.templateKey==='buyer_parge_booking_confirmed')return pargeDispatch.assertNotification(channelId,notification);
         await closingOperations.assertCurrent(channelId,notification);

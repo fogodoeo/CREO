@@ -4,7 +4,7 @@ const sharp=require('sharp');
 const seed=require('../promo-templates.json');
 const {createPromoCenter}=require('../promo-center');
 const grand=seed.find(t=>t.id==='jeoncre-grand-20261223');
-const poster='/promo-assets/jeoncre-grand-20261223-v1.jpg',sponsor='/promo-assets/ticket-wolssu-sponsors-v3.png';
+const poster='/promo-assets/jeoncre-grand-20261223-v2.jpg',sponsor='/promo-assets/ticket-wolssu-sponsors-v4.png';
 const origin='https://creok.onrender.com';
 const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
 const ctx=vm.createContext({URL,location:{origin},esc:v=>String(v)});
@@ -28,13 +28,25 @@ test('December 23 grand event starts with a single matching 4:5 poster and a sma
  assert.ok(fs.statSync(thumb).size<fs.statSync(file).size/3);
 });
 
+test('only the registered partner Instagram account is allowed alongside the existing BAND and cafe links',()=>{
+ const {normalizeTemplate}=require('../promo-center');
+ const profile='https://www.instagram.com/crefamily1/';
+ const links=grand.blocks.filter(b=>b.href);
+ assert.ok(links.some(b=>b.href===profile));
+ const make=href=>normalizeTemplate({...grand,blocks:[{type:'text',text:'크레패밀리',href}]});
+ for(const good of [profile,'https://band.us/n/link','https://cafe.naver.com/cre/12'])
+  assert.equal(make(good).blocks[0].href,good);
+ for(const other of [profile+'?redirect=other',profile+'other','https://www.instagram.com/another/','https://www.instagram.com.example.com/crefamily1/'])
+  assert.throws(()=>make(other),{status:422});
+});
+
 test('grand manuscript preserves the date, promotion, sponsors, chosen partners and final BAND link in all copy formats',async()=>{
  const library=await createPromoCenter({repository:{getRowsByKeys:async()=>[]}}).library();
  const t=library.templates.find(t=>t.id===grand.id);
  const original=JSON.stringify(t);
  assert.equal(t.blocks[0].copySrc,origin+poster);
  const plain=ctx.plainBody(t);
- for(const str of ['업체당 단 한 마리','크레스티드게코(NFS)','제1회 전국 크레大자랑','12월 23일 수요일 밤 8시','도도시'])assert.ok(plain.includes(str));
+ for(const str of ['업체당 단 한 마리','크레스티드게코(NFS)','특별패널 해치랩','크레패밀리','https://www.instagram.com/crefamily1/','제1회 전국 크레大자랑','12월 23일 수요일 밤 8시','도도시'])assert.ok(plain.includes(str));
  assert.doesNotMatch(plain,/부울경|대구·경북|파르게|12월 [79]일|\[업체명\]/);
  assert.ok(plain.endsWith('https://band.us/n/a6a6beMe97Ucc'));
  for(const groups of [[],['all'],['one','two']]){
@@ -45,10 +57,15 @@ test('grand manuscript preserves the date, promotion, sponsors, chosen partners 
   for(const copy of [false,true]){
    const html=ctx.bodyHTML(t,copy,selected);
    assert.equal((html.match(/<img /g)||[]).length,2+groups.length);
-   assert.equal((html.match(/jeoncre-grand-20261223-v1\.jpg/g)||[]).length,1);
+   assert.equal((html.match(/jeoncre-grand-20261223-v2\.jpg/g)||[]).length,1);
    assert.doesNotMatch(html,/hero-wolssu|hero-season2|\.thumb\.webp|partners-20261007/);
    assert.ok(html.indexOf(poster)<html.indexOf('업체당 단 한 마리'));
-   assert.ok(html.indexOf(sponsor)<html.indexOf('https://band.us/'));
+   const partnerLink='https://www.instagram.com/crefamily1/';
+   assert.equal(html.split(partnerLink).length,2);
+   assert.ok(html.indexOf(sponsor)<html.indexOf(partnerLink));
+   assert.ok(html.indexOf(partnerLink)<html.indexOf('https://band.us/'));
+   for(const group of selected)assert.ok(html.indexOf(partnerLink)<html.indexOf(group.src));
+   assert.match(html,/특별패널 해치랩/);
    for(const i of selected)assert.ok(html.includes(i.src)&&html.indexOf(i.src)<html.indexOf('https://band.us/'));
   }
  }
