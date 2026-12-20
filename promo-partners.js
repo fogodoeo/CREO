@@ -102,7 +102,7 @@ function createPromoPartners({repository,vendorsFor,storage,render=require('./pr
   for(const group of populated){
    // Reviewed plates are valid for this exact catalogue only.
    if(grand&&current.version===Grand.release){
-    images.push({src:Grand.prefix+'area-'+group.region+'-v1.png',title:group.title,
+    images.push({src:Grand.regionSource(group.region),title:group.title,
      alt:group.title+' · '+group.items.map(item=>item.name).join(', '),count:group.items.length,columns:group.columns});
     continue;
    }
@@ -112,8 +112,9 @@ function createPromoPartners({repository,vendorsFor,storage,render=require('./pr
    if(!stored){
     if(!pending.has(id)){
      const task=(async()=>{
-      const png=await (grand?renderGrand:render)(group,{logoBytes:logo=>logoBytes(logo,fetch,storage)});
-      const saved=await storage.put('national-cre',id+'-'+crypto.randomUUID()+'.png',png,'image/png');
+      const bytes=await (grand?renderGrand:render)(group,{logoBytes:logo=>logoBytes(logo,fetch,storage)});
+      const name=id+'-'+crypto.randomUUID()+(grand?'.jpg':'.png');
+      const saved=await storage.put('national-cre',name,bytes,grand?'image/jpeg':'image/png');
       const value={id,url:saved.url,title:group.title,names:group.items.map(v=>v.name),count:group.items.length,columns:group.columns,createdAt:now()};
       await repository.upsertRecord('national-cre','setting',value);
       return value;

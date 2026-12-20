@@ -13,7 +13,7 @@ const counts=[9,10,9,10,9];
 const signal=()=>new AbortController().signal;
 function pack(version='example'){
  return {mode:Grand.MODE,catalogVersion:version,count:47,missing:0,images:[
-  Grand.cover,...REGIONS.map((title,id)=>({src:Grand.prefix+'area-'+id+'-v1.png',title,count:counts[id]})),Grand.closing
+  Grand.cover,...REGIONS.map((title,id)=>({src:Grand.regionSource(id),title,count:counts[id]})),Grand.closing
  ]};
 }
 test('poster grids stay within the artwork and keep whitespace even for nine and ten marks',()=>{
@@ -55,8 +55,26 @@ test('regional images contain logos only. Changing a vendor caption does not cha
  const renamed=await build('글자가아주많은새이름',async()=>bytes);
  assert.ok(original.equals(renamed));
  const info=await sharp(original).metadata();
- assert.deepEqual([info.width,info.height],[1080,1350]);
+ assert.deepEqual([info.width,info.height,info.format],[1080,1350,'jpeg']);
  await assert.rejects(build('빈 이미지',async()=>null),/로고/);
+});
+test('a wide logo fits the gold rim, keeps both ends and renders the night plate without channel clipping',async()=>{
+ const bytes=Buffer.from('<svg width="600" height="180" xmlns="http://www.w3.org/2000/svg">'+
+  '<rect width="600" height="180" fill="white"/><rect y="80" width="600" height="20" fill="#101113"/>'+
+  '<rect width="60" height="65" fill="#ed1826"/><rect x="540" y="115" width="60" height="65" fill="#1937ed"/></svg>');
+ const jpeg=await Grand.render({area:REGIONS[0],items:[{logo:{}}]},{logoBytes:async()=>bytes});
+ const {cx,cy,width}=Grand.grid(1)[0];
+ const image=await sharp(jpeg).removeAlpha().raw().toBuffer();
+ const pixel=(x,y)=>image.subarray((1080*y+x)*3,(1080*y+x)*3+3);
+ const sky=pixel(494,272);
+ assert.ok(sky.every(v=>v<65)&&sky[2]>sky[0]);
+ let red=0,blue=0;
+ for(let v=-65;v<=65;v++)for(let u=-width/2;u<=width/2;u++){
+  const [r,g,b]=pixel(cx+u,cy+v);
+  if(u<-90&&v<0&&r>183&&g<60&&b<80)red++;
+  if(u>90&&v>0&&b>180&&r<65&&g<95)blue++;
+ }
+ assert.ok(red>390&&blue>390,'Both diagonal ends of the wordmark must stay visible');
 });
 function fixture(){
  const records=new Map(),renders=[],stored=[];
@@ -73,7 +91,7 @@ function fixture(){
    upsertRecord:async(c,k,record)=>{records.set(record.id,record);}
   },
   storage:{put:async(c,file,data,type)=>{
-   assert.equal(type,'image/png');
+   assert.equal(type,file.endsWith('.jpg')?'image/jpeg':'image/png');
    stored.push(data.toString());
    return {url:'/api/broadcast-assets/'+c+'/'+file};
   }},
@@ -93,6 +111,7 @@ test('gallery suppresses AMJI and empty logos, coalesces concurrent requests, re
  assert.deepEqual(first.images[0],Grand.cover);
  assert.deepEqual(first.images.at(-1),Grand.closing);
  assert.deepEqual(first.images.slice(1,-1).map(s=>s.title),REGIONS);
+ assert.ok(first.images.slice(1,-1).every(s=>s.src.endsWith('.jpg')));
  assert.doesNotMatch(JSON.stringify(first),/AMJI|로고 미등록/);
  assert.match(first.images[1].alt,/상호0/);
  assert.deepEqual(f.stored,REGIONS);
@@ -101,6 +120,7 @@ test('gallery suppresses AMJI and empty logos, coalesces concurrent requests, re
  const ordinary=await api.image({...req,mode:'regions',regions:[1]});
  assert.equal(ordinary.images.length,1);
  assert.notEqual(ordinary.images[0].src,first.images[2].src);
+ assert.match(ordinary.images[0].src,/\.png$/);
  f.vendors.find(v=>v.id==='test-1').logoUrl=f.mark(21);
  await assert.rejects(api.image(req),{status:409});
  const refreshed=await api.image({...req,catalogVersion:(await api.view()).version});
@@ -143,10 +163,10 @@ test('seven approved print assets are 4:5, named in upload order and usable in o
  };
  const files=await Client.prepare(pack(),signal(),fetcher,posterOrigin);
  assert.equal(files.length,7);
- assert.deepEqual(files.map(f=>f.name),['01_행사_안내.jpg',...REGIONS.map((r,i)=>'0'+(i+2)+'_'+r+'.png'),'07_특별_패널과_후원사.png']);
+ assert.deepEqual(files.map(f=>f.name),['01_행사_안내.jpg',...REGIONS.map((r,i)=>'0'+(i+2)+'_'+r+'.jpg'),'07_특별_패널과_후원사.jpg']);
  for(const f of files){
   const m=await sharp(f.bytes).metadata();
-  assert.deepEqual([m.width,m.height],[1080,1350]);
+  assert.deepEqual([m.width,m.height,m.format,m.chromaSubsampling],[1080,1350,'jpeg','4:4:4']);
  }
  const archive=zip(files);
  assert.equal(archive.type,'application/zip');

@@ -4,13 +4,13 @@
 const fs=require('node:fs'),path=require('node:path');
 const assets=path.join(__dirname,'public/promo-assets');
 const typeFile=path.join(__dirname,'assets/promo-grand-1223/GalaSans.ttf');
-const scale=2;
-const paper='#fff9e9',gold='#ffd287',ink='#131e28',bronze='#77512c';
-const MODE='grand-1223',revision='grand-regional-logos-v1';
+const paper='#fff9e9',gold='#ffd287';
+const MODE='grand-1223',revision='grand-regional-logos-v2';
 const prefix='/promo-assets/jeoncre-grand-20261223-';
 const release='fc44ba53d39876ff7b031c12432e7eef0bca9d5fcbf60c72a9e196e40323b52f';
 const cover={src:prefix+'v1.jpg',title:'행사 안내',alt:'전국 크레大자랑 · 12월 23일 수요일 밤 8시 · 네이버 밴드 전국크레자랑'};
-const closing={src:prefix+'partners-v1.png',title:'특별 패널과 후원사',
+const regionSource=id=>prefix+'area-'+id+'-v2.jpg';
+const closing={src:prefix+'partners-v2.jpg',title:'특별 패널과 후원사',
  alt:'특별 패널 해치랩스튜디오 · 후원 및 파트너 실크트리, 도도시, 크레패밀리 · 퀴즈 경품 크레패밀리 브리딩박스'};
 const q=n=>Math.round(n*100)/100;
 function lettering(){
@@ -26,7 +26,7 @@ function lettering(){
   cache.set(id,g);
   return g;
  }
- function text(value,cx,cy,px,w=700,color=ink,max=1010,tracking=-.045){
+ function text(value,cx,cy,px,w=700,color=paper,max=1010,tracking=-.045){
   const parts=[];let x=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
   for(const char of Array.from(String(value).normalize('NFC').trim())){
    if(/\s/.test(char)){x+=px*.237;continue;}
@@ -48,13 +48,13 @@ const rowsPerPage=[null,[1],[2],[3],[2,2],[3,2],[3,3],[2,3,2],[3,2,3],[3,3,3],[3
 function grid(n){
  if(!Number.isSafeInteger(n)||n<1||n>10)throw Error('포스터 한 장에 로고는 1~10개까지만 들어갑니다.');
  const rows=rowsPerPage[n];
- const result=[],dy=Math.min(1065/rows.length,422);
+ const result=[],dy=Math.min(963/rows.length,402);
  for(const [row,cells] of rows.entries()){
-  const step=Math.min(1014/cells,n>6?334:408);
-  const size=Math.min(n===10?220:n>=7?236:284,step-42,dy*.71);
+  const step=Math.min(1010/cells,n>6?323:408);
+  const size=Math.min(n===10?214:n>=7?236:284,step-38,dy*.80);
   for(let i=0;i<cells;i++)result.push({
-   cx:540+step*(i-(cells-1)/2),cy:702+dy*(row-(rows.length-1)/2),
-   width:Math.min(step-36,size*1.28),height:size
+   cx:540+step*(i-(cells-1)/2),cy:687+dy*(row-(rows.length-1)/2),
+   width:size,height:size
   });
  }
  return result;
@@ -75,96 +75,118 @@ function groups(items,regions){
  }
  return pages;
 }
-function star(x,y,r){
- return '<path transform="translate('+x+' '+y+') scale('+r+')" d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#ffe2a9"/>';
+const backdrop=path.join(__dirname,'assets/promo-grand-1223/palace-night.png');
+function background(){
+ return `<defs>
+  <linearGradient id="wash" x2="0" y2="1"><stop stop-color="#030813" stop-opacity=".08"/><stop offset=".4" stop-color="#081021" stop-opacity=".34"/><stop offset=".65" stop-color="#0b101d" stop-opacity=".28"/><stop offset=".87" stop-color="#100919" stop-opacity=".45"/><stop offset="1" stop-color="#050910" stop-opacity=".93"/></linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2=".43" y2="1"><stop stop-color="#fffbe6"/><stop offset=".22" stop-color="#efd5a4"/><stop offset=".48" stop-color="#a48360"/><stop offset=".73" stop-color="#573422"/><stop offset=".9" stop-color="#dea866"/><stop offset="1" stop-color="#f8dfae"/></linearGradient>
+  <linearGradient id="lip" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#faf5ea"/><stop offset=".27" stop-color="#cdac73" stop-opacity=".6"/><stop offset=".57" stop-color="#4e2f17" stop-opacity=".65"/><stop offset="1" stop-color="#27190c"/></linearGradient>
+  <linearGradient id="silk"><stop stop-color="#efb054" stop-opacity="0"/><stop offset=".36" stop-color="#eab668" stop-opacity=".77"/><stop offset=".5" stop-color="#fff0c0"/><stop offset=".64" stop-color="#eab668" stop-opacity=".77"/><stop offset="1" stop-color="#efb054" stop-opacity="0"/></linearGradient>
+  <radialGradient id="lift"><stop stop-color="#08030b" stop-opacity=".8"/><stop offset=".58" stop-color="#05030a" stop-opacity=".63"/><stop offset="1" stop-color="#000104" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gleam" cx=".49" cy=".46" r=".55"><stop offset=".67" stop-color="#fff" stop-opacity="0"/><stop offset=".86" stop-color="#734823" stop-opacity=".028"/><stop offset=".97" stop-color="#41220a" stop-opacity=".17"/><stop offset="1" stop-color="#fff2d8" stop-opacity=".18"/></radialGradient>
+  <linearGradient id="rim" x1=".22" y1="0" x2=".78" y2="1"><stop stop-color="#fff8d5"/><stop offset=".26" stop-color="#f6d8a2" stop-opacity=".39"/><stop offset=".48" stop-color="#513720" stop-opacity=".7"/><stop offset=".74" stop-color="#a37f52"/><stop offset=".97" stop-color="#ffebc8"/></linearGradient>
+  <linearGradient id="glass" x1=".3" y1="0" x2=".55" y2="1"><stop stop-color="#fcdbab" stop-opacity=".39"/><stop offset=".4" stop-color="#1f2333" stop-opacity=".26"/><stop offset=".78" stop-color="#110e16" stop-opacity=".6"/><stop offset="1" stop-color="#dfa965" stop-opacity=".49"/></linearGradient>
+  <radialGradient id="ember"><stop stop-color="#ffd194" stop-opacity=".42"/><stop offset="1" stop-color="#e39142" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="1080" height="1350" fill="url(#wash)"/>`;
 }
-function ornaments(){
- let ticks='',stars='',windows='';
- for(let k=0;k<56;k++){
-  const long=k%4===0,len=long?120:63+(31*k)%48;
-  ticks+='<path transform="rotate('+q(360/56*k)+')" d="M0 -'+(len*.3)+'L0 -'+len+'" stroke="#ffcd78" stroke-width="'+(long?1.6:.85)+'" stroke-dasharray="2.5 2 7 3 13 1" opacity="'+q(.21+.51*((k*41)%19)/19)+'"/>';
- }
- for(let i=0;i<55;i++)stars+=star((i*67)%227,(i*43)%143,1.1+(i%9===0?3:i%3)*.92);
- for(let n=0;n<12;n++)windows+='<path fill="url(#lantern)" d="M'+(26+n*14)+' 119h10v19h-10Z"/>'+
-  '<path fill="none" stroke="#482a23" stroke-width=".65" d="M'+(31+n*14)+' 119v20m-5-10h10m-10-5h10m-10 10h10"/>';
- let cornice='';
- for(let x=-9;x<=9;x++)cornice+='<path d="M'+(108+x*7.8)+' 54l'+q(x*2.5)+' '+q(28-10*(x/9)**2)+'" stroke="#b58750" opacity=".45" stroke-width=".65"/>';
- const half='<g clip-path="url(#left)"><g transform="translate(36 57)">'+ticks+'</g><g opacity=".69">'+stars+'</g>'+
- '<ellipse fill="url(#radiance)" cx="108" cy="141" rx="160" ry="132"/>'+
- '<g fill="#071421" stroke="#ac7745" stroke-width="1.4"><path d="M10 143V111H205V143"/><path d="M35 110V83H181V110"/>'+
- '<path d="M15 66Q44 78 64 51L152 51Q172 78 202 66Q188 88 108 85Q28 88 15 66Z"/>'+
- '<path d="M-11 90Q23 114 44 92L171 92Q194 114 227 90Q215 119 108 115Q-1 119-11 90Z"/>'+
- '<path d="M66 50L150 50M108 50V42M25 113V143M193 113V143"/></g>'+
- '<path stroke="#447476" stroke-width="2" d="M30 116h156M41 88h134"/>'+cornice+
- '<g opacity=".88">'+windows+'</g><path fill="#081626" d="M0 137L210 141L242 140L268 159H0Z"/></g>';
- return '<defs><linearGradient id="night" x2="0" y2="1"><stop stop-color="#020c14"/><stop offset=".67" stop-color="#0a2131"/><stop offset="1" stop-color="#38262b"/></linearGradient>'+
- '<linearGradient id="rule"><stop stop-color="#c1904b"/><stop offset=".5" stop-color="#ffe3a2"/><stop offset="1" stop-color="#c1904b"/></linearGradient>'+
- '<linearGradient id="lantern" x2="0" y2="1"><stop stop-color="#d77a38"/><stop offset=".6" stop-color="#ffe89e"/><stop offset="1" stop-color="#eb9856"/></linearGradient>'+
- '<radialGradient id="radiance"><stop stop-color="#ff983d" stop-opacity=".8"/><stop offset="1" stop-color="#fa813c" stop-opacity="0"/></radialGradient>'+
- '<clipPath id="left"><rect width="290" height="150"/></clipPath></defs>'+
- '<rect width="1080" height="1350" fill="white"/><rect width="1080" height="150" fill="url(#night)"/>'+half+
- '<g transform="translate(1080 0) scale(-1 1)">'+half+'</g><rect y="148" width="1080" height="4" fill="url(#rule)"/>';
+function motif(cx,y,k){
+ return '<g transform="translate('+cx+' '+y+') scale('+k+')" fill="url(#edge)"><path d="M0-10 7 0 0 10-7 0Z"/><circle cx="13" cy="0" r="1.8"/><circle cx="-13" cy="0" r="1.8"/></g>';
 }
-const rule=(x1,x2,y)=>'<path stroke="#cba877" stroke-width="1.5" d="M'+x1+' '+y+'H'+x2+'"/>';
-const diamond=(cx,y)=>'<path fill="#bc8749" transform="translate('+cx+' '+y+')" d="M-6 0L0 -6L6 0L0 6Z"/>';
-function section(text,name,cx,cy,half,pad){
- return rule(cx-half,cx-pad-14,cy)+diamond(cx-pad,cy)+text(name,cx,cy,51,840,bronze,pad*2-30)+
-  diamond(cx+pad,cy)+rule(cx+pad+14,cx+half,cy);
+function heading(text,value,y,px,half,color=paper){
+ const x=540-half;
+ return '<path d="M'+(x-151)+' '+y+'l130 .05M'+(1101-x)+' '+y+'l130 .05" stroke="url(#silk)" stroke-width="1.8"/>'+
+ motif(x,y,.9)+motif(1080-x,y,.9)+text(value,540,y,px,850,c=>c==='·'?gold:color,half*2-62,-.041);
 }
 function placement(png,cx,cy,w,h){
  return '<image x="'+q(cx-w/2)+'" y="'+q(cy-h/2)+'" width="'+q(w)+'" height="'+q(h)+'" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,'+png.toString('base64')+'"/>';
 }
-async function badge(buffer,cx,cy,w,h,options={}){
+async function mark(buffer,options){
  const sharp=require('sharp');
  let source=sharp(buffer,{limitInputPixels:16000000}).rotate();
  if(options.crop){
   const [left,top,width,height]=options.crop;
   source=source.extract({left,top,width,height});
  }
- // Rasterise only the placed instance. Transparent and white padding should
- // not reduce a logotype to an unreadable dot beside a square brand.
- let image=await source.resize(512,512,{fit:'inside',withoutEnlargement:true}).png().toBuffer();
+ let input=await source.resize(640,640,{fit:'inside',withoutEnlargement:true}).png().toBuffer();
  if(options.circle){
-  const n=320,mask=Buffer.from('<svg width="320" height="320"><circle cx="160" cy="160" r="160" fill="white"/></svg>');
-  image=await sharp(image).resize(n,n).composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
+  const mask=Buffer.from('<svg width="480" height="480"><circle cx="240" cy="240" r="240" fill="white"/></svg>');
+  input=await sharp(input).resize(480,480).composite([{input:mask,blend:'dest-in'}]).png().toBuffer();
  }
- let mark=sharp(image);
- if(options.trim!==false&&!options.circle)mark=mark.trim({background:'#fff',threshold:15});
- const png=await mark.resize(Math.round(w*scale),Math.round(h*scale),{fit:'inside'}).png().toBuffer();
- return placement(png,cx,cy,w,h);
+ let image=sharp(input);
+ if(options.trim!==false&&!options.circle)image=image.trim({background:'#fff',threshold:15});
+ const {data,info}=await image.png().toBuffer({resolveWithObject:true});
+ // Estimate the extent of the artwork, including off-centre lettering.
+ // A wordmark or a diagonal illustration must fit the circle at its corners.
+ const ground=/^#[a-f\d]{6}$/i.test(options.squareBackground||'')?options.squareBackground:null;
+ const bytes=await sharp(data).flatten({background:ground||'#fff'}).toColourspace('srgb').resize(64,64,{fit:'fill'}).removeAlpha().raw().toBuffer();
+ const at=(x,y)=>bytes.subarray((y*64+x)*3,(y*64+x+1)*3);
+ const corners=[at(0,0),at(62,1),at(1,62),at(62,62)];
+ const median=[0,1,2].map(i=>corners.map(pixel=>pixel[i]).sort((a,b)=>a-b)[2]);
+ const delta=p=>Math.max(...median.map((m,i)=>Math.abs(p[i]-m)));
+ const white=median.every(c=>c>235);
+ const bg=ground||(white?'#fff':'#'+Buffer.from(median).toString('hex'));
+ const max=Math.max(info.width,info.height),w=info.width/max,h=info.height/max;
+ let reach=1;
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++)if(delta(at(x,y))>44){
+  reach=Math.max(reach,Math.hypot((Math.abs(x-31.5)+.5)*w/32,(Math.abs(y-31.5)+.5)*h/32));
+ }
+ return {data,w,h,reach,bg};
+}
+async function badge(buffer,{cx,cy,width,height},options,id){
+ const logo=await mark(buffer,options);
+ const rad=options.panel?Math.min(width,height)*.158:width/2;
+ const frame=(grow,attrs,dy=0)=>'<rect x="'+q(-width/2-grow)+'" y="'+q(-height/2-grow+dy)+'" width="'+q(width+grow*2)+'" height="'+q(height+grow*2)+'" rx="'+q(rad+grow)+'" '+attrs+'/>';
+ const n=Math.min(width,height);
+ // Only photographs and artwork reviewed edge-to-edge can fill the frame.
+ // Future uploads use the content-aware inset by default.
+ const bleed=options.panel||options.bleed||options.file==='21.png'||options.file==='11.png';
+ const size=bleed?Math.max(width/logo.w,height/logo.h):n*.92/logo.reach;
+ const mask='mask'+id;
+ return '<g transform="translate('+cx+' '+cy+')">'+
+  '<ellipse cy="'+q(height*.092)+'" rx="'+q(width*.73)+'" ry="'+q(height*.68)+'" fill="url(#lift)" opacity=".94"/>'+
+  '<ellipse cy="'+q(height*.63)+'" rx="'+q(width*.37)+'" ry="'+q(height*.075)+'" fill="url(#lift)" opacity=".45"/>'+
+  '<ellipse cy="'+q(height*.593)+'" rx="'+q(width*.34)+'" ry="'+q(height*.052)+'" fill="url(#ember)" opacity=".62"/>'+
+  frame(7.3,'fill="url(#glass)" stroke="url(#rim)" stroke-width="1.5"')+
+  frame(4.3,'fill="#180e08" fill-opacity=".5"',1.8)+frame(2.8,'fill="url(#edge)"')+frame(1.35,'fill="url(#lip)"')+
+  '<clipPath id="'+mask+'">'+frame(0,'')+'</clipPath><g clip-path="url(#'+mask+')">'+
+  frame(0,'fill="'+logo.bg+'"')+placement(logo.data,0,0,size*logo.w,size*logo.h)+frame(0,'fill="url(#gleam)"')+'</g>'+
+  frame(.45,'fill="none" stroke="url(#edge)" stroke-width="1" stroke-opacity=".75"')+'</g>';
 }
 async function render(group,{logoBytes,master=false}={}){
  const sharp=require('sharp'),text=lettering(),closing=group.closing;
- const layers=['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 1350" width="2160" height="2700">',ornaments()];
- const fixed=(name,...pos)=>badge(fs.readFileSync(path.join(assets,name)),...pos);
- layers.push(text(closing?'특별 패널':group.area,540,75,75,870,c=>c==='·'?gold:paper,563,-.042));
+ const layers=['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 1350" width="2160" height="2700">',background()];
+ const fixed=name=>fs.readFileSync(path.join(assets,name));
+ const title=closing?'특별 패널':group.area;
+ layers.push(heading(text,title,147,91,title.length>6?331:title.length<=2?133:title.includes('·')?234:243));
  if(closing){
-  layers.push(await fixed('hatch-lab-studio.png',540,396,386,374,{trim:false}),
-   section(text,'후원 및 파트너',540,685,458,194),
-   await fixed('sponsor-silktree.jpg',192,875,260,191),
-   await fixed('sponsor-dodosi-original.png',540,875,288,145),
-   await fixed('sponsor-crefamily1.jpg',888,875,227,203),
-   '<rect x="0" y="1060" width="1080" height="194" fill="#fbf6ea"/>',
-   text('방송 중 퀴즈 경품',540,1110,33,770,bronze,540),
-   text('크레패밀리 브리딩박스',540,1187,63,850,ink,972));
+  layers.push(await badge(fixed('hatch-lab-studio.png'),{cx:540,cy:398,width:345,height:339},{panel:true,trim:false},'panel'),
+   heading(text,'후원 및 파트너',674,53,198),
+   await badge(fixed('sponsor-silktree.jpg'),{cx:224,cy:868,width:236,height:236},{},'silk'),
+   await badge(fixed('sponsor-dodosi-original.png'),{cx:540,cy:868,width:236,height:236},{},'dodosi'),
+   await badge(fixed('sponsor-crefamily1.jpg'),{cx:856,cy:868,width:236,height:236},{},'fam'),
+   text('방송 중 퀴즈 경품',540,1079,35,730,gold,570),
+   text('크레패밀리 브리딩박스',540,1151,63,850,paper,978));
  }else{
   const cells=grid(group.items.length);
-  // Fetch a few marks at a time while keeping the on-page order deterministic.
+  // Limit media fetches and preserve the catalogue order.
   for(let start=0;start<group.items.length;start+=3){
    const marks=await Promise.all(group.items.slice(start,start+3).map(async(item,j)=>{
-    const {cx,cy,width,height}=cells[start+j],bytes=await logoBytes(item.logo);
+    const bytes=await logoBytes(item.logo);
     if(!bytes)throw Error('참여업체 로고를 불러오지 못했어요.');
-    return badge(bytes,cx,cy,width,height,item.logo);
+    return badge(bytes,cells[start+j],item.logo,start+j);
    }));
    layers.push(...marks);
   }
  }
- layers.push('<rect y="1254" width="1080" height="96" fill="#0d1a27"/><rect y="1254" width="1080" height="3" fill="url(#rule)"/>',
-  await fixed('../assets/band-app-icon-official.png',194,1304,49,49,{trim:false}),
-  text('전국 크레大자랑',372,1304,42,870,c=>c==='大'?gold:paper,289),diamond(553,1304),
-  text('12월 23일 수요일 밤 8시',748,1304,34,750,gold,354),'</svg>');
- const image=sharp(Buffer.from(layers.join(''))).flatten({background:'#fff'});
- if(!master)image.resize(1080,1350);
- return image.png({compressionLevel:7}).toBuffer();
+ layers.push('<rect x="65" y="1220" width="950" height="1.5" fill="url(#silk)"/>',
+  placement(fixed('../assets/band-app-icon-official.png'),139,1279,56,56),
+  text('전국 크레大자랑',351,1279,50,870,c=>c==='大'?gold:paper,321),
+  motif(545,1279,.84),text('12월 23일 수요일 밤 8시',777,1279,42,760,gold,397),'</svg>');
+ const canvas=await sharp(backdrop).resize(2160,2700).composite([{input:Buffer.from(layers.join(''))}]).removeAlpha().raw().toBuffer({resolveWithObject:true});
+ const {width,height,channels}=canvas.info;
+ const image=sharp(canvas.data,{raw:{width,height,channels}}).removeAlpha();
+ if(master)return image.png({compressionLevel:7}).toBuffer();
+ return image.resize(1080,1350).jpeg({quality:97,chromaSubsampling:'4:4:4',mozjpeg:true}).toBuffer();
 }
-module.exports={render,grid,groups,cover,closing,MODE,prefix,release};
+module.exports={render,grid,groups,cover,closing,regionSource,MODE,prefix,release};
