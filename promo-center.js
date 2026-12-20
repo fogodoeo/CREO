@@ -17,7 +17,8 @@ function normalizeTemplate(body) {
  const blocks = body.blocks.map(b => {
   if (b.type === 'image') {
    if (!Object.hasOwn(media,b.src || '')) throw fail('등록된 홍보 이미지를 선택해 주세요.');
-   return { type: 'image', src: b.src, copySrc:media[b.src], alt: text(b.alt, 150), width: 500 };
+   const width = b.src === '/promo-assets/hatch-lab-studio.png' ? 112 : 500;
+   return { type: 'image', src: b.src, copySrc:media[b.src], alt: text(b.alt, 150), width };
   }
   if (b.type !== 'text' || typeof b.text !== 'string' || b.text.length > 2000) throw fail('본문 문단을 확인해 주세요.');
   const href = b.href ? String(b.href) : '';

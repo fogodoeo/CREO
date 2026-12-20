@@ -4,6 +4,7 @@ const sharp=require('sharp');
 const seed=require('../promo-templates.json');
 const {createPromoCenter}=require('../promo-center');
 const grand=seed.find(t=>t.id==='jeoncre-grand-20261223');
+const panel='/promo-assets/hatch-lab-studio.png';
 const poster='/promo-assets/jeoncre-grand-20261223-v1.jpg',sponsor='/promo-assets/ticket-wolssu-sponsors-v4.png';
 const origin='https://creok.onrender.com';
 const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
@@ -42,31 +43,53 @@ test('sponsors stay on the banner, with only BAND and cafe links allowed in copy
   assert.throws(()=>make(other),{status:422});
 });
 
-test('grand manuscript keeps the short copy, panel and BAND link together above the sponsor and participant boards',async()=>{
+test('the submitted Hatch Lab logo is a compact body image, independent of the large poster and sponsor artwork',async()=>{
+ const {normalizeTemplate}=require('../promo-center');
+ const src=fs.readFileSync(path.join(__dirname,'../public',panel));
+ assert.equal(require('node:crypto').createHash('sha256').update(src).digest('hex'),'70f57f56ab2fc4cfcb91003c0428eb9b574c2050d5d6bfc29e2226ef6ae68226');
+ const meta=await sharp(src).metadata();
+ assert.deepEqual([meta.width,meta.height,meta.format],[414,406,'png']);
+ const normalized=normalizeTemplate({...grand,blocks:grand.blocks.map(b=>({...b,width:9999}))});
+ const images=normalized.blocks.filter(b=>b.type==='image');
+ assert.deepEqual(images.map(i=>i.width),[500,112,500]);
+ assert.equal(images[1].copySrc,origin+panel);
+ assert.equal(ctx.thumbnailImage(normalized).src,poster);
+ assert.equal(normalized.blocks.findIndex(b=>b.src===panel),normalized.blocks.findIndex(b=>b.text==='특별 패널 해치랩스튜디오')+1);
+});
+
+test('grand manuscript keeps the short copy, panel, quiz and BAND link together above the sponsor and participant boards',async()=>{
  const library=await createPromoCenter({repository:{getRowsByKeys:async()=>[]}}).library();
  const t=library.templates.find(t=>t.id===grand.id);
  const original=JSON.stringify(t);
  assert.equal(t.blocks[0].copySrc,origin+poster);
  const plain=ctx.plainBody(t);
- for(const str of ['업체당 딱 한 마리','NFS','해치랩 스튜디오','특별 패널','12월 23일(수) 밤 8시'])assert.ok(plain.includes(str));
- assert.doesNotMatch(plain,/부울경|대구·경북|파르게|12월 [79]일|\[업체명\]|인스타|instagram|crefamily1|크레패밀리|배송|알림톡/);
- assert.ok(plain.replace(/https?:\/\/\S+/g,'').trim().length<=135);
+ for(const str of ['업체당 딱 한 마리','NFS','특별 패널 해치랩스튜디오','방송 중간중간 퀴즈','크레패밀리 브리딩박스','한눈팔지 마세요','12월 23일(수) 밤 8시'])assert.ok(plain.includes(str));
+ assert.doesNotMatch(plain,/부울경|대구·경북|파르게|12월 [79]일|\[업체명\]|인스타|instagram|crefamily1|메이팅|배송|알림톡/);
+ assert.equal(plain.split('크레패밀리').length,2);
+ const copyText=plain.replace(/https?:\/\/\S+/g,'').trim();
+ assert.ok(copyText.length<=165);
+ assert.ok(copyText.split('\n').filter(line=>!/퀴즈|브리딩박스|한눈팔지/.test(line)).join('\n').length<=135);
  assert.ok(plain.endsWith('https://band.us/n/a6a6beMe97Ucc'));
  for(const groups of [[],['all'],['one','two']]){
   const selected=groups.map(id=>({src:'/logos-'+id+'.png',alt:id}));
   const blocks=ctx.postBlocks(t,selected);
-  assert.deepEqual(Array.from(blocks.filter(b=>b.type==='image'),b=>b.src),[poster,sponsor,...selected.map(i=>i.src)]);
+  assert.deepEqual(Array.from(blocks.filter(b=>b.type==='image'),b=>b.src),[poster,panel,sponsor,...selected.map(i=>i.src)]);
   const join=blocks.findIndex(b=>b.href==='https://band.us/n/a6a6beMe97Ucc');
   assert.equal(blocks[join-1].text,'12월 23일(수) 밤 8시');
   assert.equal(blocks[join+1].src,sponsor);
   for(const copy of [false,true]){
    const html=ctx.bodyHTML(t,copy,selected);
-   assert.equal((html.match(/<img /g)||[]).length,2+groups.length);
+   assert.equal((html.match(/<img /g)||[]).length,3+groups.length);
    assert.equal((html.match(/jeoncre-grand-20261223-v1\.jpg/g)||[]).length,1);
    assert.doesNotMatch(html,/hero-wolssu|hero-season2|\.thumb\.webp|partners-20261007/);
    assert.ok(html.indexOf(poster)<html.indexOf('업체당 딱 한 마리'));
    assert.doesNotMatch(html,/instagram|인스타|crefamily1|20261223-v2/);
-   assert.equal(html.split('해치랩 스튜디오').length,2);
+   assert.equal(html.split('특별 패널 해치랩스튜디오').length,2);
+   assert.equal(html.split(panel).length,2);
+   assert.match(html,/hatch-lab-studio\.png"[^>]+width="112"[^>]+width:112px/);
+   assert.ok(html.indexOf('특별 패널 해치랩스튜디오')<html.indexOf(panel));
+   assert.ok(html.indexOf(panel)<html.indexOf('크레패밀리 브리딩박스'));
+   assert.ok(html.indexOf('크레패밀리 브리딩박스')<html.indexOf('https://band.us/'));
    assert.ok(html.indexOf('https://band.us/')<html.indexOf(sponsor));
    for(const i of selected)assert.ok(html.indexOf(i.src)>html.indexOf(sponsor));
   }

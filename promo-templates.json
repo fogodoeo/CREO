@@ -345,7 +345,7 @@
     "title": "제1회 전국 크레大자랑｜12월 23일(수) 밤 8시",
     "catalogOrder": 0,
     "version": 1,
-    "bundleVersion": 3,
+    "bundleVersion": 4,
     "active": true,
     "blocks": [
       {
@@ -395,7 +395,37 @@
       },
       {
         "type": "text",
-        "text": "해치랩 스튜디오도 특별 패널로 나와요.",
+        "text": "특별 패널 해치랩스튜디오",
+        "size": 18,
+        "bold": true,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "image",
+        "src": "/promo-assets/hatch-lab-studio.png",
+        "alt": "해치랩스튜디오 로고",
+        "width": 112
+      },
+      {
+        "type": "text",
+        "text": "",
+        "size": 16,
+        "bold": false,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "방송 중간중간 퀴즈 나갑니다!",
+        "size": 16,
+        "bold": false,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "크레패밀리 브리딩박스가 걸려 있으니\n한눈팔지 마세요 ㅎㅎ",
         "size": 16,
         "bold": false,
         "color": "ink",

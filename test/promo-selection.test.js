@@ -45,11 +45,16 @@ test('regional posters include their participating logos on first open and reset
   [grand.name,grand.title,null],
   ['공통 포스터','전국크레자랑',null]
  ];
+ nodes.set('post-format-tip',{hidden:false});
+ nodes.set('post-panel-tip',{hidden:true});
  const ctx=vm.createContext({state:{templates:cases.map(([name,title],i)=>({id:String(i),name,title}))},singlePoster:()=>true,$:id=>nodes.get(id),document:{activeElement:{},querySelectorAll:()=>radios},error(){},showPartnerRegions(){},drawPost(){},updatePartners(){}});
  vm.runInContext(source.slice(source.indexOf(' function preview('),source.indexOf('\n function syncCopyButtons(')),ctx);
  for(const [i,[name,,region]] of cases.entries()){
+  if(name===grand.name)ctx.state.templates[i].blocks=grand.blocks;
   ctx.partnerMode='none';ctx.partnerRegions=new Set([1]);ctx.partnerImages=[{src:'previous-episode.png'}];ctx.partnerReady=true;
   ctx.preview(String(i));
+  assert.equal(nodes.get('post-panel-tip').hidden,name!==grand.name);
+  assert.equal(nodes.get('post-format-tip').hidden,name===grand.name);
   const mode=region===null?'all':'regions';
   assert.equal(picker.hidden,false);assert.equal(ctx.partnerMode,mode,name);
   assert.deepEqual([...ctx.partnerRegions],region===null?[]:[region],name);
