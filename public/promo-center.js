@@ -26,8 +26,11 @@
  function singlePoster(t){return t.blocks.find(b=>b.type==='image'&&/^\/promo-assets\/(?:gyeonggi-ten-20261111(?:-v[5678])?\.png|jeoncre-daegu-gyeongbuk-20261118-v1\.jpg|jeoncre-busan-20261123-v3\.jpg|jeoncre-seoul-incheon-20261125-v[123]\.jpg|jeoncre-gyeonggi-20261130-v1\.jpg|jeoncre-jeolla-chungcheong-20261202-v1\.jpg|jeoncre-daegu-gyeongbuk-20261207-v2\.png|jeoncre-busan-ulsan-gyeongnam-20261209-v2\.png|jeoncre-grand-20261223-v[12]\.jpg)$/.test(new URL(b.src,location.origin).pathname));}
  function postBlocks(t,images=[]){
   if(singlePoster(t)){
-   const blocks=t.blocks.slice(),index=blocks.findIndex(b=>b.href && b.href.startsWith('https://band.us/'));
-   blocks.splice(index<0?blocks.length:index,0,...images.map(i=>({...i,type:'image'})));
+   const blocks=t.blocks.slice(),link=blocks.findIndex(b=>b.href && b.href.startsWith('https://band.us/'));
+   // A BAND link above the sponsors belongs with the schedule. Leave an existing closing link last.
+   const hasSponsorBelow=blocks.some((b,i)=>i>link&&isSharedAsset(b,'ticket'));
+   const index=link<0||hasSponsorBelow?blocks.length:link;
+   blocks.splice(index,0,...images.map(i=>({...i,type:'image'})));
    return blocks;
   }
   const blocks=[],hasBoard=t.blocks.some(b=>isSharedAsset(b,'partners'));

@@ -341,175 +341,25 @@
   },
   {
     "id": "jeoncre-grand-20261223",
-    "name": "12.23 전국 크레大자랑 · 특별패널 해치랩",
+    "name": "12.23 전국 크레大자랑",
     "title": "제1회 전국 크레大자랑｜12월 23일(수) 밤 8시",
     "catalogOrder": 0,
     "version": 1,
-    "bundleVersion": 2,
+    "bundleVersion": 3,
     "active": true,
     "blocks": [
       {
         "type": "image",
-        "src": "/promo-assets/jeoncre-grand-20261223-v2.jpg",
-        "alt": "제1회 전국 크레大자랑 · 12월 23일 수요일 밤 8시 · 특별패널 해치랩 · 네이버 밴드 전국크레자랑 생방송"
+        "src": "/promo-assets/jeoncre-grand-20261223-v1.jpg",
+        "alt": "제1회 전국 크레大자랑 · 12월 23일 수요일 밤 8시 · 네이버 밴드 전국크레자랑 생방송"
       },
       {
         "type": "text",
-        "text": "딱 한 마리만 고른다면,\n어떤 크레를 데려오시겠어요?",
-        "size": 20,
-        "bold": true,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "안녕하세요, 파사모 회원님들!\n전국크레자랑을 빛내 주신 브리더들과\n새로 합류한 브리더들이\n올해 마지막 무대에 함께합니다.",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "업체당 단 한 마리",
-        "size": 20,
-        "bold": true,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "평소 분양하지 않고 아껴 온\n크레스티드게코(NFS) 중에서\n각 업체가 가장 자랑하고 싶은 한 마리를\n이번 라이브 경매에 선보입니다.",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "특별패널 해치랩",
-        "size": 20,
-        "bold": true,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "해치랩과 함께 한 마리씩 만나 봅니다.\n어느 업체가 첫 장원에 오를까요?",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "제1회 전국 크레大자랑",
-        "size": 20,
-        "bold": true,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "12월 23일 수요일 밤 8시",
-        "size": 20,
-        "bold": true,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "네이버 밴드 ‘전국크레자랑’ 생방송",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "아래 링크로 밴드에 가입하고\n라이브 알림을 켜 두세요.\n구경만 하셔도 좋아요!",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "",
-        "size": 16,
-        "bold": false,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "낙찰 후 수령 안내",
+        "text": "맘에 들어서 분양 문의 넣으면\n꼭 NFS인 애들 있잖아요 ㅋㅋ",
         "size": 18,
-        "bold": true,
-        "color": "ink",
-        "align": "center"
-      },
-      {
-        "type": "text",
-        "text": "낙찰 알림톡에서 수령 방법을 선택해 주세요.\n도도시 배송은 정거샵과 일정을\n먼저 확인해 주세요.",
-        "size": 16,
         "bold": false,
         "color": "ink",
         "align": "center"
-      },
-      {
-        "type": "image",
-        "src": "/promo-assets/ticket-wolssu-sponsors-v4.png",
-        "alt": "전국크레자랑 공식 후원 및 파트너 · 실크트리 · 도도시 · 크레패밀리"
-      },
-      {
-        "type": "text",
-        "text": "크레패밀리 인스타그램 @crefamily1",
-        "size": 16,
-        "bold": true,
-        "color": "green",
-        "align": "center",
-        "href": "https://www.instagram.com/crefamily1/"
       },
       {
         "type": "text",
@@ -521,12 +371,65 @@
       },
       {
         "type": "text",
-        "text": "전국크레자랑 네이버 밴드 바로가기",
+        "text": "이번엔 그 애들로 경매합니다.",
+        "size": 16,
+        "bold": false,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "업체당 딱 한 마리씩!",
+        "size": 20,
+        "bold": true,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "",
+        "size": 16,
+        "bold": false,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "해치랩 스튜디오도 특별 패널로 나와요.",
+        "size": 16,
+        "bold": false,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "",
+        "size": 16,
+        "bold": false,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "12월 23일(수) 밤 8시",
+        "size": 20,
+        "bold": true,
+        "color": "ink",
+        "align": "center"
+      },
+      {
+        "type": "text",
+        "text": "전국크레자랑 밴드에서 봬요",
         "size": 18,
         "bold": true,
         "color": "green",
         "align": "center",
         "href": "https://band.us/n/a6a6beMe97Ucc"
+      },
+      {
+        "type": "image",
+        "src": "/promo-assets/ticket-wolssu-sponsors-v4.png",
+        "alt": "전국크레자랑 공식 후원 및 파트너 · 실크트리 · 도도시 · 크레패밀리"
       }
     ]
   }
