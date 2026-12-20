@@ -3,7 +3,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const digits=value=>String(value||'').replace(/[ -]/g,'');
  function markup(profile,{prefix='profile',compact=false}={}){
-  const separate=Boolean(digits(profile.phone)||digits(profile.inquiryPhone))&&(profile.inquiryPhoneMode==='separate'||(profile.inquiryPhoneMode!=='shared'&&profile.inquiryPhone!==undefined&&digits(profile.inquiryPhone)!==digits(profile.phone)));
+  const separate=profile.inquiryPhoneMode==='separate'||(profile.inquiryPhoneMode!=='shared'&&profile.inquiryPhone!==undefined&&digits(profile.inquiryPhone)!==digits(profile.phone));
   return `<div class="vendor-contact-settings" data-contact-prefix="${prefix}">
    <label class="field" for="${prefix}-phone"><span>업체 연락처</span><input id="${prefix}-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="14" value="${esc(profile.phone)}" placeholder="010-0000-0000" aria-describedby="${prefix}-phone-hint ${prefix}-phone-error"><span class="field-error" id="${prefix}-phone-error" hidden></span><small id="${prefix}-phone-hint" class="muted"></small></label>
    <label class="contact-separate"><span>문의 담당자 따로 설정</span><input id="${prefix}-separate" type="checkbox" switch ${separate?'checked':''} aria-controls="${prefix}-inquiry-panel"></label>

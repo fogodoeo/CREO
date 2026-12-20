@@ -1,9 +1,9 @@
 (function (root, factory) {
     'use strict';
-    const api = factory();
+    const api = factory(typeof module === 'object' && module.exports ? require('./contact-number') : root.CreoContactNumber);
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.CreoCheckoutClient = api;
-})(typeof window !== 'undefined' ? window : globalThis, function () {
+})(typeof window !== 'undefined' ? window : globalThis, function (contactNumber) {
     'use strict';
 
     const SHORT_CODE_PATTERN = /^[A-Za-z0-9_-]{8,24}$/;
@@ -23,10 +23,9 @@
     }
 
     function formatPhone(value) {
-        const digits = String(value || '').replace(/[^0-9]/g, '');
-        if (digits.length === 11) return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
-        if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-        return digits;
+        const raw = String(value || '');
+        const digits = (contactNumber?.normalize(raw) || raw).replace(/[^0-9]/g, '');
+        return contactNumber?.format(digits) || digits;
     }
 
     function paymentStatusMeta(value, role = 'buyer') {
@@ -98,6 +97,7 @@
                     if (!response.ok) {
                         const error = new Error(payload.error || `연결 오류 ${response.status}`);
                         error.status = response.status;
+                        if (payload.filingLogin) error.filingLogin = payload.filingLogin;
                         throw error;
                     }
                     return payload;
@@ -287,6 +287,8 @@
         else{const credential=readCredential(locationObject,role==='vendor'?'v':'s');for(const key of ['code','token'])if(credential[key])params.set(key,credential[key]);}
         if(data.round?.key)params.set('round',data.round.key);
         if(data.channel?.id)params.set('event',data.channel.id);
+        const portal=role==='vendor'&&new URLSearchParams(locationObject?.search||'').get('portal');
+        if(portal)params.set('portal',portal);
         return '/transfer-document.html?'+params;
     }
     return Object.freeze({ byId, createAdaptivePoller, createClient, createRevisionSync, escapeHtml, formatPhone, money, paymentStatusMeta, readCredential, requestId, resolveApiOrigin, transferHref });

@@ -12,6 +12,7 @@
   const back = new URL(input.collection ? '/buyer-library.html' : vendor ? '/vendor-checkout.html' : '/buyer-shipping.html', location.origin);
   if (!input.collection) {
     for (const key of ['code','token','round','event']) if (input[key]) back.searchParams.set(key,input[key]);
+    if (vendor && query.get('portal')) back.searchParams.set('portal',query.get('portal'));
     if (!vendor) back.hash = 'items';
   }
   $('back').href = back.href;
@@ -19,7 +20,8 @@
   document.title = $('title').textContent = title;
   $('role-label').textContent = vendor ? '양도인 · 출품업체' : '양수인 · 낙찰자';
   $('name-label').textContent = vendor ? '상호 또는 성명' : '실명';
-  $('address-label').textContent = vendor ? '업체 사육지 주소' : '사육지 주소';
+  $('address-label').textContent = vendor ? '업체 신고용 주소' : '신고용 주소';
+  $('phone-help').textContent = vendor ? '로그인·알림 수신·낙찰자 문의 번호는 바뀌지 않아요.' : '알림톡이나 배송을 받을 번호는 바뀌지 않아요.';
   $('other-title').textContent = vendor ? '양수인 · 낙찰자' : '양도인 · 출품업체';
   $('document-title').textContent = title + ' PDF';
 
@@ -30,18 +32,20 @@
   let data, csrf = '', busy = '', editingSignature = false, hasInk = false, stroke;
   let lastRequest, previewRevision, blobUrl, reviewVersion, editingRegistered = false;
   const fields = () => Object.fromEntries(['name','phone','address'].map(k => [k,$(k).value.trim()]));
-  const dirty = () => editingSignature || hasInk || Object.entries(fields()).some(([key,value]) => value !== (data.profile[key] || ''));
+  const restored = new Set();
+  const dirty = () => editingSignature || hasInk || restored.size > 0 || (!vendor && $('remember').checked !== !!data.remember)
+    || Object.entries(fields()).some(([key,value]) => value !== (data.profile[key] || ''));
   const pdfUrl = revision => endpoint + '/pdf?' + new URLSearchParams({...input, revision});
   const esc = v => String(v ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const row = (label,value) => '<dt>' + label + '</dt><dd>' + esc(value) + '</dd>';
-  const partyRows = (p,isVendor) => p ? row(isVendor ? '상호·성명' : '이름',p.name) + row('연락처',p.phone) + row('사육지',p.address) : '';
-  const phoneValid = phone => /^0\d{8,10}$/.test((phone || '').replace(/[\s()-]/g,'').replace(/^\+82/,'0'));
+  const partyRows = (p,isVendor) => p ? row(isVendor ? '상호·성명' : '이름',p.name) + row('연락처',window.CreoContactNumber.format(p.phone)) + row('주소',p.address) : '';
+  const phoneValid = window.CreoContactNumber.valid;
   function profileIssue(p) {
     if (!p.name?.trim()) return ['name',vendor ? '상호 또는 성명을 입력해 주세요.' : '낙찰자 본인의 실명을 입력해 주세요.'];
     if (p.name.length > 30) return ['name','상호 또는 성명은 30자 이내로 입력해 주세요.'];
-    if (!phoneValid(p.phone) || p.phone.length > 16) return ['phone','지역번호를 포함한 연락처를 확인해 주세요.'];
-    if (!p.address?.trim()) return ['address','실제 사육지 주소를 입력해 주세요.'];
-    if (p.address.length > 100) return ['address','신고서에 들어갈 사육지 주소를 100자 이내로 줄여 주세요.'];
+    if (!phoneValid(p.phone) || p.phone.length > 24) return ['phone','지역번호를 포함한 연락처를 확인해 주세요.'];
+    if (!p.address?.trim()) return ['address','신고용 주소를 입력해 주세요.'];
+    if (p.address.length > 100) return ['address','신고용 주소를 100자 이내로 줄여 주세요.'];
     return null;
   }
   function restorableFields() {
@@ -79,7 +83,7 @@
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
-        throw Object.assign(Error(result.error || '처리하지 못했어요. 다시 시도해 주세요.'), {status:response.status});
+        throw Object.assign(Error(result.error || '처리하지 못했어요. 다시 시도해 주세요.'), {status:response.status,filingLogin:result.filingLogin});
       }
       if (url.startsWith(endpoint + '/pdf?')) {
         const pdf = await response.blob();
@@ -105,14 +109,14 @@
     if (!data) return;
     const locked = !!busy || data.readOnly;
     const same = $('same').checked, savedInk = !!data.signature && !editingSignature;
-    const canSummarize = vendor && !data.profileSaved && !profileIssue(data.profile);
+    const canSummarize = (vendor || data.hasReusable) && !data.profileSaved && !profileIssue(data.profile);
     const summary = same || (canSummarize && !editingRegistered);
     const ready = data.ready && same && savedInk && !dirty();
     $('reissue').disabled = !!busy;
     $('preview-existing').disabled = !!busy;
     $('issued-revision').disabled = !!busy;
     $('same').disabled = locked || !data.profileSaved;
-    $('profile-title').textContent = vendor && !data.profileSaved ? '업체 정보' : '내 신고 정보';
+    $('profile-title').textContent = vendor ? '업체 신고 정보' : '내 신고 정보';
     $('edit-registered').hidden = !canSummarize;
     $('edit-registered').disabled = locked;
     $('edit-registered').setAttribute('aria-expanded', String(editingRegistered));
@@ -121,13 +125,16 @@
     $('profile-fields').hidden = summary;
     $('saved-fields').hidden = !summary;
     $('restore-registration').hidden = !vendor || !restorableFields().length;
+    $('restore-phone').hidden = !vendor || !data.registeredProfile?.phone ||
+      ($('phone').value === data.registeredProfile.phone && !restorableFields().includes('phone'));
+    $('use-recent').hidden = !data.reusableProfile;
     $('profile-help').hidden = same;
     $('profile-help').textContent = !vendor
-      ? data.profileSaved ? '저장하면 다음 신고서에도 바뀐 정보를 사용해요.'
-        : '실명과 연락처를 확인해 주세요. 한 번 저장하면 다음 신고서에 자동으로 불러와요.'
-      : !summary ? '여기서 수정한 내용은 신고서에만 적용돼요.'
+      ? summary ? '지난번에 저장한 내 정보예요. 이번 거래에 사용할 내용을 확인해 주세요.'
+        : '수령인이 닉네임이거나 다른 사람이라면 본인 실명으로 바꿔 주세요.'
+      : !summary ? '양도 신고에 사용할 상호, 연락처와 주소를 확인해 주세요.'
         : data.registrationChanged ? '업체 정보가 바뀌었어요. 신고에 사용할 내용을 확인해 주세요.'
-          : '등록한 주소가 실제 사육지와 같은지 확인해 주세요.';
+          : '연락처나 주소가 다르면 신고서용으로만 바꿀 수 있어요.';
     const issue = vendor && !summary && profileIssue(fields());
     if (issue) $('profile-help').textContent = issue[1];
     $('saved-signature').hidden = !savedInk;
@@ -136,11 +143,11 @@
     $('edit-signature').textContent = editingSignature ? '기존 서명으로 복원' : '다시 서명';
     $('edit-signature').disabled = $('signature-file').disabled = $('refresh-other').disabled = locked;
     $('clear-signature').disabled = locked || !hasInk;
-    $('save').hidden = $('sharing').hidden = same && savedInk;
-    $('save').disabled = $('reload-profile').disabled = locked;
-    $('save').textContent = busy === 'save' ? '저장 중…' : same ? '내 서명 저장'
-      : data.registrationChanged && savedInk ? '변경된 신고 정보 저장'
-      : savedInk ? '변경한 정보 저장' : hasInk ? '내 정보와 서명 저장' : '내 정보만 저장';
+    $('save').hidden = $('sharing').hidden = (same && savedInk && !dirty()) || data.readOnly;
+    $('save').disabled = $('reload-profile').disabled = $('remember').disabled = locked;
+    $('save').textContent = busy === 'save' ? '저장 중…' : '정보 제공에 동의하고 저장';
+    $('reuse-unchanged').hidden = !data.reusableUntil || $('remember').checked;
+    $('forget').disabled = locked;
     $('document-section').hidden = !ready;
     $('document-fields').disabled = locked;
     $('review').disabled = locked || !ready;
@@ -166,6 +173,7 @@
     stroke = null;
   }
   function restoreFields() {
+    restored.clear();
     for (const k of ['name','phone','address']) {
       $(k).value = data.profile[k] || '';
       $(k).setCustomValidity('');
@@ -200,6 +208,15 @@
     data = next;
     $('item').textContent = data.item.name;
     $('item-details').textContent = [data.item.vendorName,data.item.morph].filter(Boolean).join(' · ');
+    if (data.sharing) {
+      const {recipient,lots} = data.sharing;
+      $('share-target').textContent = (recipient===other ? other : other+' '+recipient) + ' · 대상 ' + lots.length + '마리 확인';
+      $('share-lots').textContent = lots.join(' · ');
+    }
+    $('defaults').hidden = !data.reusableUntil || data.readOnly;
+    if (!$('defaults').hidden) $('auto-until').textContent = '자동 입력 만료 예정일은 '+
+      new Date(data.reusableUntil).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'long'})+'이에요.';
+    $('forget-status').textContent = '';
     $('reissue').hidden = !data.document || data.readOnly;
     toggleWorkflow(!data.document || (keepDraft && !$('workflow').hidden));
     $('issued').hidden = $('existing').hidden = !data.document;
@@ -208,6 +225,8 @@
       restoreFields();
       clearCanvas();
       editingSignature = editingRegistered = false;
+      $('remember').checked = !!data.remember;
+      $('share-details').open = false;
       $('same-label').hidden = !data.profileSaved;
       $('same').checked = data.profileSaved;
       $('saved-fields').innerHTML = partyRows(data.profile,vendor);
@@ -217,7 +236,7 @@
     }
     $('counterparty').innerHTML = partyRows(data.counterparty,!vendor);
     $('counterparty').hidden = !data.counterparty;
-    $('waiting').textContent = data.counterparty ? '' : other + '가 신고 정보를 저장하면 PDF를 만들 수 있어요.';
+    $('waiting').textContent = data.counterparty ? '' : (vendor?'낙찰자가':'출품업체가') + ' 이 거래에 정보를 제공하면 PDF를 만들 수 있어요.';
     $('refresh-error').textContent = '';
     if (!keepDraft) {
       const now = new Date();
@@ -237,6 +256,7 @@
     setBusy(action);
     const refresh = action === 'refresh';
     $('load-error').hidden = true;
+    $('owner-login').hidden = true;
     $('loading').hidden = !!data;
     $('status').textContent = '';
     try {
@@ -261,6 +281,28 @@
         $('load-error').hidden = false;
         const message = $('load-error').querySelector('p');
         message.textContent = error.message;
+        if (vendor && error.status===403 && error.filingLogin) {
+          const login = $('owner-login');
+          login.hidden = false;
+          login.onclick = () => {
+            const company = error.filingLogin;
+            const target = new URL('/vendor-access.html',location.origin);
+            if(typeof company==='string'){
+              target.searchParams.set('company',company);
+              target.searchParams.set('section','profile');
+            }
+            // Only keep the short link and item selection, never party details,
+            // signatures, a caller-supplied return URL or a long login token.
+            if (/^[\w-]{8,24}$/.test(input.code)) {
+              try {
+                const {code,itemId,event,round} = input;
+                sessionStorage.setItem('creo-filing-return',JSON.stringify({company,code,itemId,event,round,until:Date.now()+600000}));
+                target.searchParams.set('section','filing');
+              } catch { /* Continue to owner settings if tab storage is disabled. */ }
+            }
+            location.assign(target);
+          };
+        }
         message.focus();
       }
     } finally {
@@ -280,15 +322,45 @@
     if (!editingRegistered) restoreFields();
     changed();
   };
-  $('restore-registration').onclick = () => {
-    for (const k of restorableFields()) {
+  function useCompany(keys) {
+    for (const k of keys) {
+      restored.add(k);
       $(k).value = data.registeredProfile[k];
       $(k).setCustomValidity('');
     }
     changed();
-    $('status').textContent = '업체 정보를 불러왔어요. 저장하면 신고서에 적용돼요.';
+    $('status').textContent = keys.length === 1 && keys[0] === 'phone' ? '연락처만 업체 번호로 불러왔어요.' : '업체 정보를 불러왔어요. 저장하면 신고서에 적용돼요.';
+  }
+  $('restore-registration').onclick = () => useCompany(restorableFields());
+  $('restore-phone').onclick = () => useCompany(['phone']);
+  $('use-recent').onclick = () => {
+    restored.clear();
+    for (const k of ['name','phone','address']) {
+      $(k).value = data.reusableProfile[k] || '';
+      $(k).setCustomValidity('');
+    }
+    changed();
   };
-  $('profile-fields').oninput = e => { e.target.setCustomValidity(''); changed(); };
+  $('remember').onchange = changed;
+  $('forget').onclick = async () => {
+    if (busy || data.readOnly || !data.reusableUntil) return;
+    const status = $('forget-status');
+    if (dirty()) {
+      status.textContent = '수정 중인 신고 정보를 먼저 저장하거나 수정을 취소해 주세요.';
+      status.focus();
+      return;
+    }
+    setBusy('forget');
+    try {
+      const next = await api(endpoint,{action:'forget',confirmForget:true,expectedRevision:data.profileRevision});
+      render(next,{keepDraft:true});
+      $('defaults').open = false;
+      status.textContent = '자동 입력 정보를 삭제했어요. 이미 제공한 정보와 발급본은 유지돼요.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally { setBusy(''); status.focus(); }
+  };
+  $('profile-fields').oninput = e => { restored.delete(e.target.id); e.target.setCustomValidity(''); changed(); };
 
   function point(event) {
     const r = canvas.getBoundingClientRect();
@@ -362,7 +434,7 @@
     const profile = fields();
     const issue = profileIssue(profile);
     if (issue) return invalid(...issue);
-    if (!hasInk && (editingSignature || $('same').checked)) {
+    if (!hasInk && (editingSignature || ($('same').checked && !data.signature && !dirty()))) {
       return profileError(editingSignature ? '다시 서명하거나 기존 서명을 복원해 주세요.' : '서명 칸에 직접 그리거나 서명 이미지를 선택해 주세요.');
     }
     setBusy('save');
@@ -371,13 +443,15 @@
     try {
       const next = await api(endpoint, {
         action:'profile', profile, expectedRevision:data.profileRevision,
-        ...(vendor ? {registrationVersion:data.registrationVersion} : {}),
+        shareConfirmed:true,sharingVersion:data.sharing.version,
+        remember:$('remember').checked,
+        ...(vendor ? {registrationVersion:data.registrationVersion,restoreFields:[...restored]} : {}),
         ...(hasInk ? {signature:signaturePng()} : {})
       });
       render(next,{keepDraft:true});
       $('status').textContent = data.signature
-        ? '내 정보와 서명을 저장했어요. 다음에도 그대로 사용할 수 있어요.'
-        : '내 정보만 저장했어요. PDF를 만들 때는 서명도 필요해요.';
+        ? '이번 거래에 제공할 정보와 내 서명을 저장했어요.' + (data.remember ? ' 다음에는 자동으로 채워져요.' : '')
+        : '상대에게 제공할 신고 정보를 저장했어요. 내 PDF를 만들려면 서명을 추가해 주세요.';
       $('status').focus();
     } catch (error) {
       const stale = error.status === 409;
@@ -505,7 +579,7 @@
     version.replaceChildren();
     $('profile-form').reset();
     $('document-form').reset();
-    for (const id of ['saved-fields','counterparty','review-body','status']) $(id).replaceChildren();
+    for (const id of ['saved-fields','counterparty','review-body','status','share-target','share-lots']) $(id).replaceChildren();
     $('content').hidden = true;
   });
   window.addEventListener('pageshow',e => { if (e.persisted) load(); });

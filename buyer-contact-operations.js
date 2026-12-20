@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const {shortSms} = require('./checkout-notifications');
+const {operationalId} = require('./legacy-sale');
 const digest = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const phone = value => {
     const digits = String(value || '').replace(/[\s().-]/g,'').replace(/^\+82/,'0');
@@ -9,9 +10,9 @@ const phone = value => {
 const error = (message,status=409) => Object.assign(new Error(message),{status});
 function saleNotices(item, records) {
     return records.filter(n => n.recipientRole === 'buyer' && (
-        n.eventKey === `sale-v2:${item.id}:${item.buyerSaleId}:buyer`
-        || n.eventKey?.startsWith(`retry:${item.id}:${item.buyerSaleId || 'legacy'}:`)
-        || (!item.buyerSaleId && n.eventKey?.startsWith(`sale:${item.id}:`))
+        n.eventKey === `sale-v2:${item.id}:${operationalId(item)}:buyer`
+        || n.eventKey?.startsWith(`retry:${item.id}:${operationalId(item) || 'legacy'}:`)
+        || (!operationalId(item) && n.eventKey?.startsWith(`sale:${item.id}:`))
     )).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
 }
 
@@ -24,10 +25,10 @@ function createBuyerContactOperations(deps) {
             const saved = phone(storedPhone(item)), resolved = saved || phone(await resolvePhone(item));
             const notices = saleNotices(item,records);
             const current = notices.find(n=>phone(n.recipientPhone)===resolved);
-            const external = audits.find(a=>a.itemId===item.id && a.saleId===(item.buyerSaleId||'legacy') && a.action==='external' && a.phone===resolved);
+            const external = audits.find(a=>a.itemId===item.id && a.saleId===(operationalId(item)||'legacy') && a.action==='external' && a.phone===resolved);
             const status = !resolved ? 'missing_phone' : current?.status || (external ? 'external' : 'not_sent');
             return {itemId:item.id,archived:Boolean(item.auctionArchiveId),lot:item.name,lotNumber:item.lotNumber,name:buyerName(item),rawName:item.winnerName||item.winnerAlias||'',phone:resolved,
-                phoneSource:saved?'sale':resolved?'member':'missing',updatedAt:item.updatedAt||'',saleId:item.buyerSaleId||'legacy',
+                phoneSource:saved?'sale':resolved?'member':'missing',updatedAt:item.updatedAt||'',saleId:operationalId(item)||'legacy',
                 status,lastError:current?.lastError||'',sentAt:current?.sentAt||external?.createdAt||'',noticeId:current?.id||'',
                 hasShipment:shipments.some(s=>s.itemId===item.id),attention:!['sent','external','queued','sending'].includes(status)};
         }));
@@ -47,7 +48,7 @@ function createBuyerContactOperations(deps) {
         if(receiptRows.length){const receipt=JSON.parse(receiptRows[0].value);if(receipt.fingerprint!==fingerprint)throw error('다른 작업에 사용된 요청입니다. 다시 열어 주세요.');return{...receipt.result,duplicate:true};}
         const item=await repository.getRecord(channelId,'item',String(body.itemId||''));
         if(!item||item.status!=='sold')throw error('확정된 낙찰 건에서만 처리할 수 있어요.');
-        if((item.buyerSaleId||'legacy')!==body.saleId || String(item.updatedAt||'')!==String(body.expectedUpdatedAt||''))throw error('낙찰 정보가 바뀌었어요. 새로고침 후 다시 확인해 주세요.');
+        if((operationalId(item)||'legacy')!==body.saleId || String(item.updatedAt||'')!==String(body.expectedUpdatedAt||''))throw error('낙찰 정보가 바뀌었어요. 새로고침 후 다시 확인해 주세요.');
         const oldPhone=phone(storedPhone(item)) || phone(await resolvePhone(item));
         const changes=await repository.listRecords(channelId,'checkoutchange');
         if(changes.some(c=>c.state==='pending' && c.itemIds?.includes(item.id)))throw error('배송·결제 변경 요청을 승인 또는 반려한 뒤 번호를 수정해 주세요.');
@@ -74,14 +75,14 @@ function createBuyerContactOperations(deps) {
         if(body.action==='send'){
             if(!notifications?.prepare)throw error('알림 발송 설정을 확인해 주세요.',503);
             const link=await prepareLink(req,channelId,nextPhone,updated);
-            const event={eventKey:`retry:${item.id}:${item.buyerSaleId||'legacy'}:${digest(requestId).slice(0,12)}`,templateKey:'buyer_win_initial',transport:'alimtalk',allowSmsFallback:false,failureSmsFallback:true,
+            const event={eventKey:`retry:${item.id}:${operationalId(item)||'legacy'}:${digest(requestId).slice(0,12)}`,templateKey:'buyer_win_initial',transport:'alimtalk',allowSmsFallback:false,failureSmsFallback:true,
                 recipientRole:'buyer',recipientPhone:nextPhone,variables:{구매자명:buyerName(updated),업체명:item.vendorName||await deps.vendorName(channelId,item.vendorId),개체명:item.name,낙찰금액:`${Number(item.soldPrice||0).toLocaleString('ko-KR')}원`,접속코드:link.code},fallbackText:shortSms('낙찰 안내',link.url,item.name)};
             const prepared=await notifications.prepare(channelId,event);
             if(!prepared.duplicate)rows.push({key:channelKey(channelId,'notification',prepared.record.id),value:JSON.stringify(prepared.record)});
             notification={id:prepared.record.id,status:prepared.record.status};
         }
         const auditId='buyer-contact-audit-'+digest([channelId,requestId]).slice(0,40);
-        rows.push({key:channelKey(channelId,'setting',auditId),value:JSON.stringify({id:auditId,itemId:item.id,saleId:item.buyerSaleId||'legacy',action:body.action,oldPhone,phone:nextPhone,createdAt:now,notificationId:notification?.id||''})});
+        rows.push({key:channelKey(channelId,'setting',auditId),value:JSON.stringify({id:auditId,itemId:item.id,saleId:operationalId(item)||'legacy',action:body.action,oldPhone,phone:nextPhone,createdAt:now,notificationId:notification?.id||''})});
         const result={duplicate:false,itemId:item.id,notification};
         rows.push({key:receiptKey,value:JSON.stringify({fingerprint,result})});
         await repository.upsertRows(rows);touch(channelId);

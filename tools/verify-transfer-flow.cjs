@@ -84,7 +84,10 @@ async function main(){
   await page.waitForSelector('#edit-registered:not([hidden])');
   await go(fixture.routes.vendor);
   assert.equal(await page.$eval('#profile-fields',e=>e.hidden),true);
-  assert.deepEqual(await page.$$eval('#saved-fields dd',els=>els.map(e=>e.textContent)),[registered.name,registered.phone,registered.address]);
+  assert.equal(await page.$eval('#remember',el=>el.checked),false);
+  assert.match(await page.$eval('#reuse-help',el=>el.innerText),/1년/);
+  await page.click('#remember');
+  assert.deepEqual(await page.$$eval('#saved-fields dd',els=>els.map(e=>e.textContent)),[registered.name,'010-0000-0001',registered.address]);
   assert.equal(await page.$eval('#save',el=>el.getBoundingClientRect().bottom<=innerHeight),true);
   assert.equal(saves,0);assert.equal(creates,0);
   await shot('vendor-start');
@@ -127,9 +130,11 @@ async function main(){
   assert.equal(vendorVersions.length,4);assert.ok(vendorVersions.every(Boolean));
   await go(fixture.routes.buyer);assert.equal(await page.$eval('#name',e=>e.value),'가상 구매자');assert.equal(await page.$eval('#address',e=>e.value),'');
   await shot('buyer-start');
+  assert.equal(await page.$eval('#remember',el=>el.checked),false);
+  await page.click('#remember');
   await set('address','경기도 가상시 검수로 20');
   await save();
-  assert.match(await page.$eval('#status',e=>e.textContent),/정보만 저장/);
+  assert.match(await page.$eval('#status',e=>e.textContent),/상대에게 제공할 신고 정보를 저장/);
   assert.equal(await page.$eval('#saved-signature',e=>e.hidden),true);
   const touch=await page.createCDPSession(),rect=await page.$eval('#signature',e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});
   for(const [i,p]of [[25,.7],[80,.2],[120,.8],[210,.3]].entries())await touch.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{x:rect.x+p[0],y:rect.y+rect.h*p[1]}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
@@ -216,6 +221,12 @@ async function main(){
   await page.waitForSelector('#clear-signature:enabled');
   await save();
   assert.equal(await page.$eval('#error-wrap',e=>e.hidden),true);
+  await page.click('#defaults summary');
+  await page.click('#forget');
+  await page.waitForFunction(()=>document.querySelector('#forget-status').textContent.includes('삭제했어요'));
+  assert.equal(await page.$eval('#defaults',e=>e.hidden),true);
+  assert.deepEqual(await page.$eval('#issued-revision',e=>[e.value,...Array.from(e.options,o=>o.value)]),['1','2','1']);
+  assert.ok(await page.$eval('#saved-signature',el=>el.src.startsWith('data:image/png')));
   await page.setViewport({width:390,height:844,deviceScaleFactor:1});
   await page.goto(fixture.origin+fixture.routes.items,{waitUntil:'networkidle0'});
   const first=await page.waitForSelector('.buyer-compact-item');
@@ -244,6 +255,8 @@ async function main(){
   await vendorLink.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await openDocument(vendorLink,'vendor');
   await page.goto(fixture.origin+fixture.routes.promo,{waitUntil:'networkidle0'});
+  await page.click('#templates button[data-edition="original"]');
+  await page.waitForSelector('#preview[open] #vendor',{visible:true});
   const band='https://band.us/n/aba7bax9XdB1b', greeting='안녕하세요, 크레마인입니다.';
   const common='안녕하세요, 파사모 회원님들.';
   assert.equal(await page.$eval('#greeting',e=>e.textContent),common);
@@ -282,7 +295,7 @@ async function main(){
   assert.match(plain,/개체당 네이버페이 1만 원/);
   assert.match(plain,/신세계상품권 50만 원/);
   assert.match(plain,/1·2부 합산 낙찰액 1위/);
-  assert.ok(plain.endsWith('화요일 밤 8시, RTB 첫 방송에서 뵙겠습니다.'));
+  assert.ok(plain.endsWith('화요일 밤 8시, RTB 첫 방송에서 뵙겠습니다.\n\nRTB 네이버 밴드 바로가기\n'+band));
   for(const body of [post.text,plain]){
    assert.equal(body.split(band).length-1,1);
    assert.ok(body.includes(greeting));

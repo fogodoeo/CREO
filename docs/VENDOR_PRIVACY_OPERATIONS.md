@@ -1,5 +1,11 @@
 # 업체 서비스 개인정보 운영 절차
 
+## 신고서 기능 운영 전 확인 — 2026-12-13
+
+상대방 제공과 자동 입력은 서로 다른 선택이다. [안내문](TRANSFER_NOTICE.md)과 [보관 기준](TRANSFER_DOCUMENTS.md)을 기준으로 실제 처리방침의 목적, 항목, 기한, 제공 대상, 거부 시 영향과 문의 방법을 확인한다. 자동 입력과 거래별 작성 정보의 마지막 사용 후 1년은 운영자가 정한 기준이다. 발급본 보유 기간은 아직 확정되지 않았다. 기존 발급본을 자동으로 지우거나 영구 보관을 약속하지 않는다. 운영에 공개하기 전 발급본·백업 보관 및 삭제 절차를 결정하고 방침, 화면과 운영 안내에 함께 반영한다.
+
+확인할 법령은 개인정보 보호법 [수집·이용](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1029334809), [제3자 제공](https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029334945), [파기](https://www.law.go.kr/lsBdyPrint.do?chrClsCd=010202&efYd=20260911&joNo=0021%3A00&lsiSeq=283839), [동의 구분](https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1033215015)이다. 법률 검토를 마쳤다는 의미는 아니다.
+
 공개 방침은 `public/vendor-privacy.html`이다. 계정 탈퇴·정정 등은 담당자가 요청을 받아 이 절차로 처리한다. 로그인 관련 임시 기록만 자동 정리하며 계정·업체·거래 데이터는 자동 삭제하지 않는다.
 
 ## 확인된 사항 (2026-09-23)

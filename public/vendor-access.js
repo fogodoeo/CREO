@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const fmt=p=>String(p||'').replace(/^(\d{3})(\d{4})(\d{4})$/,'$1-$2-$3');
+ const fmt=p=>window.CreoContactNumber?.format(p)||String(p||'');
  const businessFmt=value=>String(value||'').replace(/^(\d{3})(\d{2})(\d{5})$/,'$1-$2-$3');
  let state,screen='login',busy=false,company=q.get('company')||sessionStorage.getItem('vendor-setup-company')||'',profile,otp,registration={},joinCompany,setupCompany,setupRequestId,searchSequence=0,directoryRegion='',workRows=[],joinAuctions=[],joinAuction,joinVendors=[],joinVendor,auctionRequestId='';
  if(q.get('company'))sessionStorage.setItem('vendor-setup-company',company);
@@ -13,6 +13,39 @@
  async function run(work){if(busy)return;busy=true;error('');document.body.setAttribute('aria-busy','true');document.querySelectorAll('button,input,select').forEach(el=>{el.dataset.wasDisabled=String(el.disabled);el.disabled=true;});let invalid;try{await work();}catch(e){if(!state){state={};go('unavailable');}error(e.name==='TimeoutError'||e instanceof TypeError?'연결을 확인하고 다시 시도해 주세요.':e.message);if(e.status===422&&['phone','verify'].includes(screen)){invalid=$(screen==='phone'?'phone':'otp-code');invalid?.setAttribute('aria-invalid','true');invalid?.setAttribute('aria-describedby','page-error');}}finally{busy=false;document.body.removeAttribute('aria-busy');document.querySelectorAll('[data-was-disabled]').forEach(el=>{el.disabled=el.dataset.wasDisabled==='true';delete el.dataset.wasDisabled;});invalid?.focus();}}
  function go(next){screen=next;error('');render();$(next==='verify'?'otp-code':next==='phone'?'phone':'main')?.focus({preventScroll:true});window.scrollTo(0,0);}
  async function refresh(){state=await request('session');return state;}
+ async function resumeFiling(){
+  if(q.get('section')!=='filing'&&q.get('from')!=='kakao')return false;
+  const key='creo-filing-return';
+  let target;
+  try { target=JSON.parse(sessionStorage.getItem(key)||'null'); } catch { return false; }
+  if(!target)return false;
+  const channelOnly=!!target.company&&typeof target.company==='object';
+  const profileOnly=channelOnly&&target.profile===true;
+  if(!(target.until>Date.now())||(!profileOnly&&!/^[-\w]{8,24}$/.test(target.code||''))){
+   sessionStorage.removeItem(key);return false;
+  }
+  if(channelOnly){
+   if(q.has('company'))return false;
+   const {channelId,vendorId}=target.company;
+   const selected=state.participations?.find(p=>p.channelId===channelId&&p.vendorId===vendorId);
+   if(!selected){go('filing-owner');return true;}
+   if(profileOnly){
+    const session=await request('select',{channelId,vendorId});
+    sessionStorage.removeItem(key);
+    location.replace(window.CreoVendorWork.destination(selected,session.token,'profile'));
+    return true;
+   }
+  }else{
+   if(company!==target.company)return false;
+   const selected=state.companies?.find(c=>c.id===company);
+   if(selected?.role!=='owner'){go('filing-owner');return true;}
+   if(selected.canClaim)await request('claim',{id:company});
+  }
+  const {code,itemId,event,round}=target;
+  sessionStorage.removeItem(key);
+  location.replace('/transfer-document.html?'+new URLSearchParams({role:'vendor',code,itemId,event,round}));
+  return true;
+ }
  async function navigate(section='home',id=company){
   if(section==='profile'){location.href='/vendor-access.html?section=profile&company='+encodeURIComponent(id);return;}
   let target=null;
@@ -21,7 +54,7 @@
   if(target?.round)params.set('round',target.round);if(section==='entries')params.set('section','entries');
   location.href=(section==='booking'?'/vendor-broadcast.html':section==='settlement'?'/vendor-checkout.html':'/vendor-entries.html')+'?'+params;
  }
- async function enter(){await refresh();if(!state.available){go('unavailable');return;}if(!state.authenticated){go('login');return;}if(state.phoneVerificationRequired){go('verify-required');return;}if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork();return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
+ async function enter(){await refresh();if(!state.available){go('unavailable');return;}if(!state.authenticated){go('login');return;}if(state.phoneVerificationRequired){go('verify-required');return;}if(await resumeFiling())return;if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork();return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
  async function loadProfile(){profile=await request('profile',{companyId:company});go('profile');}
   async function chooseCompany(id){let selected=state.companies?.find(c=>c.id===id);if(!selected){await refresh();selected=state.companies?.find(c=>c.id===id);}if(!state.authenticated||state.phoneVerificationRequired||!selected)throw Error('업체 연결을 확인하고 다시 선택해 주세요.');if(selected.canClaim){await request('claim',{id});selected.canClaim=false;}company=id;sessionStorage.removeItem('vendor-setup-company');if(selected.setupRequired||q.has('review')){await loadProfile();return;}if(q.get('section')==='channels'){go('channels');return;}await navigate('home');}
  async function selectDirectoryCompany(selected){
@@ -91,6 +124,7 @@
    'auction-connect':()=>heading(joinVendor?'대표 번호 연결':'업체 등록',esc(joinAuction.name))+`<form id="auction-join-form">${joinVendor?'<p class="setup-company"><strong>'+esc(joinVendor.name)+'</strong></p>':field('업체명','auction-vendor-name','maxlength="40" autocomplete="organization" required')}<p class="muted">대표 번호 ${esc(fmt(state.phone))}</p><label class="check"><input id="auction-owner-consent" type="checkbox" required><span>이 업체의 대표이며, 이 번호로 연결해요.</span></label><div class="actions"><button class="primary">연결하고 출품 등록</button></div></form>`,
    'auction-protected':()=>heading('대표 번호를 확인해 주세요',esc(joinVendor.name))+'<p class="muted">등록된 대표 번호로 로그인하거나 운영자에게 연결을 요청해 주세요.</p><a class="help-link" href="tel:01049278600">운영자에게 문의</a>'+action('auction-back-vendors','업체 목록으로','secondary'),
    'work-loading':()=>heading('내 경매')+'<p role="status">출품·낙찰·정산 상태를 확인하고 있어요…</p>',
+   'filing-owner':()=>heading('대표 계정으로 로그인해 주세요','이 계정에서는 해당 업체의 신고 정보와 서명을 볼 수 없어요.')+action('filing-switch','다른 계정으로 로그인')+action('filing-exit','내 경매로 이동','text-button'),
    'work-error':()=>heading('내 경매를 불러오지 못했어요','연결을 확인하고 다시 시도해 주세요.')+action('reload-work','다시 불러오기'),
    work:workHtml,
    directory:()=>heading('전국크레자랑 업체 선택')+`<label class="field" for="directory-region">지역<select id="directory-region"><option value="">지역 선택</option>${state.regions.map(r=>`<option ${r===directoryRegion?'selected':''}>${esc(r)}</option>`).join('')}</select></label><div id="directory-results" class="result-list" aria-live="polite"></div>`+(state.preregisteredOnly?'':`<div class="register-option"><span>업체가 없나요?</span>${action('new-company','새 업체 등록','text-button')}</div>`),
@@ -99,7 +133,7 @@
    phone:()=>heading('전화번호로 로그인')+`<form id="phone-form">${field('휴대전화 번호','phone','type="tel" inputmode="tel" autocomplete="tel-national" placeholder="010-0000-0000" maxlength="13" required')}<div class="actions"><button class="primary">인증번호 받기</button></div></form>`,
    verify:()=>heading('인증번호를 입력해 주세요',esc(fmt(otp.phone))+'로 문자를 보냈어요')+`<form id="verify-form">${field('인증번호','otp-code','type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required')}<p class="field-note" id="otp-time"></p><div class="actions"><button class="primary">확인</button>${action('resend','인증번호 다시 받기','text-button')}</div></form>`,
    choice:()=>heading('어떻게 시작할까요?')+`<button id="new-company" class="choice"><span><strong>업체 등록하기</strong><small>처음 참여하는 업체예요</small></span><span class="chevron">›</span></button><button id="find-company" class="choice"><span><strong>직원으로 참여하기</strong><small>등록된 업체와 함께 관리해요</small></span><span class="chevron">›</span></button>`,
-   register:()=>heading('새 업체 등록')+`<form id="register-form">${field('업체명','company-name',`value="${esc(registration.name||'')}" maxlength="40" autocomplete="organization" required`)}<label class="field" for="region">지역<select id="region" required><option value="">지역 선택</option>${state.regions.map(r=>`<option ${registration.region===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>${field('업체 연락처','contact',`type="tel" inputmode="tel" value="${esc(registration.phone||state.phone||'')}" maxlength="13" autocomplete="tel-national" required`)}<p class="field-note">낙찰·예약 연락을 받을 번호</p><p id="register-error" class="error" role="alert" hidden></p><div id="register-recovery"></div><div class="actions"><button id="register-submit" class="primary">등록하기</button></div></form>`,
+   register:()=>heading('새 업체 등록')+`<form id="register-form">${field('업체명','company-name',`value="${esc(registration.name||'')}" maxlength="40" autocomplete="organization" required`)}<label class="field" for="region">지역<select id="region" required><option value="">지역 선택</option>${state.regions.map(r=>`<option ${registration.region===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>${field('업체 연락처','contact',`type="tel" inputmode="tel" value="${esc(registration.phone||state.phone||'')}" maxlength="13" autocomplete="tel-national" required`)}<p class="field-note">낙찰·예약 알림을 받아요. 양도 신고용 번호는 등록 후 업체 정보에서 따로 설정할 수 있어요.</p>${inquiryMarkup(registration)}<p id="register-error" class="error" role="alert" hidden></p><div id="register-recovery"></div><div class="actions"><button id="register-submit" class="primary">등록하기</button></div></form>`,
    search:()=>heading('함께할 업체를 찾아주세요')+`<form id="search-form">${field('업체명','search','type="search" placeholder="업체명 검색" maxlength="40" required')}<div class="actions"><button class="secondary">검색</button></div></form><div id="search-results" class="result-list" aria-live="polite"></div>`,
    join:()=>heading(esc(joinCompany.name)+'에<br>참여할까요?',esc(joinCompany.region))+`<form id="join-form">${field('이름','staff-name','autocomplete="name" placeholder="대표가 알아볼 수 있는 이름" maxlength="40" required')}<div class="actions"><button class="primary">참여 요청하기</button></div></form>`,
    pending:()=>`<div class="pending-mark" aria-hidden="true">✓</div>`+heading('대표의 승인을 기다려요',esc(state.requests[0]?.name||'업체')+'에 참여를 요청했어요')+`<p class="field-note">${({sent:'대표에게 알림을 보냈어요.',queued:'대표에게 알림을 보내는 중이에요.',sending:'대표에게 알림을 보내는 중이에요.'})[state.requests[0]?.notificationStatus]||'알림 발송을 확인 중이에요. 대표는 업체 정보에서 승인할 수 있어요.'}</p><div class="actions">${action('check-approval','승인 확인')}${action('cancel-join','요청 취소','text-button')}</div>`,
@@ -176,11 +210,14 @@
    if(q.get('section')==='profile'&&company&&company===q.get('company'))sessionStorage.setItem('vendor-pending-profile',company);
   };
   form('phone-form',async()=>{await sendOtp($('phone').value,'login');});
+  bind('filing-switch',async()=>{await request('logout',{});await refresh();go('login');});
+  bind('filing-exit',async()=>{sessionStorage.removeItem('creo-filing-return');await openWork();});
   form('verify-form',async()=>{const data=await request('verify',{challenge:otp.challenge,code:$('otp-code').value,remember:sessionStorage.getItem('vendor-remember')!=='false'});if(otp.purpose==='login'){await enter();}else{registration.proof=data.proof;registration.verifiedPhone=otp.phone;go('register');}});
   bind('resend',()=>sendOtp(otp.phone,otp.purpose));bind('new-company',()=>{registration={region:directoryRegion,requestId:crypto.randomUUID()};go('register');});bind('find-company',()=>go('search'));
   if($('contact')){$('contact').oninput=()=>{$('register-submit').textContent=needsContactVerification($('contact').value.replace(/[\s-]/g,''))?'연락처 인증':'등록하기';};$('contact').oninput();}
+  if($('register-form'))bindInquiry();
   form('register-form',async()=>{
-   const phone=$('contact').value.replace(/[\s-]/g,'');registration={...registration,name:$('company-name').value.trim(),region:$('region').value,phone};directoryRegion=registration.region;
+   const phone=$('contact').value.replace(/[\s-]/g,'');registration={...registration,name:$('company-name').value.trim(),region:$('region').value,phone,...readInquiry()};directoryRegion=registration.region;
    try{
     if(needsContactVerification(phone)){await sendOtp(phone,'register');return;}
     const result=await request('register',registration);await chooseCompany(result.id);
@@ -222,12 +259,36 @@
  function tick(){if(screen!=='verify'||!$('otp-time'))return;const seconds=Math.max(0,180-Math.floor((Date.now()-otp.sentAt)/1000));$('otp-time').textContent=seconds?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} 안에 입력해 주세요`:'인증번호가 만료됐어요. 다시 받아 주세요.';$('resend').disabled=Date.now()-otp.sentAt<60000||busy;}
  setInterval(tick,1000);
  const dot=()=>'<i class="attention-dot" aria-hidden="true"></i>';
+ function inquiryMarkup(source){
+  const separate=source.inquiryPhoneMode==='separate';
+  return '<div class="vtp-inquiry-settings"><label class="vtp-inquiry-choice"><input type="checkbox" id="contact-separate" aria-controls="inquiry-panel" '+(separate?'checked':'')+'>낙찰자 문의 번호 따로 설정</label>'+
+   '<div id="inquiry-panel" '+(separate?'':'hidden')+'>'+field('문의받을 전화번호','inquiry-phone','type="tel" inputmode="tel" autocomplete="off" maxlength="24" value="'+esc(separate?source.inquiryPhone||'':'')+'" aria-describedby="inquiry-note"')+'</div>'+
+   '<p class="field-note" id="inquiry-note"></p></div>';
+ }
+ function bindInquiry(){
+  const box=$('contact-separate');
+  const sync=()=>{
+   $('inquiry-panel').hidden=!box.checked;
+   $('inquiry-phone').disabled=!box.checked;
+   $('inquiry-note').textContent=box.checked?'비워 두면 낙찰자 화면에 문의 전화번호가 표시되지 않아요.':'낙찰자에게 업체 연락처가 문의 번호로 표시돼요.';
+  };
+  box.onchange=sync;
+  sync();
+ }
+ function readInquiry(){
+  const separate=$('contact-separate').checked;
+  return {inquiryPhoneMode:separate?'separate':'shared',inquiryPhone:separate?$('inquiry-phone').value.trim():''};
+ }
+ function transferButton(){
+  return action('edit-transfer-profile','양도·양수 신고 정보 설정','text-button');
+ }
  function setupHtml(){
   const contact=(profile.required||[]).includes('contact');
   return heading(contact?'연락처 등록':'정산 계좌 등록',contact?'낙찰·예약 안내를 받을 번호예요.':'낙찰 대금을 받을 계좌예요.')+
    `<div class="setup-company"><strong>${esc(profile.name)}</strong><span>${esc(profile.region)}</span>${profile.phone?`<span>연락처 ${esc(fmt(profile.phone))}</span>`:''}</div>`+
    (contact?`<div class="actions">${action('edit-contact','연락처 인증하기')}</div>`:`<form id="setup-bank-form">${field('은행','setup-bank-name',`value="${esc(profile.bankName)}" maxlength="60" autocomplete="off" required`)}${field('계좌번호','setup-bank-account',`value="${esc(profile.bankAccount)}" inputmode="numeric" maxlength="40" autocomplete="off" required`)}${field('예금주','setup-bank-holder',`value="${esc(profile.bankHolder)}" maxlength="40" autocomplete="off" required`)}<div class="actions"><button class="primary">저장하고 출품 관리로</button></div></form>`)+
    '<p id="setup-error" class="error" role="alert" hidden></p>'+
+   transferButton()+
    `<div class="account-actions">${action('choose-company','업체 선택','text-button')}${action('refresh-profile','새로고침','text-button')}${action('profile-logout','로그아웃','text-button')}</div>`;
  }
  function profileHtml(){
@@ -237,7 +298,9 @@
    <dl class="profile-rows">
     <div class="profile-row"><div><dt>업체명</dt><dd>${esc(profile.name)}</dd></div></div>
     <div class="profile-row"><div><dt>지역</dt><dd>${esc(profile.region)}</dd></div></div>
-    <div class="profile-row"><div><dt>업체 연락처${owner&&required.includes('contact')?dot():''}</dt><dd>${esc(fmt(profile.phone))||'미등록'}</dd></div>${owner?action('edit-contact',profile.phone?'변경':'등록','text-button'):''}</div>
+    <div class="profile-row"><div><dt>업체 연락처${owner&&required.includes('contact')?dot():''}</dt><dd>${esc(fmt(profile.phone))||'미등록'}<small>낙찰·예약 알림 수신</small></dd></div>${owner?action('edit-contact',profile.phone?'변경':'등록','text-button'):''}</div>
+    ${owner?`<div class="profile-row"><div><dt>낙찰자 문의 번호</dt><dd>${profile.inquiryPhoneMode==='shared'?'업체 연락처와 같음':esc(fmt(profile.inquiryPhone))||'전화번호 비공개'}</dd></div>${action('edit-inquiry','변경','text-button')}</div>
+    <div class="profile-row"><div><dt>양도·양수 신고 정보 <span class="optional">선택</span></dt><dd><small>양도인 이름·연락처·주소</small></dd></div>${action('edit-transfer-profile','설정','text-button')}</div>`:''}
     <div class="profile-row"><div><dt>사업장 주소 <span class="optional">선택</span></dt><dd>${esc(profile.address)||'미등록'}</dd></div>${owner?action('edit-address',profile.address?'변경':'등록','text-button'):''}</div>
     ${owner?`<div class="profile-row"><div><dt>사업자등록번호 <span class="optional">선택</span></dt><dd>${esc(businessFmt(profile.businessRegistrationNumber))||'미등록'}</dd></div>${action('edit-business-registration',profile.businessRegistrationNumber?'변경':'등록','text-button')}</div><div class="profile-row"><div><dt>정산 계좌${required.includes('bank')?dot():''}</dt><dd>${profile.bankAccount?`${esc(profile.bankName)} ${esc(profile.bankAccount)}<small>${esc(profile.bankHolder)}</small>`:'미등록'}</dd></div>${action('edit-bank',profile.bankAccount?'변경':'등록','text-button')}</div>`:''}
     <div class="profile-row"><div><dt>업체 로고</dt><dd>${profile.logoUrl?`<div class="logo-preview"><img src="${esc(profile.logoUrl)}" alt="${esc(profile.name)} 로고">${owner?'<button id="remove-logo" class="logo-remove" type="button" aria-label="로고 삭제">×</button>':''}</div>`:'미등록 <small>선택</small>'}</dd></div>${owner?`<label class="logo-upload text-button">${profile.logoUrl?'변경':'등록'}<input id="logo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="업체 로고 ${profile.logoUrl?'변경':'등록'}"></label>`:''}</div>
@@ -249,6 +312,15 @@
   window.CreoVendorShell?.showSeason(company,profile);
   bind('edit-contact',()=>openEditor('contact'));bind('edit-bank',()=>openEditor('bank'));bind('edit-address',()=>openEditor('address'));bind('edit-business-registration',()=>openEditor('business-registration'));bind('refresh-profile',loadProfile);bind('choose-company',async()=>{await refresh();go('companies');});
   $('edit-business-registration')?.setAttribute('aria-label','사업자등록번호 '+(profile.businessRegistrationNumber?'변경':'등록'));
+  bind('edit-inquiry',()=>openEditor('inquiry'));
+  if($('edit-inquiry'))$('edit-inquiry').setAttribute('aria-label','낙찰자 문의 번호 변경');
+  const transfer=$('edit-transfer-profile');
+  if(transfer){
+   transfer.setAttribute('aria-label','양도·양수 신고 정보 설정');
+   transfer.setAttribute('aria-haspopup','dialog');
+   const companyId=company;
+   transfer.onclick=()=>window.CreoVendorTransferProfile.open({opener:transfer,request:body=>request('transfer-profile',{...body,companyId})});
+  }
   bind('profile-next',()=>profile.setupRequired?openEditor(profile.required.includes('contact')?'contact':'bank'):navigate('home'));
   form('setup-bank-form',async()=>{await request('profile',{companyId:company,action:'bank',revision:profile.revision,bankName:$('setup-bank-name').value.trim(),bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});await loadProfile();if(!profile.setupRequired)await navigate('home');});
   $('profile-logout').onclick=()=>$('account').click();
@@ -267,6 +339,18 @@
   const nav=document.createElement('nav');nav.className='portal-nav';nav.dataset.company=company;nav.innerHTML=['booking','settlement','profile'].map(s=>`<button type="button" data-nav="${s}" data-vendor-section="${s}"></button>`).join('');document.body.append(nav);window.CreoVendorShell.mount(nav,{active:'profile',companyName:profile.name});nav.onclick=e=>{const b=e.target.closest('[data-nav]');if(b&&b.dataset.nav!=='profile')run(()=>navigate(b.dataset.nav));};
  }
  function openEditor(type){error('');$('editor-error').hidden=true;$('editor-title').textContent=type==='contact'?'업체 연락처 변경':'정산 계좌';
+  if(type==='inquiry'){
+   $('editor-title').textContent='낙찰자 문의 번호';
+   $('editor-content').innerHTML='<form id="edit-form">'+inquiryMarkup(profile)+'<div class="actions"><button class="primary">저장</button></div></form>';
+   bindInquiry();
+   $('editor').showModal();
+   form('edit-form',async()=>{
+    await request('profile',{companyId:company,action:'inquiry',revision:profile.revision,...readInquiry()});
+    $('editor').close();
+    await loadProfile();
+   });
+   return;
+  }
   if(type==='business-registration'){
    $('editor-title').textContent='사업자등록번호';$('editor-content').innerHTML=`<form id="edit-form">${field('사업자등록번호 (선택)','business-registration-number',`type="text" value="${esc(businessFmt(profile.businessRegistrationNumber))}" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="123-45-67890" aria-describedby="business-registration-hint"`)}<p id="business-registration-hint" class="field-note">숫자 10자리 · 비워 두고 저장하면 삭제돼요.</p><div class="actions"><button class="primary">저장</button></div></form>`;
    $('editor').showModal();const input=$('business-registration-number');input.focus();input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');input.setAttribute('aria-describedby','business-registration-hint');});

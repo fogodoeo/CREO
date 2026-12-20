@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const LegacySale = require('./legacy-sale');
 const AuctionRounds = require('./auction-rounds');
 const WorkspaceItemSave = require('./workspace-item-save');
 const OperationRounds = require('./operation-rounds');
@@ -530,8 +531,9 @@ function sanitizeRecord(type, input = {}, current = {}) {
             startPrice: Math.max(0, numberValue(input.startPrice)),
             soldPrice: Math.max(0, numberValue(input.soldPrice)),
             status: cleanText(input.status || 'waiting', 24),
+            // Migrate an old sale only with its existing transfer approvals, never on a description edit.
             buyerSaleId: cleanText(input.status || 'waiting',24)==='sold'
-                ? (current.status==='sold'&&current.buyerSaleId?current.buyerSaleId:crypto.randomUUID()) : '',
+                ? (current.status==='sold'?current.buyerSaleId:crypto.randomUUID()) : '',
             note: cleanText(input.note, 1000),
             photoUrl: cleanText(input.photoUrl, 600),
             winnerName: cleanText(input.winnerName, 80),
@@ -1305,7 +1307,7 @@ function createPlatformApi({
             const snapshot=context?await checkoutSnapshot(context):null;
             const own=data.shipments.filter(s=>itemIds.includes(s.itemId)&&(!s.recipientPhone||normalizePhone(s.recipientPhone)===person.phone));
             const missing=person.items.some(i=>{const s=Checkout.newestShipment(own.filter(s=>s.itemId===i.id));return !s?.buyerSubmittedAt||!(s.address||s.destinationId);});
-            const evidence=person.items.map(i=>[i.id,i.buyerSaleId,i.updatedAt,i.soldPrice,i.vendorId]);
+            const evidence=person.items.map(i=>[i.id,LegacySale.operationalItem(i).buyerSaleId,i.updatedAt,i.soldPrice,i.vendorId]);
             buyers.push({id:person.id,name:person.name,phone:person.phone,itemIds,missing,itemCount:itemIds.length,companies:[...new Set(person.items.map(i=>data.vendors.find(v=>v.id===i.vendorId)?.name||i.vendorName||'업체'))],evidence,shipmentEvidence:own.map(s=>[s.id,s.updatedAt,s.paymentStatus,s.destinationId,s.address]).sort()});
             for(const vendorId of new Set(person.items.map(vendorKeyForItem))){
                 const group=snapshot?.groups.find(g=>g.key===vendorId),items=person.items.filter(i=>vendorKeyForItem(i)===vendorId);
@@ -1339,7 +1341,7 @@ function createPlatformApi({
         withOwnerSetup:(id,work)=>withMutationLock('channel:'+Booking.CHANNEL_ID,()=>vendorDirectory.lifecycle(Booking.CHANNEL_ID,id,async(profile,document,key)=>{
             const vendor=await vendorDirectory.find(Booking.CHANNEL_ID,id),record=await repository.getRecord(Booking.CHANNEL_ID,'vendor',id);
             return work(vendor,number=>{
-                const changes={phone:number,...(!vendor?.inquiryPhone?{inquiryPhone:number,inquiryPhoneMode:'shared'}:{})};
+                const changes={phone:number,...(!vendor?.inquiryPhone&&vendor?.inquiryPhoneMode!=='separate'?{inquiryPhone:number,inquiryPhoneMode:'shared'}:{})};
                 const rows=[{key:channelKey(Booking.CHANNEL_ID,'vendor',id),value:JSON.stringify({...record,...changes})}];
                 if(profile){const next=structuredClone(document),p=next.profiles.find(p=>p.id===profile.id);p.info={...p.info,...changes};p.revision++;p.updatedAt=new Date().toISOString();rows.push({key,value:JSON.stringify(next)});}
                 return rows;
@@ -1368,6 +1370,15 @@ function createPlatformApi({
             catch{return {...tasks,promoUnavailable:true};}
         },
         profileFor: async id => { await vendorDirectory.enroll(Booking.CHANNEL_ID,id); return vendorDirectory.find(Booking.CHANNEL_ID,id); },
+        transferPreferences: async(id,body,authorize) => {
+            await authorize();
+            const apply=await transferDocuments.preparePreferences(body);
+            return withMutationLock('channel:'+Booking.CHANNEL_ID,async()=>{
+                await authorize();
+                const vendor=await vendorDirectory.find(Booking.CHANNEL_ID,id);
+                return manageTransferPreferences(Booking.CHANNEL_ID,vendor,apply,authorize);
+            });
+        },
         saveProfile: (id,changes,revision) => withMutationLock('channel:'+Booking.CHANNEL_ID,async () => {
             const vendor=await vendorDirectory.find(Booking.CHANNEL_ID,id);
             if(!vendor||vendor.active===false)throw buyerInputError('업체를 찾을 수 없어요.',404);
@@ -1377,6 +1388,16 @@ function createPlatformApi({
     });
     const entryPhotoAudit = require('./entry-photo-audit').createEntryPhotoAudit({repository,decodeBuyerRecord:buyerAccount.decodeRow});
     const buyerCollection = require('./buyer-collection').createBuyerCollection({repository,auth:buyerAccount,linkAccess:buyerLinkAccess,now:buyerAccountNow,
+        freezeTransfer:async(context,original,item)=>{
+            const vendor=context.vendors.find(v=>v.id===item.vendorId);
+            if(!vendor||vendor.deletedAt||!item.winnerPhone)return [];
+            const channelId=context.channel.id;
+            const directory=await vendorDirectory.profileFor(channelId,vendor.id);
+            const {filingEpoch}=await filingIdentity(channelId,vendor,directory);
+            return transferDocuments.freezeShares({channelId,filingEpoch,identity:transferDocuments.identity(channelId,original),
+                buyerSubject:'buyer:'+context.token.phoneHash,vendorSubject:transferVendorSubject(channelId,vendor)},
+                transferDocuments.identity(channelId,item));
+        },
         resolveProof:async code=>{
             const context=await buyerBundleContext(await resolveBuyerShippingCredential({code}),{allowArchived:true});
             if(!context)return null;
@@ -1397,6 +1418,61 @@ function createPlatformApi({
             return displayed.map((item,index)=>({...item,...(inquiries[index]?{inquiry:inquiries[index]}:{})}));
         }});
     const transferDocuments=require('./transfer-documents').createTransferDocuments({repository,secret:sessionSecret});
+    function canManageTransfer(context){
+        return !!context && context.access?.role!=='staff' && context.vendor?.active!==false &&
+            !context.vendor?.deletedAt && !!context.vendor?.id && context.vendor.id===context.vendorKey;
+    }
+    function transferVendorSubject(channelId,vendor){
+        return vendor.directoryId?'vendor:'+vendor.directoryId:'vendor:'+channelId+':'+vendor.id;
+    }
+    function filingCompanyId(channelId,vendor,directory){
+        return channelId===Booking.CHANNEL_ID?vendor.id:directory?.members.find(m=>m.channelId===Booking.CHANNEL_ID)?.vendorId;
+    }
+    async function filingIdentity(channelId,vendor,directory,requester){
+        const companyId=filingCompanyId(channelId,vendor,directory);
+        const presetEpoch=await vendorAccess.filingAuthority(companyId,requester);
+        // Published event fields survive a contact correction. A previous
+        // phone-only signer's private data is never transferred with them.
+        const contactEpoch=directory?directory.standaloneFilingEpoch:vendor.standaloneFilingEpoch;
+        return {companyId,presetEpoch,filingEpoch:presetEpoch||contactEpoch||''};
+    }
+    // The server-resolved company link can edit this event's prefill only.
+    // It never grants access to another show's profile, ink or sale documents.
+    function clabPresetSubject(context){
+        if(!require('./carrier-requests').isClab(context.channel))return '';
+        return 'clab-preset:'+JSON.stringify([context.channel.id,context.vendor.id]);
+    }
+    function preferencesCaller(req,context){
+        const presetSubject=clabPresetSubject(context);
+        if(presetSubject&&!['active','draft'].includes(context.channel.status))
+            throw buyerInputError('종료되거나 중지된 씨랩 회차의 신고 정보는 변경할 수 없어요.',403);
+        return {req,access:context.access,preferences:true,presetSubject};
+    }
+    async function transferCompany(channelId,vendor,authorize,caller){
+        if(!vendor||vendor.active===false||vendor.deletedAt)throw buyerInputError('업체 연결을 확인해 주세요.',403);
+        const vendorSubject=transferVendorSubject(channelId,vendor);
+        const membership=await vendorDirectory.profileFor(channelId,vendor.id);
+        const preset=caller?.preferences&&caller.presetSubject;
+        const requester=caller&&!preset?{...caller,channelId,vendorId:vendor.id,contact:vendor.phone}:undefined;
+        const {companyId,presetEpoch,filingEpoch}=await filingIdentity(channelId,vendor,membership,requester);
+        const registeredProfile=await transferRegistration(channelId,vendor,membership);
+        const commitRows=rows=>vendorDirectory.lifecycle(channelId,vendor.id,async directory=>{
+            if(authorize)await authorize();
+            const fresh=await filingIdentity(channelId,vendor,directory,requester);
+            if(fresh.companyId!==companyId||fresh.filingEpoch!==filingEpoch||fresh.presetEpoch!==presetEpoch)
+                throw buyerInputError('업체 대표가 변경됐어요. 다시 확인해 주세요.',409);
+            const current=await transferRegistration(channelId,vendor,directory);
+            if(JSON.stringify(current)!==JSON.stringify(registeredProfile))throw buyerInputError('업체 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
+            return repository.upsertRows(rows);
+        });
+        return {vendorSubject:preset||vendorSubject,filingEpoch:preset?presetEpoch:filingEpoch,presetEpoch,registeredProfile,commitRows,clabPreset:!!preset};
+    }
+    async function manageTransferPreferences(channelId,vendor,apply,authorize,caller){
+        const context=await transferCompany(channelId,vendor,authorize,caller);
+        const result=await apply({...context,role:'vendor'});
+        await authorize();
+        return result;
+    }
     async function transferRegistration(channelId,vendor,directory){
         if(directory?.deletedAt||(directory?.id||'')!==(vendor.directoryId||''))throw buyerInputError('업체 연결 정보가 바뀌었어요. 다시 확인해 주세요.',409);
         // 업체 정보 reads the registered company in national-cre. A linked
@@ -1408,7 +1484,7 @@ function createPlatformApi({
         const business={...local,...directory?.info};
         return {name:business.name||'',phone:business.phone||'',address:business.address||''};
     }
-    async function transferContext(role,input,account){
+    async function transferContext(role,input,account,req){
         if(!input||typeof input.itemId!=='string'||!input.itemId)throw buyerInputError('개체를 다시 선택해 주세요.',422);
         let source,item,identity;
         if(account){
@@ -1420,10 +1496,11 @@ function createPlatformApi({
                     channelId:proof.grant.channelId,item,vendorName:item.vendorName||''});
             }
             item=proof.current;identity=proof.record.identity;
-            source={channel:proof.channel,vendors:await vendorDirectory.list(proof.grant.channelId),token:proof.grant};
+            source={channel:proof.channel,vendors:await vendorDirectory.list(proof.grant.channelId),token:proof.grant,bundleItems:proof.bundleItems};
         }else{
             source=role==='buyer'?await buyerBundleContext(await resolveBuyerShippingCredential(input),{allowArchived:true}):await vendorCheckoutContext(await resolveVendorCheckoutCredential(input),input.event||'');
             if(!source)throw buyerInputError('낙찰·업체 페이지에서 다시 열어 주세요.',401);
+            if(role==='vendor'&&!canManageTransfer(source))throw buyerInputError('업체 대표가 양도 신고서를 작성할 수 있어요.',403);
             item=(role==='buyer'?source.bundleItems:source.items).find(i=>i.id===input.itemId);
         }
         // A retained soldPrice, display name or bid record is insufficient
@@ -1435,44 +1512,57 @@ function createPlatformApi({
         if(role==='buyer'&&source.token.phoneHash!==phone)throw buyerInputError('낙찰자 정보를 다시 확인해 주세요.',403);
         const vendor=source.vendors.find(v=>v.id===item.vendorId);
         if(!vendor||vendor.deletedAt)throw buyerInputError('출품업체 정보를 확인해 주세요.',409);
-        const vendorSubject=vendor.directoryId?'vendor:'+vendor.directoryId:'vendor:'+source.channel.id+':'+vendor.id;
         const channelId=source.channel.id;
-        const registeredProfile=await transferRegistration(channelId,vendor,await vendorDirectory.profileFor(channelId,vendor.id));
-        // A different event can edit a shared company while this form is
-        // being rendered. Hold the directory lock only for validation + commit.
-        const commitRows=rows=>vendorDirectory.lifecycle(channelId,vendor.id,async directory=>{
-            const current=await transferRegistration(channelId,vendor,directory);
-            if(JSON.stringify(current)!==JSON.stringify(registeredProfile))throw buyerInputError('업체 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
-            return repository.upsertRows(rows);
-        });
+        const presetSubject=role==='vendor'?clabPresetSubject(source):'';
+        const caller=role==='vendor'?{req,access:source.access,presetSubject}:undefined;
+        const reauthorize=role==='vendor'&&source.access?async()=>{
+            const current=await vendorAccess.authorize({...source.token,...source.token.accessOrigin});
+            if(!current||current.role!=='owner'||current.actorId!==source.access.actorId)
+                throw buyerInputError('업체 대표 계정으로 다시 로그인해 주세요.',403);
+        }:null;
+        const {vendorSubject,filingEpoch,presetEpoch,registeredProfile,commitRows}=await transferCompany(channelId,vendor,reauthorize,caller);
         const shipment=role==='buyer'&&Checkout.newestShipment((source.shipments||await repository.listRecords(source.channel.id,'shipment')).filter(s=>s.itemId===item.id&&normalizePhone(s.recipientPhone)===originalPhone));
+        // Never take a list of additional recipients or lots from the client.
+        // Both checkout contexts are already bound to a single selected round.
+        const related=(role==='buyer'?source.bundleItems:source.items)
+            .filter(i=>i.status==='sold'&&i.vendorId===item.vendorId&&normalizePhone(i.winnerPhone)===originalPhone)
+            .map(i=>({identity:transferDocuments.identity(channelId,i),review:transferDocuments.identity(channelId,LegacySale.operationalItem(i)),name:i.name||'개체'}));
+        const recipient=role==='buyer'?vendor.name||item.vendorName||'출품업체':buyerDisplayName(item);
         return {role,identity:identity||transferDocuments.identity(channelId,item),buyerSubject:'buyer:'+phone,vendorSubject,channelId,item,vendorName:vendor.name||item.vendorName||'',
+            related,recipient,filingEpoch,presetSubject,presetEpoch,requireReview:true,
             registeredProfile,commitRows,defaults:role==='vendor'?registeredProfile:{name:shipment?.recipientName||'',phone:originalPhone,address:''}};
     }
     async function transferResponse(req,res,role,input,method,pdf,account){
-        const initial=await transferContext(role,input,account);
+        const initial=await transferContext(role,input,account,req);
         // Rendering a stored snapshot can be slow. Recheck permissions after
         // rendering without holding the live channel lock during PDF work.
         const file=pdf?await transferDocuments.pdf(initial,input.revision):null;
-        await withMutationLock('channel:'+initial.channelId,async()=>{
-            const context=await transferContext(role,input,account);
+        const refresh=async()=>{
+            const context=await transferContext(role,input,account,req);
             if(context.channelId!==initial.channelId||context.buyerSubject!==initial.buyerSubject||context.vendorSubject!==initial.vendorSubject||
-                (pdf&&context.identity!==initial.identity))throw buyerInputError('거래 정보가 바뀌었어요. 다시 확인해 주세요.',409);
+                context.filingEpoch!==initial.filingEpoch||(pdf&&context.identity!==initial.identity))throw buyerInputError('거래 정보가 바뀌었어요. 다시 확인해 주세요.',409);
+            return context;
+        };
+        const finalize=commit=>withMutationLock('channel:'+initial.channelId,async()=>{
+            const context=await refresh();
             let result;
             if(method==='POST'){
-                if(!context.readOnly&&!context.item.buyerSaleId){
-                    const item={...context.item,buyerSaleId:crypto.randomUUID()};
+                if(input.action!=='forget'&&!context.readOnly&&!context.item.buyerSaleId){
+                    const item=LegacySale.freeze(context.item);
                     context.pendingSale={identity:transferDocuments.identity(context.channelId,item),
                         row:{key:channelKey(context.channelId,'item',item.id),value:JSON.stringify(item)}};
                 }
-                if(input.action==='profile')result=await transferDocuments.save(context,input);
-                else if(input.action==='create')result=await transferDocuments.create(context,input);
-                else throw buyerInputError('문서 요청을 확인해 주세요.',422);
+                result=await commit(context);
             }else if(pdf){
                 res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':file.bytes.length,'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Content-Disposition':"attachment; filename=transfer.pdf; filename*=UTF-8''"+encodeURIComponent(file.filename)});res.end(file.bytes);return;
             }else result=await transferDocuments.view(context);
             replyJson(res,200,result,{'Cache-Control':'no-store, private'});
         });
+        if(method!=='POST')return finalize();
+        if(input.action==='profile')return transferDocuments.save(initial,input,finalize);
+        if(input.action==='forget')return finalize(context=>transferDocuments.forgetDefaults(context,input));
+        if(input.action==='create')return transferDocuments.create(initial,input,finalize,refresh);
+        throw buyerInputError('문서 요청을 확인해 주세요.',422);
     }
     if (entryPhotoStorage && !entryPhotoStorage.secret) entryPhotoStorage.secret = sessionSecret;
     const workspaceItemPhotos=require('./workspace-item-photos').create({repository,storage:entryPhotoStorage,processor:entryPhotoProcessor});
@@ -1893,6 +1983,8 @@ function createPlatformApi({
                 ...checkoutItem(item),
                 broadcastDate: Checkout.broadcastDate(item),
                 vendorKey: group?.key || '',
+                ...(item.status!=='sold'||!normalizePhone(item.winnerPhone)||!context.vendors.some(v=>v.id===item.vendorId&&!v.deletedAt&&v.active!==false)
+                    ?{transferUnavailable:true}:{}),
                 vendorName: group?.vendor?.name || item.vendorName || '업체',
                 inquiry: Inquiry.vendorContact(context.vendors.find(vendor=>vendor.id===item.vendorId)),
                 paymentStatus: group?.shipments.find((shipment) => shipment.itemId === item.id)?.paymentStatus || ''
@@ -2029,13 +2121,13 @@ function createPlatformApi({
     }
     function buyerEditVersion(context) {
         const order = rows => [...rows].sort((a,b) => String(a.id).localeCompare(String(b.id)));
-        return sessionKey(JSON.stringify([order(context.bundleItems), order(ownCheckoutShipments(context))]));
+        return sessionKey(JSON.stringify([order(context.bundleItems.map(LegacySale.operationalItem)), order(ownCheckoutShipments(context))]));
     }
     function paymentEditVersion(context, group) {
         const order = rows => [...rows].sort((a,b) => String(a.id).localeCompare(String(b.id)));
         const account = group.payment.latest?.bankSnapshot || group.vendor || {};
         return sessionKey(JSON.stringify([context.channel.id, context.round?.key, group.key,
-            order(group.items), order(group.shipments), group.totalAmount,
+            order(group.items.map(LegacySale.operationalItem)), order(group.shipments), group.totalAmount,
             [account.bankName, account.bankAccount, account.bankHolder]]));
     }
     function matchesPaymentVersion(context, group, version) {
@@ -2753,6 +2845,7 @@ function createPlatformApi({
             } : null,
             items: group.items.map((item) => ({
                 ...checkoutItem(item),
+                ...(item.status!=='sold'||!item.vendorId||!normalizePhone(item.winnerPhone)?{transferUnavailable:true}:{}),
                 paid: group.shipments.find((shipment) => shipment.itemId === item.id)?.paymentStatus === 'paid'
             })),
             payment: {
@@ -2882,6 +2975,7 @@ function createPlatformApi({
             vendor: {
                 id: context.vendor.id,
                 directoryRevision: context.vendor.directoryRevision || 0,
+                ...(!canManageTransfer(context)?{transferRestricted:true}:{}),
                 name: context.vendor.name,
                 logoUrl: context.vendor.logoUrl || '',
                 manager: context.vendor.manager || '',
@@ -3358,8 +3452,8 @@ function createPlatformApi({
             || { id: item.vendorId || '', name: item.vendorName || '업체', phone: '' };
         const buyerName = buyerDisplayName(item);
         const vendorName = vendor.name || item.vendorName || '업체';
-        const eventVersion = cleanText(item.buyerSaleId || item.updatedAt || item.createdAt || Date.now(), 80);
-        const eventPrefix = item.buyerSaleId ? 'sale-v2' : 'sale';
+        const eventVersion = cleanText(LegacySale.operationalId(item) || item.updatedAt || item.createdAt || Date.now(), 80);
+        const eventPrefix = LegacySale.operationalId(item) ? 'sale-v2' : 'sale';
         let buyerResult = { skipped: 'missing_phone' };
         // A missing buyer contact or buyer-link failure must not suppress the vendor's notice.
         if (phone) try {
@@ -4137,6 +4231,28 @@ function createPlatformApi({
                     const result=await submitCheckoutChange(req,fresh,body);
                     replyJson(res,200,{...result.payload,duplicate:result.duplicate,notification:result.notification},buyerCorsHeaders(req));
                 });return true;
+            }
+            if(segments.length===2&&segments[0]==='vendor-checkout'&&segments[1]==='transfer-profile'&&method==='POST'){
+                if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
+                    throw buyerInputError('업체 정보에서 다시 요청해 주세요.',403);
+                const body=await readJson(req),credential=await resolveVendorCheckoutCredential(body);
+                const context=await vendorCheckoutContext(credential,body.event||'');
+                if(!canManageTransfer(context))throw buyerInputError('업체 대표의 연결을 확인해 주세요.',403);
+                const caller=preferencesCaller(req,context);
+                await transferCompany(context.channel.id,context.vendor,null,caller);
+                const apply=await transferDocuments.preparePreferences(body);
+                const authorize=async()=>{
+                    const fresh=await vendorCheckoutContext(await resolveVendorCheckoutCredential(body),context.channel.id);
+                    if(!canManageTransfer(fresh)||fresh.vendor.id!==context.vendor.id||fresh.vendor.directoryId!==context.vendor.directoryId||
+                        preferencesCaller(req,fresh).presetSubject!==caller.presetSubject)
+                        throw buyerInputError('업체 연결이 바뀌었어요. 업체 정보에서 다시 열어 주세요.',403);
+                    return fresh;
+                };
+                const result=await withMutationLock('channel:'+context.channel.id,async()=>{
+                    const fresh=await authorize();
+                    return manageTransferPreferences(fresh.channel.id,fresh.vendor,apply,authorize,preferencesCaller(req,fresh));
+                });
+                replyJson(res,200,result,{'Cache-Control':'no-store, private'});return true;
             }
             if(['buyer-shipping','vendor-checkout'].includes(segments[0])&&segments[1]==='transfer'&&['GET','POST'].includes(method)){
                 if(segments.length!==2&&!(segments.length===3&&segments[2]==='pdf'&&method==='GET'))throw buyerInputError('문서 요청을 확인해 주세요.',404);
@@ -7045,7 +7161,8 @@ function createPlatformApi({
             replyJson(
                 res,
                 status,
-                { error: status === 500 ? '운영 데이터 처리 중 오류가 발생했습니다.' : error.message },
+                { error: status === 500 ? '운영 데이터 처리 중 오류가 발생했습니다.' : error.message,
+                    ...(status===403&&error.filingLogin?{filingLogin:error.filingLogin}:{}) },
                 errorHeaders
             );
             return true;
@@ -7071,7 +7188,7 @@ function createPlatformApi({
             || (()=>{const m=String(notification.eventKey||'').match(/^retry:([^:]+):([^:]+):[^:]+$/);return m?[m[0],m[1],m[2],'buyer']:null;})();
         if(sale){
             const item=await repository.getRecord(channelId,'item',sale[1]);
-            if(item?.status!=='sold'||(item.buyerSaleId||'legacy')!==sale[2])throw Object.assign(new Error('취소되거나 새로 진행된 낙찰의 이전 알림을 중지했어요.'),{code:'BUYER_LINK_INACTIVE'});
+            if(item?.status!=='sold'||(LegacySale.operationalId(item)||'legacy')!==sale[2])throw Object.assign(new Error('취소되거나 새로 진행된 낙찰의 이전 알림을 중지했어요.'),{code:'BUYER_LINK_INACTIVE'});
             if(sale[3]==='buyer'&&storedWinnerPhone(item)!==normalizePhone(notification.recipientPhone))throw Object.assign(new Error('낙찰자가 변경되어 이전 수신자 발송을 중지했어요.'),{code:'BUYER_LINK_INACTIVE'});
             const variables=notification.variables||{};
             if(variables['#{낙찰금액}']!==`${Math.max(0,Number(item.soldPrice)||0).toLocaleString('ko-KR')}원`||variables['#{구매자명}']!==buyerDisplayName(item))throw Object.assign(new Error('낙찰 정보가 변경되어 이전 내용의 발송을 중지했어요.'),{code:'BUYER_LINK_INACTIVE'});
@@ -7101,7 +7218,8 @@ function createPlatformApi({
         } catch { /* The entry API supplies the normal retry/error screen if storage is unavailable. */ }
         return '/vendor-entries.html';
     }
-    return { handle, isAdmin, hasAdminSession, workspace, vendorEntryPage, assertBuyerNotificationLink, cleanupBuyerAuth:buyerAccount.cleanupExpired, cleanupVendorAuth:vendorAccess.cleanupExpired, itemSheetSync };
+    return { handle, isAdmin, hasAdminSession, workspace, vendorEntryPage, assertBuyerNotificationLink, cleanupBuyerAuth:buyerAccount.cleanupExpired,
+        cleanupVendorAuth:vendorAccess.cleanupExpired, cleanupTransferDrafts:transferDocuments.cleanupExpired, itemSheetSync };
 }
 
 module.exports = {

@@ -229,7 +229,7 @@
       <p id="profile-logo-hint" class="muted">JPG·PNG·WebP · 5MB 이하</p>`;
   }
   function profileFormMarkup(p, popup = false) {
-    return `<form id="profile-form" novalidate>
+    return `<form id="profile-form" data-transfer-restricted="${p.transferRestricted===true}" novalidate>
         ${popup ? '' : `<section class="entry-section profile-logo-section"><div id="profile-logo-content">${profileLogoMarkup(p)}</div><p id="profile-logo-error" class="inline-error" role="alert" hidden></p><p id="profile-logo-status" class="muted" role="status"></p></section>`}
         ${window.CreoVendorContactForm.markup(p,{compact:popup})}
         <section class="entry-section">${popup ? '' : '<h2 class="profile-section-title">결제 설정</h2><div class="profile-payment-heading"><h3>계좌이체</h3><span class="muted">기본</span></div>'}
@@ -243,6 +243,10 @@
   function bindProfileForm(popup = false) {
     if (!popup) bindProfileLogo();
     window.CreoVendorContactForm.bind($('profile-form').querySelector('.vendor-contact-settings'));
+    if (Store.live && Store.transferProfile) {
+      window.CreoVendorTransferProfile?.mount($('profile-form'),
+        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true');
+    }
     $('profile-form').oninput = event => {
         if (event.target.id === 'profile-logo-file') return;
         profileDirty = true;

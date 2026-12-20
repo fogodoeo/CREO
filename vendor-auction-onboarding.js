@@ -60,7 +60,7 @@ function createVendorAuctionOnboarding({repository,directory,loadCatalog,lock,no
    if(vendorId&&(!v||!await pristine(channelId,v,profile)))throw fail('이미 연결됐거나 확인이 필요한 업체예요. 운영자에게 문의해 주세요.',403);
    if(!vendorId&&vendors.some(v=>normalizeName(v.name)===normalizeName(name)))throw fail('같은 이름의 업체가 있어요. 목록에서 기존 업체를 선택해 주세요.');
    const record=v?await repository.getRecord(channelId,'vendor',id):{id,name,active:true,paymentMethods:['bank_transfer'],createdAt:new Date(now()).toISOString()};
-   const changes={phone,...(!v?.inquiryPhone?{inquiryPhone:phone,inquiryPhoneMode:'shared'}:{})};
+   const changes={phone,...(!v?.inquiryPhone&&v?.inquiryPhoneMode!=='separate'?{inquiryPhone:phone,inquiryPhoneMode:'shared'}:{})};
    const next={...record,...changes};
    const p=profile||directory.enrollInDocument(document,channelId,next,new Date(now()).toISOString());
    if(profile){p.info={...p.info,...changes};p.revision++;p.updatedAt=new Date(now()).toISOString();}

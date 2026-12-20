@@ -26,7 +26,7 @@
         const label=photos.length?(photos.some(p=>p.group!=='개체')?'사진·'+lineageWord:'사진 보기'):lineageWord+' 정보';
         const canInquire=Boolean(CreoCheckoutInquiry.contact(item.inquiry)),title=CreoCheckoutItemView.itemTitle(item);
         return `<article class="collection-item buyer-compact-item">${thumbnail?`<button type="button" class="collection-thumb" data-item-photo="${esc(item.id)}" aria-label="${esc(item.name)} 사진 보기"><img src="${esc(thumbnail.thumbnailUrl)}" alt="" loading="lazy" decoding="async" width="64" height="72"></button>`:''}<div class="collection-info" id="collection-copy-${index}" data-item-copy data-expanded="false"><div class="collection-meta"><small data-compact-text>${esc(item.vendorName)}</small><b class="collection-price">${money(item.soldAmount)}</b></div><h2 data-compact-text>${breakableTitle(title)}</h2>${traits?`<p data-compact-text>${esc(traits)}</p>`:''}</div><div class="item-actions">${photos.length||hasParents?`<button type="button" class="collection-photo-link" data-item-photo="${esc(item.id)}" aria-label="${esc(title)} ${label}">${label}</button>`:''}${canInquire?`<button type="button" class="inquiry-link" data-item-inquiry="${esc(item.id)}" aria-label="${esc(title)} 업체 문의">업체 문의</button>`:''}<button type="button" data-expand-item aria-label="${esc(title)} 상세 보기, 신고서 PDF" aria-controls="collection-copy-${index} collection-document-${index}" aria-expanded="false" hidden>상세 보기</button></div>
-      <a id="collection-document-${index}" class="collection-document-link" href="${esc(CreoCheckoutClient.transferHref('buyer',item.id,data))}" aria-label="${esc(title)} 양수 신고서 PDF"><span>양수 신고서 PDF</span><span aria-hidden="true">›</span></a></article>`;
+      ${item.transferUnavailable?`<span id="collection-document-${index}" class="collection-document-link" data-unavailable>신고서 작성 전 운영자에게 낙찰 정보를 확인해 주세요.</span>`:`<a id="collection-document-${index}" class="collection-document-link" href="${esc(CreoCheckoutClient.transferHref('buyer',item.id,data))}" aria-label="${esc(title)} 양수 신고서 PDF"><span>양수 신고서 PDF</span><span aria-hidden="true">›</span></a>`}</article>`;
       }
       function bindThumbFallbacks(root){
         root.querySelectorAll('.collection-thumb img').forEach(img=>{
@@ -72,6 +72,8 @@
             window.CreoBuyerItemList?.enhance($('collection-items'));
           }
           $('collection-empty').hidden=data.items.length!==0;
+          const help=$('collection-transfer-help');
+          if(help)help.hidden=!data.items.some(item=>!item.transferUnavailable);
           $('collection-items').querySelectorAll('[data-item-photo]').forEach(button=>button.onclick=()=>{const item=data.items.find(i=>i.id===button.dataset.itemPhoto);if(item)viewer.open(item,button);});
           $('collection-items').querySelectorAll('[data-item-inquiry]').forEach(button=>button.onclick=()=>{const item=data.items.find(i=>i.id===button.dataset.itemInquiry);if(item)inquiry.open(item,CreoCheckoutInquiry.inquiryContext(data),button);});
           // Initial registration can inspect photos without leaving the required sequence.

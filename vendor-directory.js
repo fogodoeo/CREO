@@ -137,7 +137,18 @@ function createVendorDirectory(repository) {
                 record={...record,inquiryPhone:record.inquiryPhone??inquiryPhone(previous),inquiryPhoneMode:record.inquiryPhoneMode??previous?.inquiryPhoneMode??'separate'};
             }
             if(record.inquiryPhoneMode==='shared')record={...record,inquiryPhone:inquiryPhone(record)};
-            if(!profile)return repository.upsertRecord(channelId,'vendor',record);
+            // For channel-only companies, the verified business phone is
+            // also the signer's identity. Rotating it (even back to a former
+            // number) must never reassign private signatures or approvals.
+            const standalone=profile?!profile.members.some(m=>m.channelId==='national-cre'):channelId!=='national-cre';
+            const previous=standalone?(profile?.info||await repository.getRecord(channelId,'vendor',record.id)):null;
+            const digits=v=>String(v||'').replace(/\D/g,'');
+            const rotate=previous&&digits(previous.phone)!==digits(record.phone);
+            if(!profile){
+                const epoch=rotate?crypto.randomUUID():previous?.standaloneFilingEpoch;
+                if(epoch)record={...record,standaloneFilingEpoch:epoch};
+                return repository.upsertRecord(channelId,'vendor',record);
+            }
             if(Number(expectedRevision)!==profile.revision)throw fail('다른 화면에서 업체 정보가 변경되었습니다. 새로고침 후 다시 저장해 주세요.');
             if(firstBankOnly&&['bankName','bankAccount','bankHolder'].some(k=>profile.info[k])&&['bankName','bankAccount','bankHolder'].some(k=>(record[k]||'')!==(profile.info[k]||'')))throw fail('등록된 계좌 변경은 운영자에게 요청해 주세요.');
             if(['bankName','bankAccount','bankHolder'].every(k=>profile.info[k])&&['bankName','bankAccount','bankHolder'].some(k=>record[k]!==profile.info[k])) {
@@ -146,6 +157,7 @@ function createVendorDirectory(repository) {
                 }
             }
             await repository.upsertRecord(channelId,'vendor',record);
+            if(rotate)profile.standaloneFilingEpoch=crypto.randomUUID();
             profile.info={...profile.info,...pick(record)};profile.revision++;profile.updatedAt=new Date().toISOString();
             return hydrate(record,profile);
         });

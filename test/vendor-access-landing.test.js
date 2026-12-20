@@ -1,12 +1,29 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../public/vendor-access.js'),'utf8');
-const enter=source.slice(source.indexOf(' async function enter()'),source.indexOf(' async function loadProfile()'));
+const resume=source.slice(source.indexOf(' async function resumeFiling()'),source.indexOf(' async function navigate('));
+const enter=resume+'\n'+source.slice(source.indexOf(' async function enter()'),source.indexOf(' async function loadProfile()'));
 const choose=source.slice(source.indexOf(' async function chooseCompany('),source.indexOf(' function bind('));
 async function landing(overrides={},search='',found=[]){
  const calls=[],context={URLSearchParams,crypto:require('node:crypto'),sessionStorage:{removeItem(){}},request:async()=>({companies:found}),state:{available:true,authenticated:true,channelLogin:true,phoneVerificationRequired:false,companies:[],requests:[],participations:[],...overrides},company:'company-a',q:new URLSearchParams(search),refresh:async()=>{},go:s=>calls.push(s),openWork:async()=>calls.push('work'),openDirectory:async()=>calls.push('directory'),openAuctions:async()=>calls.push('auctions'),navigate:async()=>calls.push('broadcast:'+context.company),loadProfile:async()=>calls.push('profile')};
  await vm.runInNewContext(enter+'\n'+choose+'\nenter()',context);return calls;
 }
+test('filing login resumes only an unexpired vendor item for the same owner at a fixed local URL',async()=>{
+ const item={company:'c',code:'fixture-code',event:'sample',itemId:'one',round:'current',until:Date.now()+60000,url:'https://example.invalid/'};
+ async function resumeAs(role,extra={}){
+  const calls=[];
+  await vm.runInNewContext(resume+'\nresumeFiling()',{
+   URLSearchParams,q:new URLSearchParams('section=filing'),company:'c',state:{companies:[{id:'c',role}]},
+   sessionStorage:{getItem:()=>JSON.stringify({...item,...extra}),removeItem:()=>calls.push('cleared')},
+   location:{replace:url=>calls.push(url)},go:v=>calls.push(v)
+  });
+  return calls;
+ }
+ assert.deepEqual(await resumeAs('owner'),['cleared','/transfer-document.html?role=vendor&code=fixture-code&itemId=one&event=sample&round=current']);
+ assert.deepEqual(await resumeAs('staff'),['filing-owner']);
+ assert.deepEqual(await resumeAs('owner',{company:'other'}),[]);
+ assert.deepEqual(await resumeAs('owner',{until:1}),['cleared']);
+});
 test('common login opens the only authorized company broadcast directly',async()=>{
   assert.deepEqual(await landing({companies:[{id:'national-vendor'}]}),['broadcast:national-vendor']);
  assert.deepEqual(await landing(),['auctions']);

@@ -1,8 +1,7 @@
 'use strict';
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { PDFDocument } = require('pdf-lib');
-const fontkit = require('@pdf-lib/fontkit');
+const { parentPort } = require('node:worker_threads');
 
 const invalid = message => Object.assign(new Error(message), { status: 422 });
 let assets;
@@ -10,7 +9,7 @@ function loadAssets() {
   assets ||= Promise.all([
     fs.readFile(path.join(__dirname, 'assets/transfer/wildlife-transfer-31-9.pdf')),
     fs.readFile(path.join(__dirname, 'assets/transfer/CREOTransferSans-Regular.ttf')),
-  ]).then(([template, bytes]) => ({ template, bytes, face: fontkit.create(bytes) }))
+  ]).then(([template, bytes]) => ({ template, bytes, face: require('@pdf-lib/fontkit').create(bytes) }))
     .catch(error => { assets = null; throw error; });
   return assets;
 }
@@ -54,13 +53,15 @@ function field(face, label, value, x, centerY, width, { secondLineSize = 0, cent
   }));
 }
 
-function partyFields(face, party, role) {
+function partyFields(face, party, role, partial=false) {
   const buyer = role === 'buyer', label = buyer ? '양수인' : '양도인';
   const nameY = buyer ? 232.5 : 173.5;
+  const line = (key, caption, ...placement) => partial && !Object.hasOwn(party,key)
+    ? [] : field(face, label + ' ' + caption, party[key], ...placement);
   return [
-    ...field(face, label + ' 상호(성명)', party.name, 124, nameY, 244),
-    ...field(face, label + ' 연락처', party.phone, 378, nameY, 155),
-    ...field(face, label + ' 주소', party.address, 148, buyer ? 255 : 194, 385, { secondLineSize: 9 }),
+    ...line('name','상호(성명)',124,nameY,244),
+    ...line('phone','연락처',378,nameY,155),
+    ...line('address','주소',148,buyer ? 255 : 194,385,{ secondLineSize:9 }),
   ];
 }
 
@@ -69,10 +70,10 @@ function declarantField(face, party) {
 }
 
 // A saved profile must also fit the declarant line when that party signs later.
-async function validateParty(party, role) {
+async function validateParty(party, role, {partial=false}={}) {
   const { face } = await loadAssets();
-  partyFields(face, party, role);
-  declarantField(face, party);
+  partyFields(face, party, role, partial);
+  if (!partial || Object.hasOwn(party,'name')) declarantField(face, party);
 }
 
 async function render(record) {
@@ -95,8 +96,8 @@ async function render(record) {
     ...field(face, '일', day, 500, 456, 16, { center: true }),
     ...declarantField(face, parties[role]),
   ];
-  const doc = await PDFDocument.load(template);
-  doc.registerFontkit(fontkit);
+  const doc = await require('pdf-lib').PDFDocument.load(template);
+  doc.registerFontkit(require('@pdf-lib/fontkit'));
   // Preserve Hangul glyph IDs and avoid contextual substitutions for address hyphens.
   const font = await doc.embedFont(bytes, { subset: false, features: { calt: false, clig: false } });
   const page = doc.getPages()[0], height = page.getHeight();
@@ -116,8 +117,30 @@ async function render(record) {
   const size = png.scaleToFit(62, 17);
   page.drawImage(png, { x: 502 - size.width / 2, y: height - 489.5 - size.height / 2, ...size });
   doc.setTitle(`지정관리 야생동물 ${role === 'buyer' ? '양수' : '양도'} 신고서 작성본`);
-  doc.setAuthor('RTB');
+  doc.setAuthor('옹동2');
   doc.setSubject('별지 제31호의9서식 - 접수·신고 확인 전 작성본');
   return Buffer.from(await doc.save());
 }
-module.exports = { render, validateParty };
+// No channel state, tokens or repository access inside the PDF worker.
+if (parentPort && require.main===module) {
+  parentPort.on('message', async ({id, operation, input}) => {
+    try {
+      if (operation==='validate') {
+        await validateParty(input.party,input.role,input.options);
+        parentPort.postMessage({id,ok:true});
+      } else if (operation==='render') {
+        const bytes=await render(input);
+        parentPort.postMessage({id,ok:true,bytes});
+      } else throw new Error('Unknown PDF operation');
+    } catch (error) {
+      // Only a controlled validation message may leave the worker.
+      parentPort.postMessage({id,ok:false,validation:error.status===422?error.message:''});
+    }
+  });
+} else {
+  const run = require('./transfer-pdf-queue').createPdfQueue();
+  module.exports = {
+    render: record => run('render',record),
+    validateParty: (party,role,options={}) => run('validate',{party,role,options})
+  };
+}

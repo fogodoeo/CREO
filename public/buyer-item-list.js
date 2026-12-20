@@ -15,7 +15,7 @@
      if(file)file.hidden=!open;
      button.setAttribute('aria-expanded',String(open));
      button.textContent=open?'접기':'상세 보기';
-     button.setAttribute('aria-label',info.querySelector('h2').textContent+' '+button.textContent+(file&&!open?', 양수 신고서 PDF 포함':''));
+     button.setAttribute('aria-label',info.querySelector('h2').textContent+' '+button.textContent+(file&&!open?(file.hasAttribute('data-unavailable')?', 낙찰 정보 확인 필요':', 양수 신고서 PDF 포함'):''));
     };
     setState(expanded&&expandable);button.hidden=!expandable;
     button.onclick=()=>setState(info.dataset.expanded!=='true');

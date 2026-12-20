@@ -5,11 +5,20 @@ const {REGIONS,regionIndex,regionForVendor}=require('./national-broadcast');
 const {profileStatus}=require('./vendor-profile-status');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const SeasonResponse=require('./vendor-season-response');
+const {inquiryPhone}=require('./public/checkout-inquiry');
+const ContactNumber=require('./public/contact-number');
 const PREFIX='/api/platform/vendor-access',ROOT='creo_vendor_access_v1::',STATE=ROOT+'directory';
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const phone=value=>{const p=String(value||'').replace(/[\s-]/g,'').replace(/^(?:\+82|0082)0?/,'0');return /^010\d{8}$/.test(p)?p:'';};
 const equal=(a,b)=>{const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y);};
-function createVendorAccess({repository,secret,origin='https://creok.onrender.com',now=Date.now,smsProvider,buyerAccount,channelFor,vendorsFor,profileFor,saveProfile,saveLogo,deletionContext,reviewDeletion,taskSummary,participationSummary,notificationService,existingVendorsFor,withOwnerSetup,withRegistration,auctionOnboarding}={}){
+function inquirySettings(body,contact){
+ const mode=body.inquiryPhoneMode;
+ if(!['shared','separate'].includes(mode)||typeof body.inquiryPhone!=='string')throw fail('문의 번호 설정을 확인해 주세요.',422);
+ const target=ContactNumber.normalize(body.inquiryPhone);
+ if(mode==='separate'&&body.inquiryPhone.trim()&&!ContactNumber.valid(target))throw fail('지역번호를 포함한 문의 번호를 확인해 주세요.',422);
+ return {inquiryPhoneMode:mode,inquiryPhone:mode==='shared'?contact:target};
+}
+function createVendorAccess({repository,secret,origin='https://creok.onrender.com',now=Date.now,smsProvider,buyerAccount,channelFor,vendorsFor,profileFor,transferPreferences,saveProfile,saveLogo,deletionContext,reviewDeletion,taskSummary,participationSummary,notificationService,existingVendorsFor,withOwnerSetup,withRegistration,auctionOnboarding}={}){
  const configured=String(secret||'').length>=32&&typeof repository.compareAndSwapRows==='function';
  const key=crypto.createHash('sha256').update('vendor-access:'+String(secret||'unconfigured')).digest();
  const digest=v=>crypto.createHmac('sha256',key).update(String(v)).digest('base64url');
@@ -307,7 +316,10 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
     const loginPhone=phone(s.verifiedPhone);
     if(!loginPhone)throw fail('대표로 사용할 전화번호를 먼저 인증해 주세요.',403);
     if(!await channelFor())throw fail('전국크레자랑 접속을 준비 중이에요. 잠시 후 다시 시도해 주세요.',503);
-    const fingerprint=digest(JSON.stringify([companyName(name),region,contact,loginPhone]));
+    const inquiry=body.inquiryPhoneMode===undefined&&body.inquiryPhone===undefined
+     ?{inquiryPhoneMode:'shared',inquiryPhone:contact}:inquirySettings(body,contact);
+    const fingerprint=digest(JSON.stringify([companyName(name),region,contact,loginPhone,
+     ...(inquiry.inquiryPhoneMode==='separate'?['separate',inquiry.inquiryPhone]:[])]));
     const requestId=String(body.requestId||fingerprint);
     if(!/^[a-zA-Z0-9_-]{16,80}$/.test(requestId))throw fail('등록 화면을 다시 열어 주세요.',422);
     const state=(await read(STATE)).value||fresh(),actor=actorOf(state,s);if(!actor)throw fail('다시 로그인해 주세요.',401);
@@ -321,7 +333,7 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
      const duplicate=records.find(v=>regionForVendor(v)===region&&companyName(v.name)===companyName(name))||next.companies.find(c=>companyRegion(c,records)===region&&companyName(c.name)===companyName(name));
      if(duplicate)throw Object.assign(fail(duplicate.active===false?'사용 중지된 업체가 있어요. 운영자에게 문의해 주세요.':'이미 등록된 업체예요. 기존 업체를 선택해 주세요.',409),duplicate.active===false?{}:{existingCompany:{id:duplicate.id,name:duplicate.name,region:REGIONS[region]}});
      const id='va-'+crypto.randomUUID().replaceAll('-',''),company={id,name,region,ownerId:s.actorId,loginPhone,revision:1,registrationId:requestId,registrationFingerprint:fingerprint,members:[{actorId:s.actorId,name:'대표'}],createdAt:now()};next.companies.push(company);
-     const vendor={id,name,phone:contact,inquiryPhone:contact,inquiryPhoneMode:'shared',active:true,bookingRegion:[0,3,4,6,7][region],broadcastRegion:REGIONS[region],paymentMethods:['bank_transfer','card'],cardPaymentEnabled:true,createdAt:new Date(now()).toISOString()};
+     const vendor={id,name,phone:contact,...inquiry,active:true,bookingRegion:[0,3,4,6,7][region],broadcastRegion:REGIONS[region],paymentMethods:['bank_transfer','card'],cardPaymentEnabled:true,createdAt:new Date(now()).toISOString()};
      extra.push({key:channelKey('national-cre','vendor',id),value:JSON.stringify(vendor)},...await stage(vendor));return {id};
     }));json(res,200,result);return true;
    }
@@ -394,6 +406,21 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
      const r={id:body.requestId,companyId:c.id,status:'pending',createdAt:now()};state.deletions.push(r);return {id:r.id,status:r.status};
     });json(res,200,result);return true;
    }
+   if(route==='/transfer-profile'&&transferPreferences){
+    // Resolve the signed-in owner's current membership again after waiting
+    // for the channel or registry lock. A stale tab cannot act as a new owner.
+    const authorize=async()=>{
+     const current=await session(req);
+     const state=(await read(STATE)).value||fresh();
+     const c=current&&member(state,current.actorId,body.companyId);
+     if(!current||current.id!==s.id||!c||c.ownerId!==current.actorId||!await activeVendor(c.id))
+      throw fail('업체 대표만 양도 신고 정보를 관리할 수 있어요.',403);
+    };
+    await authorize();
+    await profileFor(body.companyId);
+    json(res,200,await transferPreferences(body.companyId,body,authorize));
+    return true;
+   }
    if(route==='/profile'||route==='/logo'){
     const state=(await read(STATE)).value||fresh(),company=member(state,s.actorId,body.companyId);if(!company||!await activeVendor(company.id))throw fail('연결된 업체를 확인해 주세요.',403);
     const owner=company.ownerId===s.actorId,vendor=await profileFor(company.id);if(!vendor)throw fail('업체 정보를 찾을 수 없어요.',404);
@@ -409,12 +436,13 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
      if(body.action==='contact'){const target=phone(body.phone);if(!target)throw fail('연락처를 확인해 주세요.',422);await proofFor(body.proof,s,target,'contact');changes.phone=target;}
      else if(body.action==='bank'){for(const key of ['bankName','bankAccount','bankHolder'])changes[key]=String(body[key]||'').trim();if(!changes.bankName||changes.bankName.length>60||!changes.bankHolder||changes.bankHolder.length>40||!/^\d[\d -]{3,38}\d$/.test(changes.bankAccount))throw fail('은행·계좌번호·예금주를 확인해 주세요.',422);}
      else if(body.action==='address'){changes.address=String(body.address||'').trim();if(changes.address.length>240||/[\x00-\x1f\x7f]/.test(changes.address))throw fail('사업장 주소를 240자 이내로 입력해 주세요.',422);}
+     else if(body.action==='inquiry')Object.assign(changes,inquirySettings(body,vendor.phone));
      else if(body.action==='business-registration'){changes.businessRegistrationNumber=normalizeBusinessRegistrationNumber(body.businessRegistrationNumber);}
      else throw fail('변경할 항목을 확인해 주세요.',422);
      await saveProfile(company.id,changes,body.revision);json(res,200,{saved:true});return true;
     }
     const requests=state.requests.filter(r=>r.companyId===company.id&&r.status==='pending');
-    json(res,200,{id:vendor.id,name:vendor.name,region:REGIONS[regionForVendor(vendor)]||REGIONS[company.region],phone:vendor.phone,address:vendor.address||'',logoUrl:vendor.logoUrl||'',...profileStatus(vendor,owner?'owner':'staff',requests),seasonResponse:SeasonResponse.summary(company,now(),owner?'owner':'staff'),revision:vendor.directoryRevision||0,role:owner?'owner':'staff',...(owner?{deletion:(state.deletions||[]).filter(r=>r.companyId===company.id).at(-1)||null,bankName:vendor.bankName||'',bankAccount:vendor.bankAccount||'',bankHolder:vendor.bankHolder||'',businessRegistrationNumber:vendor.businessRegistrationNumber||'',members:company.members.map(m=>({id:membershipId(company,m),name:m.name,owner:m.actorId===company.ownerId})),requests:requests.map(r=>({id:r.id,name:r.name,phone:state.actors.find(a=>a.id===r.actorId)?.phone||''}))}:{})});return true;
+    json(res,200,{id:vendor.id,name:vendor.name,region:REGIONS[regionForVendor(vendor)]||REGIONS[company.region],phone:vendor.phone,address:vendor.address||'',logoUrl:vendor.logoUrl||'',...profileStatus(vendor,owner?'owner':'staff',requests),seasonResponse:SeasonResponse.summary(company,now(),owner?'owner':'staff'),revision:vendor.directoryRevision||0,role:owner?'owner':'staff',...(owner?{inquiryPhone:inquiryPhone(vendor),inquiryPhoneMode:vendor.inquiryPhoneMode==='shared'?'shared':'separate',deletion:(state.deletions||[]).filter(r=>r.companyId===company.id).at(-1)||null,bankName:vendor.bankName||'',bankAccount:vendor.bankAccount||'',bankHolder:vendor.bankHolder||'',businessRegistrationNumber:vendor.businessRegistrationNumber||'',members:company.members.map(m=>({id:membershipId(company,m),name:m.name,owner:m.actorId===company.ownerId})),requests:requests.map(r=>({id:r.id,name:r.name,phone:state.actors.find(a=>a.id===r.actorId)?.phone||''}))}:{})});return true;
    }
    throw fail('요청을 찾을 수 없어요.',404);
   }catch(e){json(res,e.status||503,{error:e.status?e.message:'처리하지 못했어요. 잠시 후 다시 시도해 주세요.',...(e.existingCompany?{existingCompany:e.existingCompany}:{})});return true;}
@@ -438,6 +466,9 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
     // revoke that actor's unrelated companies. The new phone must verify/claim.
     const oldOwner=company.ownerId;
     company.members=company.members.filter(m=>m.actorId!==oldOwner);
+    // A replacement representative must never inherit the prior owner's
+    // signature. Changing the inquiry or notification number does not rotate it.
+    company.filingEpoch=random();
     company.ownerId='';company.loginPhone=target;company.revision=(company.revision||0)+1;company.updatedAt=now();
     for(const r of state.requests)if(r.companyId===id&&r.status==='pending'){r.status='cancelled';r.updatedAt=now();}
     for(const r of state.ownerSetups||[])if(r.companyId===id&&r.status==='pending'){r.status='superseded';r.updatedAt=now();}
@@ -517,6 +548,35 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   if(!v||!phone(s.verifiedPhone))throw fail('연결된 업체 계정으로 로그인해 주세요.',403);
   return {vendorId:v.id,actorId:s.actorId};
  }
- return {handle,authorize,authorizeCompany,assertNotification,view,verifyToken,cleanupExpired,directory,preregister,review};
+ async function filingAuthority(companyId,caller) {
+  // A sale/settlement code is not proof of a representative's identity.
+  // Channel-only vendors use the same verified contact as the vendor portal.
+  if(!companyId){
+   if(!caller)return '';
+   const {channelId,vendorId,contact,req,access}=caller;
+   const number=phone(contact);
+   if(!number)throw fail('업체 연락처가 비어 있어요. 운영자에게 대표 번호 등록을 요청해 주세요.',403);
+   if(access?.kind==='phone'&&access.role==='owner')return '';
+   const verified=req&&await session(req);
+   if(!access&&phone(verified?.verifiedPhone)===number)return '';
+   throw Object.assign(fail('업체 연락처로 로그인한 뒤 신고 정보를 확인해 주세요.',403),{filingLogin:{channelId,vendorId}});
+  }
+  const company=(await read(STATE)).value?.companies.find(c=>c.id===companyId);
+  if(!company){
+   // Keep old post-sale forms available for legacy unclaimed vendors.
+   // A new reusable preset must wait for actual representative enrollment.
+   if(caller?.preferences||caller?.presetSubject)throw Object.assign(fail('대표 번호를 연결한 뒤 신고 정보를 설정해 주세요.',403),{filingLogin:companyId});
+   return '';
+  }
+  if(company.deletedAt)throw fail('업체 연결을 확인해 주세요.',403);
+  if(caller){
+   const {req,access}=caller;
+   const actor=access?.actorId||((req&&await session(req))?.actorId);
+   if(!actor||!company.ownerId||actor!==company.ownerId||access?.role==='staff')
+    throw Object.assign(fail('양도 신고 정보와 서명은 업체 대표 계정으로 로그인한 뒤 확인해 주세요.',403),{filingLogin:companyId});
+  }
+  return company.filingEpoch||'';
+ }
+ return {handle,authorize,authorizeCompany,filingAuthority,assertNotification,view,verifyToken,cleanupExpired,directory,preregister,review};
 }
 module.exports={createVendorAccess,phone};

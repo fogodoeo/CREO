@@ -41,7 +41,7 @@
     } catch { throw Error('연결하지 못했어요. 작성 내용은 유지돼요. 다시 시도해 주세요.'); }
     if (binary && response.ok) return response.blob();
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(Error(data.error || '저장하지 못했어요. 다시 시도해 주세요.'), { status: response.status });
+    if (!response.ok) throw Object.assign(Error(data.error || '저장하지 못했어요. 다시 시도해 주세요.'), { status: response.status, filingLogin:data.filingLogin });
     return data;
   }
   function merged() {
@@ -148,6 +148,7 @@
       return id ? record('import:' + id.toLowerCase()) : null;
     },
     image(url) { return request('vendor-entries/feedle-image', { url }, { binary: true }); },
+    transferProfile(body) { return request('vendor-checkout/transfer-profile',body); },
     async profile(body) {
       const query = new URLSearchParams({ ...credential(), event: selected });
       const result = await request('vendor-checkout' + (body ? '/settings' : '') + '?' + query, body);

@@ -2,6 +2,7 @@
 const crypto = require('node:crypto');
 const Core = require('./public/parge-dispatch-core');
 const Dates = require('./delivery-schedule-core');
+const {operationalId}=require('./legacy-sale');
 const Phone = require('./public/mobile-phone');
 const TEMPLATE = 'buyer_parge_booking_confirmed';
 const fail = message => { throw Object.assign(new Error(message), {status:409}); };
@@ -14,7 +15,7 @@ function currentGroups(record, workspace, channel) {
  for (const old of record.plan.groups) {
   const matches = groups.filter(g=>JSON.stringify(identity(g))===JSON.stringify(identity(old)));
   const g = matches[0];
-  if(matches.length!==1 || g.price!==old.price || g.items.length!==old.items.length || !old.items.every(i=>g.items.some(n=>n.id===i.id && n.shipmentId===i.shipmentId && n.price===i.price && (i.buyerSaleId===undefined || n.buyerSaleId===i.buyerSaleId)))) fail('낙찰·배송 정보가 변경됐어요. 예약 내역을 다시 대조해 주세요.');
+  if(matches.length!==1 || g.price!==old.price || g.items.length!==old.items.length || !old.items.every(i=>g.items.some(n=>n.id===i.id && n.shipmentId===i.shipmentId && n.price===i.price && (i.buyerSaleId===undefined || operationalId(n)===operationalId(i))))) fail('낙찰·배송 정보가 변경됐어요. 예약 내역을 다시 대조해 주세요.');
  }
  if(groups.length!==record.plan.groups.length) fail('묶음 배송 구성이 변경됐어요.');
  return record.plan.groups.map(old=>groups.find(g=>JSON.stringify(identity(g))===JSON.stringify(identity(old))));
@@ -22,7 +23,7 @@ function currentGroups(record, workspace, channel) {
 function snapshot(group, workspace) {
  return hash({identity:identity(group),items:group.items.map(i=>{
   const item=workspace.items.find(x=>x.id===i.id);
-  return {id:i.id,shipmentId:i.shipmentId,price:i.price,sale:item.buyerSaleId||'',buyer:Phone.normalizeMobilePhone(item.winnerPhone),name:Phone.buyerDisplayName(item.winnerName||item.winnerAlias),lot:item.name};
+  return {id:i.id,shipmentId:i.shipmentId,price:i.price,sale:operationalId(item),buyer:Phone.normalizeMobilePhone(item.winnerPhone),name:Phone.buyerDisplayName(item.winnerName||item.winnerAlias),lot:item.name};
  }).sort((a,b)=>a.id.localeCompare(b.id))});
 }
 function matchOrders(record, orders, workspace, channel, records) {

@@ -8,14 +8,14 @@ async function fixture(t,{enabled=true,photoResolver}={}){
  let repository,api,clock=Date.now();const upstream=[];
  const users={alice:{sub:'111',phone_number:'+82 10-0000-0002',phone_number_verified:true},bob:{sub:'222',phone_number:'+82 10-0000-0003',phone_number_verified:true},samePhone:{sub:'333',phone_number:'+82 10-0000-0002',phone_number_verified:true},noPhone:{sub:'444'}};
  const fetchImpl=async(url,opts)=>{upstream.push({url,opts});let value;if(url.endsWith('/oauth/token')){const body=new URLSearchParams(opts.body);assert.equal(body.get('client_secret'),config.clientSecret);assert.match(body.get('code_verifier'),/^[\w-]{43}$/);value={access_token:'fake-'+body.get('code'),token_type:'bearer'};}else if(url.endsWith('/access_token_info'))value={app_id:7,expires_in:3600};else if(url.endsWith('/userinfo'))value=users[opts.headers.Authorization.replace('Bearer fake-','')];else throw Error('Unexpected external request');return new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});};
- function start(){repository=new SQLitePlatformRepository(options);api=createPlatformApi({repository,buyerAccountConfig:config,buyerAccountFetch:fetchImpl,buyerAccountNow:()=>clock,adminSessionSecret:'isolated-links-secret',...(photoResolver?{entryPhotoStorage:{resolve:reference=>photoResolver(reference,clock)}}:{}),logger:{error(){},warn(){}}});}start();
+ function start(){repository=new SQLitePlatformRepository(options);api=createPlatformApi({repository,buyerAccountConfig:config,buyerAccountFetch:fetchImpl,buyerAccountNow:()=>clock,adminSessionSecret:'isolated-links-secret',vendorAccessSecret:'isolated-vendor-fixture-secret-9999',...(photoResolver?{entryPhotoStorage:{resolve:reference=>photoResolver(reference,clock)}}:{}),logger:{error(){},warn(){}}});}start();
  await repository.saveCatalog(['alpha','beta'].map(id=>normalizeChannel({id,name:id==='alpha'?'첫 번째 경매':'지난 경매',status:id==='alpha'?'active':'archived',shippingDefaults:{pickupLocations:['가상 행사장']}})));
  for(const channel of ['alpha','beta']){
   await repository.upsertRecord(channel,'vendor',{id:'vendor',name:'가상 업체',phone:'01000000001',bankName:'가상은행',bankAccount:'00000',bankHolder:'가상 업체'});
   await repository.upsertRecord(channel,'item',{id:'first',name:'A01',lotNumber:1,status:'sold',soldPrice:50000,winnerName:'가상 구매자',winnerPhone:'01000000002',vendorId:'vendor',vendorName:'가상 업체'});
  }
- async function call(method,route,body,{jar={},admin=false,csrf='',requestOrigin=origin,site='',raw=false}={}){
-  const req=Readable.from(body!==undefined?[Buffer.from(raw?body:JSON.stringify(body))]:[]);req.method=method;req.headers={host:'buyer.test',origin:requestOrigin,'sec-fetch-site':site,cookie:Object.entries(jar).map(([k,v])=>k+'='+v).join(';'),...(admin?{'x-creo-admin':'admin'}:{}),...(csrf?{'x-buyer-csrf':csrf}:{})};req.socket={remoteAddress:'127.0.0.1'};
+ async function call(method,route,body,{jar={},admin=false,csrf='',vendorCsrf='',requestOrigin=origin,site='',raw=false}={}){
+  const req=Readable.from(body!==undefined?[Buffer.from(raw?body:JSON.stringify(body))]:[]);req.method=method;req.headers={host:'buyer.test',origin:requestOrigin,'sec-fetch-site':site,cookie:Object.entries(jar).map(([k,v])=>k+'='+v).join(';'),...(admin?{'x-creo-admin':'admin'}:{}),...(csrf?{'x-buyer-csrf':csrf}:{}),...(vendorCsrf?{'x-vendor-csrf':vendorCsrf}:{})};req.socket={remoteAddress:'127.0.0.1'};
   const res={writeHead(status,headers){this.status=status;this.headers=headers},end(body=''){this.body=String(body)},json(){return JSON.parse(this.body||'{}')}};
   await api.handle(req,res,new URL(origin+'/api/platform/'+route));
   for(const line of [res.headers?.['Set-Cookie']||[]].flat()){const [key,value]=line.split(';')[0].split('=');if(value)jar[key]=value;else delete jar[key];}return res;
@@ -30,11 +30,23 @@ test('collection transfer PDF retains original signed snapshot after resale and 
  const connected=await f.write(alice,'buyer-collection/connect',{code:f.link.code,expectedRevision:0,requestId:'transfer-connect-001'});assert.equal(connected.status,200,connected.body);
  const id=connected.json().id,detail=(await f.get(alice,'buyer-collection/'+id)).json(),identity=detail.items[0].id,route='buyer-collection/'+id+'/transfer';
  const signature='data:image/png;base64,'+(await require('sharp')({create:{width:200,height:60,channels:4,background:'#222222'}}).png().toBuffer()).toString('base64');
- const own={action:'profile',itemId:identity,requestId:'profile-buyer-001',expectedRevision:0,profile:{name:'가상 실명',phone:'01000000009',address:'가상 사육지 10'},signature};
+ const buyerReview=(await f.get(alice,route+'?itemId='+identity)).json();
+ const own={shareConfirmed:true,sharingVersion:buyerReview.sharing.version,action:'profile',itemId:identity,requestId:'profile-buyer-001',expectedRevision:0,profile:{name:'가상 실명',phone:'01000000009',address:'가상 사육지 10'},signature};
  assert.equal((await f.call('POST',route,own,{jar:alice.jar})).status,403);
  let r=await f.write(alice,route,own);assert.equal(r.status,200,r.body);
  const vendor=(await f.call('POST','channels/alpha/vendor-checkout-link',{vendorId:'vendor'},{admin:true})).json();
- r=await f.call('POST','vendor-checkout/transfer',{...own,code:vendor.code,itemId:'first',requestId:'profile-vendor-001',profile:{name:'가상 양도인',phone:'01000000001',address:'가상 업체 주소'}},{requestOrigin:'https://creok.onrender.com'});assert.equal(r.status,200,r.body);
+ const pathToSale='vendor-checkout/transfer?code='+vendor.code+'&itemId=first';
+ assert.equal((await f.call('GET',pathToSale,null,{requestOrigin:'https://creok.onrender.com'})).status,403);
+ f.users.seller={sub:'555',phone_number:'+82 10-0000-0001',phone_number_verified:true};
+ const seller=await f.login('seller');
+ const opts={jar:seller.jar,requestOrigin:'https://creok.onrender.com'};
+ const csrf=(await f.call('GET','vendor-access/session',undefined,opts)).json().csrfToken;
+ const auth=await f.call('POST','vendor-access/kakao',{}, {...opts,vendorCsrf:csrf});
+ assert.equal(auth.status,200,auth.body);
+ const review=await f.call('GET',pathToSale,null,opts);
+ assert.equal(review.status,200,review.body);
+ const vendorReview=review.json();
+ r=await f.call('POST','vendor-checkout/transfer',{...own,sharingVersion:vendorReview.sharing.version,registrationVersion:vendorReview.registrationVersion,code:vendor.code,itemId:'first',requestId:'profile-vendor-001',profile:{name:'가상 양도인',phone:'01000000001',address:'가상 업체 주소'}},opts);assert.equal(r.status,200,r.body);
  const view=(await f.get(alice,route+'?itemId='+identity)).json();r=await f.write(alice,route,{action:'create',itemId:identity,requestId:'create-library-001',sourceVersion:view.sourceVersion,date:'2026-12-15',scientificName:'Correlophus ciliatus',purpose:'반려 사육',reason:'매매',useSignature:true});assert.equal(r.status,200,r.body);
  const item=await f.repository.getRecord('alpha','item','first');await f.repository.upsertRecord('alpha','item',{...item,buyerSaleId:'resold',winnerPhone:'01000000003',soldPrice:90000});f.restart();
  r=await f.get(alice,route+'?itemId='+identity);assert.equal(r.status,200,r.body);assert.equal(r.json().readOnly,true);assert.equal(r.json().document.parties.buyer.name,'가상 실명');

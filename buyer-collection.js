@@ -3,6 +3,7 @@ const crypto=require('node:crypto');
 const {checkoutItem}=require('./checkout-item-data');
 const {cleanText,channelKey}=require('./platform-core');
 const {captureRound,recordRounds}=require('./buyer-collection-rounds');
+const LegacySale=require('./legacy-sale');
 const ROOT='creo_v2::buyer-collection::';
 const fail=(message,status=409)=>Object.assign(new Error(message),{status});
 function saleIdentity(channelId,item){
@@ -19,7 +20,7 @@ function captureRecord(context,item,identity,stamp){
   ...(vendor?.directoryId?{vendorSource:{directoryId:vendor.directoryId}}:{}),
   parentSource:{ownerId:cleanText(item.attributes?.vendor_entry?.ownerId,80),refs:(Array.isArray(parents)?parents:[]).filter(p=>p&&['sire','dam','sibling','hatchling','부','모','동배','해츨링'].includes(p.role)&&p.id).slice(0,4).map(p=>({id:cleanText(p.id,80),role:({부:'sire',모:'dam',동배:'sibling',해츨링:'hatchling'})[p.role]||p.role}))}};
 }
-function createBuyerCollection({repository,auth,linkAccess,resolveProof,resolveRecords,hydrateRecords,now=Date.now}){
+function createBuyerCollection({repository,auth,linkAccess,resolveProof,resolveRecords,hydrateRecords,freezeTransfer,now=Date.now}){
  const key=accountId=>ROOT+'account::'+accountId;
  const recordKey=identity=>ROOT+'record::'+auth.digest(identity);
  const load=async accountId=>{const saved=await auth.read(key(accountId));if(saved&&(!Array.isArray(saved.grants)||!Number.isSafeInteger(saved.revision)))throw fail('보관함을 불러오지 못했어요.',503);return saved||{revision:0,grants:[]};};
@@ -42,8 +43,11 @@ function createBuyerCollection({repository,auth,linkAccess,resolveProof,resolveR
    const proof=await preview(account,code),old=stored.grants.find(g=>g.id===proof.id),items=new Map((old?.items||[]).map(i=>[i.identity,i]));
    const rows=[],connectedIdentities=new Set();
    for(const original of proof.items){
-    const item=original.buyerSaleId?original:{...original,buyerSaleId:crypto.randomUUID()};
-    if(!original.buyerSaleId)rows.push({key:channelKey(proof.context.channel.id,'item',item.id),value:JSON.stringify(item)});
+    const item=LegacySale.freeze(original);
+    if(!original.buyerSaleId){
+     rows.push({key:channelKey(proof.context.channel.id,'item',item.id),value:JSON.stringify(item)});
+     if(freezeTransfer)rows.push(...await freezeTransfer(proof.context,original,item));
+    }
     const identity=saleIdentity(proof.context.channel.id,item),ownerKey=ROOT+'owner::'+auth.digest(identity),owner=await auth.read(ownerKey);
     if(owner&&owner.accountId!==account.accountId)throw fail('다른 보관함에 연결된 내역이에요. 운영자에게 확인해 주세요.');
     const record=await auth.read(recordKey(identity));
@@ -121,7 +125,11 @@ function createBuyerCollection({repository,auth,linkAccess,resolveProof,resolveR
   const {context,rounds}=await view(grant),round=rounds.find(r=>r.records.some(record=>record.identity===identity));
   if(!round||!round.available||!await roundAccessible(grant,round))throw fail('이 개체의 접근 권한을 확인해 주세요.',403);
   const record=round.records.find(r=>r.identity===identity),current=context.items.find(item=>item.id===record.itemId);
-  return {grant,record,current:record.recordState==='current'?current:null,channel:context.channel};
+  // Only sales in the accessible collection round may be grouped. A retained
+  // record for a returned or resold lot does not grant access to its new owner.
+  const currentSales=new Set(round.records.filter(r=>r.recordState==='current').map(r=>r.identity));
+  const bundleItems=context.items.filter(i=>currentSales.has(saleIdentity(grant.channelId,i)));
+  return {grant,record,current:record.recordState==='current'?current:null,channel:context.channel,bundleItems};
  }
  return {preview:async(account,code)=>publicPreview(await preview(account,code)),connect,list,detail,transferProof};
 }

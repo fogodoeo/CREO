@@ -1,9 +1,10 @@
 'use strict';
 const crypto=require('node:crypto'),Core=require('./public/parge-dispatch-core');
 const Booking=require('./parge-booking');
+const {operationalId}=require('./legacy-sale');
 const fail=message=>{const e=new Error(message);e.status=409;throw e;};
 function createPargeDispatch({read,write,readSender=async()=>null,writeSender,workspace,shops,lock,notifications,estimate,notificationRows=async()=>[],now=()=>new Date().toISOString()}){
- const fingerprint=p=>JSON.stringify({date:p.date,origin:p.origin,senderName:p.senderName,senderPhone:p.senderPhone,groups:p.groups.map(g=>({name:g.name,phone:g.phone,shop:g.shop,quantity:g.quantity,price:g.price,items:g.items.map(i=>({id:i.id,shipmentId:i.shipmentId,price:i.price,buyerSaleId:i.buyerSaleId||''}))}))});
+ const fingerprint=p=>JSON.stringify({date:p.date,origin:p.origin,senderName:p.senderName,senderPhone:p.senderPhone,groups:p.groups.map(g=>({name:g.name,phone:g.phone,shop:g.shop,quantity:g.quantity,price:g.price,items:g.items.map(i=>({id:i.id,shipmentId:i.shipmentId,price:i.price,buyerSaleId:operationalId(i)}))}))});
  async function sender(channel){const saved=await readSender(channel);return {name:saved?.name??'크레오 대구본점',phone:saved?.phone??'01050029163',revision:saved?.revision??0};}
  const belongs=(record,ids)=>record.plan.groups.every(g=>g.items.every(i=>ids.has(i.id)));
  async function list(channel){const w=await workspace(channel),ids=new Set(w.items.map(i=>i.id)),notices=await notificationRows(channel);return ((await read(channel))||[]).filter(r=>belongs(r,ids)).map(r=>({...r,notices:notices.filter(n=>n.templateKey===Booking.TEMPLATE&&n.eventKey.startsWith('parge-booking:'+r.id+':')).map(n=>({id:n.id,status:n.status,buyerName:n.variables?.['#{낙찰자명}'],shop:n.variables?.['#{거점명}'],lastError:n.lastError}))}));}

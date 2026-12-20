@@ -1,7 +1,3 @@
-::view-transition-group(root) { animation-duration: 140ms; }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-}
 @font-face {
   font-family: Pretendard;
   src: url('/roulette/PretendardVariable.be37ba89.woff2') format('woff2');
@@ -175,11 +171,24 @@ button.primary:disabled,button.secondary:disabled { background: var(--soft); bor
   user-select: none;
 }
 #saved-signature { width: min(40%,144px); height: 48px; padding: 3px; object-fit: contain; }
-#signature-help { margin-block: 4px 8px; }
+#signature-editor { margin-block-start: 8px; }
 .signature-actions { padding-block: 2px; }
 .upload-button { position: relative; }
 .upload-button input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
-#sharing { margin-block-start: 14px; }
+#sharing { margin-block-start: 6px; font-size: 14px; }
+#share-target { font-weight: 650; }
+#share-details,#defaults { color: var(--muted); font-size: 14px; }
+#share-details summary,#defaults summary { cursor:pointer; color:var(--action); padding-block:11px; min-height:44px; font-size:14px; }
+#share-details p { margin: 0 0 6px; }
+#share-terms strong,#reuse-help strong { color:var(--ink); font-weight:650; }
+#share-terms p,#reuse-help { line-height:1.5; }
+#defaults { border-block-start:1px solid var(--line); }
+#defaults p+p { margin-block-start:6px; }
+#forget { color:var(--red); }
+#forget-status:not(:empty) { font-size:14px; margin-block-start:8px; }
+#save { margin-block-start:12px; }
+#phone-help { margin-block-start: 6px; }
+#remember-label { color: var(--ink); }
 dl { display: grid; grid-template-columns: 4em minmax(0,1fr); gap: 4px 12px; font-size: 15px; margin-block: 8px 0; }
 dt { color: var(--muted); }
 dd { margin: 0; white-space: pre-line; }

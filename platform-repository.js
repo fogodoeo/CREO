@@ -134,6 +134,25 @@ class SupabaseConfigRepository {
         });
     }
 
+    // Only for the direct PostgREST backend. Compare the authenticated
+    // envelope suffix; putting a full encrypted signature in a URL can
+    // exceed the request limit and would expose the ciphertext in logs.
+    async expireTransferRow(key, expected, replacement) {
+        if (!/^creo_v2::transfer-documents::(?:profile|sale-party|ink)::[A-Za-z0-9_-]{43}$/.test(key) ||
+            !this.integritySecret || replacement.key !== key) throw new Error('Invalid transfer expiry request');
+        const sig = storedSignature(key, expected, this.integritySecret).replaceAll('_', '\\_');
+        const query = new URLSearchParams({ select:'key', key:'eq.'+key, value:'like.*'+sig+'"}' });
+        const result = await this.request('config?'+query, {
+            method:replacement.delete===true ? 'DELETE' : 'PATCH',
+            headers:{ Prefer:'return=representation' },
+            signal:AbortSignal.timeout(8000),
+            ...(replacement.delete===true ? {} : {body:JSON.stringify({value:protectStoredValue(key,replacement.value,this.integritySecret)})})
+        });
+        if (!Array.isArray(result) || result.length>1 || (result.length && result[0].key!==key))
+            throw new Error('Invalid transfer expiry response');
+        return result.length===1;
+    }
+
     async deleteRow(key) {
         await this.request(`config?key=eq.${encodeURIComponent(key)}`, {
             method: 'DELETE',

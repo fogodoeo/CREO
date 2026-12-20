@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const {operationalId} = require('./legacy-sale');
 const D = require('./dodosi-routes');
 const Phone = require('./public/mobile-phone');
 const Sender = require('./public/parge-dispatch-core');
@@ -26,7 +27,7 @@ function build(workspace, channelId, data, config, now = Date.now()) {
     const key = JSON.stringify([channelId,buyer,phone,name,target.id]);
     if (!groups.has(key)) groups.set(key,{ key, name, phone, shop:target.label, destinationId:target.id, quantity:0, paid:true, items:[] });
     const g = groups.get(key); g.quantity++; g.paid &&= s.paymentStatus === 'paid';
-    g.items.push({ id:item.id, lot:text(item.name), shipmentId:s.id, buyerSaleId:item.buyerSaleId || '', revision:s.updatedAt || '', paymentStatus:s.paymentStatus });
+    g.items.push({ id:item.id, lot:text(item.name), shipmentId:s.id, buyerSaleId:operationalId(item), revision:s.updatedAt || '', paymentStatus:s.paymentStatus });
   }
   return { groups:[...groups.values()].map(g => {
     g.items.sort((a,b)=>a.id.localeCompare(b.id));

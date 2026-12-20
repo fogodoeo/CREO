@@ -16,6 +16,7 @@
  }
  function inquiryPhone(vendor){
   if(vendor?.inquiryPhoneMode==='shared')return String(vendor.phone||'').replace(/[ -]/g,'');
+  if(vendor?.inquiryPhoneMode==='separate')return String(vendor.inquiryPhone||'').replace(/[ -]/g,'');
   // Existing phone-only profiles already exposed this number for inquiry.
   // The first profile save freezes that value separately; new vendors start blank.
   return String(vendor?.inquiryPhone ?? vendor?.phone ?? '').replace(/[ -]/g,'');
