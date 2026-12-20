@@ -44,7 +44,10 @@ body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-selec
 .th-bid-row[data-rank="1"] .th-bid-name{font-size:calc(33 * var(--th-u) * var(--th-scale));color:var(--th-text)}.th-bid-row[data-rank="1"] .th-bid-value{font-size:calc(40 * var(--th-u) * var(--th-scale));color:var(--th-accent)}
 .th-bid-row:not([data-rank="1"]) .th-bid-name{color:var(--th-muted)}.th-bids .th-empty{grid-column:1/-1;text-align:center}.th-empty{font-size:calc(27 * var(--th-u));line-height:1.5;white-space:normal}
 .th-price{width:max-content!important;max-width:30%;height:auto!important;padding:calc(25 * var(--th-u)) calc(50 * var(--th-u));display:flex;flex-direction:column;gap:calc(9 * var(--th-u))}.th-price>span{font-size:calc(25 * var(--th-u));color:var(--th-muted)}.th-price>strong{font-size:calc(52 * var(--th-u));color:var(--th-accent)}
-.th-parent{top:var(--th-parent-top,var(--layout-y,55%));height:auto!important;max-width:25%}.th-parent figure{position:relative;display:flex;flex-direction:column;width:100%;font-size:calc(23 * var(--th-u));padding-bottom:calc(1.35em + 20 * var(--th-u))}.th-parent figure>img{display:block;width:100%;height:auto;max-height:calc(190 * var(--th-u));object-fit:contain;object-position:right center}
+.th-parent{top:var(--th-parent-top,var(--layout-y,55%));height:auto!important;max-width:25%}
+.th-parent figure{position:relative;width:100%;font-size:calc(28 * var(--th-u))}
+.th-parent figure>img{display:block;width:100%;height:auto;max-height:var(--th-parent-image-height,calc(190 * var(--th-u)));object-fit:contain;object-position:right top}
+.th-parent[data-caption-edge="left"] figure>img{object-position:left top}
 .th-vendor-logo{top:var(--th-logo-top,var(--layout-y,40%));height:var(--layout-height,10%);max-width:12%}.th-vendor-logo img{width:100%;height:100%;object-fit:contain}
 .th-photo,.th-banner{height:var(--layout-height,25%)}.th-photo img,.th-banner img,.th-banner video{display:block;width:100%;height:100%;object-fit:contain}
 .th-waiting{left:50%;top:40%;transform:translateX(-50%);width:48%;text-align:center;text-shadow:0 2px 4px #000,0 5px 20px #000}.th-waiting .th-crest{width:calc(90 * var(--th-u));height:calc(100 * var(--th-u))}.th-waiting h1{font-size:calc(35 * var(--th-u));margin-top:calc(18 * var(--th-u))}.th-waiting p{font-size:calc(25 * var(--th-u));margin-top:calc(14 * var(--th-u));color:var(--th-muted)}
@@ -75,11 +78,10 @@ body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-selec
 .th-scene .th-bid-box[data-layout-custom="1"][data-text-auto-width="0"]{width:var(--layout-width)!important;min-height:var(--layout-height);max-width:calc(100% - var(--layout-x))!important;min-width:min(var(--th-stack-width,0px),calc(100% - var(--layout-x)))}
 .th-program time{display:block;font-size:calc(21 * var(--th-u));line-height:1.4;margin-top:calc(7 * var(--th-u));color:var(--th-muted)}
 .th-vendor-logo .p2-vendor-mark{display:block;width:100%;height:100%}
-.th-parent figure>img{max-height:var(--th-parent-image-height,calc(190 * var(--th-u)))}
 .th-scene .th-parent[data-layout-custom="1"][data-th-parent-placed="1"]{top:var(--layout-y)!important;width:var(--layout-width)!important;height:var(--layout-height)!important;max-width:none!important}
 .th-parent[data-th-parent-placed="1"] figure{height:100%}
-.th-parent[data-th-parent-placed="1"] figure>img{flex:1 1 0;min-height:0;height:0;max-height:none}
-.th-parent figcaption{position:absolute;bottom:var(--th-caption-rise,0px);right:0;isolation:isolate;display:flex;align-items:baseline;width:max-content;max-width:min(60vw,var(--th-caption-room,60vw));gap:calc(12 * var(--th-u));padding:calc(10 * var(--th-u)) calc(16 * var(--th-u))}
+.th-parent[data-th-parent-placed="1"] figure>img{height:100%;max-height:var(--th-parent-image-height,none)}
+.th-parent figcaption{position:absolute;top:0;right:0;isolation:isolate;display:flex;align-items:baseline;width:max-content;max-width:min(60vw,var(--th-caption-room,60vw));gap:calc(12 * var(--th-u));padding:calc(7 * var(--th-u)) calc(14 * var(--th-u))}
 .th-parent[data-caption-edge="left"] figcaption{left:0;right:auto}
 .th-parent figcaption>span,.th-parent figcaption>small{flex:none;white-space:nowrap;color:var(--th-muted)}
 .th-parent figcaption>strong{word-break:keep-all;overflow-wrap:anywhere}

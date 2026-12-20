@@ -181,27 +181,25 @@
    const logoTop=Math.max(bottom+24*ratio,anchor(logo,.40));
    if(logo)logo.style.setProperty('--th-logo-top',logoTop+'px');
    if(parent?.dataset.thParentPlaced==='1'){
-    parent.style.removeProperty('--th-parent-top');parent.style.removeProperty('--th-parent-image-height');
+    parent.style.removeProperty('--th-parent-top');
+    // Fit tall photos above overlapping ticker text without moving the saved resize handles.
+    const line=ticker?.querySelector('span');
+    const room=line?.offsetWidth?ticker.offsetTop-parent.offsetTop-8*ratio:0;
+    const textLeft=line?.offsetWidth?ticker.offsetLeft+line.offsetLeft:0;
+    if(room>=96*ratio&&room<parent.offsetHeight&&textLeft<parent.offsetLeft+parent.offsetWidth&&textLeft+line.offsetWidth>parent.offsetLeft){
+     parent.style.setProperty('--th-parent-image-height',room+'px');
+    }else parent.style.removeProperty('--th-parent-image-height');
    }else if(parent){
     const top=Math.max(logo?logoTop+logo.offsetHeight+18*ratio:bottom+24*ratio,anchor(parent,.55));
     const boundary=ticker?ticker.offsetTop-20*ratio:stage.clientHeight*.97;
-    const caption=parseFloat(view.getComputedStyle(parent.querySelector('figure')).paddingBottom)||parent.querySelector('figcaption')?.offsetHeight||0;
     parent.style.setProperty('--th-parent-top',top+'px');
-    parent.style.setProperty('--th-parent-image-height',Math.max(60*ratio,Math.min(190*ratio,boundary-top-caption))+'px');
+    parent.style.setProperty('--th-parent-image-height',Math.max(60*ratio,Math.min(190*ratio,boundary-top))+'px');
    }
    if(parent&&parent.offsetWidth){
     // Preserve the photo and drag handles. Only the caption grows toward the center.
     const left=parent.offsetLeft,right=left+parent.offsetWidth,fromLeft=left+right<stage.clientWidth;
     parent.dataset.captionEdge=fromLeft?'left':'right';
     parent.style.setProperty('--th-caption-room',(fromLeft?stage.clientWidth-left:right)+'px');
-    const caption=parent.querySelector('figcaption'),line=ticker?.querySelector('span');
-    const foot=parent.offsetTop+parent.offsetHeight;
-    let rise=0;
-    if(line?.offsetWidth&&foot>ticker.offsetTop&&foot-caption.offsetHeight<ticker.offsetTop+ticker.offsetHeight){
-     const x=ticker.offsetLeft+line.offsetLeft,start=fromLeft?left:right-caption.offsetWidth;
-     if(start<x+line.offsetWidth+8*ratio&&start+caption.offsetWidth>x-8*ratio)rise=foot-ticker.offsetTop+8*ratio;
-    }
-    caption.style.setProperty('--th-caption-rise',rise+'px');
    }
   };
   update();

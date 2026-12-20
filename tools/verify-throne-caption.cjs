@@ -31,12 +31,13 @@ async function main(){
       }
       if(['saved','ticker'].includes(layout))placements['p1-ticker']=placements['p2-ticker']={x:2.5,y:91.8,width:95,height:5,fontScale:1.6,visible:true};
       state.themeLayoutPlacements={'material-clab-throne':placements};
-      state.page2Ticker=layout==='ticker'?'씨랩 노멀 특집 · 오늘의 출품 개체는 방송 화면에서 확인하세요':'씨랩 노멀 특집   ·   가상 송출 예시';
+      state.page2Ticker=layout==='ticker'?'씨랩 노멀 특집 · 오늘의 출품 개체는 방송 화면에서 확인하세요 · 가상 방송 검수용 안내 문구':'씨랩 노멀 특집   ·   가상 송출 예시';
       const media=[{url:'/assets/broadcast-materials/demo-gecko.webp'}];
       item.attributes.parents=[{role:kind==='dam'?'dam':'sire',name,media}];
       data.revision=layout+kind+innerWidth;
       renderIfChanged(data);
       const parent=document.querySelector('.th-parent'),photo=parent.querySelector('img'),caption=parent.querySelector('figcaption');
+      if(layout==='ticker')photo.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#fcf6db"/></svg>');
       await Promise.all([photo.decode(),document.fonts.ready]);
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       const rect=e=>{const {x,y,right,bottom,width,height}=e.getBoundingClientRect();return{x,y,right,bottom,width,height};};
@@ -48,8 +49,8 @@ async function main(){
      samples.push({width,layout,kind,name,...m});
      if(width===1920&&layout==='saved'&&['long','short'].includes(kind)){
       const suffix=process.argv.includes('--baseline')?'-before':'';
-      await page.screenshot({path:path.join(output,'parent-'+kind+suffix+'.png'),clip:{x:1250,y:734,width:670,height:346}});
-      if(kind==='long')await page.screenshot({path:path.join(output,'parent-full'+suffix+'.jpg'),quality:93});
+      await page.screenshot({path:path.join(output,'parent-top-'+kind+suffix+'.png'),clip:{x:1160,y:734,width:760,height:268}});
+      if(kind==='long')await page.screenshot({path:path.join(output,'parent-top-full'+suffix+'.jpg'),quality:93});
      }
     }
    }
@@ -61,11 +62,14 @@ async function main(){
    const id=[s.width,s.layout,s.kind].join('/'),base=samples.find(r=>r.width===s.width&&r.layout===s.layout&&r.kind==='short');
    assert.equal(s.name,s.kind==='max'?'가'.repeat(80):cases.find(c=>c[0]===s.kind)[1],id);
    assert.equal(s.label,s.kind==='dam'?'모':'부',id);
+   assert.ok(near(s.caption.y,s.photo.y),id+' aligned to the very top of the photo');
+   if(s.name)assert.ok(Math.abs(parseFloat(s.font)-28*s.width/1920)<.2,id+' larger name at native scale');
    assert.ok(s.fits&&s.caption.x>=-1&&s.caption.right<=s.width+1&&s.caption.bottom<=s.width*9/16+1,id+' name and counter inside viewport');
    assert.ok(s.layout==='left'?near(s.caption.x,s.photo.x):near(s.caption.right,s.photo.right),id+' anchored to the photo');
    if(s.kind!=='max')assert.ok(s.oneLine,id+' keep the entire caption on one line');
    assert.ok(near(s.photo.height,base.photo.height)&&near(s.photo.width,base.photo.width),id+' same photo dimensions');
    assert.ok(s.caption.bottom<=s.ticker.y||s.caption.x>=s.ticker.right||s.caption.right<=s.ticker.x||s.caption.y>=s.ticker.bottom,id+' keep ticker text clear');
+   if(s.layout==='ticker')assert.ok(s.photo.bottom<=s.ticker.y,id+' keep tall photos clear of long ticker text');
    if(s.name)assert.equal(s.font,base.font,id);
    if(s.kind==='long')assert.ok(s.caption.width>base.caption.width+100&&s.caption.width>s.photo.width,id+' grow beyond the photo');
    if(s.kind==='back')assert.ok(near(s.caption.width,base.caption.width),id+' contract after rotation');
