@@ -3,6 +3,7 @@ const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:pat
 const National=require('./national-broadcast'),curated=require('./tools/promo-partners.json');
 const ASSETS=path.join(__dirname,'public/promo-assets/partner-logos');
 const VERSION='partners-layout-6-current-promotion-brands';
+const Grand=require('./promo-grand-poster');
 // A panelist can retain an active channel account without being advertised
 // as an exhibitor. A missing region or logo alone is not a panel role.
 const PANEL_ONLY_VENDOR_IDS=new Set([
@@ -52,6 +53,10 @@ function publicCatalog(catalog){
  return {version:catalog.version,items,count:items.length,vendorCount:new Set(catalog.items.map(v=>v.vendorId)).size,regions:National.REGIONS.map((name,id)=>({id,name,count:items.filter(v=>v.region===id).length})),unassigned:items.filter(v=>v.region===null).length};
 }
 function selection(body){
+ if(body.mode===Grand.MODE){
+  if(body.regions?.length)throw fail('대자랑 포스터는 전체 지역 기준입니다.');
+  return {mode:Grand.MODE,regions:[]};
+ }
  if(!['all','regions'].includes(body.mode))throw fail('업체 소개 방식을 선택해 주세요.');
  if(body.mode==='all')return {mode:'all',regions:[]};
  if(!Array.isArray(body.regions)||!body.regions.length||body.regions.length>5||body.regions.some(r=>!Number.isInteger(r)||r<0||r>4))throw fail('소개할 지역을 한 곳 이상 선택해 주세요.');
@@ -80,25 +85,34 @@ async function logoBytes(logo,fetcher=fetch,storage){
  for await(const chunk of response.body){size+=chunk.length;if(size>3*1024*1024)throw Error('logo size');chunks.push(chunk);}
  return Buffer.concat(chunks);
 }
-function createPromoPartners({repository,vendorsFor,storage,render=require('./promo-partner-render').render,now=Date.now}){
+function createPromoPartners({repository,vendorsFor,storage,render=require('./promo-partner-render').render,renderGrand=require('./promo-grand-poster').render,now=Date.now}){
  const pending=new Map();
  const catalog=async()=>makeCatalog(await vendorsFor());
  async function image(body){
   const chosen=selection(body),current=await catalog();
   if(body.catalogVersion!==current.version)throw fail('업체 명단이 변경됐어요. 최신 명단을 불러온 뒤 다시 선택해 주세요.',409);
   if(current.items.length>100)throw fail('참여업체가 많아요. 운영자에게 이미지 구성을 요청해 주세요.');
-  const groups=chosen.mode==='all'?[{key:'all',title:'전국크레자랑과 함께하는 업체들',items:current.items,columns:4}]:chosen.regions.map(id=>({key:'region-'+id,title:National.REGIONS[id]+' 참여업체',items:current.items.filter(v=>v.region===id),columns:3}));
+  const grand=chosen.mode===Grand.MODE;
+  const groups=grand?Grand.groups(current.items,National.REGIONS):chosen.mode==='all'
+   ?[{key:'all',title:'전국크레자랑과 함께하는 업체들',items:current.items,columns:4}]
+   :chosen.regions.map(id=>({key:'region-'+id,title:National.REGIONS[id]+' 참여업체',items:current.items.filter(v=>v.region===id),columns:3}));
   const populated=groups.filter(g=>g.items.length);
-  if(!populated.length)throw fail('선택한 지역에 등록된 참여업체가 없습니다. 다른 지역을 선택해 주세요.');
-  if(!storage)throw fail('업체 이미지 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',503);
-  const images=[];
+  if(!populated.length)throw fail(grand?'포스터에 넣을 업체 로고가 없어요.':'선택한 지역에 등록된 참여업체가 없습니다. 다른 지역을 선택해 주세요.');
+  const images=grand?[Grand.cover]:[];
   for(const group of populated){
+   // Reviewed plates are valid for this exact catalogue only.
+   if(grand&&current.version===Grand.release){
+    images.push({src:Grand.prefix+'area-'+group.region+'-v1.png',title:group.title,
+     alt:group.title+' · '+group.items.map(item=>item.name).join(', '),count:group.items.length,columns:group.columns});
+    continue;
+   }
+   if(!storage)throw fail('업체 이미지 저장소에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',503);
    const id='promo-partners-'+hash(JSON.stringify([VERSION,group]));
    let stored=await repository.getRecord('national-cre','setting',id);
    if(!stored){
     if(!pending.has(id)){
      const task=(async()=>{
-      const png=await render(group,{logoBytes:logo=>logoBytes(logo,fetch,storage)});
+      const png=await (grand?renderGrand:render)(group,{logoBytes:logo=>logoBytes(logo,fetch,storage)});
       const saved=await storage.put('national-cre',id+'-'+crypto.randomUUID()+'.png',png,'image/png');
       const value={id,url:saved.url,title:group.title,names:group.items.map(v=>v.name),count:group.items.length,columns:group.columns,createdAt:now()};
       await repository.upsertRecord('national-cre','setting',value);
@@ -108,9 +122,12 @@ function createPromoPartners({repository,vendorsFor,storage,render=require('./pr
     }
     stored=await pending.get(id);
    }
-   images.push({src:stored.url,alt:stored.title+' · '+stored.names.join(', '),count:stored.count,columns:stored.columns});
+   images.push({src:stored.url,alt:stored.title+' · '+stored.names.join(', '),count:stored.count,columns:stored.columns,...(grand?{title:stored.title}:{})});
   }
-  return {catalogVersion:current.version,mode:chosen.mode,regions:chosen.regions,images,count:populated.reduce((sum,g)=>sum+g.items.length,0),vendorCount:new Set(populated.flatMap(g=>g.items.map(v=>v.vendorId))).size};
+  const shown=populated.flatMap(group=>group.items);
+  if(grand)images.push(Grand.closing);
+  return {catalogVersion:current.version,mode:chosen.mode,regions:chosen.regions,images,
+   count:shown.length,vendorCount:new Set(shown.map(v=>v.vendorId)).size,...(grand?{missing:current.items.length-shown.length}:{})};
  }
  return {view:async()=>publicCatalog(await catalog()),image};
 }

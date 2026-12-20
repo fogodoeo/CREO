@@ -124,7 +124,7 @@
    const excerpt=lead.length>110?lead.slice(0,110)+'…':lead;
    const thumb=image?imageURL(image.src.replace(/\.[^.]+$/,'.thumb.webp')):undefined;
    const headline=featured?esc(t.title).replace('｜','<span class="title-divider">｜</span>'):esc(t.title);
-   return `<section class="template-card${featured?' template-featured':''}"><button class="template-visual" data-preview="${esc(t.id)}" aria-label="${esc(t.name)} 원고 미리보기"><span class="template-visual-fallback" aria-hidden="true"><small>전국크레자랑</small><strong>${esc(paragraphs[0]?.text||t.title)}</strong><span>${image?'이미지 미리보기':'텍스트 원고'}</span></span>${image?`<img src="${esc(thumb)}" data-original="${esc(imageURL(image.src))}" alt="" loading="${featured?'eager':'lazy'}" decoding="async">`:''}</button><div class="template-info"><span class="eyebrow">${esc(t.name)}${t.active===false?' · 보관됨':''}</span><h3>${headline}</h3><p class="template-excerpt">${esc(excerpt)}</p><p class="usage">최근 복사 · ${t.usage.length?t.usage.slice(0,3).map(c=>esc(vendorName(c.vendorId))+' '+format(kst(c.at))).join(' / '):'아직 없음'}<br>게시 완료 · ${t.published.length?t.published.slice(-3).map(c=>esc(vendorName(c.vendorId))+' '+format(c.date)).join(' / '):'아직 없음'}</p><div class="actions"><button${featured?' class="primary"':''} data-preview="${esc(t.id)}">원고 보기·복사</button>${admin?`<button data-template-edit="${esc(t.id)}">수정</button><button data-template-clone="${esc(t.id)}">복제</button>`:''}</div></div></section>`;
+   return `<section class="template-card${featured?' template-featured':''}"><button class="template-visual" data-preview="${esc(t.id)}" aria-label="${esc(t.name)} 원고 미리보기"><span class="template-visual-fallback" aria-hidden="true"><small>전국크레자랑</small><strong>${esc(paragraphs[0]?.text||t.title)}</strong><span>${image?'이미지 미리보기':'텍스트 원고'}</span></span>${image?`<img src="${esc(thumb)}" data-original="${esc(imageURL(image.src))}" alt="" loading="${featured?'eager':'lazy'}" decoding="async">`:''}</button><div class="template-info"><span class="eyebrow">${esc(t.name)}${t.active===false?' · 보관됨':''}</span><h3>${headline}</h3><p class="template-excerpt">${esc(excerpt)}</p><p class="usage">최근 복사 · ${t.usage.length?t.usage.slice(0,3).map(c=>esc(vendorName(c.vendorId))+' '+format(kst(c.at))).join(' / '):'아직 없음'}<br>게시 완료 · ${t.published.length?t.published.slice(-3).map(c=>esc(vendorName(c.vendorId))+' '+format(c.date)).join(' / '):'아직 없음'}</p><div class="actions"><button${featured?' class="primary"':''} data-preview="${esc(t.id)}">원고 보기·복사</button>${t.active!==false&&t.id==='jeoncre-grand-20261223'?'<button type="button" data-posters aria-haspopup="dialog">지역별 포스터 받기</button>':''}${admin?`<button data-template-edit="${esc(t.id)}">수정</button><button data-template-clone="${esc(t.id)}">복제</button>`:''}</div></div></section>`;
   }).join('')||'<p class="empty">등록된 홍보 원고가 없습니다</p>';
   const active=state.templates.filter(t=>t.active!==false).sort((a,b)=>(a.catalogOrder??100)-(b.catalogOrder??100));
   const archived=state.templates.filter(t=>t.active===false);
@@ -157,6 +157,7 @@
   const hasPanelLogo=Array.isArray(template.blocks)&&template.blocks.some(b=>b.type==='image'&&b.width===112);
   if($('post-format-tip'))$('post-format-tip').hidden=hasPanelLogo;
   if($('post-panel-tip'))$('post-panel-tip').hidden=!hasPanelLogo;
+  if($('show-posters'))$('show-posters').hidden=template.id!=='jeoncre-grand-20261223'||template.active===false;
   $('copy-status').textContent='';
   for(const radio of document.querySelectorAll('[name="partner-mode"]'))radio.checked=radio.value===partnerMode;
   showPartnerRegions();drawPost();trigger=document.activeElement;$('detail').showModal();$('detail').querySelector('.dialog-scroll').scrollTop=0;updatePartners();
@@ -274,6 +275,8 @@
  }
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('close'in d){b.closest('dialog').close();return;}if(d.date){selected=d.date;renderCalendar();renderDay();}if(d.preview)preview(d.preview);if(d.edit)assignment(d.edit);if(d.complete)complete(d.complete);if(d.templateEdit)editTemplate(d.templateEdit);if(d.templateClone)editTemplate(d.templateClone,true);if(d.cancel){const revision=state.revision;openForm('배정 취소','<p>이 배정을 취소할까요? 기록은 남고 업체에게 취소 상태가 표시됩니다.</p>',()=>request({action:'cancel',requestId:crypto.randomUUID(),revision,id:d.cancel}));}});
  enablePreviewDismiss($('detail'));
+ enablePreviewDismiss($('grand-posters'));
+ window.CreoGrandDownload?.mount($('grand-posters'),request,window.CreoPromoImageBundle);
  $('detail').addEventListener('close',()=>{partnerSequence++;clearImageBundle();});
  $('partner-controls').addEventListener('change',e=>{if(e.target.name==='partner-mode'){partnerMode=e.target.value;showPartnerRegions();}else if(e.target.type==='checkbox'){const id=Number(e.target.value);if(e.target.checked)partnerRegions.add(id);else partnerRegions.delete(id);}updatePartners();});
  $('partner-retry').onclick=()=>updatePartners();$('partner-refresh').onclick=()=>updatePartners();

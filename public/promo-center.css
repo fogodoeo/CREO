@@ -96,4 +96,31 @@ dialog[open]{display:flex;flex-direction:column}
 .upload-guide-footer{flex:none;padding:12px 24px 20px;border-top:1px solid var(--line);display:grid;gap:8px}
 .upload-guide-footer label{margin:0;min-height:44px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:400;cursor:pointer}
 .upload-guide-footer input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--accent)}
+#show-posters{margin-bottom:16px;width:100%;color:var(--accent)}
+#grand-posters{width:min(960px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0}
+#grand-posters[open]{display:flex;flex-direction:column}
+#grand-posters .dialog-scroll{padding-top:12px}
+#grand-pack-status{margin:0;font-size:15px;line-height:1.6;text-wrap:pretty;word-break:keep-all}
+#grand-pack-retry{margin-top:12px}
+.grand-sheets:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 16px;margin-top:16px}
+.grand-sheets a{display:block;min-width:0;text-decoration:none;text-align:center;color:var(--accent);font-weight:650}
+.grand-sheets a:focus-visible,#grand-pack:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.grand-sheets img{display:block;width:100%;height:auto;aspect-ratio:4/5;box-shadow:0 0 0 1px var(--line)}
+.grand-sheets span{min-height:44px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.grand-actions{flex:none;border-top:1px solid var(--line);padding:14px 24px max(14px,env(safe-area-inset-bottom));text-align:center}
+#grand-pack{width:min(330px,100%)}
+@media(min-width:801px) and (min-height:640px){
+ #grand-posters{width:min(960px,calc(100% - 24px),max(650px,calc(160dvh - 466px)))}
+}
+@media(max-width:800px){
+ .grand-sheets:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .grand-sheets:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+ .grand-sheets span{font-size:14px;word-break:keep-all}
+ .template-featured .actions button[data-posters],.template-featured .actions button[data-preview]{padding-inline:10px}
+ .grand-actions{padding-inline:16px}
+ #grand-posters .dialog-head h2{font-size:18px}
+}
+@media(max-width:350px){.grand-sheets span{font-size:13px}}
 @media(max-width:540px){.page-head{flex-wrap:wrap;align-items:flex-start}.upload-guide-footer{padding:8px 16px 16px}.upload-guide-steps{gap:20px}.upload-guide-times{padding:12px;gap:8px}.upload-guide-times p{flex-direction:column;gap:4px}}
