@@ -63,6 +63,34 @@ test('material slider saves background transparency without reducing glyph or ph
  assert.equal(f.writes.at(-1)[1].layoutPlacements['p2-info'].backgroundOpacity,30);
  assert.equal(f.writes.at(-1)[1].layoutPlacements['p2-info'].opacity,100);
 });
+test('throne P2 edits each pricing and ranking panel with its own sizing, label and background transparency',async()=>{
+ const variant='material-clab-throne';
+ for(const [slot,label] of Object.entries({'p2-bid-terms':'시작가·입찰단위','p2-bidders':'실시간 입찰','p2-buyer-amount':'누적 낙찰액','p2-buyer-count':'최다 낙찰자'})){
+  const f=setup({slot,page:2,theme:'native-studio',initial:{...placements,autoWidth:true,backgroundOpacity:90}});
+  Object.assign(f.preview.body.dataset,{broadcastVariant:variant,broadcastMaterial:'clab-throne'});f.ready();
+  const field=id=>f.document.getElementById(id),el=f.preview.querySelector('[data-layout-slot]');
+  assert.equal(field('slot').querySelector('[value="'+slot+'"]').textContent,label);
+  assert.equal(el.getAttribute('aria-label'),label+' 위치 조절');
+  assert.equal(field('auto-width-field').hidden,false);
+  assert.equal(field('auto-width').checked,true);
+  assert.equal(field('opacity-label').textContent,'배경 투명도');
+  assert.equal(field('opacity-value').textContent,'10%');
+  f.change(18);
+  for(const [id,value] of [['width',21],['font',1.15],['opacity',47]]){
+   field(id).value=String(value);field(id).oninput();
+  }
+  assert.equal(el.dataset.textAutoWidth,'0');
+  assert.equal(el.style.getPropertyValue('--layout-background-opacity'),'0.53');
+  assert.equal(el.style.getPropertyValue('--layout-opacity'),'1');
+  await field('save').onclick();
+  const request=f.writes.at(-1)[1],saved=request.layoutPlacements[slot];
+  assert.equal(request.layoutThemeId,variant);
+  assert.deepEqual([saved.x,saved.width,saved.fontScale,saved.autoWidth,saved.backgroundOpacity],[18,21,1.15,false,53]);
+  f.preview.body.dataset.broadcastVariant='material-rtb-signal';f.ready();
+  if(slot!=='p2-bidders')assert.equal(field('auto-width-field').hidden,true);
+  if(slot==='p2-buyer-amount')assert.equal(field('slot').querySelector('[value="'+slot+'"]').textContent,'낙찰자별 누적 낙찰액');
+ }
+});
 test('layout failure retains input and error for retry; duplicate saves are suppressed and later edits stay dirty',async()=>{
  const f=setup();f.change(25);f.fail();await f.document.getElementById('save').onclick();assert.equal(f.document.getElementById('save-error').hidden,false);assert.equal(f.document.getElementById('x').value,'25.0');assert.equal(f.messages.at(-1).dirty,true);
  f.fail(false);let finish;f.hold(new Promise(resolve=>{finish=resolve}));const pending=f.document.getElementById('save').onclick();await f.document.getElementById('save').onclick();assert.equal(f.writes.length,2);assert.deepEqual(f.writes[1],f.writes[0]);assert.equal(f.messages.at(-1).saving,true);

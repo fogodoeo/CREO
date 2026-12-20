@@ -47,15 +47,24 @@
   const note=m.state.page2NoteOn!==false?String(m.note||'').trim():'';
   return slot('p2-info','th-info',`<div class="th-identity">${plate()}${vendor?`<span class="th-vendor">${esc(vendor)}</span>`:''}<strong class="th-lot">${esc(m.item.name)}</strong></div>${traits.length?`<div class="th-traits">${surface()}${traits.map(t=>`<span${t.accent?' class="is-accent"':''}>${esc(t.text)}</span>`).join('')}</div>`:''}${note?`<p class="th-note">${surface()}<span>${esc(note)}</span></p>`:''}`);
  }
+ function bidGroup(id,kind,heading,entries){
+  const rows=(entries||[]).slice(0,3).map((row,index)=>{
+   const value=kind==='count'?money(row.count)+'<small>마리</small>':kind==='amount'?price(row.total):row.isQuiz?'정답':price(Number(row.amount)*10000);
+   const name=esc(row.name);
+   return `<li class="th-bid-row" data-rank="${index+1}"><span class="th-bid-name" title="${name}">${name}</span><span class="th-bid-divider" aria-hidden="true">/</span><strong class="th-bid-value">${value}</strong></li>`;
+  }).join('');
+  return slot(id,'th-bid-box th-bids',`${surface()}<section class="th-bid-group" data-bid-metric="${kind}"><h2>${heading}</h2><ol aria-label="${heading} 상위 3명">${rows||'<li class="th-empty">'+(kind==='live'?'입찰 대기 중':'낙찰 대기 중')+'</li>'}</ol></section>`);
+ }
  function bids(m){
   if(m.state.page2BiddersOn===false)return '';
   const terms=(m.terms||[]).filter(Boolean).map(t=>{
    const parts=String(t).match(/^(시작가|입찰단위)\s+(.+)$/u);
    return parts?`<div><span>${esc(parts[1])}</span><strong>${esc(parts[2])}</strong></div>`:`<div><strong>${esc(t)}</strong></div>`;
   }).join('');
-  const rows=(m.bids||[]).slice(0,3).map((b,n)=>`<li class="th-bid-row" data-rank="${n+1}"><span class="th-bid-name" title="${esc(b.name)}">${esc(b.name)}</span><strong class="th-bid-value">${b.isQuiz?'정답':price(Number(b.amount)*10000)}</strong></li>`).join('');
-  const opacity=m.state.page2BiddersOpacity==null?1:Math.max(0,Math.min(100,+m.state.page2BiddersOpacity||0))/100;
-  return slot('p2-bidders','th-bids',`${surface()}${terms?`<header class="th-terms">${terms}</header>`:''}<ol>${rows||'<li class="th-empty">첫 입찰을 기다리고 있어요</li>'}</ol>`,`style="--th-bids-opacity:${opacity}"`);
+  return (terms?slot('p2-bid-terms','th-bid-box th-terms-box',`${surface()}<header class="th-terms">${terms}</header>`):'')
+   +bidGroup('p2-bidders','live','실시간 입찰',m.bids)
+   +bidGroup('p2-buyer-amount','amount','누적 낙찰액',m.buyerLeaders?.amount)
+   +bidGroup('p2-buyer-count','count','최다 낙찰자',m.buyerLeaders?.count);
  }
  function parents(m){
   if(m.state.page2ParentsOn===false)return '';
@@ -109,11 +118,50 @@
  // Content is never globally scaled. Slots grow from their text; only the viewport
  // establishes a pixel unit. A moved slot keeps its anchor, not a clipping height.
  const watches=new WeakMap();
+ // Align automatic panels only while they share a left edge and font scale.
+ // Measure the text, never the previous panel width, so a new lot can get narrower.
+ function alignBidBoxes(scene,ratio,view){
+  const boxes=scene.querySelectorAll('.th-bid-box');
+  if(!boxes.length||!scene.ownerDocument.createRange)return;
+  const range=scene.ownerDocument.createRange();
+  if(!range.getBoundingClientRect)return;
+  const width=e=>{range.selectNodeContents(e);return range.getBoundingClientRect().width;};
+  const groups=new Map();
+  for(const el of boxes){
+   if(el.dataset.layoutHidden==='1')continue;
+   const key=el.dataset.textAutoWidth==='0'?el:el.offsetLeft+':'+el.style.getPropertyValue('--layout-font-scale');
+   if(!groups.has(key))groups.set(key,{boxes:[],name:0,value:0,slash:0,other:0});
+   const group=groups.get(key);group.boxes.push(el);
+   for(const row of el.querySelectorAll('.th-bid-row')){
+    const [name,slash,value]=row.children;
+    group.name=Math.max(group.name,Math.min(width(name),4.72*parseFloat(view.getComputedStyle(name).fontSize)));
+    group.slash=Math.max(group.slash,width(slash));
+    group.value=Math.max(group.value,width(value));
+   }
+   const terms=el.querySelector('.th-terms');
+   if(terms){
+    const cells=[...terms.children];
+    const widest=Math.max(...cells.flatMap(cell=>[...cell.children].map(width)));
+    group.other=Math.max(group.other,cells.length*widest+(cells.length-1)*8*ratio);
+   }
+   for(const label of el.querySelectorAll('.th-empty,h2'))group.other=Math.max(group.other,width(label));
+  }
+  for(const group of groups.values()){
+   const value=Math.ceil(group.value);
+   const min=Math.ceil(Math.max(group.other,group.name+group.slash+value+14*ratio)+24*ratio);
+   for(const el of group.boxes){
+    el.style.setProperty('--th-col-value',value+'px');
+    const floor=Math.ceil(Math.max(group.other,value+group.slash+14*ratio+Math.min(group.name,52*ratio))+24*ratio);
+    el.style.setProperty('--th-stack-width',(el.dataset.textAutoWidth==='0'?floor:min)+'px');
+   }
+  }
+ }
  function hydrate(stage){
   const scene=stage?.querySelector?.('.th-scene');if(!scene){release(stage);return;}
   const view=stage.ownerDocument.defaultView;
   const update=()=>{
    const ratio=(stage.clientWidth||1920)/1920;stage.style.setProperty('--th-u',ratio+'px');
+   alignBidBoxes(scene,ratio,view);
    const info=scene.querySelector('.th-info'),parent=scene.querySelector('.th-parent'),logo=scene.querySelector('.th-vendor-logo'),ticker=scene.querySelector('.th-ticker');
    if(info){const width=parseFloat(view.getComputedStyle(info).getPropertyValue('--layout-width'));info.style.setProperty('--th-detail-width',Math.max(24,Number.isFinite(width)?width:26.5)*stage.clientWidth/100+'px');}
    const bottom=info?info.offsetTop+info.offsetHeight:140*ratio;

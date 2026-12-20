@@ -12,7 +12,7 @@
    'p2-parents':box(78.4,63,21,29),'p2-vendor-logo':box(88.9,39,10.5,16),
    'p2-ticker':box(.6,93.1,98.8,5.85),'p2-sold':{...box(25,28,50,40),autoWidth:true},'p3-board':box(5,6,90,88)
   },
-  'clab-throne':{'p1-host-1':box(11,77,26,12),'p1-host-2':box(61,77,26,12),'p1-host-3':box(39,77,22,12),'p1-ticker':box(3,93,94,5),'p1-progress':box(2.5,3.5,17,9),'p2-progress':box(2.5,3,17,9),'p2-info':{...box(71,3,26.5,24),rightEdge:97.5,autoWidth:true},'p2-bidders':{...box(2.5,15,18.5,65),autoWidth:true},'p2-price':box(2.5,15,27,24),'p2-parents':box(75.5,55,22,24),'p2-vendor-logo':box(86,40,11.5,10),'p2-ticker':box(2.5,94,95,4.5),'p2-sold':box(25,28,50,40),'p3-board':box(5,5,90,90)},
+  'clab-throne':{'p1-host-1':box(11,77,26,12),'p1-host-2':box(61,77,26,12),'p1-host-3':box(39,77,22,12),'p1-ticker':box(3,93,94,5),'p1-progress':box(2.5,3.5,17,9),'p2-progress':box(2.5,3,17,9),'p2-info':{...box(71,3,26.5,24),rightEdge:97.5,autoWidth:true},'p2-price':box(2.5,15,27,24),'p2-parents':box(75.5,55,22,24),'p2-vendor-logo':box(86,40,11.5,10),'p2-ticker':box(2.5,94,95,4.5),'p2-sold':box(25,28,50,40),'p3-board':box(5,5,90,90)},
   'porcelain-native':{'p1-host-1':box(12,76,19,9),'p1-host-2':box(69,76,19,9),'p2-info':{...box(75,4,23,25),rightEdge:98},'p2-bidders':box(2.5,12,23,51),'p2-price':box(2.5,72,28,23)},
   'graphite-glass':{'p1-host-1':box(14,76,19,10),'p1-host-2':box(67,76,19,10),'p2-info':{...box(72,4,26,18),rightEdge:98},'p2-bidders':box(2.5,12,24,57),'p2-price':box(2.5,69,24,26),'p3-board':box(4,6,92,88)},
   'cinema-scarlet':{'p1-host-1':box(13,75,20,10),'p1-host-2':box(67,75,20,10),'p1-ticker':box(2,89,96,9),'p2-info':{...box(71,4,27,18),rightEdge:98},'p2-bidders':box(2,15,23,48),'p2-price':box(2,72,33,24),'p3-board':box(4,5,92,90)},
@@ -27,6 +27,11 @@
   if(!supported(id))return null;
   const value=copy({...common(),...rows[id.slice(9)]});
   if(id==='material-clab-throne'){
+   const panel=(y,h)=>({...box(2.5,y,13,h),autoWidth:true,backgroundOpacity:90});
+   value['p2-bid-terms']=panel(13.5,7.4);
+   value['p2-bidders']=panel(22.2,16);
+   value['p2-buyer-amount']=panel(40.3,16);
+   value['p2-buyer-count']=panel(58.4,16);
    value['p3-buyer-amount']=box(2.5,15,21.875,30);
    value['p3-buyer-count']=box(2.5,46.3,21.875,30);
   }
@@ -42,6 +47,21 @@
  function resolve(id,state={}){
   const base=defaults(id),saved=state.themeLayoutPlacements?.[id]||{};
   const result=copy(base?{...base,...saved}:{...(state.layoutPlacements||{})});
+  if(id==='material-clab-throne'){
+   const slots=['p2-bid-terms','p2-bidders','p2-buyer-amount','p2-buyer-count'];
+   const old=saved['p2-bidders'];
+   // The former combined placement positioned the terms, then the live list.
+   // Split it once, preserving the original top-left and the operator's settings.
+   if(old && slots.every(key=>key==='p2-bidders'||!saved[key]) && old.height===65 && old.width===18.5){
+    const top=Math.max(0,Math.min(30,old.y));
+    for(const key of slots){
+     const panel=result[key]=copy(base[key]);
+     panel.x=old.x;panel.y=+(top+base[key].y-base['p2-bid-terms'].y).toFixed(5);
+     panel.fontScale=old.fontScale??1;panel.visible=old.visible!==false;
+     panel.backgroundOpacity=old.backgroundOpacity??(old.opacity<100?old.opacity:90);
+    }
+   }
+  }
   if(id==='material-rtb-signal'){
    const previous=[
     ['p1-ticker',[2.5,92,95,5.7]],['p2-ticker',[2.5,92.8,95,5.2]],

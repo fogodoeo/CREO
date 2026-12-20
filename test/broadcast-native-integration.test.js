@@ -36,6 +36,20 @@ test('native adapter scopes the active item to payload channel and reuses shared
  assert.deepEqual(plain(model.parents).map(p=>[p.label,p.name,p.url]),[['부','아칸','/fixtures/sire.webp'],['모','스텔라','/fixtures/dam.webp'],['동배','동배 예시','/fixtures/sibling.webp']]);assert.equal(model.priceEnabled,true);assert.equal(model.soldEnabled,true);assert.equal(model.now,0);assert.equal(JSON.stringify(data),before);
 });
 
+test('throne P2 reads both settled leader lists separately from its live lot and clears missing results',()=>{
+ const h=harness(),data=fixture();
+ data.channel.broadcastTheme='material-clab-throne';
+ const read=()=>h.context.nativeBroadcastModel(data,data.state,data.items,data.assets,data.itemProgress,Profiles.resolve(data.channel),'clab-throne');
+ data.buyerLeaders=frozen({amount:[{name:'한나',total:625000}],count:[{name:'영수',count:4}]});
+ const first=read();
+ assert.deepEqual(plain(first.buyerLeaders),data.buyerLeaders);
+ assert.deepEqual(plain(first.bids).map(b=>b.amount),[25,23,5]);
+ data.buyerLeaders={amount:[{name:'한나',total:735000}],count:[]};
+ assert.deepEqual(plain(read().buyerLeaders),data.buyerLeaders);
+ delete data.buyerLeaders;
+ assert.ok(!read().buyerLeaders);
+});
+
 test('RTB P2 formats bids, sale result and cumulative buyer names from the same profile without mutating the model',()=>{
  const h=harness(), data=fixture(), item=data.items[0], raw='부평//가상닉네임//010둘둘0';
  item.bidLog=[{name:raw,bidder_key:'p1',amount:20,region:'부평구'}];

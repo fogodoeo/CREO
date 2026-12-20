@@ -472,6 +472,65 @@ test('RTB P2 returns a single bounded projection for rapidly rotating leaders an
  }
 });
 
+test('C-LAB throne P2 returns only two confirmed top threes with P3 identity and round scope', async () => {
+    const repository = new MemoryRepository(), id = 'clab-1220', other = 'clab-1210';
+    const theme = 'material-clab-throne', date = '2026-12-20';
+    await repository.saveCatalog([...repository.catalog.channels, ...[id, other].map(channelId =>
+        normalizeChannel({ id: channelId, name: channelId, status:'active', broadcastTheme:theme,
+            shippingDefaults:{deliverySchedule:{auctionDate:date}} }))]);
+    const options = {repository,adminSessionSecret:'isolated-throne-p2'};
+    let api = createPlatformApi(options);
+    const read = async (page=2,channel=id) => {
+        const res=await call(api,'GET','/api/platform/channels/'+channel+'/broadcast'+(page?'?page='+page:''),null,'');
+        assert.equal(res.status,200,res.body);
+        return res.json();
+    };
+    const add=(lot,winnerName,soldPrice,patch={})=>repository.upsertRecord(id,'item',
+        {id:lot,name:lot,status:'sold',winnerName,soldPrice,attributes:{broadcastDate:date},...patch});
+    const first={winnerPhone:'01011112222'},namesake={winnerPhone:'01033334444'};
+    await add('A01','동명',300000,{...first,vendorId:'one'});
+    await add('B01','동명',240000,{...first,vendorId:'two'});
+    await add('A02','동명',480000,namesake);
+    await add('A03','',515000,{winnerAlias:'private-key',attributes:{
+        bid_log:[{bidder_key:'private-key',name:'별빛 01055556666',amount:51.5}]}});
+    for(const lot of ['A04','A05','A06'])await add(lot,'다온',100000);
+    for(const lot of ['B02','B03'])await add(lot,'수림',110000);
+    await add('zero','수림',0);
+    for(const [lot,patch] of Object.entries({
+        prior:{auctionArchiveId:'old'},date:{attributes:{broadcastDate:'2026-12-10'}},
+        moved:{attributes:{roundTargetChannelId:other}},held:{participationHold:true},
+        passed:{status:'passed'},cancelled:{status:'cancelled'},waiting:{status:'waiting'}
+    }))await add(lot,'제외 대상',9900000,patch);
+    await add('live','진행 중',9900000,{status:'live',bidLog:[{name:'가상 입찰자',amount:990}]});
+    await repository.upsertRecord(id,'broadcast',{id:'state',mode:'live',activeItemId:'live'});
+    const empty={amount:[],count:[]};
+    assert.deepEqual((await read(2,other)).buyerLeaders,empty);
+    await repository.upsertRecord(other,'item',{id:'A01',status:'sold',winnerName:'타 방송',soldPrice:4000000});
+    const before=JSON.stringify([...repository.records]);
+    const expected={
+        amount:[{name:'동명',total:540000},{name:'별빛',total:515000},{name:'동명',total:480000}],
+        count:[{name:'다온',count:3},{name:'동명',count:2},{name:'수림',count:2}]
+    };
+    const [p2,repeat,p3]=await Promise.all([read(),read(),read(3)]);
+    assert.deepEqual(p2.items.map(item=>item.id),['live']);
+    assert.deepEqual(p2.buyerLeaders,expected);
+    assert.deepEqual(repeat.buyerLeaders,expected);
+    const board=require('../public/broadcast-summary').buyerLeaders(p3.items,id);
+    assert.deepEqual(board.amount.map(({name,total})=>({name,total})),expected.amount);
+    assert.deepEqual(board.count.map(({name,count})=>({name,count})),expected.count);
+    assert.doesNotMatch(JSON.stringify(p2.buyerLeaders),/private-key|buyer_|010\d{8}|provisional|타 방송|제외 대상/);
+    for(const page of [p3,await read(1),await read(0),await read(2,'alpha')])assert.equal(page.buyerLeaders,undefined);
+    api=createPlatformApi(options);
+    assert.deepEqual((await read()).buyerLeaders,expected);
+    assert.equal(JSON.stringify([...repository.records]),before);
+    await add('B01','동명',240000,{...first,status:'live'});
+    const reopened=(await read()).buyerLeaders;
+    assert.equal(reopened.amount[0].name,'별빛');
+    assert.deepEqual(reopened.count[1],{name:'수림',count:2});
+    await add('B01','동명',240000,first);
+    assert.deepEqual((await read()).buyerLeaders,expected);
+});
+
 test('RTB P2 ranks current-round winners by total with P3 identity, without expanding the active item payload', async () => {
     const repository = new MemoryRepository(), theme = 'material-rtb-signal';
     const id = 'rtb-20261215', sibling = 'rtb-20261222';

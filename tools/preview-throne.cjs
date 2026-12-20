@@ -20,11 +20,31 @@ function fixture(){
   item.attributes.parents=[{role:'sire',name:long?'아잔틱 프리미엄 브리딩 스튜디오 종모 개체':'부 개체',media:[{url:'/assets/broadcast-materials/demo-gecko.webp'}]}];
   d.items=d.items.slice(0,1).concat(['체크메이트','YYC','더블디게코','셀렙','도레미','크레에이트','크레용 대구본점','크레용 대전점'].map((v,n)=>({...item,id:'sold-'+n,name:'A'+(n+2),vendorId:'vendor-'+n,vendorName:long&&n===3?'아주 긴 업체명 프리미엄 크레스티드 게코 스튜디오':v,status:'sold',soldPrice:long?987654321-n*15000:1560000-n*120000,vendorLogoUrl:'',attributes:{},bidLog:[]})));
   d.itemProgress={current:1,total:34,completed:0,remaining:34};
+  if(params.get('page')==='2'){
+   const names=long?item.bidLog.map(b=>b.name):['김민준','이서연','박지훈','윤하늘'];
+   const buyers=[0,1,1,2,2,2,2,3],prices=[860000,320000,300000,100000,100000,100000,100000,50000];
+   if(kind==='short'||kind==='no-sales')d.items=[item];
+   else{
+    d.items.slice(1).forEach((row,n)=>{
+     const index=buyers[n];
+     Object.assign(row,{winnerAlias:names[index]||'윤하늘',winnerPublicKey:'demo-'+index,soldPrice:long?98765432:prices[n]});
+    });
+    d.itemProgress={current:9,total:34,completed:8,remaining:26};
+   }
+   s.page2Ticker='씨랩 노멀 특집 · 검수용 가상 출품·입찰 데이터';
+  }
   if(params.get('page')==='3'){
    const names=long?['크레스티드게코를사랑하는아주긴이름의낙찰자','ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop','부산 크레 브리딩 스튜디오 손님']:['김별빛','은하수','크레별'];
    d.items=d.items.slice(1).map((i,n)=>({...i,winnerAlias:names[n<1?0:n<4?1:2],winnerPublicKey:'buyer-'+(n<1?0:n<4?1:2),soldPrice:long?987654321:(n===0?2150000:n<4?300000:100000)}));
   }
-  if(kind==='narrow')s.themeLayoutPlacements={[theme]:{'p2-info':{x:70,y:3,width:25,height:8,fontScale:1,visible:true,opacity:100,rightEdge:97.5,autoWidth:false},'p2-bidders':{x:2.5,y:15,width:10,height:10,fontScale:1,visible:true,opacity:100,autoWidth:false}}};
+  if(kind==='narrow')s.themeLayoutPlacements={[theme]:{'p2-info':{x:70,y:3,width:25,height:8,fontScale:1,visible:true,opacity:100,rightEdge:97.5,autoWidth:false},'p2-bidders':{x:2.5,y:22.2,width:10,height:10,fontScale:1,visible:true,opacity:100,backgroundOpacity:62,autoWidth:false}}};
+  if(kind==='banner'){
+   s.themeLayoutPlacements={[theme]:{
+    'p2-progress':{x:.3,y:.29,width:17,height:9},'p2-bidders':{x:0,y:11,width:18.5,height:65,opacity:100,autoWidth:true},
+    'p2-banner':{x:.7,y:73.03,width:17,height:18},'p2-ticker':{x:2.5,y:91.8,width:95,height:5,fontScale:1.6}
+   }};
+   s.page2BiddersOpacity=94;s.page2BannerOn=true;s.page2BannerUrl='/assets/clab-throne/seven-blade-crest.webp';
+  }
   if(kind==='empty'){d.items=[];s.activeItemId='';s.mode='standby';}
   if(kind==='moved')s.themeLayoutPlacements={[theme]:{'p3-buyer-amount':{x:64,y:10,width:22,height:30,fontScale:1,opacity:100,visible:true},'p3-buyer-count':{x:38,y:60,width:22,height:30,fontScale:1,opacity:100,visible:true}}};
   if(kind==='short'){item.name='A1';item.vendorName='YYC';item.note='완료';item.attributes.checklist='';item.attributes.parents=[];item.bidLog=[{name:'별',amount:10}];}

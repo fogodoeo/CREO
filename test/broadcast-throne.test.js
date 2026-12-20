@@ -9,10 +9,44 @@ test('throne preserves full bidder names, amounts and notes as escaped live text
  assert.equal(d.querySelector('.th-bid-name').textContent,model.bids[0].name);
  assert.equal(d.querySelector('.th-bid-name').getAttribute('title'),model.bids[0].name);
  assert.equal(d.querySelector('.th-bid-value').textContent,'35만원');
+ assert.deepEqual([...d.querySelectorAll('.th-bid-row')].map(row=>row.querySelector('.th-bid-divider')?.textContent),['/','/','/']);
  assert.equal(d.querySelector('.th-note').textContent,model.note);
  assert.equal(d.querySelectorAll('[data-native-fit],[data-native-info-fit],img[onerror]').length,0);
  assert.equal(d.querySelectorAll('.th-bid-row').length,3);assert.equal(d.querySelector('.th-price'),null);
  assert.equal(JSON.stringify(model),before);
+});
+test('P2 gives terms and three top threes separate slots with independent backgrounds',()=>{
+ const names=['김별빛','홍길동','<img onerror=alert(1)>','넷째'];
+ const buyerLeaders={
+  amount:names.map((name,i)=>({name,total:2155000-i*10000})),
+  count:names.map((name,i)=>({name:names[3-i],count:4-i}))
+ };
+ const d=view({buyerLeaders,bids:[...model.bids,{name:'넷째',amount:28}]});
+ const panels=[...d.querySelectorAll('.th-bid-box')];
+ assert.deepEqual(panels.map(el=>el.dataset.layoutSlot),['p2-bid-terms','p2-bidders','p2-buyer-amount','p2-buyer-count']);
+ assert.ok(panels.every(el=>el.querySelectorAll('.th-surface').length===1));
+ const groups=[...d.querySelectorAll('.th-bids .th-bid-group')];
+ assert.deepEqual(groups.map(g=>g.querySelector('h2').textContent),['실시간 입찰','누적 낙찰액','최다 낙찰자']);
+ assert.deepEqual(groups.map(g=>g.querySelectorAll('.th-bid-row').length),[3,3,3]);
+ assert.deepEqual(groups.map(g=>g.querySelector('.th-bid-row').textContent),[model.bids[0].name+'/35만원','김별빛/215.5만원','넷째/4마리']);
+ assert.equal(d.querySelectorAll('.th-bids img').length,0);
+ assert.equal(d.querySelectorAll('.th-bids .th-bid-divider').length,9);
+ const waiting=view({bids:[],buyerLeaders:{amount:[],count:[]}});
+ assert.deepEqual([...waiting.querySelectorAll('.th-bids .th-empty')].map(e=>e.textContent),['입찰 대기 중','낙찰 대기 중','낙찰 대기 중']);
+ assert.equal(view({buyerLeaders,state:{page2BiddersOn:false}}).querySelector('.th-bid-group'),null);
+});
+test('legacy P2 stack splits once and editing one slot does not move, dim or hide the others',()=>{
+ const theme='material-clab-throne',slots=['p2-bid-terms','p2-bidders','p2-buyer-amount','p2-buyer-count'];
+ const resolve=saved=>Layout.resolve(theme,{themeLayoutPlacements:{[theme]:saved}});
+ const previous={'p2-bidders':{x:0,y:11,width:18.5,height:65,opacity:100,visible:true,autoWidth:true,fontScale:1}};
+ const layout=resolve(previous);
+ assert.deepEqual(slots.map(k=>layout[k].y),[11,19.7,37.8,55.9]);
+ assert.ok(slots.every(k=>layout[k].x===0&&layout[k].autoWidth&&layout[k].backgroundOpacity===90));
+ assert.equal(previous['p2-bidders'].height,65);
+ const moved={...layout,'p2-buyer-count':{...layout['p2-buyer-count'],x:40,y:55,visible:false,backgroundOpacity:55}};
+ assert.deepEqual(resolve(moved),moved);
+ assert.deepEqual(resolve({...previous,'p2-bidders':{...previous['p2-bidders'],backgroundOpacity:60}})['p2-buyer-amount'].backgroundOpacity,60);
+ assert.equal(Layout.defaults('material-rtb-signal')['p2-buyer-count'],undefined);
 });
 test('throne uses independent theme geometry without inheriting legacy fixed boxes',()=>{
  assert.equal(Theme.resolve('material-clab-throne').throne,true);
@@ -54,7 +88,7 @@ test('bid refresh preserves unchanged specimen and parent DOM; standby removes t
  assert.equal(ctx.stage.querySelector('.th-scene'),scene);
  assert.equal(ctx.stage.querySelector('.th-info'),info);
  assert.equal(ctx.stage.querySelector('.th-parent'),parent);
- assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자40만원/);
+ assert.match(ctx.stage.querySelector('.th-bids').textContent,/새 입찰자\/40만원/);
  ctx.reconcileStage(Throne.render({...model,item:null}));
  assert.equal(ctx.stage.querySelector('.th-info,.th-parent,.th-bids'),null);
 });

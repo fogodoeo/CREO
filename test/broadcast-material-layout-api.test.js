@@ -31,6 +31,35 @@ test('independent buyer panel positions persist through repeats, restart and gen
  assert.equal(f.sms.length,0);
 });
 
+test('C-LAB P2 saves four independently sized and shaded boxes without changing RTB placements',async t=>{
+ const f=await fixture(t),id='material-clab-throne',rtb='material-rtb-signal';
+ const save=async (layoutThemeId,layoutPlacements)=>{
+  const r=await f.request('PUT','/broadcast-state',{layoutThemeId,layoutPlacements});
+  assert.equal(r.status,200,r.body);
+  return r.json().state.themeLayoutPlacements[layoutThemeId];
+ };
+ const boxes={
+  'p2-bid-terms':{x:3,y:14,width:14,height:9,fontScale:1,opacity:100,backgroundOpacity:90,visible:true,autoWidth:true},
+  'p2-bidders':{x:5,y:25,width:17,height:20,fontScale:1.1,opacity:100,backgroundOpacity:45,visible:true,autoWidth:false},
+  'p2-buyer-amount':{x:4,y:47,width:16,height:18,fontScale:1.2,opacity:100,backgroundOpacity:0,visible:false,autoWidth:false},
+  'p2-buyer-count':{x:2,y:68,width:13,height:19,fontScale:.95,opacity:80,backgroundOpacity:100,visible:true,autoWidth:true}
+ };
+ const dirty={...boxes,'p2-buyer-count':{...boxes['p2-buyer-count'],backgroundOpacity:120,phone:'private'},'p2-invalid':box()};
+ assert.deepEqual(await save(id,dirty),boxes);
+ assert.deepEqual(await save(id,boxes),boxes);
+ const changed={...boxes,'p2-buyer-count':{...boxes['p2-buyer-count'],x:70,backgroundOpacity:35,visible:false}};
+ assert.deepEqual(await save(id,changed),changed);
+ const other=await save(rtb,boxes);
+ assert.equal(other['p2-buyer-count'],undefined);
+ assert.equal(other['p2-bid-terms'].autoWidth,undefined);
+ assert.equal(other['p2-buyer-amount'].autoWidth,undefined);
+ await f.request('PUT','/broadcast-state',{page2BiddersOpacity:94});
+ f.restart();
+ const state=(await f.request('GET','/broadcast?page=2',null,false)).json().state;
+ assert.deepEqual(state.themeLayoutPlacements[id],changed);
+ assert.deepEqual(state.themeLayoutPlacements[rtb],other);
+});
+
 test('RTB live switches persist independently of each other, layouts, other settings and rounds',async t=>{
  const f=await fixture(t),id='material-rtb-signal';
  const read=async()=> (await f.request('GET','/broadcast?page=2',null,false)).json().state;

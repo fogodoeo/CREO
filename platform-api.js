@@ -245,11 +245,14 @@ function sanitizeBroadcastState(input = {}) {
         .filter(Boolean)
         .join('\n')
         .slice(0, maxLength);
-    const sanitizePlacements = (value) => {
+    const sanitizePlacements = (value, themeId) => {
         const layoutPlacements = {};
         if (!value || typeof value !== 'object' || Array.isArray(value)) return layoutPlacements;
         for (const [slot, raw] of Object.entries(value)) {
-            if (!allowedLayoutSlots.has(slot) || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+            const thronePanel = themeId === 'material-clab-throne'
+                && ['p2-bid-terms', 'p2-buyer-amount', 'p2-buyer-count'].includes(slot);
+            if (!thronePanel && !allowedLayoutSlots.has(slot)) continue;
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
             layoutPlacements[slot] = {
                 x: clampLayoutNumber(raw.x, 0, 96, 4),
                 y: clampLayoutNumber(raw.y, 0, 96, 4),
@@ -262,7 +265,7 @@ function sanitizeBroadcastState(input = {}) {
             if (raw.backgroundOpacity !== undefined) {
                 layoutPlacements[slot].backgroundOpacity = clampLayoutNumber(raw.backgroundOpacity, 0, 100, 100);
             }
-            if (['p2-info', 'p2-progress', 'p2-bidders', 'p2-price', 'p2-sold'].includes(slot) && typeof raw.autoWidth === 'boolean') {
+            if (typeof raw.autoWidth === 'boolean' && (thronePanel || ['p2-info', 'p2-progress', 'p2-bidders', 'p2-price', 'p2-sold'].includes(slot))) {
                 layoutPlacements[slot].autoWidth = raw.autoWidth;
             }
             if (slot === 'p2-info' && raw.rightEdge !== undefined && raw.rightEdge !== null && Number.isFinite(Number(raw.rightEdge))) {
@@ -276,7 +279,7 @@ function sanitizeBroadcastState(input = {}) {
     if (input.themeLayoutPlacements && typeof input.themeLayoutPlacements === 'object' && !Array.isArray(input.themeLayoutPlacements)) {
         for (const [id, placements] of Object.entries(input.themeLayoutPlacements)) {
             if (MATERIAL_LAYOUT_THEME_IDS.has(id) && placements && typeof placements === 'object' && !Array.isArray(placements)) {
-                themeLayoutPlacements[id] = sanitizePlacements(placements);
+                themeLayoutPlacements[id] = sanitizePlacements(placements, id);
             }
         }
     }
@@ -982,12 +985,22 @@ function publicBroadcastWinner(item, channelId, sessionSecret, requireExplicitWi
     };
 }
 
-function publicBuyerLeaders(items, channelId, sessionSecret, state) {
+function publicBuyerLeaders(items, channelId, sessionSecret, state, theme) {
+    const rtb = theme === 'material-rtb-signal';
+    if (!rtb && theme !== 'material-clab-throne') return null;
     // Preserve P2's active-item-only contract. The other lots, bid logs and keys stay on the server.
     const records = items.map(item => ({
         id: item.id, channelId: item.channelId, updatedAt: item.updatedAt, status: item.status, soldPrice: item.soldPrice,
-        ...(Number(item.soldPrice) > 0 ? publicBroadcastWinner(item, channelId, sessionSecret, true) : {})
+        ...(Number(item.soldPrice) > 0 ? publicBroadcastWinner(item, channelId, sessionSecret, rtb) : {})
     }));
+    // C-LAB mirrors the two settled P3 rankings. Only RTB projects an active bid.
+    if (!rtb) {
+        const { amount, count } = BroadcastSummary.buyerLeaders(records, channelId);
+        return {
+            amount: amount.map(({name, total}) => ({name, total})),
+            count: count.map(({name, count}) => ({name, count}))
+        };
+    }
     let live = null;
     const active = state?.mode === 'live' && BroadcastStandby.view(state, items, channelId).item;
     if (active?.status === 'live' && !/(?:^|\|)\s*sale_mode\s*:\s*(?:quiz|buy_now)\s*(?:\||$)/i.test(active.attributes?.checklist || active.checklist || '')) {
@@ -5845,15 +5858,15 @@ function createPlatformApi({
                     return enrichedItem;
                 }));
                 const revealedBidderKeys = new Set(audience.revealedBidderKeys || []);
+                const buyerLeaders = requestedPage === 2
+                    && publicBuyerLeaders(data.items, channelId, sessionSecret, data.broadcast, channel.broadcastTheme);
                 replyJson(res, 200, {
                     revision: snapshot.revision,
                     broadcastEpoch,
                     channel,
                     audience,
                     itemProgress,
-                    ...(requestedPage === 2 && channel.broadcastTheme === 'material-rtb-signal'
-                        ? { buyerLeaders: publicBuyerLeaders(data.items, channelId, sessionSecret, data.broadcast) }
-                        : {}),
+                    ...(buyerLeaders ? { buyerLeaders } : {}),
                     page4Vendors: require('./public/broadcast-p4-vendors').catalog(data.vendors),
                     pricing: { bidUnitManwon: Number.isFinite(bidUnit) && bidUnit >= 0 && bidUnit <= 999999 ? bidUnit : 0 },
                     state: data.broadcast ? {

@@ -207,6 +207,10 @@ const fillBeforeDraw=fill;fill=function(){fillBeforeDraw();drawSection.hidden=Cr
 function read(){return Object.fromEntries([...form.elements].filter(el=>el.name&&Object.values(compactPageFields).some(fields=>fields.includes(el.name))).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))}
 function syncThroneRankingSettings(){
  const throne=selectedChannel()?.broadcastTheme==='material-clab-throne',root=$('standard-rankings');
+ const opacity=document.querySelector('[name="page2BiddersOpacity"]')?.closest('.field');
+ if(opacity)opacity.style.display=throne?'none':'';
+ const bidders=document.querySelector('[name="page2BiddersOn"]')?.closest('label');
+ if(bidders)bidders.lastChild.textContent=throne?' 시작가·입찰·낙찰 순위':' 실시간 입찰자';
  const vendor=root.querySelector('[name="page3VendorRankingOn"]').closest('label'),buyer=root.querySelector('[name="page3BuyerRankingOn"]').closest('label'),interval=root.querySelector('.field');
  vendor.style.display=throne?'none':'';interval.style.display=throne?'none':'';
  buyer.lastChild.textContent=throne?' 최다 낙찰자·누적 낙찰액':' 낙찰자별 낙찰금액 순위';

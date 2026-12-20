@@ -6,11 +6,12 @@
 })(typeof window==='object'?window:globalThis,function(){
  'use strict';
  const textSlots=new Set(['p2-info','p2-progress','p2-bidders','p2-price','p2-sold']);
+ const throneTextSlots=new Set(['p2-bid-terms','p2-buyer-amount','p2-buyer-count']);
  const watches=new WeakMap();
  const finite=(value,fallback)=>value!==null&&value!==''&&Number.isFinite(Number(value))?Number(value):fallback;
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
- const supports=(theme,slot)=>theme==='native-studio'&&textSlots.has(slot);
- const automatic=(theme,slot,value)=>supports(theme,slot)&&value?.autoWidth!==false;
+ const supports=(theme,slot,variant)=>theme==='native-studio'&&(textSlots.has(slot)||(variant==='material-clab-throne'&&throneTextSlots.has(slot)));
+ const automatic=(theme,slot,value,variant)=>supports(theme,slot,variant)&&value?.autoWidth!==false;
  const rightAnchored=(theme,slot)=>theme==='native-studio'&&slot==='p2-info';
  // National placements without an explicit edge already used the 98% camera-safe anchor.
  const rightEdge=value=>clamp(finite(value?.rightEdge,98),4,120);
@@ -92,7 +93,7 @@
   if(!element?.dataset)return;
   const slot=element.dataset.layoutSlot;
   element.dataset.nativeLayout='1';
-  if(textSlots.has(slot))element.dataset.textAutoWidth=value?.autoWidth===false?'0':'1';
+  if(supports('native-studio',slot,element.ownerDocument?.body?.dataset?.broadcastVariant))element.dataset.textAutoWidth=value?.autoWidth===false?'0':'1';
   else delete element.dataset.textAutoWidth;
   if(slot==='p2-info'){
    set(element,'--text-anchor-right',rightEdge(value)+'%');
