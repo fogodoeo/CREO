@@ -24,7 +24,9 @@
   const lines=String(m.state[`page${page}Ticker`]||m.channel.description||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   if(!lines.length)return '';
   const interval=Math.max(1,Math.min(30,+m.state[`page${page}TickerInterval`]||5)),text=lines[Math.floor(m.now/(interval*1000))%lines.length];
-  return slot(`p${page}-ticker`,'th-ticker',`${surface()}<span>${esc(text)}</span>`);
+  // Reserve the widest notice across the rotation, so the same photo never pulses.
+  const measure=page===2&&lines.length>1?` data-th-notices="${esc(lines.join('\n'))}"`:'';
+  return slot(`p${page}-ticker`,'th-ticker',`${surface()}<span${measure}>${esc(text)}</span>`);
  }
  function banner(m,page){
   if(m.state[`page${page}BannerOn`]===false)return '';

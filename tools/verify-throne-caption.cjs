@@ -3,6 +3,32 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),puppeteer=require('puppeteer');
 const {create}=require('./preview-throne.cjs');
 const output=path.resolve(__dirname,'../outputs/throne-review');
+async function checkTickerRotation(page,width){
+ const frames=await page.evaluate(async()=>{
+  const data=window.__throneFixture,state=data.state,clock=Date.now;
+  const short='씨랩 노멀 특집',long='오늘의 출품 개체와 실시간 경매 진행 순서는 방송 화면에서 확인해 주세요.';
+  const img=document.querySelector('.th-parent img'),frames=[];
+  try{
+   state.page2TickerInterval=5;
+   for(const [i,lines] of [[0,[short,long]],[1,[short,long]],[2,[short,long]],[3,[short,'방송 안내']],[4,[]]]){
+    Date.now=()=>i*5000;
+    state.page2TickerOn=!!lines.length;
+    state.page2Ticker=lines.join('\n');
+    data.revision='rotation'+innerWidth+lines.length;
+    renderIfChanged(data);
+    const photo=document.querySelector('.th-parent img'),line=document.querySelector('.th-ticker span');
+    const rect=photo.getBoundingClientRect();
+    frames.push({height:rect.height,same:img===photo,text:line?.textContent,clear:!line||rect.bottom<=line.getBoundingClientRect().top});
+   }
+  }finally{Date.now=clock;state.page2TickerOn=true;}
+  return frames;
+ });
+ const [first,second,third,shortOnly,disabled]=frames;
+ console.log(width,'rotation heights',frames.map(f=>f.height));
+ assert.ok(frames.every(f=>f.same)&&first.text!==second.text&&third.text===first.text,'same photo, rotating ticker');
+ assert.ok(first.height===second.height&&third.height===first.height&&second.clear,'one stable height across short and long notices');
+ assert.ok(shortOnly.height===disabled.height&&shortOnly.height>first.height,'nonoverlapping notices preserve the full photo');
+}
 async function main(){
  fs.mkdirSync(output,{recursive:true});
  const server=create();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -52,6 +78,7 @@ async function main(){
       await page.screenshot({path:path.join(output,'parent-31-'+kind+suffix+'.png'),clip:{x:1090,y:734,width:830,height:268}});
       if(kind==='long')await page.screenshot({path:path.join(output,'parent-31-full'+suffix+'.jpg'),quality:93});
      }
+     if(layout==='saved'&&kind==='short')await checkTickerRotation(page,width);
     }
    }
   }
