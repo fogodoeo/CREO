@@ -53,6 +53,27 @@ test('orphaned probabilities and duplicate labels cannot cross token boundaries 
     assert.equal(morph.suggest(raw), null, raw);
   }
 });
+test('the morph result only displays a value in selection mode, without empty hints', () => {
+  const { parseHTML } = require('linkedom');
+  const { document } = parseHTML('<button id="entry-morph-mode"></button><input><div></div><output id="entry-morph-result"></output>');
+  const input = document.querySelector('input'), host = document.querySelector('div');
+  const mode = document.getElementById('entry-morph-mode'), result = document.querySelector('output');
+  morph.bind(input, host);
+  assert.equal(host.querySelector('.morph-tap-hint'), null);
+  assert.equal(result.hidden, true);
+  assert.equal(result.textContent, '');
+  host.querySelector('[data-morph-trait="아잔틱"][data-morph-state="het66"]').click();
+  assert.equal(result.hidden, false);
+  assert.equal(result.textContent, '헷66 아잔틱');
+  mode.click();
+  assert.equal(result.hidden, true);
+  input.value = '';
+  input.dispatchEvent(new document.defaultView.Event('input', {bubbles:true}));
+  mode.click();
+  assert.equal(result.hidden, true);
+  assert.equal(result.textContent, '');
+  assert.equal(input.value, '');
+});
 test('the editor preserves an unconfirmed import and only changes its label on a configured RTB channel', () => {
   const { parseHTML } = require('linkedom');
   const old = '릴리 / 카푸치노 / 헷100 아잔틱 / 헷66 초초';

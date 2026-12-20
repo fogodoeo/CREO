@@ -60,9 +60,7 @@
 @media(min-height:601px){.rtb-entries #entry-form .entry-morph-section :is(input,button){scroll-margin-block-start:210px}}
 .rtb-entries .morph-three-rows .morph-combo-group{margin-top:16px}
 .rtb-entries .morph-three-rows .morph-inline-combos{gap:7px}
-.rtb-entries .morph-inline-combos :is(#entry-morph-reset,.morph-note-hint){grid-column:3/-1;align-self:center;padding-inline:5px;text-align:start;word-break:keep-all}
-.rtb-entries .morph-note-hint{font-size:13px;line-height:1.45;color:var(--muted)}
-.rtb-entries .morph-inline-combos #entry-morph-reset{min-height:46px;color:var(--checkout-focus);font-size:14px}
+.rtb-entries .morph-inline-combos #entry-morph-reset{grid-column:3/-1;align-self:center;padding-inline:5px;text-align:start;word-break:keep-all;min-height:46px;color:var(--checkout-focus);font-size:14px}
 .rtb-entries #entry-air-morph[hidden],.rtb-entries .morph-inline-combos [hidden]{display:none}
 .rtb-entries .morph-three-rows :is(.morph-state-button,.morph-chip span){
  min-height:46px;min-width:0;line-height:1.3;font-size:14px;font-weight:560;border-radius:10px;background:#fff;border:1px solid var(--checkout-control-border);color:var(--ink)
@@ -76,17 +74,9 @@
 .rtb-entries #entry-form label[for=entry-note]>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
 .rtb-entries #entry-form label[for=entry-note]{margin-bottom:0}
 .rtb-entries #entry-note-count{margin:0 0 0 auto}
-.rtb-entries .reference-editor .reference-strip{margin-bottom:10px}
-.rtb-entries .reference-strip button{flex:1 1 22%;max-width:86px;min-height:70px}
-.rtb-entries .reference-strip button img{width:100%;object-fit:cover}
-.rtb-entries .reference-strip .reference-add-empty{max-width:none;min-height:46px;font-size:14px;font-weight:600;background:var(--soft);color:var(--ink)}
-.rtb-entries .reference-editor:has(.reference-add-empty){display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}
-.rtb-entries .reference-editor:has(.reference-add-empty) .reference-strip{margin-bottom:0}
-.rtb-entries .reference-editor #reference-error{grid-column:1/-1}
-.rtb-entries .reference-editor #reference-text-only,.rtb-entries .reference-tools .text-button{font-weight:550;font-size:14px;padding:6px 2px}
-.rtb-entries #reference-editor-panel{padding:12px 12px 0;background:var(--soft);border-radius:12px}
+.rtb-entries .reference-tools .text-button{font-weight:550;font-size:14px;padding:6px 2px}
+.rtb-entries #reference-editor-panel{grid-column:1/-1;min-width:0;padding:12px 12px 0;background:var(--soft);border-radius:12px}
 .rtb-entries .reference-text-field{border-radius:9px}
-.rtb-entries #reference-editor-panel .reference-identity-row{grid-template-columns:minmax(0,2fr) minmax(0,3fr);margin:0}
 .rtb-entries .reference-role-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px;min-width:0;padding:0;border:0}
 .rtb-entries #entry-form .reference-role-picker legend{margin:0 0 8px;font-size:14px;font-weight:620}
 .rtb-entries .reference-role-option{position:relative;display:block;min-width:0}
@@ -99,7 +89,6 @@
 .rtb-entries .reference-role-option input:focus-visible+span{outline:2px solid var(--checkout-focus);outline-offset:2px}
 @media(max-width:359px){
  .rtb-entries .reference-role-option span{font-size:13px;gap:3px}
- .rtb-entries #reference-editor-panel .reference-identity-row{grid-template-columns:minmax(0,1fr)}
 }
 .rtb-entries .reference-tools #reference-remove{color:var(--red)}
 .rtb-entries [hidden]{display:none!important}

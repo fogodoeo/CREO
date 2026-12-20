@@ -12,6 +12,29 @@ function setup(entry=blank){
  const programStates=[];ctx.eventControls=()=>programStates.push(ctx.busy||ctx.uploading);ctx.Store.live=true;ctx.Store.recovery.save=async value=>{recovery=structuredClone(value)};ctx.Store.recovery.read=()=>structuredClone(recovery);
  vm.runInContext(editor,ctx);ctx.editEntry(entry);return {ctx,document,window,calls,programStates,fail:v=>fail=v,recovery:()=>recovery};
 }
+test('all five photo buttons align with their own fields and editing or clearing a photo preserves the names',()=>{
+ for(const standard of [false,true]){
+  const {ctx,document,window}=setup({...blank,referenceDetails:{sire:{name:'부 이름',photoId:'s',morph:'릴리'},dam:{name:'모 이름',photoId:'d',morph:''}}});
+  Object.assign(ctx,{camera:'',images(){},slotLabel:{sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'},state:{media:[],entryRules:{morphStandard:standard?'rtb-v1':''}}});
+  vm.runInContext(source.slice(source.indexOf('  function renderEntryPhotos('),source.indexOf('  function openParent(')),ctx);
+  ctx.renderEntryPhotos();ctx.renderParents();
+  const rows=[...document.querySelectorAll('#entry-extras .entry-photo-row')];
+  assert.deepEqual(rows.map(r=>r.querySelector('.entry-photo-trigger span').textContent),['출품 개체','부개체','모개체','동배','해츨링']);
+  assert.deepEqual(rows.map(r=>r.querySelector('.entry-photo-fields input')?.dataset.roleName),[undefined,'sire','dam','sibling','hatchling']);
+  const input=document.querySelector('[data-role-name=sire]');input.value='이름 수정';
+  input.dispatchEvent(new window.Event('input',{bubbles:true}));
+  document.querySelector('[data-clear-role=sire]').click();
+  assert.equal(document.querySelector('[data-role-name=sire]').value,'이름 수정');
+  const {sire,dam}=ctx.readDraft().referenceDetails;
+  assert.equal(sire.photoId,'');assert.equal(sire.morph,'릴리');
+  assert.equal(dam.name,'모 이름');assert.equal(dam.photoId,'d');
+  if(standard){
+   document.querySelector('[data-role-info=sire]').click();
+   assert.equal(document.querySelector('#reference-morph').value,'릴리');
+   assert.ok(document.querySelector('[data-pick-role=dam]').hasAttribute('disabled'));
+  }
+ }
+});
 test('editing from P2 keeps all changes local until explicit confirmation',async()=>{
  const f=setup({...blank,status:'submitted',version:2,winnerOnlyPhotos:['dam']});
  const choices=f.document.querySelectorAll('[name=broadcastPhotos]');

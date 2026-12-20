@@ -77,6 +77,9 @@ test('all five photo groups start open, and returning from P2 keeps the national
  f.$('.vendor-round-card [data-date]').click();f.$('[data-action="bulk-reopen"]').click();await tick();
  assert.ok(f.$('.bulk-details').hasAttribute('open'));
  assert.equal(f.document.querySelectorAll('[data-bulk-row="0"] [data-bulk-photo]').length,5);
+ const photos=[...f.document.querySelectorAll('[data-bulk-row="0"] .entry-photo-row')];
+ assert.deepEqual(photos.map(row=>row.querySelector('.entry-photo-slot input').dataset.bulkPhoto),['animal','sire','dam','sibling','hatchling']);
+ assert.deepEqual(photos.map(row=>row.querySelector('.entry-photo-fields input')?.name),[undefined,'sire-name-0','dam-name-0','sibling-name-0','hatchling-name-0']);
  assert.equal(f.document.querySelectorAll('[data-bulk-row="0"] [data-photo-access]:checked').length,2);
  f.$('[data-photo-access="dam"]').removeAttribute('checked');
  for(const input of f.document.querySelectorAll('input,select'))input.checkValidity=()=>true;

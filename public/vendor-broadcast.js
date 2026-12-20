@@ -22,7 +22,7 @@
  }
  const panelEntries=date=>(state.entryState.entries||[]).filter(e=>e.channelId==='national-cre'&&e.channelVendorId===state.vendor.id&&e.broadcastDate===date&&e.auctionKind==='event'&&e.status!=='deleted').sort((a,b)=>a.entryNumber-b.entryNumber);
  const panelLimit=date=>state.dates.find(d=>d.date===date)?.panelLimit??100;
- function panelLink(date=selected){if(!panelLimit(date)&&!panelEntries(date).length)return '';return `<section class="panel-registration"><h3>패널개체${panelLimit(date)<100?' · '+panelLimit(date)+'마리':''}</h3><p class="muted">방송 패널로 선정된 업체만 등록해 주세요.</p><button type="button" class="secondary" data-panel-date="${esc(date)}">패널개체 ${panelEntries(date).length?(panelLimit(date)?'보기·수정 (':'기존 자료 보기 (')+panelEntries(date).length+'마리)':'등록'}</button></section>`;}
+ function panelLink(date=selected){if(!panelLimit(date)&&!panelEntries(date).length)return '';return `<section class="panel-registration"><h3>패널개체${panelLimit(date)<100?' · '+panelLimit(date)+'마리':''}</h3><p class="muted">방송 패널 전용</p><button type="button" class="secondary" data-panel-date="${esc(date)}">패널개체 ${panelEntries(date).length?(panelLimit(date)?'보기·수정 (':'기존 자료 보기 (')+panelEntries(date).length+'마리)':'등록'}</button></section>`;}
  let panelConfirmed=false;
  function privacyControls(roles=[],attrs='',disabled=false){
   return `<fieldset class="photo-access" ${disabled?'disabled':''}><legend>방송 중 송출</legend>
@@ -36,7 +36,7 @@
    entries:rows.map(({row,i})=>({...structuredClone(row),position:i+1,referenceDetails:structuredClone(row.parents)})),
    vendor:state.vendor,channelId:state.dates.find(d=>d.date===selected)?.previewChannelId||'national-cre',
    photoUrl:id=>{const m=photo(id);return m?.thumbnailUrl||m?.url||photoUrls.get(id);},
-   submitLabel:rows.length>1?rows.length+'마리 저장':editingSubmitted.has(rows[0].row.id)?'이대로 수정 저장':'이대로 등록'
+   submitLabel:rows.length>1?rows.length+'마리 저장':editingSubmitted.has(rows[0].row.id)?'수정 저장':'출품 등록'
   });
  }
  function openPanels(date){if(selected!==date)pendingPanelId='';selected=date;panelMode=true;openBulk();}
@@ -85,20 +85,35 @@
   message('사진을 전송했어요. 입력창에서 저장을 완료해 주세요.');
  }
  function photoBlock(readonly){
-   return `<fieldset class="parent-photo-fields"><legend>부·모·동배·해츨링 정보 <span class="muted">(선택)</span></legend><div class="parent-photo-grid">${[['sire','부'],['dam','모'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>{
-   const id=draft.parents?.[side]?.photoId,m=id&&photo(id),url=m&&(m.thumbnailUrl||m.url)||photoUrls.get(id);
-   return `<div class="parent-photo">${url?`<label class="photo-picker has-photo"><img src="${esc(url)}" alt="${label} 사진"><span>${label}${readonly?'':'<small>사진 교체</small>'}</span>${readonly?'':`<input type="file" accept="image/*" data-photo="${side}" aria-label="${label} 사진 교체">`}</label>${readonly?'':`<button class="photo-remove" type="button" data-action="remove-photo" data-side="${side}" aria-label="${label} 사진 삭제"><span aria-hidden="true">×</span></button>`}`:`<label class="photo-picker"><span class="photo-add" aria-hidden="true">＋</span><span>${label}<small>${readonly?'미등록':'사진 추가'}</small></span>${readonly?'':`<input type="file" accept="image/*" data-photo="${side}" aria-label="${label} 사진 추가">`}</label>`}${!readonly&&removed.has(draft.id+side)?`<button class="photo-undo" type="button" data-action="undo-photo" data-side="${side}">삭제 취소</button>`:''}<label class="parent-name-field"><span>${label} 이름 <small>최대 10자</small></span><input name="${side}-name" maxlength="10" value="${esc(draft.parents?.[side]?.name||'')}" ${readonly?'readonly':''}></label></div>`;
-  }).join('')}</div>${['sire','dam','sibling','hatchling'].map(side=>photoStatus(draft.parents?.[side]?.photoId,readonly,({sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'}[side])+' 사진')).join('')}</fieldset>`;
+  return `<fieldset class="parent-photo-fields"><legend>사진과 혈통 <span class="muted">(선택)</span></legend>${draftPhotos(draft,readonly)}</fieldset>`;
  }
  function setBusy(value){busy=value;sheet.querySelectorAll('button').forEach(el=>el.disabled=value);const scroll=sheet.querySelector('.entry-step-scroll');if(scroll)scroll.inert=value;$('#refresh').disabled=value}
  function auctionItem(id,channelId){return auctionItems().find(item=>item.id===id&&(item.channelId||'national-cre')===(channelId||'national-cre'))}
  function auctionParentKey(item,side){return (item.channelId||'national-cre')+':'+item.id+':'+side}
+ function photoRow({side,label,prefix,url,readonly,upload,name,nameAttrs,actions,actionPrefix,undo,count=0,uploadId}){
+  const camera='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="4"/></svg>';
+  const full=prefix+label,verb=url?'교체':'추가';
+  const heading=readonly?(count?'등록됨':'미등록'):'사진 '+verb;
+  const field=side==='animal'
+   ?`<label class="entry-photo-add" ${readonly?'':`for="${uploadId}"`}>${heading}<small>${count>1?count+'장':count+' / 1'}</small></label>`
+   :`<input type="text" aria-label="${full} 이름" placeholder="${label} 이름" maxlength="10" autocomplete="off" value="${esc(name)}" ${nameAttrs} ${readonly?'readonly':''}>`;
+  return `<div class="entry-photo-row" data-photo-kind="${side}">
+   <div class="entry-photo-slot">
+    <label class="entry-photo-trigger">${url?`<img src="${esc(url)}" alt="${full} 사진">`:camera}<span>${label}</span>
+     ${readonly?'':`<input type="file" ${uploadId?`id="${uploadId}"`:''} accept="image/jpeg,image/png,image/webp" ${upload} aria-label="${full} 사진 ${verb}">`}</label>
+    ${url&&!readonly?`<button type="button" class="entry-photo-clear" data-action="${actionPrefix}remove-photo" ${actions} data-side="${side}" aria-label="${full} 사진 삭제">×</button>`:''}
+   </div>
+   <div class="entry-photo-fields">${field}${undo&&!readonly?`<button type="button" class="photo-undo" data-action="${actionPrefix}undo-photo" ${actions} data-side="${side}" aria-label="${full} 사진 삭제 취소">삭제 취소</button>`:''}</div>
+  </div>`;
+ }
  function auctionPhotoList(){
   return `<div class="auction-photo-table" id="auction-photo-table"><div class="auction-columns" aria-hidden="true"><span>개체</span><span>성별</span><span>체중(g)</span><span>출생년월일</span></div>${auctionItems().map(item=>{
    const t=item.traits||{},number=esc(item.displayNumber);
    return `<section class="auction-photo-row" aria-label="${number}"><div class="auction-facts"><strong>${number}</strong><span aria-label="성별">${esc(({male:'수컷',female:'암컷',unknown:'미구분'})[t.sex]||'—')}</span><span aria-label="체중(g)">${esc(t.weight||'—')}</span><time aria-label="출생년월일">${esc(t.hatchDate||'—')}</time></div><div class="auction-photo-tools">${[['sire','부'],['dam','모'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>{
     const parent=item.parents?.find(p=>p.role===side),media=parent?.media?.[0],url=media?.thumbnailUrl||media?.url,key=auctionParentKey(item,side),name=auctionNameDrafts.get(key)?.name??parent?.name??'',identity=`data-item="${esc(item.id)}" data-item-channel="${esc(item.channelId||'national-cre')}"`;
-    return `<div class="parent-photo"><label class="auction-photo-picker ${url?'has-photo':''}">${url?`<img src="${esc(url)}" alt="${number} ${label} 개체 사진">`:''}<span>${label} 사진${!url&&item.canEdit?' ＋':''}${!url&&!item.canEdit?' 없음':''}</span>${item.canEdit?`<input type="file" accept="image/jpeg,image/png,image/webp" data-auction-parent="${side}" ${identity} aria-label="${number} ${label} 개체 사진 ${url?'교체':'추가'}">`:''}</label>${url&&item.canEdit?`<button type="button" class="photo-remove" data-action="auction-remove-photo" ${identity} data-side="${side}" aria-label="${number} ${label} 개체 사진 삭제"><span aria-hidden="true">×</span></button>`:''}${auctionPhotoUndo.has(key)&&item.canEdit?`<button type="button" class="photo-undo" data-action="auction-undo-photo" ${identity} data-side="${side}">${label} 사진 삭제 취소</button>`:''}<label class="parent-name-field"><span>${label} 이름 <small>최대 10자</small></span><input maxlength="10" aria-label="${number} ${label} 개체 이름" value="${esc(name)}" ${item.canEdit?`data-auction-name="${side}" ${identity}`:'readonly'}></label></div>`;
+    return photoRow({side,label:side==='sire'||side==='dam'?label+'개체':label,prefix:number+' ',url,readonly:!item.canEdit,
+     upload:`data-auction-parent="${side}" ${identity}`,name,nameAttrs:item.canEdit?`data-auction-name="${side}" ${identity}`:'',
+     actions:identity,actionPrefix:'auction-',undo:auctionPhotoUndo.has(key)});
    }).join('')}</div>${privacyControls(item.winnerOnlyPhotos,`data-auction-access="${esc(item.id)}" data-item-channel="${esc(item.channelId||'national-cre')}"`,!item.canEdit)}${!item.canEdit?'<span class="auction-readonly">낙찰·종료</span>':''}</section>`;
   }).join('')}${auctionPhotoPending?`<button type="button" class="text" data-action="auction-retry-photo">저장 다시 시도</button>`:''}<button type="button" class="secondary auction-name-save" data-action="auction-save-names" ${auctionNameDrafts.size?'':'hidden'}>이름 저장</button></div>`;
  }
@@ -226,16 +241,37 @@
   sheet.querySelector('[aria-current=step]')?.focus({preventScroll:true});
  }
  function bulkEditable(i){return editable(entry(reservation(),i),i)}
- function bulkPhotos(row,i,readonly){
-  return `<div class="bulk-photo-grid">${[['animal','출품 개체'],['sire','부'],['dam','모'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>{
+ function setDraftPhoto(row,side,id){
+  if(side==='animal')row.photoIds=[id,...(row.photoIds||[]).slice(1)];
+  else row.parents[side]={...row.parents[side],photoId:id};
+  removed.delete(row.id+side);
+ }
+ function editPhotoRemoval(row,side,remove){
+  const key=row.id+side;
+  if(remove){
+   removed.set(key,side==='animal'?row.photoIds:row.parents[side]?.photoId);
+   if(side==='animal')row.photoIds=row.photoIds.slice(1);
+   else row.parents[side]={...row.parents[side],photoId:''};
+  }else if(removed.has(key)){
+   if(side==='animal')row.photoIds=removed.get(key);
+   else row.parents[side]={...row.parents[side],photoId:removed.get(key)};
+   removed.delete(key);
+  }
+ }
+ function draftPhotos(row,readonly,i){
+  const bulk=Number.isInteger(i),prefix=bulk?`개체 ${i+1} `:'',index=bulk?`data-index="${i}"`:'';
+  return `<div class="bulk-photo-grid">${[['animal','출품 개체'],['sire','부개체'],['dam','모개체'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>{
    const id=side==='animal'?row.photoIds?.[0]:row.parents?.[side]?.photoId,m=id&&photo(id),url=m&&(m.thumbnailUrl||m.url)||photoUrls.get(id);
-   return `<div class="parent-photo" data-photo-kind="${side}"><label class="photo-picker ${url?'has-photo':''}">${url?`<img src="${esc(url)}" alt="개체 ${i+1} ${label} 사진">`:''}<span>${label}<small>${readonly?(url?'등록됨':'미등록'):(url?'사진 교체':'사진 추가')}</small></span>${readonly?'':`<input type="file" accept="image/jpeg,image/png,image/webp" data-bulk-photo="${side}" data-index="${i}" aria-label="개체 ${i+1} ${label} 사진 ${url?'교체':'추가'}">`}</label>${url&&!readonly?`<button type="button" class="photo-remove" data-action="bulk-remove-photo" data-index="${i}" data-side="${side}" aria-label="개체 ${i+1} ${label} 사진 삭제"><span aria-hidden="true">×</span></button>`:''}${removed.has(row.id+side)&&!readonly?`<button class="photo-undo" type="button" data-action="bulk-undo-photo" data-index="${i}" data-side="${side}">삭제 취소</button>`:''}${side==='animal'?'':`<label class="parent-name-field"><span>${label} 이름 <small>최대 10자</small></span><input name="${side}-name-${i}" aria-label="개체 ${i+1} ${label} 이름" maxlength="10" value="${esc(row.parents?.[side]?.name||'')}" ${readonly?'readonly':''}></label>`}</div>`;
-  }).join('')}</div>${[['animal','개체'],['sire','부'],['dam','모'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>photoStatus(side==='animal'?row.photoIds?.[0]:row.parents?.[side]?.photoId,readonly,`개체 ${i+1} ${label} 사진`,i)).join('')}`;
+   return photoRow({side,label,prefix,url,readonly,count:row.photoIds?.length,uploadId:side==='animal'?`animal-photo-${bulk?i:'single'}`:'',
+    upload:bulk?`data-bulk-photo="${side}" ${index}`:`data-photo="${side}"`,name:row.parents?.[side]?.name,
+    nameAttrs:`name="${side}-name${bulk?'-'+i:''}"`,actions:index,actionPrefix:bulk?'bulk-':'',undo:removed.has(row.id+side)})
+    +photoStatus(id,readonly,prefix+label+' 사진',i);
+  }).join('')}</div>`;
  }
   function bulkDetails(row,i,readonly){
   const photos=(row.photoIds?.length||0)+['sire','dam','sibling','hatchling'].filter(side=>row.parents?.[side]?.photoId).length;
   const extra=[photos?'사진 '+photos+'장':'',row.note||['sire','dam','sibling','hatchling'].some(side=>row.parents?.[side]?.name)?'정보 있음':''].filter(Boolean).join(' · ');
-   return `<details class="bulk-details" open><summary aria-label="개체 ${i+1} 사진과 혈통${extra?', '+extra:''}"><span>사진과 혈통</span><small>${photos?`사진 ${photos}장`:'선택'}</small><span class="bulk-caret" aria-hidden="true">⌄</span></summary><div class="bulk-extra">${readonly&&reservation().entries[i]?.status==='submitted'&&registrationOpen(reservation())?`<button type="button" class="secondary parent-edit" data-action="bulk-reopen" data-index="${i}" data-photos="true">부·모·동배·해츨링 사진·이름 수정</button>`:''}${bulkPhotos(row,i,readonly)}${privacyControls(row.winnerOnlyPhotos,`data-index="${i}"`,readonly)}<label class="bulk-field bulk-note"><span>비고 <small>선택 · 40자, 최대 3줄</small></span><textarea name="note-${i}" data-entry-note="${i}" aria-label="개체 ${i+1} 비고" aria-describedby="note-count-${i} note-hint-${i}" rows="3" placeholder="모프, 특징 등" ${readonly?'readonly':''}>${esc(row.note)}</textarea><small id="note-count-${i}" class="entry-note-counter" aria-live="polite"></small><small id="note-hint-${i}" class="entry-note-hint" role="status" hidden></small></label></div></details>`;
+   return `<details class="bulk-details" open><summary aria-label="개체 ${i+1} 사진과 혈통${extra?', '+extra:''}"><span>사진과 혈통</span><small>${photos?`사진 ${photos}장`:'선택'}</small><span class="bulk-caret" aria-hidden="true">⌄</span></summary><div class="bulk-extra">${readonly&&reservation().entries[i]?.status==='submitted'&&registrationOpen(reservation())?`<button type="button" class="secondary parent-edit" data-action="bulk-reopen" data-index="${i}" data-photos="true">부·모·동배·해츨링 사진·이름 수정</button>`:''}${draftPhotos(row,readonly,i)}${privacyControls(row.winnerOnlyPhotos,`data-index="${i}"`,readonly)}<label class="bulk-field bulk-note"><span>비고 <small>선택 · 40자, 최대 3줄</small></span><textarea name="note-${i}" data-entry-note="${i}" aria-label="개체 ${i+1} 비고" aria-describedby="note-count-${i} note-hint-${i}" rows="3" placeholder="모프, 특징 등" ${readonly?'readonly':''}>${esc(row.note)}</textarea><small id="note-count-${i}" class="entry-note-counter" aria-live="polite"></small><small id="note-hint-${i}" class="entry-note-hint" role="status" hidden></small></label></div></details>`;
  }
  function openBulk(){
   const r=reservation();draft=null;
@@ -248,7 +284,7 @@
    modal(dateLabel(selected),`<form id="bulk-entry-form" novalidate><div class="entry-step-scroll bulk-scroll"><div class="entry-progress"><h3>${panelMode?'패널개체':CreoVendorTasks.broadcastRegistrationComplete(r)?'개체 등록 완료':'출품 개체'}</h3><span>${r.completed?r.completed+'마리 접수':entryLimit(r)+'마리'}</span></div>
    <p class="muted">${panelMode?'패널 전용 · 낙찰 수수료 및 개체등록비 1만 원 면제':esc(policyText(r.session))}</p>
    ${r.date>=koreanDay(state.now)&&(r.participationBlocked||r.session?.participationBlocked)?'<p class="entry-reason">현재 참여가 보류된 방송입니다. 등록 자료는 보관됩니다.</p>':''}
-   ${panelMode?`<div class="panel-actions"><button type="button" class="secondary" data-action="panel-back">${state.dates.find(d=>d.date===selected)?.regionName===state.vendor.region?'일반 출품 보기':'방송 목록으로'}</button>${registrationOpen(r)&&r.entries.length<panelLimit(selected)?'<button type="button" class="secondary" data-action="panel-add">패널개체 추가</button>':''}</div>${!r.entries.length?'<p class="muted">추가 버튼을 눌러 패널개체 정보를 입력해 주세요.</p>':''}`:''}
+   ${panelMode?`<div class="panel-actions"><button type="button" class="secondary" data-action="panel-back">${state.dates.find(d=>d.date===selected)?.regionName===state.vendor.region?'일반 출품 보기':'방송 목록으로'}</button>${registrationOpen(r)&&r.entries.length<panelLimit(selected)?'<button type="button" class="secondary" data-action="panel-add">패널개체 추가</button>':''}</div>`:''}
    <div class="bulk-columns" aria-hidden="true"><span>개체</span><span>성별</span><span>체중(g)</span><span>출생년월일</span></div>
    <div class="bulk-rows">${bulkDrafts.map((row,i)=>{
     const e=r.entries[i],conflict=bulkEditable(i)&&row.version!==(e?.version||0),readonly=!bulkEditable(i)||conflict;
@@ -316,10 +352,10 @@
   const r=reservation(),id=draft.id;
   const noteInput=$('[name="note"]'),noteValidation=noteInput.entryNoteField.validate();
   if(!noteValidation.valid){noteInput.focus();throw Error(noteValidation.message);}
-  for(const parent of Object.values(draft.parents||{})){const media=parent.photoId&&Store.getState().media.find(m=>m.id===parent.photoId);if(media?.pending)await Store.send({type:'retry-photo',id:media.id})}
+  for(const id of [...(draft.photoIds||[]),...Object.values(draft.parents||{}).map(p=>p.photoId)].filter(Boolean)){if(Store.getState().media.find(m=>m.id===id)?.pending)await Store.send({type:'retry-photo',id})}
    if(submit&&!await reviewRows([{row:draft,i:slot}]))return false;
    state=await request({type:'save-entry',id:r.id,slot,expectedVersion:draft.version,submit,...(entry()?.status==='submitted'?{replaceSubmitted:true}:{}),entry:{photoIds:draft.photoIds||[],winnerOnlyPhotos:draft.winnerOnlyPhotos,sex:draft.sex,weight:draft.weight,hatchDate:draft.hatchDate,note:draft.note},parents:draft.parents});
-   delete recovery[id];editingSubmitted.delete(id);removed.delete(id+'sire');removed.delete(id+'dam');removed.delete(id+'sibling');await persistRecovery();dirty=false;return true;
+   delete recovery[id];editingSubmitted.delete(id);for(const side of ['animal','sire','dam','sibling','hatchling'])removed.delete(id+side);await persistRecovery();dirty=false;return true;
  }
  async function run(work){if(busy||photoBusy)return;setBusy(true);try{await work()}catch(e){const error=$('#step-error')||$('#load-error');if(auctionPhotoItem&&$('#step-error'))auctionPhotoError(e);else error.textContent=e.message;if(e.message.includes('계좌'))error.insertAdjacentHTML('beforeend',` <a class="text" href="${esc(Store.pageUrl('profile'))}">업체 정보</a>`)}finally{setBusy(false)}}
  async function close(){await run(async()=>{await commit(false);sheet.close();renderCalendar()})}
@@ -353,13 +389,13 @@
    if(!file||busy||photoBusy||!bulkEditable(i))return;
    captureBulk();photoBusy=true;setBusy(true);const scroll=$('.bulk-scroll').scrollTop;
    try{const blob=await imageBlob(file),id=uid(),url=URL.createObjectURL(blob);photoUrls.set(id,url);const result=await Store.send({type:'media',media:{id,blob,url,thumbnailUrl:url,label:`개체 ${i+1} ${side}`}});state.entryState.media=result.state.media;
-    if(side==='animal')bulkDrafts[i].photoIds=[id];else bulkDrafts[i].parents[side]={...bulkDrafts[i].parents[side],photoId:id};
+    setDraftPhoto(bulkDrafts[i],side,id);
     recovery[bulkDrafts[i].id]=structuredClone(bulkDrafts[i]);await persistRecovery();openBulk();$(`[data-bulk-row="${i}"] details`).open=true;$('.bulk-scroll').scrollTop=scroll;
    }catch(error){$('#step-error').textContent=error.message}finally{photoBusy=false;setBusy(false)}return;
   }
   const side=e.target.dataset.photo,file=e.target.files?.[0];if(!side||!file||busy||photoBusy||!editable())return;
   capture();photoBusy=true;setBusy(true);
-  try{const blob=await imageBlob(file),id=uid(),url=URL.createObjectURL(blob);photoUrls.set(id,url);const result=await Store.send({type:'media',media:{id,blob,url,thumbnailUrl:url,label:({sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'}[side])}});state.entryState.media=result.state.media;draft.parents[side]={...draft.parents[side],photoId:id};recovery[draft.id]=structuredClone(draft);await persistRecovery();dirty=true;openDate(selected,slot)}
+  try{const blob=await imageBlob(file),id=uid(),url=URL.createObjectURL(blob);photoUrls.set(id,url);const result=await Store.send({type:'media',media:{id,blob,url,thumbnailUrl:url,label:({animal:'출품 개체',sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'}[side])}});state.entryState.media=result.state.media;setDraftPhoto(draft,side,id);recovery[draft.id]=structuredClone(draft);await persistRecovery();dirty=true;openDate(selected,slot)}
   catch(error){$('#step-error').textContent=error.message}finally{photoBusy=false;setBusy(false)}
  });
  document.addEventListener('click',e=>{
@@ -394,14 +430,13 @@
   if(action==='bulk-latest'){run(async()=>{const i=Number(b.dataset.index);captureBulk();delete recovery[bulkDrafts[i].id];await persistRecovery();await load();openBulk()});return}
   if(action==='bulk-remove-photo'||action==='bulk-undo-photo'){
    const i=Number(b.dataset.index),side=b.dataset.side;if(!bulkEditable(i))return;
-   run(async()=>{captureBulk();const row=bulkDrafts[i],key=row.id+side,scroll=$('.bulk-scroll').scrollTop;
-    if(action==='bulk-remove-photo'){removed.set(key,side==='animal'?row.photoIds:row.parents[side]);if(side==='animal')row.photoIds=[];else row.parents[side]={...row.parents[side],photoId:''}}
-    else{if(side==='animal')row.photoIds=removed.get(key);else row.parents[side]={...row.parents[side],photoId:removed.get(key)?.photoId||''};removed.delete(key)}
+   run(async()=>{captureBulk();const row=bulkDrafts[i],scroll=$('.bulk-scroll').scrollTop;
+    editPhotoRemoval(row,side,action==='bulk-remove-photo');
     recovery[row.id]=structuredClone(row);await persistRecovery();openBulk();$(`[data-bulk-row="${i}"] details`).open=true;$('.bulk-scroll').scrollTop=scroll;
    });return;
   }
   if(action==='close'){close();return}
-  if(action==='remove-photo'||action==='undo-photo'){run(async()=>{capture();const key=draft.id+b.dataset.side;if(action==='remove-photo'){removed.set(key,draft.parents[b.dataset.side]);draft.parents[b.dataset.side]={...draft.parents[b.dataset.side],photoId:''}}else{draft.parents[b.dataset.side]={...draft.parents[b.dataset.side],photoId:removed.get(key)?.photoId||''};removed.delete(key)}recovery[draft.id]=structuredClone(draft);await persistRecovery();openDate(selected,slot)});return}
+  if(action==='remove-photo'||action==='undo-photo'){run(async()=>{capture();editPhotoRemoval(draft,b.dataset.side,action==='remove-photo');recovery[draft.id]=structuredClone(draft);await persistRecovery();openDate(selected,slot)});return}
   if(action==='discard'){run(async()=>{delete recovery[draft.id];await persistRecovery();dirty=false;await load();openDate(selected,slot)});return}
   if(action==='reserve')startRegistration(selected);
   if(action==='prev'||action==='next')run(async()=>{await commit(false);openDate(selected,action==='prev'?Math.max(0,slot-1):slot<entryLimit(reservation())-1?slot+1:undefined)});
