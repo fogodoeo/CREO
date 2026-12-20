@@ -45,7 +45,7 @@ body[data-layout-editor="1"] .th-slot{pointer-events:auto;cursor:move;user-selec
 .th-bid-row:not([data-rank="1"]) .th-bid-name{color:var(--th-muted)}.th-bids .th-empty{grid-column:1/-1;text-align:center}.th-empty{font-size:calc(27 * var(--th-u));line-height:1.5;white-space:normal}
 .th-price{width:max-content!important;max-width:30%;height:auto!important;padding:calc(25 * var(--th-u)) calc(50 * var(--th-u));display:flex;flex-direction:column;gap:calc(9 * var(--th-u))}.th-price>span{font-size:calc(25 * var(--th-u));color:var(--th-muted)}.th-price>strong{font-size:calc(52 * var(--th-u));color:var(--th-accent)}
 .th-parent{top:var(--th-parent-top,var(--layout-y,55%));height:auto!important;max-width:25%}
-.th-parent figure{position:relative;width:100%;font-size:calc(28 * var(--th-u))}
+.th-parent figure{position:relative;width:100%;font-size:calc(31 * var(--th-u))}
 .th-parent figure>img{display:block;width:100%;height:auto;max-height:var(--th-parent-image-height,calc(190 * var(--th-u)));object-fit:contain;object-position:right top}
 .th-parent[data-caption-edge="left"] figure>img{object-position:left top}
 .th-vendor-logo{top:var(--th-logo-top,var(--layout-y,40%));height:var(--layout-height,10%);max-width:12%}.th-vendor-logo img{width:100%;height:100%;object-fit:contain}

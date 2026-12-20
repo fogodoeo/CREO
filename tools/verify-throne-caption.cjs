@@ -49,8 +49,8 @@ async function main(){
      samples.push({width,layout,kind,name,...m});
      if(width===1920&&layout==='saved'&&['long','short'].includes(kind)){
       const suffix=process.argv.includes('--baseline')?'-before':'';
-      await page.screenshot({path:path.join(output,'parent-top-'+kind+suffix+'.png'),clip:{x:1160,y:734,width:760,height:268}});
-      if(kind==='long')await page.screenshot({path:path.join(output,'parent-top-full'+suffix+'.jpg'),quality:93});
+      await page.screenshot({path:path.join(output,'parent-31-'+kind+suffix+'.png'),clip:{x:1090,y:734,width:830,height:268}});
+      if(kind==='long')await page.screenshot({path:path.join(output,'parent-31-full'+suffix+'.jpg'),quality:93});
      }
     }
    }
@@ -63,7 +63,7 @@ async function main(){
    assert.equal(s.name,s.kind==='max'?'가'.repeat(80):cases.find(c=>c[0]===s.kind)[1],id);
    assert.equal(s.label,s.kind==='dam'?'모':'부',id);
    assert.ok(near(s.caption.y,s.photo.y),id+' aligned to the very top of the photo');
-   if(s.name)assert.ok(Math.abs(parseFloat(s.font)-28*s.width/1920)<.2,id+' larger name at native scale');
+   if(s.name)assert.ok(Math.abs(parseFloat(s.font)-31*s.width/1920)<.2,id+' larger name at native scale');
    assert.ok(s.fits&&s.caption.x>=-1&&s.caption.right<=s.width+1&&s.caption.bottom<=s.width*9/16+1,id+' name and counter inside viewport');
    assert.ok(s.layout==='left'?near(s.caption.x,s.photo.x):near(s.caption.right,s.photo.right),id+' anchored to the photo');
    if(s.kind!=='max')assert.ok(s.oneLine,id+' keep the entire caption on one line');
