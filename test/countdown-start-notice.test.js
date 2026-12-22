@@ -58,13 +58,101 @@ test('no public sender identity, invalid starts, competing senders, lifecycle an
  assert.equal(createCountdownStartNotice().view('one',state,item),null);
 });
 
+test('closing survives the notice and locked phase, rejects stale stops and clears on a committed end',()=>{
+ let at=0;
+ const c=createCountdownStartNotice({now:()=>at}),track={trackClosing:true};
+ const send=(seq,run=true,extra={})=>c.update('one',{...signal(seq,run),...extra},state,item,track);
+ const edge=()=>c.closingItemId('one',state,item);
+ assert.equal(edge(),null);
+ assert.equal(send(1).changed,true);at=12000;
+ assert.equal(c.view('one',state,item),null);assert.equal(edge(),'a');
+ assert.equal(c.closingItemId('two',state,item),null);
+ for(const seq of [2,3,4])assert.equal(send(seq).changed,false);
+ assert.ok(send(2,false).duplicate);assert.equal(edge(),'a');
+ assert.equal(send(1,false,{sessionId:'different-session'}).changed,false);
+ assert.equal(send(5,false,{phase:'locked'}).changed,false);assert.equal(edge(),'a');
+ assert.equal(send(6,false,{phase:'cancelled'}).changed,true);assert.equal(edge(),null);
+ assert.equal(send(7).changed,true);assert.equal(edge(),'a');assert.equal(c.view('one',state,item),null);
+ c.transition('one',state,item);assert.equal(edge(),'a');
+ c.transition('one',{...state,mode:'sold'},{...item,status:'sold'});
+ c.transition('one',state,item);assert.equal(edge(),null);
+ assert.equal(send(7).duplicate,true);assert.equal(edge(),null);
+ send(8);assert.equal(edge(),'a');assert.ok(c.view('one',state,item));
+ c.transition('one',state,{...item,status:'passed'});assert.equal(edge(),null);
+ send(9);c.transition('one',{...state,activeItemId:'b'});assert.equal(edge(),null);
+ send(10);assert.equal(c.closingItemId('one',state,{...item,participationHold:true}),null);
+ assert.throws(()=>send(11,true,{itemId:'other'}));
+ assert.equal(createCountdownStartNotice().closingItemId('one',state,item),null);
+});
+
 function fixture(){
  let now=0,badge=null;const records=new Map();
  const storage={getItem:key=>records.get(key),setItem:(key,value)=>records.set(key,value)};
  const document={createElement:()=>({style:{},setAttribute(){},remove(){this.isConnected=false;badge=null;}})};
- const stage={append(node){badge=node;node.isConnected=true;},getBoundingClientRect:()=>({width:1920})};
+ const stage={dataset:{},append(node){badge=node;node.isConnected=true;},getBoundingClientRect:()=>({width:1920})};
  return {storage,document,stage,clock:()=>now,setTime:value=>{now=value;},badge:()=>badge};
 }
+test('grand P2 schedules one expiry, never restarts its edge and previews without consuming live cues',()=>{
+ const f=fixture(),s={...state,countdownStart:{eventId:'first',itemId:'a',remainingMs:3000},countdownClosingItemId:'a'};
+ const timers=[];
+ const ui=create({...f,schedule(fn,ms){timers.push({fn,ms});return timers.length;}});
+ const sync=(snapshot,lot=item,extra={})=>ui.sync(f.stage,snapshot,lot,'one',{gala:true,...extra});
+ sync(null,item,{preview:true});assert.equal(f.badge().textContent,'마감 카운트 시작');
+ sync(null);assert.equal(f.stage.dataset.countdownClosing,undefined);
+ timers.length=0;
+ sync(s);assert.equal(f.badge().textContent,'마감 카운트 시작');assert.equal(f.stage.dataset.countdownClosing,undefined);
+ for(let i=0;i<100;i++)sync({...s});
+ assert.equal(timers.length,1);assert.equal(timers[0].ms,1550);
+ f.setTime(1550);timers[0].fn();
+ assert.equal(f.badge().textContent,'마감 카운트 중');assert.equal(f.stage.dataset.countdownClosing,'1');
+ create(f).sync(f.stage,s,item,'one',{gala:true});assert.equal(f.badge().textContent,'마감 카운트 중');
+ sync({...s,countdownStart:null});assert.equal(f.stage.dataset.countdownClosing,'1');
+ for(const patch of [{mode:'sold'},{mode:'standby'},{activeItemId:'b'},{countdownClosingItemId:null},{quizOn:true}]){
+  sync(s);sync({...s,...patch});assert.equal(f.stage.dataset.countdownClosing,undefined);
+ }
+ sync(s);sync(s,{...item,status:'passed'});assert.equal(f.stage.dataset.countdownClosing,undefined);
+ sync(s);sync(null);assert.equal(f.stage.dataset.countdownClosing,undefined);
+});
+
+test('disabling the gala effect stops the intro timer and re-enabling joins the top status directly',()=>{
+ const f=fixture(),timers=[],cancelled=[];
+ const ui=create({...f,schedule(fn){timers.push(fn);return timers.length;},cancel:id=>cancelled.push(id)});
+ const s={...state,countdownStart:{eventId:'signal',itemId:'a',remainingMs:3000},countdownClosingItemId:'a'};
+ const show=(on,eventId='signal')=>ui.sync(f.stage,{...s,page2ClosingOn:on,countdownStart:{...s.countdownStart,eventId}},item,'one',{gala:true});
+ show(true);assert.equal(f.badge().textContent,'마감 카운트 시작');
+ show(false);assert.equal(f.badge(),null);assert.deepEqual(cancelled,[1]);
+ f.setTime(2000);timers[0]();assert.equal(f.badge(),null);
+ show(true);assert.equal(f.badge().textContent,'마감 카운트 중');
+ show(false);assert.equal(f.stage.dataset.countdownClosing,undefined);
+ show(false,'new');show(true,'new');assert.equal(f.badge().textContent,'마감 카운트 중');
+ assert.equal(timers.length,1);
+});
+
+test('a new start after a same-lot reopen can arrive between P2 polls',()=>{
+ const f=fixture(),ui=create(f);
+ const show=eventId=>ui.sync(f.stage,{...state,countdownClosingItemId:item.id,
+  countdownStart:{eventId,itemId:item.id,remainingMs:3000}},item,'one',{gala:true});
+ show('first');f.setTime(1800);ui.tick();
+ assert.equal(f.stage.dataset.countdownClosing,'1');
+ show('second');assert.equal(f.stage.dataset.countdownClosing,undefined);
+ assert.equal(f.badge().textContent,'마감 카운트 시작');
+ f.setTime(3350);ui.tick();show('second');
+ assert.equal(f.badge().textContent,'마감 카운트 중');
+});
+test('only a verified live lot accepts older signals and a lock cannot interrupt the short intro',()=>{
+ const c=createCountdownStartNotice({now:()=>1000});
+ c.snapshot('one',state,item,true);
+ assert.equal(c.legacyUpdate('one',signal(1)).changed,true);
+ const start=c.view('one',state,item);
+ assert.equal(c.legacyUpdate('one',signal(2,false)).changed,false);
+ assert.deepEqual(c.view('one',state,item),start);
+ assert.equal(c.legacyUpdate('one',{...signal(3,false),phase:'cancelled'}).changed,true);
+ assert.equal(c.view('one',state,item),null);
+ assert.equal(c.closingItemId('one',state,item),null);
+ c.snapshot('one',state,null,true);
+ assert.equal(c.legacyUpdate('one',signal(4)).disabled,true);
+});
+
 test('P2 shows one centered notice for three seconds, never renewed by polls or reload',()=>{
  const f=fixture(),ui=create(f),live={...state,countdownStart:{eventId:'run-1',itemId:'a',remainingMs:3000}};
  ui.sync(f.stage,live,item,'one');assert.equal(f.badge().textContent,'마감 카운트 시작');

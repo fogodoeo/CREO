@@ -38,8 +38,8 @@
   }).filter(Boolean).join('<span class="gala-divider" aria-hidden="true">/</span>'):'';
   if(!count&&!terms)return '';
   const value=total?`<strong aria-label="남은 개체 ${remaining} / ${total}">${remaining}<small>/${total}</small></strong>`:'<span class="gala-idle">추첨 대기</span>';
-  const front=count?`<div class="mat-count-head"><span class="mob-count-label">전국크레대자랑</span> ${value}</div>`:'';
-  const back=terms?`<div class="gala-pricing" data-native-fit-bounds><div class="gala-terms" data-native-fit="box">${terms}</div></div>`:'';
+  const front=count?`<div class="mat-count-head" data-native-fit="rail"><span class="mob-count-label">전국크레대자랑</span> ${value}</div>`:'';
+  const back=terms?`<div class="gala-pricing" data-native-fit-bounds><div class="gala-terms" data-native-fit="rail">${terms}</div></div>`:'';
   const bar=count&&total?`<progress class="mat-count-track" value="${completed}" max="${total}" aria-label="${total}개 중 ${completed}개 완료"></progress>`:'';
   return slot('p2-progress','mob-count gala-count',skin(m)+front+back+bar,
    `data-count-mode="${total?'remaining':'waiting'}"${front&&back?' data-switching':''} data-draw-size="${total>99?'wide':'regular'}" data-draw-item="${esc(m.item?.id||'')}"`);
@@ -102,7 +102,7 @@
  function bids(m){
   const split=m.material==='rtb-signal';
   if(m.state.page2BiddersOn===false&&!split)return '';
-  const rows=(m.material?(m.bids||[]).slice(0,m.material==='rtb-signal'?1:3):(m.bids||[])).map((b,n)=>`<li class="mob-bid-row" data-rank="${n+1}" data-native-fit-bounds>${m.material?'':`<span class="mob-bid-rank">${n+1}</span>`}<span class="mob-bid-name" ${m.material?`title="${esc(b.name)}"`:'data-native-fit="box"'}>${esc(b.name)}</span><strong class="mob-bid-value" data-native-fit="box">${b.isQuiz?'정답':`${money(Number(b.amount)*(m.material&&!palace(m)?10000:1))}<small>${palace(m)?'만원':m.material?'원':'만'}</small>`}</strong></li>`).join('');
+  const rows=(m.material?(m.bids||[]).slice(0,m.material==='rtb-signal'?1:3):(m.bids||[])).map((b,n)=>`<li class="mob-bid-row" data-rank="${n+1}" data-native-fit-bounds>${m.material?'':`<span class="mob-bid-rank">${n+1}</span>`}<span class="mob-bid-name" ${m.material?`title="${esc(b.name)}"`:'data-native-fit="box"'}>${esc(b.name)}</span><strong class="mob-bid-value" data-native-fit="${palace(m)?'rail':'box'}">${b.isQuiz?'정답':`${money(Number(b.amount)*(m.material&&!palace(m)?10000:1))}<small>${palace(m)?'만원':m.material?'원':'만'}</small>`}</strong></li>`).join('');
   const terms=(m.terms||[]).filter(Boolean).join(' · '),opacity=m.state.page2BiddersOpacity==null?1:Math.max(0,Math.min(100,+m.state.page2BiddersOpacity||0))/100;
   const materialTerms=palace(m)?'':(m.terms||[]).filter(Boolean).map(term=>{
    const match=String(term).match(/^(시작가|입찰단위)\s+(.+)$/u);

@@ -9,11 +9,12 @@
   quick.hidden=page!==2||!displayReady;
   const full=fullQuickControls();
   const gala=layoutThemeId==='material-grand-palace',rank=quick.querySelector('[data-display="page2BuyerAmountOn"]').closest('label');
+  for(const el of quick.querySelectorAll('[data-gala-key]'))el.hidden=!gala;
   rank.lastChild.textContent=$('ranking-shortcut').textContent=gala?'업체 순위':'누적 순위';
   rank.title=gala?'실시간 업체 순위 표시 전환 (Alt+2)':'누적 낙찰액 순위 표시 전환 (Alt+2)';
   for(const input of quick.querySelectorAll('[data-display]')){
    const field=input.dataset.display;
-   const unsupported=field==='rtbFinish'?layoutThemeId!=='material-rtb-signal':!full&&field!=='page2ParentsOn';
+   const unsupported=field==='page2ClosingOn'?!gala:field==='rtbFinish'?layoutThemeId!=='material-rtb-signal':!full&&field!=='page2ParentsOn';
    (input.closest('label')||input).hidden=unsupported;
    input.disabled=unsupported;
   }
@@ -23,7 +24,7 @@
  function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);showQuick();
   const gala=key==='material-grand-palace';
   for(const option of $('p2-scene').querySelectorAll('[data-gala-scene]'))option.hidden=!gala;
-  if(!gala&&['solo','family'].includes($('p2-scene').value)){
+  if(!gala&&['solo','family','closing'].includes($('p2-scene').value)){
    $('p2-scene').value='item';
    frame.contentWindow?.postMessage({type:'creo-preview-p2-scene',scene:'item'},location.origin);
   }}
@@ -35,10 +36,11 @@
       event.target?.isContentEditable||event.target?.closest?.('textarea,select:not([data-display]),input:not([type="checkbox"]),[contenteditable]'))return;
   const key=event.code?.replace(/^(?:Digit|Numpad)/,'');
   const role=({0:'all',4:'sire',5:'dam',6:'sibling',7:'hatchling',8:'mating'})[key];
-  const field=role?'page2ParentRole':({1:'page2BidTermsOn',2:'page2BuyerAmountOn',3:'page2ParentsOn'})[key];
+  const field=role?'page2ParentRole':({1:'page2BidTermsOn',2:'page2BuyerAmountOn',3:'page2ParentsOn',9:'page2ClosingOn'})[key];
   if(!field||(!fullQuickControls()&&field!=='page2ParentsOn'))return;
-  event.preventDefault();
   const control=quick.querySelector('[data-display="'+field+'"]');
+  if(!control||control.disabled)return;
+  event.preventDefault();
   if(role)control.value=role;else control.checked=!control.checked;
   control.onchange();
  }

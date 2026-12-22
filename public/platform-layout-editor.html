@@ -7,8 +7,8 @@
   <script defer src="platform-client.js?v=20261213-desk"></script>
   <script defer src="studio-layout-draft.js?v=20260915-studio"></script>
   <script defer src="broadcast-text-layout.js?v=20261126-boxing"></script>
-  <script defer src="broadcast-native-layout.js?v=20261220-four-panels"></script>
-  <script defer src="studio-layout-editor.js?v=20261223-gala-p2-r2"></script>
+  <script defer src="broadcast-native-layout.js?v=20261223-gala-close-r3"></script>
+  <script defer src="studio-layout-editor.js?v=20261223-gala-close-r3"></script>
 </head>
 <body>
 <main class="editor">
@@ -22,12 +22,13 @@
       <select data-display="page2ParentRole" aria-label="참고 사진 선택" title="선택한 사진이 없으면 송출에서 숨겨집니다">
         <option value="all">전체 순환</option><option value="sire">부만</option><option value="dam">모만</option><option value="sibling">동배만</option><option value="hatchling">해츨링만</option><option value="mating">메이팅만</option>
       </select>
+      <label hidden title="마감 문구와 테두리 표시 전환 (Alt+9)"><input type="checkbox" role="switch" data-display="page2ClosingOn" aria-keyshortcuts="Alt+9" checked>마감 연출</label>
       <select data-display="rtbFinish" aria-label="P1~P3 테마" title="RTB P1~P3 전체에 적용">
         <option value="champagne">블랙 · 샴페인 골드</option><option value="mono">블랙 · 화이트</option>
       </select>
       <details class="rtb-keys"><summary>단축키</summary><div>
         <p>Alt + 숫자</p>
-        <dl><dt>1</dt><dd>시작가·입찰단위</dd><dt>2</dt><dd id="ranking-shortcut">누적 순위</dd><dt>3</dt><dd>사진 켜기·끄기</dd><dt>4</dt><dd>부만</dd><dt>5</dt><dd>모만</dd><dt>6</dt><dd>동배만</dd><dt>7</dt><dd>해츨링만</dd><dt>8</dt><dd>메이팅만</dd><dt>0</dt><dd>전체 순환</dd></dl>
+        <dl><dt>1</dt><dd>시작가·입찰단위</dd><dt>2</dt><dd id="ranking-shortcut">누적 순위</dd><dt>3</dt><dd>사진 켜기·끄기</dd><dt>4</dt><dd>부만</dd><dt>5</dt><dd>모만</dd><dt>6</dt><dd>동배만</dd><dt>7</dt><dd>해츨링만</dd><dt>8</dt><dd>메이팅만</dd><dt data-gala-key hidden>9</dt><dd data-gala-key hidden>마감 연출</dd><dt>0</dt><dd>전체 순환</dd></dl>
         <small>등록된 사진이 없으면 표시하지 않아요.</small>
       </div></details>
     </div>
@@ -36,7 +37,7 @@
   <p class="save-error" id="save-error" role="alert" tabindex="-1" hidden></p>
   <section class="workspace" aria-label="송출 배치 편집">
     <section class="canvas" aria-label="송출 미리보기">
-      <div class="canvas-top"><strong>송출 미리보기</strong><label id="p2-scene-option" hidden>화면 <select id="p2-scene"><option value="item">개체 정보</option><option value="family" data-gala-scene hidden>혈통 사진 있음</option><option value="solo" data-gala-scene hidden>혈통 사진 없음</option><option value="waiting">개체 대기</option></select></label><label id="example-option" hidden><input id="example-preview" type="checkbox" checked> 순위 예시</label><span>1920 × 1080 · <span id="preview-scale">맞춤</span></span></div>
+      <div class="canvas-top"><strong>송출 미리보기</strong><label id="p2-scene-option" hidden>화면 <select id="p2-scene"><option value="item">개체 정보</option><option value="family" data-gala-scene hidden>혈통 사진 있음</option><option value="solo" data-gala-scene hidden>혈통 사진 없음</option><option value="closing" data-gala-scene hidden>마감 카운트</option><option value="waiting">개체 대기</option></select></label><label id="example-option" hidden><input id="example-preview" type="checkbox" checked> 순위 예시</label><span>1920 × 1080 · <span id="preview-scale">맞춤</span></span></div>
       <div class="canvas-surface" id="canvas-surface">
         <div class="preview" id="preview"><iframe id="frame" title="송출 배치 미리보기"></iframe></div>
         <div class="retry-preview" id="preview-error" hidden><p>화면을 불러오지 못했어요.<br>연결을 확인하고 다시 시도해 주세요.</p><button class="action" id="retry-preview" type="button">다시 불러오기</button></div>

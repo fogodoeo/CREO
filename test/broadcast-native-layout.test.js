@@ -118,6 +118,18 @@ test('right-aligned glyphs fit even when left overflow does not increase scrollW
  width=200;native.fit(text);assert.equal(scale,1);
 });
 
+test('the rotating count and price use the same type size throughout a 3D turn',()=>{
+ let scale=1,projection=1,width=510;
+ const rail={dataset:{nativeFit:'rail'},clientHeight:64,get clientWidth(){return width;},
+  get scrollWidth(){return Math.max(width,Math.ceil(540*scale));},get scrollHeight(){return 64;},
+  style:{setProperty(_,v){scale=Number(v);}},
+  ownerDocument:{createRange(){return {selectNodeContents(){},getBoundingClientRect(){return {width:540*scale*projection,height:64*projection};}};}}};
+ const before=native.fit(rail);
+ assert.ok(before>.94&&before<.95);
+ for(projection of [.2,.73,1.09,1.27,1])assert.equal(native.fit(rail),before);
+ width=560;assert.equal(native.fit(rail),1);
+});
+
 test('font fitting remeasures a grid track that shrinks while its text scales',()=>{
  let scale=1;
  const text={dataset:{nativeFit:'box'},clientHeight:100,get clientWidth(){return Math.round(Math.max(347,455*scale));},get scrollWidth(){return Math.max(this.clientWidth,Math.ceil(599*scale));},get scrollHeight(){return 90;},style:{setProperty(key,value){scale=Number(value);}},ownerDocument:{createRange(){return{selectNodeContents(){},getBoundingClientRect(){return{width:599*scale,height:90*scale}}}}}};

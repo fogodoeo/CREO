@@ -8,6 +8,8 @@
 - Keep the camera centre and the chat column clear. P2 alternates the programme name and remaining fraction with the opening price and increment in a single horizontal slot every four seconds. Each live bid uses 만원. Check the 1920 × 1080 source after reducing to 1280 × 720 and a phone-width preview.
 - In the layout editor, use 혈통 사진 있음 or 혈통 사진 없음 to place the two sponsor positions independently. A visible reference uses the left placement, all other cases use the right. Keep its name and details right-aligned inside the picture. Vendor specimen photos stay in review and buyer records.
 - Check an out-of-order first draw, repeat events, reopen, reload, long names and the end of the sale animation. Keep the remaining count and standings visible after the result clears.
+- Measure the two rotating P2 faces and the bid against their untransformed layout. Keep one line, clip the bidder by whole characters, and apply the item scale once. PRISM resizes the composed 1080p frame to 720p. It does not reflow the text.
+- P2 마감 연출 defaults to on. Toggle it on the control page or press Alt+9 in the P2 layout editor. Show 마감 카운트 시작 in the centre for up to 1.55 seconds, then dock 마감 카운트 중 at the top. The two soft rim beats repeat every 1.9 seconds. Keep the camera centre clear and the text steady. With reduced motion the rim stays static. See [countdown behaviour](countdown-start-notice.md).
 
 ## C-LAB silver plates and embedded-browser sizing — 2026-11-17
 
@@ -72,7 +74,9 @@
 
 ## Verification
 
-## Countdown status — 2026-10-18
+## Archived countdown status — 2026-10-18
+
+The following lease design has been retired. Use the current [P2 countdown behaviour](countdown-start-notice.md).
 
 - P2 shows only `낙찰 카운트 중` with a steady warm amber light above the bidder ribbons, aligned to their right edge. The ink surface and paper text follow the existing national palette. No flashing, countdown digits or closing deadline.
 - The badge is separate from the bidder grid, so row heights and price alignment stay unchanged. It follows the saved bidder position and stays within the canvas at small sizes.

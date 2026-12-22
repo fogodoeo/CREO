@@ -271,9 +271,18 @@
  // End the single-line leader at a complete glyph, without an ellipsis.
  // Keep the full public alias for the result card and accessibility tree.
  let glyphs;
- function clipLeader(name){
+ function clipLeader(name,gala=false){
   if(!name?.firstChild||!name.clientWidth)return;
-  const text=name.textContent;
+  let text=name.textContent;
+  if(gala&&name.title){
+   // A bracketed shop prefix can otherwise be the only visible part of a
+   // bidder's alias. Keep the complete public alias in the accessible label.
+   if(text!==name.title)name.textContent=text=name.title;
+   if(name.scrollWidth>name.clientWidth){
+    const short=text.replace(/^\[[^\]]+\]\s*(?=\S)/u,'');
+    if(short!==text){name.setAttribute('aria-label',text);name.textContent=text=short;}
+   }
+  }
   if(name.scrollWidth<=name.clientWidth){name.style.removeProperty('clip-path');return;}
   const box=name.getBoundingClientRect(),range=name.ownerDocument.createRange();
   if(!box.width)return;
@@ -291,9 +300,16 @@
   if(breakAt>0&&end-breakAt<=3){
    range.setEnd(name.firstChild,breakAt);
    const w=range.getBoundingClientRect().width;
-   if(w>box.width*.72)edge=w;
+   if(w>box.width*(gala ? .62 : .72))edge=w;
   }
   name.style.clipPath='inset(0 '+(100*(1-edge/box.width))+'% 0 0)';
+ }
+ // A long price may be fitted in the last pass. Measure the alias only
+ // after the price has settled and the flex row has given back spare width.
+ function finish(container){
+  if(container?.ownerDocument?.body?.dataset?.broadcastVariant!=='material-grand-palace')return;
+  const block=container.closest?.('[data-material-bid-block]')||container.querySelector?.('[data-material-bid-block]');
+  if(block)clipLeader(block.querySelector('.mob-bid-name'),true);
  }
  // Use intrinsic CSS widths. The browser measures the actual shaped glyphs,
  // tracking, currency unit, gaps and each theme's padding in the same pass.
@@ -334,7 +350,7 @@
   }
   if(!ranks)sold?.style.removeProperty('--rtb-award-limit');
   const block=scene.querySelector('[data-material-bid-block="1"]');if(!block)return;
-  if(rtb)clipLeader(block.querySelector('.mob-bid-name'));
+  if(rtb&&scene.ownerDocument.body.dataset.broadcastVariant!=='material-grand-palace')clipLeader(block.querySelector('.mob-bid-name'));
   const number=(key,fallback)=>{const n=parseFloat(block.style.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
   const {base,ceiling}=bidWidthLimits(100,number('--layout-x',2.5),number('--layout-width',18.5));
   block.style.setProperty('--mat-bids-min',base+'%');
@@ -359,5 +375,5 @@
    }
   }
  }
- return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,logoDock,createRankCue});
+ return Object.freeze({PAGE_MS,notePages,noteLines,flow,hydrate,bidWidthLimits,prepare,finish,logoDock,createRankCue});
 });

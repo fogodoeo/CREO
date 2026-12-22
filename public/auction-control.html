@@ -73,6 +73,7 @@
                     <div class="switch-grid">
                         <label class="switch"><input type="checkbox" role="switch" name="page2BidTermsOn" checked> 시작가·입찰단위</label>
                         <label class="switch"><input type="checkbox" role="switch" name="page2BuyerAmountOn" checked> 누적 낙찰액 순위</label>
+                        <label class="switch" hidden><input type="checkbox" role="switch" name="page2ClosingOn" checked> 마감 연출</label>
                         <div class="field"><label for="parent-role">참고 사진 선택</label><select id="parent-role" name="page2ParentRole"><option value="all">전체 순환</option><option value="sire">부만</option><option value="dam">모만</option><option value="sibling">동배만</option><option value="hatchling">해츨링만</option><option value="mating">메이팅만</option></select></div>
                         <div class="field"><label for="rtb-finish">P1~P3 테마</label><select id="rtb-finish" name="rtbFinish"><option value="champagne">블랙 · 샴페인 골드</option><option value="mono">블랙 · 화이트</option></select></div>
                     </div>
@@ -219,7 +220,7 @@ function syncThroneRankingSettings(){
 }
 const compactPageFields={1:['hostName1','hostRole1','hostName2','hostRole2','hostName3','hostRole3','page1HostsOn','page1TickerOn','page1BannerOn','page1Ticker','page1TickerInterval'],2:['page2InfoOn','page2NoteOn','page2ProgressOn','page2VendorTagOn','page2VendorLogoOn','page2VendorLogoOpacity','page2BiddersOn','page2BiddersOpacity','page2PhotoOn','page2ParentsOn','page2PriceOn','page2SoldOn','page2TickerOn','page2BannerOn','page2Ticker','page2TickerInterval'],3:['page3VendorRankingOn','page3BuyerRankingOn','page3RankingInterval','page3ResultBackgroundOpacity','page3On','scoreboardId','extraMode','page3Title','quizOn','quizStatus','quizQuestion','quizWinner','quizAnswer']};
 function compactPatch(next){const fields=[...(compactPageFields[page]||[])];if(isBasicDice()&&(page===1||page===2))for(const name of ['page1Ticker','page1TickerInterval','page2Ticker','page2TickerInterval'])if(!fields.includes(name))fields.push(name);return Object.fromEntries(fields.map(name=>[name,next[name]]))}
-const rtbDisplayFields=['page2BidTermsOn','page2BuyerAmountOn','page2ParentRole','rtbFinish'];
+const rtbDisplayFields=['page2BidTermsOn','page2BuyerAmountOn','page2ClosingOn','page2ParentRole','rtbFinish'];
 const rtbQuickFields=[...rtbDisplayFields,'page2ParentsOn'];
 compactPageFields[2].push(...rtbDisplayFields);
 compactPageFields[3].push('page3Content','page3VendorOrder','page3VendorOrderSecond');
@@ -267,6 +268,7 @@ async function loadCatalog(){const data=await CreoPlatform.api('channels?include
     async function load(){const requestedChannelId=channelId,sequence=++workspaceLoadSequence,nextWorkspace=await CreoPlatform.api(`channels/${encodeURIComponent(requestedChannelId)}/workspace`);if(sequence!==workspaceLoadSequence||requestedChannelId!==channelId)return;if(nextWorkspace.channel?.id!==requestedChannelId)throw new Error('방송 채널 자료가 일치하지 않습니다. 새로고침해 주세요.');nextWorkspace.items=nextWorkspace.items||[];nextWorkspace.vendors=nextWorkspace.vendors||[];nextWorkspace.assets=nextWorkspace.assets||[];const channel=catalog.channels.find(row=>row.id===requestedChannelId),profile=CreoBroadcastProfiles.resolve(channel),profileDefaults=profile.defaultState||{};if(CreoBroadcastProfiles.usesLegacyData(channel)&&typeof getBroadcastItemsCached==='function'){const legacy=await getBroadcastItemsCached(false,15000);if(sequence!==workspaceLoadSequence||requestedChannelId!==channelId)return;if(legacy.length)nextWorkspace.items=legacy.map(item=>({id:`legacy_${item.row}`,lotNumber:Number(item.num)||0,name:item.name||item.displayName||'개체'}))}workspace=nextWorkspace;state={...defaults,...profileDefaults,...CreoBroadcastProfiles.defaultState(channel),...(workspace.broadcast||{})};$('title').textContent=(channel?.name||requestedChannelId)+' 방송 관리';$('legacy-import-box').hidden=!CreoBroadcastProfiles.usesLegacyData(channel);$('seed-crewart-assets').hidden=profile.assetPack!=='crewart';$('seed-crewart-assets-dialog').hidden=profile.assetPack!=='crewart';$('vendor-names').innerHTML=workspace.vendors.map(vendor=>`<option value="${esc(vendor.name)}"></option>`).join('');fill();syncLinks();renderAssets();setPage(page)}
 document.querySelectorAll('.page-tab').forEach(button=>button.onclick=()=>setPage(button.dataset.page));
 function supportsQuickControl(theme,name){
+    if(name==='page2ClosingOn')return theme==='material-grand-palace';
     return name==='page2ParentsOn'||theme==='material-rtb-signal'||(theme==='material-grand-palace'&&name!=='rtbFinish');
 }
 function syncQuickControls(){
@@ -277,6 +279,7 @@ function syncQuickControls(){
     form.elements.page2BuyerAmountOn.closest('label').lastChild.textContent=theme==='material-grand-palace'?' 실시간 업체 순위':' 누적 낙찰액 순위';
     form.elements.page2ParentsOn.closest('label').hidden=hosted;
     const gala=theme==='material-grand-palace';
+    form.elements.page2ClosingOn.disabled=form.elements.page2ClosingOn.closest('label').hidden=!gala;
     form.elements.page2PhotoOn.closest('label').hidden=gala;
     form.elements.page2ProgressOn.closest('label').lastChild.textContent=gala?' 남은 개체 수':' 진행률';
     form.elements.page2ParentsOn.closest('label').lastChild.textContent=gala?' 혈통 사진 · 5초 교대':' 부모 사진 · 5초 교대';

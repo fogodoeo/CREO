@@ -140,6 +140,100 @@ test('explicit countdown start notice is admin-only, ephemeral and leaves auctio
  const restarted=createPlatformApi({repository});assert.equal((await call(restarted,'GET',path+'/broadcast?page=2',null,'')).json().state.countdownStart,null);
 });
 
+test('Grand Palace P2 keeps an item-scoped closing rim beyond the one-shot notice and tears it down before a rapid reopen',async()=>{
+ const repository=new MemoryRepository();let now=1000;
+ repository.catalog.channels[0].broadcastTheme='material-grand-palace';
+ const api=createPlatformApi({repository,bookingNow:()=>now});
+ const path='/api/platform/channels/alpha';
+ const item={id:'draw-34',lotNumber:34,name:'A34',status:'live'};
+ await repository.upsertRecord('alpha','item',item);
+ await repository.upsertRecord('alpha','broadcast',{id:'state',mode:'live',activeItemId:item.id});
+ const before=JSON.stringify([...repository.records]);
+ const send=(sequence,running=true,patch={})=>call(api,'PUT',path+'/countdown-display',{
+  notice:'start',sessionId:'test-publisher-20261223',sequence,itemId:item.id,running,...patch
+ });
+ const read=async(page=2,server=api)=>(await call(server,'GET',path+'/broadcast?page='+page,null,'')).json();
+ const transition=async(status,mode)=>{
+  const res=await call(api,'PUT',path+'/auction-transition',{itemId:item.id,status,mode});
+  assert.equal(res.status,200,res.body);
+ };
+ assert.equal((await read()).state.countdownClosingItemId,null);
+ const [first,dup]=await Promise.all([send(1),send(1)]);
+ assert.equal(first.json().changed,true);assert.equal(dup.json().duplicate,true);
+ const initial=await read();
+ assert.equal(initial.state.countdownClosingItemId,item.id);
+ assert.ok(initial.state.countdownStart.eventId);
+ assert.doesNotMatch(JSON.stringify(initial),/test-publisher-20261223/);
+ for(const page of [1,3,0])assert.equal((await read(page)).state.countdownClosingItemId,null);
+ now+=9500;
+ for(const seq of [2,3,4])assert.equal((await send(seq)).json().changed,false);
+ const extended=await read();assert.equal(extended.revision,initial.revision);
+ assert.equal(extended.state.countdownClosingItemId,item.id);assert.equal(extended.state.countdownStart,null);
+ assert.equal((await send(4,false)).json().duplicate,true);
+ assert.equal((await send(5,false,{phase:'locked'})).json().changed,false);
+ assert.equal((await read()).state.countdownClosingItemId,item.id);
+ assert.equal((await send(6,false,{phase:'cancelled'})).json().changed,true);
+ assert.equal((await read()).state.countdownClosingItemId,null);
+ assert.equal((await send(7)).json().changed,true);
+ assert.equal((await read()).state.countdownStart,null);
+ assert.equal((await read(2,createPlatformApi({repository}))).state.countdownClosingItemId,null);
+ assert.equal(JSON.stringify([...repository.records]),before);
+ await transition('passed','standby');await transition('live','live');
+ assert.equal((await read()).state.countdownClosingItemId,null);
+ assert.equal((await send(6)).json().duplicate,true);
+ assert.equal((await send(8)).json().changed,true);
+ const second=await read();assert.notEqual(second.state.countdownStart.eventId,initial.state.countdownStart.eventId);
+ assert.equal((await send(9,true,{itemId:'draw-33'})).status,409);
+ assert.equal((await read()).state.countdownClosingItemId,item.id);
+});
+
+test('gala accepts verified legacy packets without re-reading items and persists only the P2 switch',async()=>{
+ const repository=new MemoryRepository();
+ repository.catalog.channels[0].broadcastTheme='material-grand-palace';
+ const api=createPlatformApi({repository,bookingNow:()=>1500});
+ const path='/api/platform/channels/alpha',lot={id:'draw-17',name:'A17',status:'live'};
+ await repository.upsertRecord('alpha','item',lot);
+ await repository.upsertRecord('alpha','broadcast',{id:'state',mode:'live',activeItemId:lot.id,page2ParentsOn:false});
+ const before=JSON.stringify([...repository.records]);
+ const signal={sessionId:'legacy-publisher-12345',sequence:1,itemId:lot.id,running:true};
+ const send=async(patch={})=>(await call(api,'PUT',path+'/countdown-display',{...signal,...patch})).json();
+ const read=async(server=api)=>(await call(server,'GET',path+'/broadcast?page=2',null,'')).json();
+ assert.deepEqual(await send(),{disabled:true});
+ const initial=await read();
+ assert.equal(initial.state.page2ClosingOn,true);
+ assert.equal((await call(api,'PUT',path+'/countdown-display',signal,'')).status,401);
+ assert.deepEqual(await send({itemId:'draw-16'}),{disabled:true});
+ assert.deepEqual(await send({notice:'unknown'}),{disabled:true});
+ assert.equal((await read()).revision,initial.revision);
+ const getRecord=repository.getRecord;
+ repository.getRecord=()=>{throw new Error('legacy updates must use only the cached lot');};
+ try{
+  assert.equal((await send()).changed,true);
+  assert.equal((await send()).duplicate,true);
+  for(let sequence=2;sequence<=20;sequence++)assert.equal((await send({sequence})).changed,false);
+  assert.equal((await send({sequence:21,running:false})).changed,false);
+ }finally{repository.getRecord=getRecord;}
+ const live=await read();
+ assert.equal(live.revision,initial.revision+1);
+ assert.equal(live.state.countdownClosingItemId,lot.id);
+ assert.ok(live.state.countdownStart.eventId);
+ assert.equal(JSON.stringify([...repository.records]),before);
+ const edit=async on=>{
+  const res=await call(api,'PUT',path+'/broadcast-state',{page2ClosingOn:on});
+  assert.equal(res.status,200,res.body);
+  const {state}=await read();
+  assert.equal(state.page2ClosingOn,on);assert.equal(state.page2ParentsOn,false);
+  assert.equal(state.countdownClosingItemId,lot.id);
+  assert.equal(state.countdownStart.eventId,live.state.countdownStart.eventId);
+ };
+ await edit(false);
+ const restarted=await read(createPlatformApi({repository}));
+ assert.equal(restarted.state.page2ClosingOn,false);
+ assert.equal(restarted.state.countdownClosingItemId,null);
+ await edit(true);
+ assert.deepEqual(await repository.getRecord('alpha','item',lot.id),{...lot,channelId:'alpha'});
+});
+
 test('broadcast pricing updates are channel scoped, survive restart and never change auction or notices',async()=>{
  const repository=new MemoryRepository();let api=createPlatformApi({repository});
  const path='/api/platform/channels/alpha';
@@ -3865,6 +3959,13 @@ test('350 ms broadcast pulse is memory-only and changes after a public mutation'
 
     const full = await call(api, 'GET', '/api/platform/channels/alpha/broadcast', null, '');
     assert.equal(full.json().revision, pulse.json().revision);
+    assert.equal(full.json().broadcastEpoch, pulse.json().broadcastEpoch);
+    assert.ok(initial.json().broadcastEpoch);
+    const reboot=createPlatformApi({repository});
+    await call(reboot, 'GET', '/api/platform/channels', null, '');
+    const reset=await call(reboot, 'GET', '/api/platform/channels/alpha/broadcast-pulse', null, '');
+    assert.equal(reset.json().revision,initial.json().revision);
+    assert.notEqual(reset.json().broadcastEpoch,initial.json().broadcastEpoch);
 });
 
 test('generic sold records invalidate checkout pages without polling every live bid', async () => {

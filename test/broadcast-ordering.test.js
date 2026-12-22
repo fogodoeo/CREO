@@ -27,6 +27,30 @@ test('late broadcast response cannot replay the previous item or sold state', as
     assert.equal((await restarted).revision, 0);
 });
 
+test('P2 clears a stale closing edge on restart even when the revision repeats or the catalog is cold',async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../public/auction-live.html'),'utf8');
+ let epoch='boot-one',full=0,cold=false;
+ const draws=[];
+ const ctx=vm.createContext({
+  entryPreviewRequested:false,atelierPreviewRequested:false,p2Awaiting:false,p2Reveal:1,
+  lastPulseRevision:'0',lastFullRefreshAt:Date.now(),fullRefreshInFlight:false,pulseInFlight:false,
+  lastRevision:'0',channelId:'alpha',page:2,p2Read:null,document:{hidden:false},error:{},
+  CreoBroadcastProfiles:{usesLegacyData:()=>false},AbortController,setTimeout,clearTimeout,
+  latestData:{...snapshot(0),state:{countdownClosingItemId:'lot'}},
+  fetch:async url=>{
+   if(url.endsWith('/broadcast-pulse'))return cold?{ok:false,status:404}:response({revision:0,broadcastEpoch:epoch});
+   full++;return response({...snapshot(0),broadcastEpoch:epoch});
+  },
+  renderIfChanged:data=>{if(ctx.lastRevision!=='0')draws.push(data.state.countdownClosingItemId);ctx.lastRevision='0';}
+ });
+ vm.runInContext(source.slice(source.indexOf('async function refreshFull()'),source.indexOf('let pulseTimer=')),ctx);
+ await ctx.pollPulse();assert.equal(full,0);
+ epoch='boot-two';await ctx.pollPulse();assert.equal(full,1);assert.deepEqual(draws,[undefined]);
+ await ctx.pollPulse();assert.equal(full,1);
+ cold=true;epoch='boot-three';await ctx.pollPulse();await ctx.pollPulse();
+ assert.equal(full,2);assert.deepEqual(draws,[undefined,undefined]);
+});
+
 test('wrong-channel payload is rejected without contaminating broadcast cache', async () => {
     let payload = snapshot(2);
     const target = { location: { search: '?channel=alpha' }, fetch: async () => response(payload) };

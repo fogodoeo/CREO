@@ -153,6 +153,10 @@ body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene
  grid-area:1/1;width:100%;height:100%;display:flex;align-items:center;justify-content:space-between;
  min-width:0;white-space:nowrap;transform-origin:center;line-height:1;font-variant-numeric:tabular-nums
 }
+body[data-broadcast-variant="material-grand-palace"] .gala-count .mat-count-head{
+ --draw-u:calc(.05208333vw * var(--layout-font-scale,1) * var(--native-fit-scale,1))
+}
+body[data-broadcast-variant="material-grand-palace"] .gala-count .mat-count-head>*{flex:none}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .gala-count .mat-count-head .mob-count-label{
  font:700 calc(38 * var(--draw-u))/1.12 Gala,var(--rtb-text);letter-spacing:-.065em;padding-top:.18em
 }
@@ -182,16 +186,16 @@ body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene
 @keyframes gala-draw-cut{0%{opacity:1}50%{opacity:0}}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block]::before{--cut:1.03vw}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block] .mob-bid-row:first-child{
- display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;padding:.22vw 1.23vw .33vw 1.02vw;gap:.56vw
+ display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;padding:.24vw .93vw .33vw .78vw;gap:.44vw
 }
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-value{
- order:1;flex:none;max-width:67%;font-size:calc(46px * var(--mob-scale) * var(--native-fit-scale,1));letter-spacing:-.04em;line-height:1.1
+ order:1;flex:none;max-width:66%;font-size:calc(44px * var(--mob-scale) * var(--native-fit-scale,1));letter-spacing:-.04em;line-height:1.15;white-space:nowrap
 }
-body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-value small{font-size:.72em;letter-spacing:-.055em;color:var(--mat-ink)}
+body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-value small{font-size:.65em;letter-spacing:-.055em;color:var(--mat-ink)}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-name{
- flex:1 1 0;min-width:0;font-size:calc(37px * var(--mob-scale));letter-spacing:-.045em;line-height:1.18;width:auto
+ flex:1 1 0;min-width:0;font-size:calc(34px * var(--mob-scale));letter-spacing:-.045em;line-height:1.2;width:auto;white-space:nowrap
 }
-body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-info .mob-info-main .mob-lot{font-size:calc(42px * var(--mob-scale) * var(--mat-info-fit,1));line-height:1.1}
+body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-info .mob-info-main .mob-lot{font-size:calc(42px * var(--mob-scale));line-height:1.1}
 /* The label moves with its photo, including when the lot description is hidden. */
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-parent[data-material-parent] figure{position:relative;isolation:isolate}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-parent[data-material-parent] figcaption.gala-photo-label{

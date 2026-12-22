@@ -38,13 +38,21 @@
    return{width:boundWidth?Math.min(element.clientWidth,boundWidth):element.clientWidth,height:boundHeight?Math.min(element.clientHeight,boundHeight):element.clientHeight};
   };
   const {width,height}=limits();
-  if(!width||element.dataset?.nativeFit==='box'&&!height)return 1;
+  const rail=element.dataset?.nativeFit==='rail',box=element.dataset?.nativeFit==='box';
+  if(!width||(rail||box)&&!height)return 1;
   // Right-aligned nowrap text can overflow on the left without increasing scrollWidth.
   const glyphs=()=>{const range=element.ownerDocument?.createRange?.();if(!range)return null;range.selectNodeContents(element);return range.getBoundingClientRect?.()||null;};
   // Font changes can resize flex/grid tracks. Reusing the initial width would
   // approve glyphs that no longer fit the final, narrower content box. Keep the
   // original height ceiling so intrinsic line-height cannot recursively shrink.
-  const fits=()=>{const {width}=limits(),text=glyphs();return element.scrollWidth<=width+1&&(!text||text.width<=width+1)&&(element.dataset?.nativeFit!=='box'||element.scrollHeight<=height+1&&(!text||text.height<=height+1));};
+  const fits=()=>{
+   const {width}=limits();
+   // A rotating face has a projected bounding rect. Its flex children remain
+   // in normal flow, so use only the untransformed layout for these rows.
+   if(rail)return element.scrollWidth<=width+1&&element.scrollHeight<=height+1;
+   const text=glyphs();
+   return element.scrollWidth<=width+1&&(!text||text.width<=width+1)&&(!box||element.scrollHeight<=height+1&&(!text||text.height<=height+1));
+  };
   if(fits())return 1;
   let low=clamp(finite(element.dataset?.nativeFitMin,.25),.1,1),high=1;
   for(let n=0;n<12;n++){
@@ -83,6 +91,7 @@
   if(container?.matches?.('[data-native-info-fit]'))fitInfo(container);
   if(container?.matches?.('[data-native-fit]'))fit(container);
   for(const element of container?.querySelectorAll?.('[data-native-fit]')||[])fit(element);
+  container?.ownerDocument?.defaultView?.CreoBroadcastMaterialContent?.finish?.(container);
  }
  function scheduleFit(element){
   const view=element?.ownerDocument?.defaultView;

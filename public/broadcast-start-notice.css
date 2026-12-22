@@ -5,3 +5,76 @@
  font-family:inherit;font-weight:900;line-height:1.25;letter-spacing:-.035em;
  white-space:nowrap;pointer-events:none;text-align:center;
 }
+
+/* Shared by the clean feed and the editor. Only the transparency of a static
+   red vignette animates. Its gradients are fully transparent at camera centre. */
+#stage[data-countdown-closing]::after{
+ content:"";position:absolute;inset:0;z-index:79;pointer-events:none;
+ --wash:3.5vw;
+ --blood:#d00a19 0%,#ed1522c4 6%,#d4071575 18%,#c904132c 43%,#a3041000 100%;
+ --corner:#b2000dd9 0%,#db061951 27%,#b008131c 52%,#b0041000 100%;
+ background:
+  radial-gradient(ellipse 22% 29% at 0 0,var(--corner)),
+  radial-gradient(ellipse 22% 29% at 100% 0,var(--corner)),
+  radial-gradient(ellipse 22% 29% at 0 100%,var(--corner)),
+  radial-gradient(ellipse 22% 29% at 100% 100%,var(--corner)),
+  linear-gradient(to bottom,var(--blood)) top/100% var(--wash) no-repeat,
+  linear-gradient(to top,var(--blood)) bottom/100% var(--wash) no-repeat,
+  linear-gradient(to right,var(--blood)) left/var(--wash) 100% no-repeat,
+  linear-gradient(to left,var(--blood)) right/var(--wash) 100% no-repeat;
+ opacity:.41;
+}
+#stage[data-countdown-closing][data-rtb-muted="1"]::after,#stage[data-rtb-muted="1"]~.gala-closing{display:none}
+.gala-closing{
+ position:absolute;z-index:80;left:50%;transform:translateX(-50%);
+ pointer-events:none;white-space:nowrap;color:#fff8e6;
+ font:780 2.08vw/1.35 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;
+ font-variant-numeric:tabular-nums;text-align:center;letter-spacing:-.045em;
+ text-shadow:0 .048em .06em #410711;isolation:isolate;
+ padding:.15em 1.24em .19em;filter:drop-shadow(0 .12vw .18vw #1808065c);
+ --plate:polygon(0 0,100% 0,100% 68%,93% 100%,7% 100%,0 68%);
+}
+.gala-closing.is-start{
+ top:50%;transform:translate(-50%,-50%);font-size:3.47vw;
+ padding:.23em 1.23em .27em;filter:drop-shadow(0 .28vw .44vw #27040b66);
+ --plate:polygon(5% 0,95% 0,100% 23%,100% 77%,95% 100%,5% 100%,0 77%,0 23%);
+}
+.gala-closing.is-running{top:1.05%}
+.gala-closing::before,.gala-closing::after{
+ content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--plate);
+}
+.gala-closing::before{
+ background:linear-gradient(115deg,#964327,#ffd788 16%,#ffc66a 35%,#fff5c3 55%,#f3a43a 75%,#a34120);
+}
+.gala-closing::after{
+ inset:max(1px,.052em);
+ background:
+  radial-gradient(closest-side,#fff5c5,#ffbf5c 55%,transparent 85%) left 6% center / .24em .24em no-repeat,
+  radial-gradient(closest-side,#fff5c5,#ffbf5c 55%,transparent 85%) right 6% center / .24em .24em no-repeat,
+  linear-gradient(175deg,#ffb68724,transparent 48%,#4705131c 48.4%,#31000c4f),
+  linear-gradient(105deg,#410912ed,#b21924d9 48%,#550711eb),
+  url('/assets/broadcast-materials/grand-cloud.svg') center/15vw auto,#8d181c;
+}
+@media (prefers-reduced-motion:no-preference){
+ .gala-closing.is-start{animation:gala-close-intro 1550ms both}
+ .gala-closing.is-running{animation:gala-close-dock 220ms cubic-bezier(.18,.75,.26,1) both}
+ #stage[data-countdown-closing]::after{animation:creo-closing-edge 1.9s ease-in-out infinite both}
+ @keyframes gala-close-intro{
+  0%{opacity:0;transform:translate(-50%,-46%) perspective(48vw) rotateX(-26deg) scale(.95)}
+  13%,79%{opacity:1;transform:translate(-50%,-50%)}
+  100%{opacity:0;transform:translate(-50%,-70%) scale(.95)}
+ }
+ @keyframes gala-close-dock{
+  from{transform:translate(-50%,-28%);opacity:0}
+  to{transform:translate(-50%,0);opacity:1}
+ }
+ /* A 266ms rise, a quiet echo 400ms later, then a long release.
+    Keep a faint rim throughout so there is no on/off flash. */
+ @keyframes creo-closing-edge{
+  0%,78%,100%{opacity:.18}
+  14%{opacity:.70}
+  26%{opacity:.36}
+  35%{opacity:.48}
+  60%{opacity:.22}
+ }
+}

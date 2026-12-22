@@ -329,6 +329,7 @@ function sanitizeBroadcastState(input = {}) {
         page2BiddersOn: booleanValue(input.page2BiddersOn),
         page2BidTermsOn: booleanValue(input.page2BidTermsOn),
         page2BuyerAmountOn: booleanValue(input.page2BuyerAmountOn),
+        page2ClosingOn: booleanValue(input.page2ClosingOn),
         page2ParentRole: ['sire','dam','sibling','hatchling','mating'].includes(input.page2ParentRole)
             ? input.page2ParentRole : 'all',
         rtbFinish: input.rtbFinish === 'mono' ? 'mono' : 'champagne',
@@ -4982,6 +4983,7 @@ function createPlatformApi({
                 // These scoped counters intentionally stay memory-only. Broadcast
                 // and checkout pages can poll without SQLite/Supabase read traffic.
                 replyJson(res, 200, {
+                    broadcastEpoch,
                     revision: channelRevision(channelId),
                     checkoutRevision: checkoutRevision(channelId)
                 }, buyerCorsHeaders(req));
@@ -5792,12 +5794,16 @@ function createPlatformApi({
             if (segments.length === 3 && segments[2] === 'countdown-display' && method === 'PUT') {
                 if (!await requireAdmin(req,res)) return true;
                 const input = await readJson(req);
-                // Retired clients' recurring heartbeats must never replay a start notice.
-                if (input?.notice !== 'start') { replyJson(res,200,{disabled:true}); return true; }
+                const trackClosing=channel.broadcastTheme==='material-grand-palace';
+                if (input?.notice !== 'start') {
+                    const result=trackClosing?countdownStartNotice.legacyUpdate(channelId,input):{disabled:true};
+                    if(result.changed)touchChannel(channelId);
+                    replyJson(res,200,result);return true;
+                }
                 await withMutationLock(`channel:${channelId}`,async()=>{
                     const state=await repository.getRecord(channelId,'broadcast','state');
                     const item=state?.activeItemId ? await repository.getRecord(channelId,'item',state.activeItemId) : null;
-                    const result=countdownStartNotice.update(channelId,input,state,item);
+                    const result=countdownStartNotice.update(channelId,input,state,item,{trackClosing});
                     if(result.changed)touchChannel(channelId);
                     replyJson(res,200,result);
                 });
@@ -5809,7 +5815,8 @@ function createPlatformApi({
                     const data=await workspace(channelId);
                     return {
                     data,
-                    countdownStart: countdownStartNotice.view(channelId,data.broadcast,data.items.find(item=>item.id===data.broadcast?.activeItemId)),
+                    ...countdownStartNotice.snapshot(channelId,data.broadcast,
+                        data.items.find(item=>item.id===data.broadcast?.activeItemId),channel.broadcastTheme==='material-grand-palace'),
                     pricingConfig: await repository.getRecord(channelId, 'setting', BROADCAST_CONFIG_ID),
                     revision: channelRevision(channelId)
                     };
@@ -5908,8 +5915,12 @@ function createPlatformApi({
                     state: data.broadcast ? {
                         ...data.broadcast,
                         themeLayoutPlacements: sanitizeBroadcastState(data.broadcast).themeLayoutPlacements,
+                        ...(channel.broadcastTheme==='material-grand-palace'?{page2ClosingOn:data.broadcast.page2ClosingOn!==false}:{}),
                         countdownDisplay: null,
                         countdownStart: requestedPage === 2 ? snapshot.countdownStart : null,
+                        countdownClosingItemId: requestedPage===2&&channel.broadcastTheme==='material-grand-palace'&&
+                            snapshot.closingItemId===activeItemId&&broadcastItems.some(i=>i.id===activeItemId&&i.status==='live')
+                            ? activeItemId : null,
                         quizAnswer: data.broadcast.quizStatus === 'closed' ? data.broadcast.quizAnswer : ''
                     } : data.broadcast,
                     assets: data.assets
@@ -6268,6 +6279,7 @@ function createPlatformApi({
                         }
                     }
                     if ((requestedStatus === 'sold' && current?.status !== 'sold') || staleSaleOutcome) touchCheckout(channelId);
+                    countdownStartNotice.transition(channelId,savedState,savedItem,channel.broadcastTheme==='material-grand-palace');
                     touchChannel(channelId);
                     replyJson(res, 200, {
                         channelId,
@@ -6655,6 +6667,7 @@ function createPlatformApi({
                         ...sanitizeBroadcastState(nextState),
                         revision: Date.now()
                     });
+                    countdownStartNotice.transition(channelId,record,null,channel.broadcastTheme==='material-grand-palace');
                     touchChannel(channelId);
                     replyJson(res, 200, { state: record });
                 });

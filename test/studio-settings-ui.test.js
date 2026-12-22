@@ -71,11 +71,17 @@ test('Grand Palace control saves terms, standings and photo role independently, 
  post({name:'page2ParentRole',value:'sire'});
  await tick();
  assert.deepEqual(f.writes.map(([,body])=>body),[{page2BidTermsOn:false},{page2BuyerAmountOn:false},{page2ParentRole:'sire',page2ParentsOn:true}]);
+ post({name:'page2ClosingOn',value:false});await tick();
+ assert.deepEqual(f.writes.at(-1)[1],{page2ClosingOn:false});
  assert.equal(f.value('page2Ticker'),'미저장 자막');assert.equal(f.status().dirty,true);
  post({type:'creo-broadcast-theme',broadcastTheme:'material-rtb-signal'});
+ const closing=f.document.querySelector('[name="page2ClosingOn"]');
+ assert.equal(closing.disabled,true);
+ post({name:'page2ClosingOn',value:true});await tick();assert.equal(f.writes.length,4);
  post({name:'rtbFinish',value:'mono'});await tick();
  assert.deepEqual(f.writes.at(-1)[1],{rtbFinish:'mono'});
  post({type:'creo-broadcast-theme',broadcastTheme:'material-grand-palace'});
+ assert.equal(closing.disabled,false);assert.equal(closing.closest('label').hidden,false);
  const finish=f.document.querySelector('[name="rtbFinish"]');
  assert.equal(finish.closest('.field').hidden,true);assert.equal(finish.disabled,true);
  assert.equal(f.document.querySelector('[name="page2BuyerAmountOn"]').closest('label').textContent.trim(),'실시간 업체 순위');

@@ -34,6 +34,11 @@ test('Grand Palace P2 keeps live shortcuts and preview refresh across theme swit
  assert.equal(f.document.getElementById('example-option').hidden,false);
  assert.equal(field('rtbFinish').hidden,true);
  assert.equal(field('rtbFinish').disabled,true);
+ assert.equal(field('page2ClosingOn').closest('label').hidden,false);
+ assert.equal(field('page2ClosingOn').getAttribute('aria-keyshortcuts'),'Alt+9');
+ assert.equal(f.document.querySelector('#p2-scene option[value="closing"]').hidden,false);
+ f.window.CreoP2Shortcut({code:'Digit9',altKey:true,preventDefault(){}});
+ assert.deepEqual(f.messages.at(-1),{type:'creo-rtb-toggle',channelId:'national-cre',name:'page2ClosingOn',value:false});
  assert.equal(f.document.getElementById('ranking-shortcut').textContent,'업체 순위');
  assert.equal(field('page2BuyerAmountOn').closest('label').title,'실시간 업체 순위 표시 전환 (Alt+2)');
  assert.equal(f.document.querySelector('#slot [value="p2-buyer-amount"]').textContent,'실시간 업체 순위');
@@ -46,6 +51,11 @@ test('Grand Palace P2 keeps live shortcuts and preview refresh across theme swit
  assert.equal(updates.at(-1).type,'creo-rtb-display');
  assert.equal(updates.at(-1).patch.page2BuyerAmountOn,false);
  variant('material-rtb-signal');
+ assert.equal(field('page2ClosingOn').disabled,true);
+ assert.equal(f.document.querySelector('#p2-scene option[value="closing"]').hidden,true);
+ const writes=f.messages.length;
+ f.window.CreoP2Shortcut({code:'Digit9',altKey:true,preventDefault(){assert.fail('reserved outside gala');}});
+ assert.equal(f.messages.length,writes);
  assert.equal(f.document.getElementById('ranking-shortcut').textContent,'누적 순위');
  assert.equal(f.document.querySelector('#slot [value="p2-buyer-amount"]').textContent,'낙찰자별 누적 낙찰액');
  assert.equal(field('rtbFinish').hidden,false);assert.equal(field('rtbFinish').disabled,false);

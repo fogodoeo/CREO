@@ -46,6 +46,8 @@ test('one P2 placement rotates the actual remaining count with valid terms witho
  assert.equal(count.querySelector('.mat-count-head').textContent,'전국크레대자랑 24/50');
  assert.deepEqual([...count.querySelectorAll('.gala-term')].map(e=>e.textContent),['시작가 500','입찰단위 5']);
  assert.equal(page.querySelector('.mob-bid-value').textContent,'30만원');
+ for(const el of ['.mat-count-head','.gala-terms','.mob-bid-value'])assert.equal(page.querySelector(el).dataset.nativeFit,'rail');
+ assert.equal(page.querySelector('.mob-bid-name').getAttribute('title'),'푸른 숲');
  assert.equal(page.querySelector('[data-layout-slot="p2-bid-terms"]'),null);
  const next=view(2,{...live,bids:[{name:'새 입찰',amount:1234.5}]});
  assert.equal(next.querySelector('.gala-count').outerHTML,count.outerHTML);
