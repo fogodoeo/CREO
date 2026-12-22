@@ -155,14 +155,14 @@
   let asked=false;
   if(screen==='work')for(const card of document.querySelectorAll('.work-card')){
    const row=workRows[Number(card.querySelector('[data-work]')?.dataset.work)];if(!row)continue;
-   const owned=row.kind==='national'&&state.companies?.some(c=>c.id===row.companyId&&c.role==='owner'&&!c.canClaim);
-   if(owned||(!asked&&row.kind==='channel'&&!row.finished&&!state.companies?.length)){
+   const companyMember=row.kind==='national'&&state.companies?.some(c=>c.id===row.companyId&&['owner','staff'].includes(c.role)&&!c.canClaim);
+   if(companyMember||(!asked&&row.kind==='channel'&&!row.finished&&!state.companies?.length)){
     const button=document.createElement('button');
     button.type='button';button.className='text-button';button.dataset.workPermit='';
     card.querySelector('.work-vendor').after(button);
-    const key=owned?'company:'+row.companyId:'event:'+JSON.stringify([row.channelId,row.vendorId]);
+    const key=companyMember?'company:'+row.companyId:'event:'+JSON.stringify([row.channelId,row.vendorId]);
     let selection;
-    const send=owned?body=>request('transfer-profile',{...body,companyId:row.companyId}):async body=>{
+    const send=companyMember?body=>request('transfer-profile',{...body,companyId:row.companyId}):async body=>{
       selection ||= request('select',{channelId:row.channelId,vendorId:row.vendorId}).catch(e=>{selection=null;throw e;});
       return window.CreoVendorTransferProfile.channelRequest({token:(await selection).token,event:row.channelId},body);
     };
@@ -318,8 +318,8 @@
     <div class="profile-row"><div><dt>업체명</dt><dd>${esc(profile.name)}</dd></div></div>
     <div class="profile-row"><div><dt>지역</dt><dd>${esc(profile.region)}</dd></div></div>
     <div class="profile-row"><div><dt>업체 연락처${owner&&required.includes('contact')?dot():''}</dt><dd>${esc(fmt(profile.phone))||'미등록'}<small>낙찰·예약 알림 수신</small></dd></div>${owner?action('edit-contact',profile.phone?'변경':'등록','text-button'):''}</div>
-    ${owner?`<div class="profile-row"><div><dt>낙찰자 문의 번호</dt><dd>${profile.inquiryPhoneMode==='shared'?'업체 연락처와 같음':esc(fmt(profile.inquiryPhone))||'전화번호 비공개'}</dd></div>${action('edit-inquiry','변경','text-button')}</div>
-    <div class="profile-row"><div><dt>양도·양수 신고 정보</dt><dd><small>양도인 이름·연락처·주소</small></dd></div>${action('edit-transfer-profile','설정','text-button')}</div>`:''}
+    ${owner?`<div class="profile-row"><div><dt>낙찰자 문의 번호</dt><dd>${profile.inquiryPhoneMode==='shared'?'업체 연락처와 같음':esc(fmt(profile.inquiryPhone))||'전화번호 비공개'}</dd></div>${action('edit-inquiry','변경','text-button')}</div>`:''}
+    ${owner||profile.role==='staff'?`<div class="profile-row"><div><dt>영업허가 및 양도·양수 신고 정보</dt><dd data-permit-summary>허가 여부 확인</dd></div>${action('edit-transfer-profile','설정','text-button')}</div>`:''}
     <div class="profile-row"><div><dt>사업장 주소 <span class="optional">선택</span></dt><dd>${esc(profile.address)||'미등록'}</dd></div>${owner?action('edit-address',profile.address?'변경':'등록','text-button'):''}</div>
     ${owner?`<div class="profile-row"><div><dt>사업자등록번호 <span class="optional">선택</span></dt><dd>${esc(businessFmt(profile.businessRegistrationNumber))||'미등록'}</dd></div>${action('edit-business-registration',profile.businessRegistrationNumber?'변경':'등록','text-button')}</div><div class="profile-row"><div><dt>정산 계좌${required.includes('bank')?dot():''}</dt><dd>${profile.bankAccount?`${esc(profile.bankName)} ${esc(profile.bankAccount)}<small>${esc(profile.bankHolder)}</small>`:'미등록'}</dd></div>${action('edit-bank',profile.bankAccount?'변경':'등록','text-button')}</div>`:''}
     <div class="profile-row"><div><dt>업체 로고</dt><dd>${profile.logoUrl?`<div class="logo-preview"><img src="${esc(profile.logoUrl)}" alt="${esc(profile.name)} 로고">${owner?'<button id="remove-logo" class="logo-remove" type="button" aria-label="로고 삭제">×</button>':''}</div>`:'미등록 <small>선택</small>'}</dd></div>${owner?`<label class="logo-upload text-button">${profile.logoUrl?'변경':'등록'}<input id="logo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="업체 로고 ${profile.logoUrl?'변경':'등록'}"></label>`:''}</div>

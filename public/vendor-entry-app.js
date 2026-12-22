@@ -208,7 +208,7 @@
       const loaded = await profileApi(); if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       profile = loaded; profileEventId = event;
       updateProfileStatus();
-      if (Store.live && Store.transferProfile && !profile.transferRestricted) {
+      if (Store.live && Store.transferProfile && !window.CreoVendorTransferProfile?.restricted(profile)) {
         await window.CreoVendorTransferProfile?.ensure({key:'event:'+event,
           request:body=>Store.transferProfile(body),active:()=>event===eventId&&section==='entries'&&!dirty&&!uploading});
         if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
@@ -234,7 +234,7 @@
       <p id="profile-logo-hint" class="muted">JPG·PNG·WebP · 5MB 이하</p>`;
   }
   function profileFormMarkup(p, popup = false) {
-    return `<form id="profile-form" data-transfer-restricted="${p.transferRestricted===true}" novalidate>
+    return `<form id="profile-form" data-transfer-restricted="${window.CreoVendorTransferProfile?.restricted(p)===true}" novalidate>
         ${popup ? '' : `<section class="entry-section profile-logo-section"><div id="profile-logo-content">${profileLogoMarkup(p)}</div><p id="profile-logo-error" class="inline-error" role="alert" hidden></p><p id="profile-logo-status" class="muted" role="status"></p></section>`}
         ${window.CreoVendorContactForm.markup(p,{compact:popup})}
         <section class="entry-section">${popup ? '' : '<h2 class="profile-section-title">결제 설정</h2><div class="profile-payment-heading"><h3>계좌이체</h3><span class="muted">기본</span></div>'}

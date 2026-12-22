@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/delivery-schedule.css?v=20260918-1"><script src="/delivery-schedule-view.js?v=20260918-1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>옹동2 · 업체 결제 확인</title>
 <link rel="stylesheet" href="/checkout-ui.css?v=20260902-checkout-shell-v1"><script src="/contact-number.js?v=20261220-1"></script><script src="/checkout-client.js?v=20261220-filing"></script><link rel="stylesheet" href="/shipping-settlement.css?v=20260910"><script src="/shipping-confirm.js?v=20260910"></script>
 <link rel="stylesheet" href="/vendor-navigation.css?v=20261023-whole-work">
-<link rel="stylesheet" href="/vendor-contact-form.css"><script src="/vendor-contact-form.js?v=20261220-filing"></script><link rel="stylesheet" href="/transfer-address.css?v=20261220-1"><script src="/transfer-address.js?v=20261220-1"></script><link rel="stylesheet" href="/transfer-register.css?v=20261220-1"><script src="/transfer-register.js?v=20261222-permit1"></script><link rel="stylesheet" href="/vendor-transfer-profile.css?v=20261222-permit1"><script src="/vendor-transfer-profile.js?v=20261222-permit1"></script>
+<link rel="stylesheet" href="/vendor-contact-form.css"><script src="/vendor-contact-form.js?v=20261220-filing"></script><link rel="stylesheet" href="/transfer-address.css?v=20261220-1"><script src="/transfer-address.js?v=20261220-1"></script><link rel="stylesheet" href="/transfer-register.css?v=20261220-1"><script src="/transfer-register.js?v=20261222-permit1"></script><link rel="stylesheet" href="/vendor-transfer-profile.css?v=20261222-permit2"><script src="/vendor-transfer-profile.js?v=20261222-permit2"></script>
 <link rel="stylesheet" href="/vendor-card-reset.css?v=20260918"><script src="/vendor-card-reset.js?v=20261020-round"></script>
 <link rel="stylesheet" href="/vendor-payment-work.css?v=20261023-additional-amount"><script src="/vendor-payment-work.js?v=20261023-additional-amount"></script>
 <link rel="stylesheet" href="/vendor-shipping-editor.css?v=20260918-1"><script src="/vendor-shipping-editor.js?v=20261020-round"></script>
@@ -46,14 +46,14 @@ function renderSettings(){
  const scope=data.channel?.id,permitKey='event:'+scope;
  if(scope&&new URLSearchParams(location.search).get('portal')){
    window.CreoVendorTransferProfile?.ensure({key:permitKey,request:body=>client.request('/transfer-profile',{...body,event:scope}),
-     active:()=>selectedEvent===scope,restricted:data.vendor.transferRestricted});
+     active:()=>selectedEvent===scope,restricted:window.CreoVendorTransferProfile.restricted(data.vendor)});
  }
  window.CreoVendorNavigation?.updateStatus({bookingSummary:data.bookingSummary,profileRequired:window.CreoVendorNavigation.profileRequired(data.vendor),entriesRequired:data.entrySummary?.entriesOpen===true&&data.entrySummary.entryCount===0});
  if(new URLSearchParams(location.search).get('portal')){$('vendor-settings').hidden=true;return;}
  if(settingsDirty)return;const v=data.vendor;
  const contactFields=$('vendor-contact-fields'),contactKey=JSON.stringify([v.phone,v.inquiryPhone,v.inquiryPhoneMode,v.kakaoUrl]);
  if(contactFields.dataset.profile!==contactKey){contactFields.innerHTML=window.CreoVendorContactForm.markup(v,{prefix:'vendor'});window.CreoVendorContactForm.bind(contactFields.firstElementChild);contactFields.dataset.profile=contactKey;}
- window.CreoVendorTransferProfile?.mount(contactFields,body=>client.request('/transfer-profile',{...body,event:scope}),v.transferRestricted,permitKey);
+ window.CreoVendorTransferProfile?.mount(contactFields,body=>client.request('/transfer-profile',{...body,event:scope}),window.CreoVendorTransferProfile.restricted(v),permitKey);
  $('vendor-bank').value=v.bankName||'';$('vendor-account').value=v.bankAccount||'';$('vendor-holder').value=v.bankHolder||'';
  ['vendor-bank','vendor-account','vendor-holder'].forEach(id=>$(id).readOnly=!!v.bankRegistered);
  $('vendor-card').checked=v.paymentMethods.includes('card');

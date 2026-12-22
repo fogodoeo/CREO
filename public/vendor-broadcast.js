@@ -240,7 +240,7 @@
    $('#company-name').textContent=state.vendor.name;
    if(Store.live&&Store.transferProfile)window.CreoVendorTransferProfile?.ensure({
     key:'event:'+next.channel.id,request:body=>Store.transferProfile(body),
-    active:()=>state?.channel?.id===next.channel.id&&!sheet.open,restricted:next.vendor.transferRestricted
+    active:()=>state?.channel?.id===next.channel.id&&!sheet.open,restricted:window.CreoVendorTransferProfile.restricted(next.vendor)
    });
    $('#nav-broadcast').href=location.pathname+location.search;$('#nav-settlement').href=Store.pageUrl('settlement');$('#nav-profile').href=Store.pageUrl('profile');window.CreoVendorShell.mount($('.channel-vendor-nav'),{active:'booking',companyName:state.vendor.name});$('.channel-vendor-nav').hidden=false;
    $('#channel-picker').href='/vendor-access.html?'+new URLSearchParams({section:'channels',...(q.get('portal')?{company:q.get('portal')}:{})});

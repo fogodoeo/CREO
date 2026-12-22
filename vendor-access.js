@@ -407,14 +407,20 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
     });json(res,200,result);return true;
    }
    if(route==='/transfer-profile'&&transferPreferences){
-    // Resolve the signed-in owner's current membership again after waiting
-    // for the channel or registry lock. A stale tab cannot act as a new owner.
+    // A request waiting for a lock must still belong to the same membership.
+    // This also rejects removal followed by reapproval of the same employee.
+    let membership;
     const authorize=async()=>{
      const current=await session(req);
      const state=(await read(STATE)).value||fresh();
      const c=current&&member(state,current.actorId,body.companyId);
-     if(!current||current.id!==s.id||!c||c.ownerId!==current.actorId||!await activeVendor(c.id))
-      throw fail('업체 대표만 양도 신고 정보를 관리할 수 있어요.',403);
+     if(!current||current.id!==s.id||!c?.ownerId||!await activeVendor(c.id))
+      throw fail('업체 대표와 승인된 직원만 신고 정보를 변경할 수 있어요.',403);
+     const version=c.members.find(m=>m.actorId===current.actorId).version||0;
+     if(membership&&(membership.version!==version||membership.ownerId!==c.ownerId))
+      throw fail('업체 연결이 바뀌었어요. 업체 정보에서 다시 열어 주세요.',403);
+     membership={version,ownerId:c.ownerId};
+     return {companyId:c.id,actorId:current.actorId,role:c.ownerId===current.actorId?'owner':'staff'};
     };
     await authorize();
     await profileFor(body.companyId);
@@ -572,6 +578,10 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   if(caller){
    const {req,access}=caller;
    const actor=access?.actorId||((req&&await session(req))?.actorId);
+    // Profile editing is distinct from signing, filing or exporting a sale.
+    if(caller.preferences===true&&access?.role==='staff'&&access.companyId===companyId&&
+       actor&&company.ownerId&&company.ownerId!==actor&&company.members.some(m=>m.actorId===actor))
+     return company.filingEpoch||'';
    if(!actor||!company.ownerId||actor!==company.ownerId||access?.role==='staff')
     throw Object.assign(fail('양도 신고 정보와 서명은 업체 대표 계정으로 로그인한 뒤 확인해 주세요.',403),{filingLogin:companyId});
   }

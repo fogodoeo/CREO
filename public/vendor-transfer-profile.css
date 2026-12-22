@@ -29,7 +29,7 @@
 .vendor-transfer-profile [hidden],.vendor-transfer-profile:not([open]) {display: none!important;}
 .vendor-transfer-profile .vtp-head,
 .vendor-transfer-profile .vtp-row {display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;}
-.vendor-transfer-profile .vtp-head {position:sticky; top:0; background:white; padding-block:10px 4px; z-index:1;}
+.vendor-transfer-profile .vtp-head {background:white; padding-block:10px 4px;}
 .vendor-transfer-profile h2 {margin:0; font:inherit; font-size:20px; font-weight:700; color:inherit;}
 .vendor-transfer-profile button,
 button[data-transfer-preferences] {
@@ -54,9 +54,10 @@ button[data-transfer-preferences] {
 .vendor-transfer-profile .vtp-field label {display:flex; margin:0; width:auto; font:inherit; font-weight:650; font-size:15px; color:inherit;}
 .vendor-transfer-profile #vtp-company {font-size:15px;color:var(--vtp-muted);margin:0 0 14px;text-align:start}
 .vendor-transfer-profile .vtp-choice legend {font-size:16px;font-weight:650;margin:0;padding:0;text-align:start;color:var(--vtp-ink)}
-.vendor-transfer-profile .vtp-choice > div {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 14px}
+.vendor-transfer-profile .vtp-choice > div {display:grid;grid-template-columns:minmax(0,1fr) minmax(min(69%,11rem),1fr);gap:12px;margin:10px 0 14px}
 .vendor-transfer-profile .vtp-choice label {
   display:flex;align-items:center;justify-content:center;min-width:0;min-height:48px;gap:8px;
+  text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;
   border:1px solid #838c98;border-radius:10px;font:inherit;font-size:16px;font-weight:600;
   margin:0;padding:0;cursor:pointer;box-sizing:border-box;color:var(--vtp-ink);width:100%;
 }
@@ -85,8 +86,16 @@ button[data-permit-status="none"] {color:#87490a}
   .vendor-transfer-profile .vtp-choice > div {gap:8px}
   .vendor-transfer-profile .vtp-choice label {gap:5px}
 }
-@media (max-height:410px) {
-  .vendor-transfer-profile .vtp-head,.vendor-transfer-profile .vtp-actions {position:static}
+@media (max-width:319px){
+  .vendor-transfer-profile .vtp-choice > div {grid-template-columns:1fr}
+}
+@media (min-height:411px) {
+  .vendor-transfer-profile[open] {display:flex; flex-direction:column; overflow:hidden;}
+  .vendor-transfer-profile .vtp-head,.vendor-transfer-profile .vtp-actions {flex:none;}
+  .vendor-transfer-profile .vtp-body {
+    min-height:0; overflow-y:auto; overscroll-behavior:contain; scroll-padding-block:8px;
+    margin-inline:-6px; padding:4px 6px; scrollbar-width:thin;
+  }
 }
 .vendor-transfer-profile .vtp-row > label:first-child {margin-right:auto;}
 .vendor-transfer-profile .vtp-provision {border-top:1px solid var(--vtp-line); padding-top:14px;}
@@ -103,9 +112,7 @@ button[data-permit-status="none"] {color:#87490a}
 .vendor-transfer-profile p.vtp-status:not(:empty),
 .vendor-transfer-profile p.vtp-error {margin-block-start:16px; font-size:14px; color:var(--vtp-action);}
 .vendor-transfer-profile p.vtp-error {color:#a12222;}
-.vendor-transfer-profile .vtp-actions {position:sticky; bottom:0; background:white; z-index:1; padding-block:2px;}
-.vendor-transfer-profile [data-manage][open] ~ .vtp-actions {position:static;}
-.vendor-transfer-profile {scroll-padding-block:64px 88px;}
+.vendor-transfer-profile .vtp-actions {background:white; padding-block:2px;}
 .vendor-transfer-profile button[data-save] {background:var(--vtp-action); color:white; width:100%; margin-top:10px; min-height:48px; border-radius:10px;}
 .vendor-transfer-profile button[data-save]:disabled {background:#e9edf1; color:#53606f; cursor:default;}
 .vendor-transfer-profile :focus-visible,button[data-transfer-preferences]:focus-visible,.vtp-inquiry-choice input:focus-visible {outline:3px solid #3073af; outline-offset:2px;}
@@ -117,7 +124,7 @@ button[data-permit-status="none"] {color:#87490a}
   .vendor-transfer-profile .vtp-row {gap:0 4px;}
 }
 @media (max-height:660px) {
-  .vendor-transfer-profile {padding-bottom:12px;scroll-padding-block:60px 72px;}
+  .vendor-transfer-profile {padding-bottom:12px;}
   .vendor-transfer-profile .vtp-field {margin-block:6px 10px;}
   .vendor-transfer-profile [data-manage] summary {padding-block:10px;}
   .vendor-transfer-profile button[data-save] {margin-top:8px;}

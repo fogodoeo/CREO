@@ -171,7 +171,10 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  // Pre-sale defaults live only in the encrypted transfer profile, never in
  // a company directory, notification destination, shipping label or public lot.
  // They do not grant a counterparty access to a new phone, address or signature.
- async function preparePreferences(body={}){
+ async function preparePreferences(body={},{staff=false}={}){
+  // The role comes from the checked session, never from the request body.
+  if(staff&&![undefined,'read','status','register'].includes(body.action))
+   throw fail('업체 대표만 자동 입력 정보를 관리할 수 있어요.',403);
   let preferences;
   if(body.action==='save'||body.action==='register'){
    // Old tabs can save private drafts only. Every completed registration
@@ -182,9 +185,9 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    preferences=overridesFrom(body.preferences,body.action==='register'&&body.permitStatus==='held');
    await require('./transfer-pdf').validateParty(preferences,'vendor',{partial:true});
   }
-  return context=>vendorPreferences(context,body,preferences);
+  return context=>vendorPreferences(context,body,preferences,staff);
  }
- async function vendorPreferences(context,body,preferences){
+ async function vendorPreferences(context,body,preferences,staff){
   if(context.role!=='vendor'||!context.vendorSubject||!context.registeredProfile||context.readOnly)
    throw fail('업체의 양도 신고 정보를 확인할 권한이 없어요.',403);
   const name=profileKey(vendorSigner(context)),publication=publicationKey(context);
@@ -194,9 +197,18 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    const permitStatus=active&&grant.notice===provisionNotice?grant.permitStatus||'':'';
    if(permitStatus==='held'&&grant.party.permitNumber)profile.permitNumber=grant.party.permitNumber;
    const changed=active&&sellerFields.some(k=>grant.party[k]!==profile[k]);
-   return {registeredProfile,registrationVersion,profile,profileOverrides,revision:stored?.revision||0,provisionNotice,
-    registeredForSales:active,
-    permitStatus,businessComplete:active&&!changed&&(permitStatus==='none'||permitStatus==='held'&&!!profile.permitNumber),
+   const info={registeredProfile,registrationVersion,revision:stored?.revision||0,provisionNotice,registeredForSales:active,permitStatus,
+    businessComplete:active&&!changed&&(permitStatus==='none'||permitStatus==='held'&&!!profile.permitNumber)};
+   if(staff){
+    // Employees see the company's last published values, never an owner's
+    // personal signature, private draft or an unpublished sale override.
+    const shared=active?party(grant.party):{...registeredProfile};
+    if(permitStatus==='held')shared.permitNumber=grant.party.permitNumber;
+    return {...info,profile:shared,canForget:false,
+     profileOverrides:partyFields.filter(k=>shared[k]!==registeredProfile[k]||
+      (active&&profileOverrides.includes(k)&&shared[k]===profile[k]))};
+   }
+   return {...info,profile,profileOverrides,
     ...(changed?{publishedProfile:grant.party}:{}),
     reusableUntil:Retention.expiry(name,stored),...(context.clabPreset?{clabPreset:true}:{})};
   }
@@ -226,7 +238,8 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    const rows=[],revision=(grant?.revision||0)+1;
    let approved=grant;
    if(body.action==='register'){
-    const value=party(registration(context,next).profile);
+    // Do not fill a missing staff-supplied field from a private sale.
+    const value=party(registration(context,staff?{preferences}:next).profile);
     if(body.permitStatus==='held')value.permitNumber=preferences.permitNumber;
     await require('./transfer-pdf').validateParty(value,'vendor');
     const same=grant?.notice===provisionNotice&&sellerFields.every(k=>grant.party?.[k]===value[k]);

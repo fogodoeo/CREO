@@ -1411,12 +1411,12 @@ function createPlatformApi({
         },
         profileFor: async id => { await vendorDirectory.enroll(Booking.CHANNEL_ID,id); return vendorDirectory.find(Booking.CHANNEL_ID,id); },
         transferPreferences: async(id,body,authorize) => {
-            await authorize();
-            const apply=await transferDocuments.preparePreferences(body);
+            const access=await authorize();
+            const apply=await transferDocuments.preparePreferences(body,{staff:access.role==='staff'});
             return withMutationLock('channel:'+Booking.CHANNEL_ID,async()=>{
                 await authorize();
                 const vendor=await vendorDirectory.find(Booking.CHANNEL_ID,id);
-                return manageTransferPreferences(Booking.CHANNEL_ID,vendor,apply,authorize);
+                return manageTransferPreferences(Booking.CHANNEL_ID,vendor,apply,authorize,{access,preferences:true});
             });
         },
         saveProfile: (id,changes,revision) => withMutationLock('channel:'+Booking.CHANNEL_ID,async () => {
@@ -1458,9 +1458,14 @@ function createPlatformApi({
             return displayed.map((item,index)=>({...item,...(inquiries[index]?{inquiry:inquiries[index]}:{})}));
         }});
     const transferDocuments=require('./transfer-documents').createTransferDocuments({repository,secret:sessionSecret});
+    function canEditTransferProfile(context){
+        return !!context && context.vendor?.active!==false &&
+            !context.vendor?.deletedAt && !!context.vendor?.id && context.vendor.id===context.vendorKey &&
+            (context.access?.role!=='staff'||(!!context.access.companyId&&
+                context.access.companyId===filingCompanyId(context.channel.id,context.vendor,context.profile)));
+    }
     function canManageTransfer(context){
-        return !!context && context.access?.role!=='staff' && context.vendor?.active!==false &&
-            !context.vendor?.deletedAt && !!context.vendor?.id && context.vendor.id===context.vendorKey;
+        return canEditTransferProfile(context)&&context.access?.role!=='staff';
     }
     function transferVendorSubject(channelId,vendor){
         return vendor.directoryId?'vendor:'+vendor.directoryId:'vendor:'+channelId+':'+vendor.id;
@@ -3083,7 +3088,7 @@ function createPlatformApi({
             vendor: {
                 id: context.vendor.id,
                 directoryRevision: context.vendor.directoryRevision || 0,
-                ...(!canManageTransfer(context)?{transferRestricted:true}:{}),
+                ...(!canManageTransfer(context)?{transferRestricted:true,transferProfileEditable:canEditTransferProfile(context)}:{}),
                 name: context.vendor.name,
                 logoUrl: context.vendor.logoUrl || '',
                 manager: context.vendor.manager || '',
@@ -4374,13 +4379,14 @@ function createPlatformApi({
                     throw buyerInputError('업체 정보에서 다시 요청해 주세요.',403);
                 const body=await readJson(req),credential=await resolveVendorCheckoutCredential(body);
                 const context=await vendorCheckoutContext(credential,body.event||'');
-                if(!canManageTransfer(context))throw buyerInputError('업체 대표의 연결을 확인해 주세요.',403);
+                if(!canEditTransferProfile(context))throw buyerInputError('업체 연결을 확인해 주세요.',403);
                 const caller=preferencesCaller(req,context);
                 await transferCompany(context.channel.id,context.vendor,null,caller);
-                const apply=await transferDocuments.preparePreferences(body);
+                const apply=await transferDocuments.preparePreferences(body,{staff:context.access?.role==='staff'});
                 const authorize=async()=>{
                     const fresh=await vendorCheckoutContext(await resolveVendorCheckoutCredential(body),context.channel.id);
-                    if(!canManageTransfer(fresh)||fresh.vendor.id!==context.vendor.id||fresh.vendor.directoryId!==context.vendor.directoryId||
+                    if(!canEditTransferProfile(fresh)||fresh.vendor.id!==context.vendor.id||fresh.vendor.directoryId!==context.vendor.directoryId||
+                        fresh.access?.role!==context.access?.role||fresh.access?.actorId!==context.access?.actorId||
                         preferencesCaller(req,fresh).presetSubject!==caller.presetSubject)
                         throw buyerInputError('업체 연결이 바뀌었어요. 업체 정보에서 다시 열어 주세요.',403);
                     return fresh;

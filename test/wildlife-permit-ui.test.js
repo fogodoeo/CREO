@@ -51,6 +51,7 @@ test('vendor prompt asks only for status first, remembers none and accepts a per
  assert.ok(one('[data-details]').hidden&&one('[data-save]').hidden);
  assert.equal(one('input[value=held]').checked,false);
  assert.equal(one('input[value=none]').checked,false);
+ assert.equal(one('input[value=none]').closest('label').textContent,'허가 해당사항 없음');
  select('held');
  assert.equal(one('#vtp-permitNumber').disabled,false);
  set('permitNumber','BAD');
@@ -67,10 +68,13 @@ test('vendor prompt asks only for status first, remembers none and accepts a per
  assert.equal(calls.filter(c=>c.action==='register').length,1);
  assert.equal(Object.hasOwn(calls.at(-1).preferences,'permitNumber'),false);
  assert.equal(button.dataset.permitStatus,'none');
+ assert.match(button.textContent,/허가 해당사항 없음/);
+ assert.doesNotMatch(button.getAttribute('aria-label'),/미보유|미허가/);
  const next=screen();
  await next.ui.ensure({key,request,button:next.button});
  assert.equal(next.one('dialog'),null);
- assert.match(next.button.textContent,/미보유/);
+ assert.equal(next.button.textContent,button.textContent);
+ assert.match(next.button.getAttribute('aria-label'),/허가 해당사항 없음/);
  next.button.onclick();
  await ready(()=>next.one('dialog form')?.hidden===false);
  assert.equal(next.one('#vtp-phone').value,'010-0000-0008');
@@ -79,16 +83,19 @@ test('vendor prompt asks only for status first, remembers none and accepts a per
  next.set('permitNumber','제2026-055호');
  next.save();
  await ready(()=>next.button.dataset.permitStatus==='held');
+ assert.doesNotMatch(next.button.textContent,/해당사항 없음/);
  assert.equal(next.one('#vtp-address').value,'가상시 양도로 10');
  assert.equal(next.one('#vtp-permitNumber').value,'제2026-055호');
  assert.equal((await f.ownerPost('transfer-profile')).registeredProfile.phone,'01000000004');
  next.one('[data-close]').onclick();
  assert.equal(next.one('dialog'),null);
 });
-test('no prompt or private profile read for staff, revoked access or company switched during slow probe',async()=>{
+test('no prompt or private profile read for restricted, revoked access or company switched during slow probe',async()=>{
  const {ui,one,button}=screen();
  const never=()=>assert.fail('private profile accessed');
- await ui.ensure({key:'staff',restricted:true,button,request:never});
+ assert.equal(ui.restricted({transferRestricted:true,transferProfileEditable:true}),false);
+ assert.equal(ui.restricted({transferProfileEditable:false}),true);
+ await ui.ensure({key:'blocked',restricted:ui.restricted({transferRestricted:true}),button,request:never});
  const calls=[];
  await ui.ensure({key:'revoked',request:async b=>{calls.push(b.action);throw Object.assign(Error('denied'),{status:403});}});
  assert.deepEqual(calls,['status']);

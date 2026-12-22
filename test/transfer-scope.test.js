@@ -194,7 +194,7 @@ test('pre-sale defaults are private, support landlines and explicit reset, prese
  assert.equal((await f.view(f.code,'a01')).counterparty.phone,'01000000009');
  assert.equal(f.sms.length,priorMessages);
 });
-test('login, business alerts, public inquiry and filing are independent; only the owner can manage filing data',async t=>{
+test('approved staff can edit only their company permit and reporting profile while private drafts, documents and account actions stay restricted',async t=>{
  const f=await createFixture();t.after(f.close);
  const owner=await f.login('01000000001'),staff=await f.login('01000000002');
  const registration={name:'별도번호 검수',region:'대구·경북',phone:'01000000001',inquiryPhoneMode:'separate',inquiryPhone:'',requestId:'register-inquiry-0001'};
@@ -221,17 +221,59 @@ test('login, business alerts, public inquiry and filing are independent; only th
  assert.equal((await profile()).inquiryPhone,'021230000');
  assert.equal((await read()).profile.phone,'01000000009');
  const request=ok(await post(staff,'join',{name:'가상 직원',sharingConsent:true})).id;
+ const staffProfile=body=>post(staff,'transfer-profile',body);
+ assert.equal((await staffProfile({action:'status'})).status,403);
  ok(await f.post(owner,'join-response',{id:request,action:'approve'}));
  const token=ok(await f.post(staff,'select',{id})).token;
  assert.equal((await post(staff,'profile',inquiry)).status,403);
- assert.equal((await post(staff,'transfer-profile')).status,403);
+ const foreign=await f.login('01000000003');
+ const other=ok(await f.post(foreign,'register',{name:'다른 업체',region:'서울',phone:'01000000003'})).id;
+ assert.equal((await staffProfile({action:'read',companyId:other})).status,403);
+ const start=ok(await staffProfile({action:'read'}));
+ assert.equal(start.canForget,false);
+ assert.doesNotMatch(JSON.stringify(start),/01000000009/);
+ assert.deepEqual(ok(await staffProfile({action:'status'})),{permitStatus:'',businessComplete:false});
  await f.repository.upsertRecord('national-cre','item',item('a01',id));
  const check='/api/platform/vendor-checkout';
- assert.equal((await f.call(staff,'POST',check+'/transfer-profile',{token,event:'national-cre'})).status,403);
+ const byToken=body=>f.call(staff,'POST',check+'/transfer-profile',{token,event:'national-cre',...body});
+ assert.deepEqual(ok(await byToken({action:'read'})),start);
+ assert.equal((await byToken({action:'read',event:'unrelated-event'})).status,403);
  assert.equal((await f.call(staff,'GET',check+'/transfer?token='+token+'&itemId=a01')).status,403);
  const work=ok(await f.call(staff,'GET',check+'?token='+token+'&event=national-cre'));
  assert.equal(work.vendor.transferRestricted,true);
+ assert.equal(work.vendor.transferProfileEditable,true);
  assert.doesNotMatch(JSON.stringify(work),/01000000009/);
+ const change=(s,preferences,requestId)=>({action:'register',expectedRevision:s.revision,registrationVersion:s.registrationVersion,
+  provisionNotice:s.provisionNotice,permitStatus:preferences.permitNumber?'held':'none',preferences,requestId});
+ const firstSave=change(start,first,'staff-first-save');
+ const result=ok(await staffProfile(firstSave));
+ assert.equal(result.businessComplete,true);
+ assert.equal(result.permitStatus,'none');
+ assert.equal(ok(await byToken(firstSave)).duplicate,true);
+ assert.deepEqual((await read()).profile,first);
+ assert.equal((await byToken(change(start,second,'stale-staff-save'))).status,409);
+ const licensed={...second,permitNumber:'제2026-123호'};
+ const update=change(result,licensed,'staff-register-permit');
+ assert.equal((await staffProfile({...update,companyId:other})).status,403);
+ const registered=ok(await byToken(update));
+ assert.equal(registered.canForget,false);
+ assert.deepEqual((await read()).profile,licensed);
+ assert.deepEqual(ok(await staffProfile({action:'status'})),{permitStatus:'held',businessComplete:true});
+ assert.deepEqual(ok(await staffProfile({action:'read'})).profile,licensed);
+ for(const send of [byToken,staffProfile]){
+  const protectedOp={...change(registered,first,'never-forget-owner'),confirmForget:true};
+  assert.equal((await send({...protectedOp,action:'forget',canForget:true})).status,403);
+  assert.equal((await send({...protectedOp,action:'save'})).status,403);
+ }
+ const current=await profile();
+ assert.equal(current.phone,'01000000004');
+ assert.equal(current.inquiryPhone,'021230000');
+ ok(await post(owner,'remove-member',{memberId:current.members.find(m=>!m.owner).id}));
+ for(const send of [byToken,staffProfile]){
+  assert.equal((await send({action:'read'})).status,403);
+  assert.equal((await send(change(registered,first,'after-removal'))).status,403);
+ }
+ assert.deepEqual((await read()).profile,licensed);
  ok(await post(owner,'profile',{...inquiry,revision:(await profile()).revision,inquiryPhoneMode:'shared'}));
  assert.equal((await profile()).inquiryPhone,'01000000004');
 });

@@ -19,11 +19,11 @@
   }
   const markup = '<div class="vtp-head"><h2 id="vtp-title">야생동물 영업허가</h2>'+
     '<button type="button" data-close>닫기</button></div>'+
-    '<p id="vtp-company"></p>'+
+    '<div class="vtp-body"><p id="vtp-company"></p>'+
     '<form autocomplete="off" hidden><fieldset>'+
     '<fieldset class="vtp-choice"><legend>야생동물 영업허가 보유 여부</legend><div>'+
     '<label><input type="radio" required name="permitStatus" value="held">보유</label>'+
-    '<label><input type="radio" required name="permitStatus" value="none">미보유</label></div></fieldset>'+
+    '<label><input type="radio" required name="permitStatus" value="none">허가 해당사항 없음</label></div></fieldset>'+
     '<div data-details hidden><p id="vtp-help" class="vtp-copy"></p>'+fields.map(fieldMarkup).join('')+
     '<p class="vtp-change" hidden></p>'+
     '<div class="vtp-provision"><p id="vtp-terms" class="vtp-copy"></p>'+
@@ -33,7 +33,7 @@
     '<details data-manage hidden><summary>자동 입력 관리</summary>'+
     '<p class="vtp-copy" id="vtp-forget-help">자동 입력 정보와 서명을 삭제하고 새 홍보 이미지에서 제외해요. 기존 거래, 발급한 PDF와 이미 배포된 이미지는 그대로 남아요.</p>'+
     '<button type="button" data-forget aria-describedby="vtp-forget-help">자동 입력 정보 삭제</button></details>'+
-    '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p>'+
+    '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p></div>'+
     '<div class="vtp-actions"><button type="button" data-refresh hidden>다시 불러오기</button>'+
     '<button type="submit" data-save aria-describedby="vtp-terms" hidden>동의하고 저장</button></div>';
   function open({opener,request,onSaved,onClosed,onStatus,auto=false}) {
@@ -76,7 +76,7 @@
       const registered = loaded?.businessComplete && !changed;
       submit.hidden = !loaded || !mode();
       submit.disabled = !!busy || !loaded || !!registered;
-      el('[data-forget]').disabled = !!busy || !loaded || changed;
+      el('[data-forget]').disabled = !!busy || !loaded || loaded.canForget===false || changed;
       submit.textContent = busy==='save'?'저장 중…':registered?'등록 완료':mode()==='held'&&!loaded?.clabPreset?'공개에 동의하고 저장':'제공에 동의하고 저장';
       if(!loaded)return;
       for(const c of controls){
@@ -117,7 +117,7 @@
       el('[data-search]').hidden=!window.CreoTransferAddress;
       showMode();
       baseline=selection();
-      el('[data-manage]').hidden=!data.reusableUntil;
+      el('[data-manage]').hidden=data.canForget===false||!data.reusableUntil;
       el('[data-manage]').open=false;
       form.hidden=false;
       problem.hidden=reload.hidden=true;
@@ -253,10 +253,14 @@
   function describe(button,state){
     if(!button)return;
     const held=state?.permitStatus==='held',ready=state?.businessComplete;
-    const message=ready?(held?'보유 · 등록 완료':'미보유 · 허가 취득 후 등록'):'보유 여부 확인';
+    const message=ready?(held?' · 보유 · 등록 완료':' 해당사항 없음 · 취득 후 등록'):' · 보유 여부 확인';
     button.dataset.permitStatus=ready?state.permitStatus:'pending';
-    button.textContent='야생동물 영업허가 · '+message;
-    button.setAttribute('aria-label',button.textContent+' · 양도·양수 신고 정보 설정');
+    const summary=button.closest?.('.profile-row')?.querySelector('[data-permit-summary]');
+    if(summary){
+      summary.textContent=ready?(held?'보유 · 등록 완료':'허가 해당사항 없음'):'보유 여부 확인';
+      button.textContent=ready?'수정':'설정';
+    }else button.textContent='야생동물 영업허가'+message;
+    button.setAttribute('aria-label','야생동물 영업허가'+message+' · 양도·양수 신고 정보 '+(summary&&ready?'수정':'설정'));
     button.setAttribute('aria-haspopup','dialog');
   }
   function ensure({key,request,button,active=()=>true,restricted=false,automatic=true}){
@@ -315,5 +319,8 @@
     if(!response.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:response.status,filingLogin:data.filingLogin});
     return data;
   }
-  window.CreoVendorTransferProfile = {open,mount,ensure,channelRequest,priority:()=>pendingCheck};
+  // A staff member can maintain a business profile without access to sale documents.
+  const restricted = vendor => vendor?.transferProfileEditable===false ||
+    (vendor?.transferRestricted===true && vendor.transferProfileEditable!==true);
+  window.CreoVendorTransferProfile = {open,mount,ensure,restricted,channelRequest,priority:()=>pendingCheck};
 })();
