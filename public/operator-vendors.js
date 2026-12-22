@@ -1,6 +1,74 @@
 document.addEventListener('DOMContentLoaded',()=>{
  'use strict';
  const $=id=>document.getElementById(id),esc=CreoPlatform.escapeHtml,query=new URLSearchParams(location.search);
+ // The permit view never requests contacts, bank accounts or auction histories.
+ if(query.has('permit')){
+  const labels={pending:'미선택',held:'보유',none:'허가 해당사항 없음',all:'전체'};
+  const choices=[...$('permit-choices').querySelectorAll('button')];
+  const main=$('heading').closest('main'),scope=$('permit-scope'),input=$('permit-search');
+  let selected=Object.hasOwn(labels,query.get('permit'))?query.get('permit'):'pending',records=null,revision=0;
+  main.classList.add('permit-mode');
+  main.querySelector('.directory-filters').hidden=true;
+  $('permit-filters').hidden=false;
+  $('heading').textContent='야생동물 영업허가';
+  document.title='영업허가 확인 · 전국크레자랑';
+  $('scope').textContent='';
+  $('permit-link').hidden=false;
+  $('permit-link').textContent='업체 목록으로';
+  $('permit-link').onclick=()=>location.assign('?program=national-cre');
+  if(query.get('scope')==='other')scope.value='other';
+  const normalized=s=>s.replace(/\s+/g,'').toLowerCase();
+  function updateLocation(){
+   query.set('permit',selected);
+   if(scope.value==='other')query.set('scope','other');else query.delete('scope');
+   history.replaceState(null,'','?'+query);
+  }
+  function draw(){
+   const word=normalized(input.value);
+   const matches=records?.filter(v=>normalized(v.name).includes(word));
+   for(const button of choices){
+    const key=button.dataset.choice;
+    button.setAttribute('aria-pressed',String(key===selected));
+    button.disabled=!matches;
+    button.querySelector('strong').textContent=matches?String(matches.filter(v=>key==='all'||v.status===key).length):'';
+   }
+   $('reset').hidden=!input.value;
+   $('status').classList.toggle('sr-only',!!matches&&!input.value);
+   if(!matches)return;
+   const rows=matches.filter(v=>selected==='all'||v.status===selected);
+   $('status').textContent=labels[selected]+' '+rows.length+'곳';
+   $('rows').innerHTML=rows.length?'<ul class="permit-list">'+rows.map(v=>
+    '<li><strong>'+esc(v.name)+'</strong><span data-answer="'+v.status+'">'+labels[v.status]+'</span></li>'
+   ).join('')+'</ul>':'<p class="directory-empty">'+(word?'검색 결과가 없습니다.':selected==='pending'&&records.length?'모든 업체가 선택했어요.':'해당 업체가 없습니다.')+'</p>';
+  }
+  async function loadPermits(){
+   const seq=++revision;
+   records=null;$('rows').replaceChildren();$('reload').disabled=true;$('scope').textContent='';
+   $('status').setAttribute('role','status');$('status').textContent='선택 내역을 확인하고 있어요.';draw();
+   try{
+    const result=await CreoPlatform.api('operator-vendors/permit-status'+(scope.value==='other'?'?scope=other':''),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+    if(seq!==revision)return;
+    if(!Array.isArray(result.vendors)||result.vendors.some(v=>typeof v?.name!=='string'||!['pending','held','none'].includes(v.status)))throw Error('invalid response');
+    records=result.vendors;
+    const time=new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false});
+    $('scope').textContent='총 '+records.length+'곳 · '+time+' 조회';
+    draw();
+   }catch(e){
+    if(seq!==revision)return;
+    records=null;$('status').setAttribute('role','alert');
+    $('status').textContent=[401,403].includes(e.status)?'운영 홈에서 관리자 로그인이 필요합니다.':'선택 내역을 불러오지 못했습니다. 새로고침해 주세요.';
+    if([401,403].includes(e.status))$('rows').innerHTML='<a href="/main">운영 홈 열기</a>';
+   }finally{if(seq===revision)$('reload').disabled=false;}
+  }
+  choices.forEach(button=>button.addEventListener('click',()=>{selected=button.dataset.choice;updateLocation();draw();}));
+  scope.addEventListener('change',()=>{input.value='';updateLocation();loadPermits();});
+  input.addEventListener('input',draw);
+  $('reload').addEventListener('click',loadPermits);
+  $('reset').addEventListener('click',()=>{input.value='';draw();input.focus();});
+  window.addEventListener('pageshow',e=>{if(e.persisted)loadPermits();});
+  loadPermits();return;
+ }
+ $('permit-link').onclick=()=>location.assign('?program=national-cre&permit=pending');
  const program=id=>id==='national-cre'?'전국크레자랑':id==='clab'?'씨랩 · 크레용':id==='jjunine'?'쭌이네':id==='rtb'?'RTB':id;
  const day=date=>date?Number(date.slice(5,7))+'/'+Number(date.slice(8)):'날짜 미지정';
  const route=(page,params)=>'/'+page+'?'+new URLSearchParams(params);
@@ -75,6 +143,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('heading').textContent=(family?program(family)+' ':'')+'전체 업체';
   $('scope').textContent=date?day(date)+' 방송에 배정되거나 참여한 업체입니다.':'업체명이나 전화번호로 검색하세요.';
   $('status').textContent=rows.length+'개 업체';$('reset').hidden=!search&&!date;$('access').hidden=family!=='national-cre';
+  $('permit-link').hidden=family!=='national-cre';
   const detailsByKey=new Map();
   $('rows').innerHTML=rows.map(v=>{
    const members=v.members.filter(m=>!family||m.familyId===family),root=members.find(m=>m.channelId==='national-cre'),primary=root||members.find(m=>['active','draft'].includes(m.status))||members[0];

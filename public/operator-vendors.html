@@ -1,9 +1,19 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>전체 업체 · CREO</title>
-<link rel="stylesheet" href="operator-home.css"><link rel="stylesheet" href="operator-vendors.css?v=20261130-participation">
-<script src="platform-client.js" defer></script><script src="operator-vendors.js?v=20261130-participation" defer></script></head>
+<link rel="stylesheet" href="operator-home.css"><link rel="stylesheet" href="operator-vendors.css?v=20261223-permit">
+<script src="platform-client.js" defer></script><script src="operator-vendors.js?v=20261223-permit" defer></script></head>
 <body><main class="directory"><header><h1 id="heading">전체 업체</h1><button id="reload" type="button">새로고침</button></header>
-<div class="directory-heading"><p id="scope">업체명이나 전화번호로 검색하세요.</p><a id="access" href="/national-vendors.html" hidden>업체 추가·로그인 관리</a></div>
+<div class="directory-heading"><p id="scope">업체명이나 전화번호로 검색하세요.</p><nav class="directory-links" aria-label="전국크레자랑 업체 관리"><button type="button" id="permit-link" hidden>영업허가 확인</button><a id="access" href="/national-vendors.html" hidden>업체 추가·로그인 관리</a></nav></div>
+<div id="permit-filters" hidden>
+ <div class="permit-tools"><label>조회 대상<select id="permit-scope"><option value="participating">전크자 참여 업체</option><option value="other">참여 제외·패널 전용</option></select></label>
+ <label>업체명<input type="search" id="permit-search" placeholder="업체명 검색" autocomplete="off"></label></div>
+ <div id="permit-choices" role="group" aria-label="영업허가 선택 상태">
+  <button type="button" data-choice="pending">미선택 <strong></strong></button>
+  <button type="button" data-choice="held">보유 <strong></strong></button>
+  <button type="button" data-choice="none">해당 없음 <strong></strong></button>
+  <button type="button" data-choice="all">전체 <strong></strong></button>
+ </div>
+</div>
 <div class="directory-filters"><label>업체 검색<input id="search" type="search" placeholder="업체명·지역·담당자·전화번호"></label><label id="family-filter">프로그램<select id="family"><option value="">전체 프로그램</option></select></label><label>방송일<select id="date"><option value="">모든 방송일</option></select></label></div>
 <div class="directory-count"><p id="status" role="status" aria-live="polite"></p><button id="reset" type="button" hidden>검색 초기화</button></div>
 <p id="mutation-status" class="sr-only" role="status" aria-live="polite"></p>

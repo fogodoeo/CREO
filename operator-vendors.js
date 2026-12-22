@@ -34,4 +34,34 @@ async function listOperatorVendors(channels,vendorDirectory,repository){
  const nationalVendors=root?records[eligible.indexOf(root)]:[];
  return{vendors,rounds,participation:booking?{version:booking.version,regions:National.REGIONS,vendors:nationalVendors.map(v=>({id:v.id,...National.participationFor(v,booking)}))}:null};
 }
-module.exports={listOperatorVendors};
+// A separate, admin-only projection. Never send the full directory, the
+// business's legal contact details, or an event-only grant to this view.
+async function listOperatorPermitStatuses({vendorDirectory,vendorAccess,transferDocuments,transferVendorSubject,scope}){
+ const channel='national-cre';
+ const [all,directory,epochs]=await Promise.all([
+  vendorDirectory.list(channel,{verifiedDirectory:true}),vendorDirectory.read(),vendorAccess.filingEpochs()
+ ]);
+ const eligible=new Set(require('./promo-partners').makeCatalog(all).items.map(v=>v.vendorId));
+ const profiles=new Map(directory.profiles.map(p=>[p.id,p]));
+ const seen=new Set(),vendors=[],contexts=[],indices=[];
+ for(const v of all){
+  if(!v.id||v.deletedAt||v.active===false||eligible.has(v.id)!==(scope==='participating'))continue;
+  const subject=transferVendorSubject(channel,v);
+  if(seen.has(subject))continue;
+  seen.add(subject);
+  const profile=profiles.get(v.directoryId);
+  if(v.directoryId&&(!profile||profile.deletedAt||!profile.members.some(m=>m.channelId===channel&&m.vendorId===v.id)))
+   throw Object.assign(Error('업체 연결이 바뀌었습니다. 다시 조회해 주세요.'),{status:409});
+  // Unclaimed accounts cannot submit a current national declaration.
+  if(epochs.has(v.id)){
+   indices.push(vendors.length);
+   const contactEpoch=profile?profile.standaloneFilingEpoch:v.standaloneFilingEpoch;
+   contexts.push({vendorSubject:subject,filingEpoch:epochs.get(v.id)||contactEpoch||''});
+  }
+  vendors.push({name:v.name,status:'pending'});
+ }
+ const choices=await transferDocuments.operatorPermitStatuses(contexts);
+ indices.forEach((at,i)=>{vendors[at].status=choices[i];});
+ return {vendors:vendors.sort((a,b)=>a.name.localeCompare(b.name,'ko'))};
+}
+module.exports={listOperatorVendors,listOperatorPermitStatuses};

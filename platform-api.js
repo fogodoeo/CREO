@@ -4158,6 +4158,14 @@ function createPlatformApi({
             }
             if(segments[0]==='operator-vendors'){
                 if(!await requireAdmin(req,res))return true;
+                if(segments.length===2&&segments[1]==='permit-status'&&method==='GET'){
+                    const scope=url.searchParams.get('scope')||'participating';
+                    if(!['participating','other'].includes(scope))throw buyerInputError('조회 대상을 확인해 주세요.',422);
+                    const report=await require('./operator-vendors').listOperatorPermitStatuses({
+                        vendorDirectory,vendorAccess,transferDocuments,transferVendorSubject,scope
+                    });
+                    replyJson(res,200,report,{'Cache-Control':'no-store, private'});return true;
+                }
                 if(segments.length!==1||method!=='GET'){replyJson(res,405,{error:'업체 전체 목록은 조회만 할 수 있어요.'});return true;}
                 const catalog=await loadCatalog();
                 replyJson(res,200,await require('./operator-vendors').listOperatorVendors(catalog.channels,vendorDirectory,repository),{'Cache-Control':'no-store, private'});return true;

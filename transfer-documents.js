@@ -252,12 +252,28 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    return {...project(next,approved),duplicate:false};
   });
  }
- // Read only the currently authorised four-field public projection. A sale,
- // personal draft, legacy grant or event-only CLAB link is never a source.
- async function promotionalPermits(contexts){
+ // Both lists use the same published records. No private draft or sale lookup.
+ async function publishedGrants(contexts){
   const keys=contexts.map(c=>publicationKey(c));
   const grants=[];
   for(let i=0;i<keys.length;i+=64)grants.push(...await readMany(keys.slice(i,i+64)));
+  return grants;
+ }
+ async function operatorPermitStatuses(contexts){
+  const grants=await publishedGrants(contexts);
+  return grants.map((grant,i)=>{
+   const c=contexts[i];
+   if(c.presetSubject||c.clabPreset||!c.vendorSubject?.startsWith('vendor:')||
+      !approvedGrant(grant)||grant.notice!==provisionNotice)return 'pending';
+   if(grant.permitStatus==='none')return 'none';
+   if(grant.permitStatus==='held'&&grant.party.permitNumber)return 'held';
+   throw fail('영업허가 선택 내역을 확인할 수 없습니다.',503);
+  });
+ }
+ // Read only the currently authorised four-field public projection. A sale,
+ // personal draft, legacy grant or event-only CLAB link is never a source.
+ async function promotionalPermits(contexts){
+  const grants=await publishedGrants(contexts);
   return grants.map((grant,i)=>{
    const c=contexts[i];
    if(c.presetSubject||c.clabPreset||c.vendorSubject?.startsWith('clab-preset:')||
@@ -527,6 +543,6 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  }
  const register=require('./transfer-register').createRegister({readMany,digest,seal,now,lock,fail,party,assert,request,itemInfo,profileKey,shareKey,
   publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget});
- return {view,save,create,pdf,preparePreferences,promotionalPermits,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
+ return {view,save,create,pdf,preparePreferences,promotionalPermits,operatorPermitStatuses,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
 }
 module.exports={createTransferDocuments,party,complete};

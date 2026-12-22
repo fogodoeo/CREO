@@ -50,3 +50,34 @@
  .vendor-region-control select{font-size:16px}
  .directory #search{font-size:16px}
 }
+.directory-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.directory-links:has(> [hidden]+[hidden]){display:none}
+.directory-links button{font-size:14px}
+.directory .directory-links a{margin:0}
+.directory.permit-mode{max-width:780px}
+.operator-embedded .directory.permit-mode>header{display:flex}
+.permit-mode .directory-heading{display:flex;flex-wrap:wrap;margin:8px 0 16px;gap:8px}
+.permit-mode #scope{font-variant-numeric:tabular-nums}
+.permit-tools{align-items:end;display:grid;grid-template-columns:minmax(190px,2fr) minmax(0,3fr);gap:8px 16px}
+.directory input[type=search]::placeholder{color:var(--muted);opacity:1}
+.permit-tools label{min-width:0}
+.permit-tools select,.permit-tools input{display:block;margin-top:4px;width:100%;min-width:0;font-size:16px}
+#permit-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+#permit-choices button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:8px 2px;font-size:14px;line-height:1.5;color:var(--muted);background:var(--panel)}
+#permit-choices button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--ink);font-weight:700}
+#permit-choices strong{font-variant-numeric:tabular-nums;font-size:18px;min-height:1.5em}
+.permit-mode .directory-count{margin:16px 0 8px}
+.permit-mode #status.sr-only{min-height:0}
+.permit-list{margin:0;padding:0;list-style:none}
+.permit-list li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 4px;border-bottom:1px solid var(--line)}
+.permit-list strong{font-weight:600;overflow-wrap:anywhere}
+.permit-list span{font-size:14px;color:var(--muted);flex:none}
+.permit-list [data-answer=pending]{color:var(--error);font-weight:600}
+@media(max-width:540px){
+ .permit-tools{grid-template-columns:1fr}
+ .directory-links{margin-top:8px;gap:8px 14px}
+ .permit-mode .directory-links{margin:0}
+ .permit-mode #heading{font-size:20px}
+ #permit-choices button{flex-direction:column;gap:0}
+ .permit-list li{gap:10px}
+}
