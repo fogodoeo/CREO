@@ -29,6 +29,18 @@
         if(context.channel?.vendorSettlement?.enabled)result.attributes={...record?.attributes,auctionKind:values.auctionKind==='event'?'event':'normal',broadcastDate:values.broadcastDate,displayNumber:values.name};
         return Facts.apply(record,result,values);
     }
+    function correctionBase(record,values,context){
+        const entryId=record?.attributes?.vendor_entry?.entryId;
+        if(!entryId||record.status!=='waiting'||Object.keys(values.photoEdits||{}).length||
+           !(context.channelId==='national-cre'||context.channel?.nationalRound?.parentId==='national-cre'))return {};
+        const before=initial(record,context),changes={};
+        for(const key of [...keys,'auctionKind','broadcastDate','sex','weight','hatchDate','sireName','damName']){
+            if(text(values[key])===before[key]||(numeric.includes(key)&&Number(values[key])===Number(before[key])))continue;
+            if(!['name','lotNumber','startPrice','category','sex','weight','hatchDate','note','sireName','damName','points','groupId'].includes(key))return {};
+            changes[key]=before[key];
+        }
+        return Object.keys(changes).length?{editorBase:{entryId,changes}}:{};
+    }
     function create({write,scope,prepare=null,onChange=()=>{},onSaved=()=>{},onError=()=>{},makeId=()=>crypto.randomUUID().replace(/-/g,'')}){
         let context=null,record=null,baseline='',pending=null,unresolved=null,createId='';
         const busy=()=>Boolean(pending);
@@ -45,7 +57,7 @@
                     if(scope()!==context.channelId)throw Error('방송일이 바뀌었습니다. 원래 방송일에서 다시 열어 주세요.');
                     let next=payload(record,values,context);next.id=record?.id||createId;if(prepare)next=await prepare(next,values,context);
                     if(scope()!==context.channelId)throw Error('방송일이 바뀌었습니다. 원래 방송일에서 다시 열어 주세요.');
-                    unresolved={signature:JSON.stringify(values),method:record?'PUT':'POST',body:{record:next,expectedUpdatedAt:record?.updatedAt,expectedRoundDate:context.round?.date||context.channel?.nationalRound?.date||context.channel?.shippingDefaults?.deliverySchedule?.auctionDate||'',editorRequestId:'editor_'+makeId()}};
+                    unresolved={signature:JSON.stringify(values),method:record?'PUT':'POST',body:{record:next,expectedUpdatedAt:record?.updatedAt,expectedRoundDate:context.round?.date||context.channel?.nationalRound?.date||context.channel?.shippingDefaults?.deliverySchedule?.auctionDate||'',editorRequestId:'editor_'+makeId(),...correctionBase(record,values,context)}};
                     const result=await write(context.channelId,unresolved.method,unresolved.body);
                     if(!result?.record?.id)throw Error('저장 결과를 확인하지 못했어요. 다시 저장해 주세요.');
                     record=result.record;unresolved=null;baseline=JSON.stringify(values);await onSaved(record);return true;

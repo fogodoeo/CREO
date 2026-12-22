@@ -197,11 +197,16 @@ class SQLitePlatformRepository {
 
     // Compare and commit the entire scheduling state and its notification rows
     // in one SQLite transaction, including competing repository connections.
-    async compareAndSwapRows(key, expectedValue, rows) {
+    async compareAndSwapRows(key, expectedValue, rows, guards = []) {
         const now = new Date().toISOString();
         const committed = this.transaction(() => {
             const current = this.statements.get.get(key);
             if ((current?.value ?? null) !== expectedValue) return false;
+            // An edit can span several just-assigned lots. Check the entire
+            // read set before writing even the first owner or auction row.
+            for (const guard of guards) {
+                if ((this.statements.get.get(guard.key)?.value ?? null) !== guard.value) return false;
+            }
             for (const row of rows) {
                 if (row.delete === true) {
                     this.statements.delete.run(row.key);

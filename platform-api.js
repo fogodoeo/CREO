@@ -4544,7 +4544,29 @@ function createPlatformApi({
                 let result={};
                 if(method==='POST') {
                     if(body.bookingCode&&body.id!==linkedReservationId)throw buyerInputError('이 예약 링크에서 처리할 수 없는 요청입니다.',403);
-                    if(cycle&&body.type==='parent-photos'){
+                    if(cycle&&body.type==='correct-assigned'){
+                        const rootId=context.channel.id,targetId=body.itemChannelId||rootId;
+                        if(!context.profile?.members.some(m=>m.channelId===targetId)||
+                            (targetId!==rootId&&!context.catalog.channels.some(c=>c.id===targetId&&c.nationalRound?.parentId===rootId)))
+                            throw buyerInputError('해당 회차의 업체 권한을 확인해 주세요.',403);
+                        // Take the same root -> round -> owner locks as assignment. Check the
+                        // original session and membership again after waiting for those locks.
+                        const correct=async()=>{
+                            const intake=await vendorCheckoutContext({...context.token,checkoutRound:''},rootId);
+                            if(!intake||intake.profile?.id!==context.profile.id||intake.vendor.id!==context.vendor.id||
+                                !['active','draft'].includes(intake.channel.status)||intake.vendor.active===false||intake.vendor.deletedAt)
+                                throw buyerInputError('업체 페이지를 다시 열어 주세요.',403);
+                            const target=targetId===rootId?intake:await vendorCheckoutContext({...intake.token,checkoutRound:''},targetId);
+                            if(!target||target.profile?.id!==intake.profile.id||target.channel.id!==targetId||
+                               (targetId!==rootId&&target.channel.nationalRound?.parentId!==rootId))
+                                throw buyerInputError('해당 회차의 업체 권한을 확인해 주세요.',403);
+                            const {state:schedule}=await booking.cycle.read(intake.channel);
+                            return vendorEntries.correctAssigned({...target,intake:{vendor:intake.vendor,schedule,reservationId:linkedReservationId}},body);
+                        };
+                        result=await withMutationLock('channel:'+rootId,()=>targetId===rootId?correct():withMutationLock('channel:'+targetId,correct));
+                        if(!result.duplicate){touchCheckout(targetId);touchChannel(targetId);}
+                    }
+                    else if(cycle&&body.type==='parent-photos'){
                         const targetId=cleanText(body.itemChannelId||context.channel.id,64);
                         const target=await vendorCheckoutContext({...context.token,checkoutRound:''},targetId);
                         if(!target||(target.channel.id!==Booking.CHANNEL_ID&&target.channel.nationalRound?.parentId!==Booking.CHANNEL_ID))throw buyerInputError('해당 회차의 업체 권한을 확인해 주세요.',403);
@@ -4557,6 +4579,17 @@ function createPlatformApi({
                     }
                     else if(cycle)result=await withMutationLock(`channel:${context.channel.id}`,async()=>{
                         const fresh=await vendorCheckoutContext(context.token,context.channel.id);if(!fresh)throw buyerInputError('업체 페이지를 다시 열어 주세요.',401);
+                        if(['save-entries','save-panels'].includes(body.type)&&body.submit===true&&
+                           Array.isArray(body.entries)&&body.entries.some(row=>row?.replaceSubmitted===true)){
+                            const {state:schedule}=await booking.cycle.read(fresh.channel);
+                            const date=body.type==='save-panels'?body.date:schedule.reservations.find(r=>r.id===body.id&&r.vendorId===fresh.vendor.id)?.date;
+                            const round=fresh.catalog.channels.find(c=>c.nationalRound?.parentId===fresh.channel.id&&c.nationalRound.date===date);
+                            const submit=async()=>{
+                                const target=round?await vendorCheckoutContext({...fresh.token,checkoutRound:''},round.id):fresh;
+                                return booking.command({...fresh,assignment:{target,schedule,date}},body);
+                            };
+                            return round?withMutationLock('channel:'+round.id,submit):submit();
+                        }
                         return booking.command(fresh,body);
                     });
                     else result=await booking.command(context,body);
@@ -7245,12 +7278,16 @@ function createPlatformApi({
                         return;
                     }
                     const data = await workspace(channelId);
-                    const incoming = { ...body.record, id: current.id };
+                    let incoming = { ...body.record, id: current.id };
                     if (type === 'item') AuctionRounds.assertCurrent(current);
                     const expectedUpdatedAt = body.expectedUpdatedAt || body.record?.updatedAt;
                     if (type === 'item' && expectedUpdatedAt && expectedUpdatedAt !== current.updatedAt) {
-                        replyJson(res, 409, { code: 'ITEM_CHANGED', error: '개체 정보가 변경되었습니다. 새로고침 후 다시 저장해 주세요.' });
-                        return;
+                        const merged=editorSave&&WorkspaceItemSave.rebaseWaiting(channel,current,body,data.broadcast);
+                        if(!merged){
+                            replyJson(res, 409, { code: 'ITEM_CHANGED', error: '개체 정보가 변경되었습니다. 새로고침 후 다시 저장해 주세요.' });
+                            return;
+                        }
+                        incoming=merged;
                     }
                     // Ordinary item edits must not end a live auction. Older
                     // monitor clients send a full cached record when editing

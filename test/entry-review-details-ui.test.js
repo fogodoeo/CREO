@@ -11,13 +11,28 @@ async function page({channel='national-cre',status='submitted',parents=true,grou
  const facts={morph:'릴리화이트 <테스트>',sex:'female',weight:'20',hatchDate:'2026-08-23',sireId:parents?'sire':'',note:'비고 전체 내용 <img onerror=alert(1)>',media:[{url:'/offspring.svg',thumbnailUrl:'/offspring.svg'}],parents:parents?[{role:'dam',name:'가상 모개체',media:[]}]:[]};
  const entry={id:'entry1',entryNumber:1,code:'개체 1',version:1,status,broadcastDate:channel==='national-cre'?'2026-10-21':'',...(status==='draft'?facts:{submission:facts}),...(approved?{approved:facts,itemId:'item1',lot:'A12'}:{})};
  const data={channel:{id:channel,name:channel==='national-cre'?'전국크레자랑':'씨랩',status:'active',groups},policy:{open:true},auctionTarget:{date:entry.broadcastDate,channelId:channel,writable:true,prepared:true},allocation:approved?[{id:'item1',code:'A12',order:12,startPrice:10000}]:[],groups:[{vendor:{id:'v1',name:'가상 업체'},entries:[entry],parents:parents?[{id:'sire',name:'가상 부개체 <이름>',photoId:'photo1'}]:[],media:parents?[{id:'photo1',url:'/sire.svg',thumbnailUrl:'/sire.svg'}]:[]}]};
- const client={escapeHtml:esc,verifyAdmin:async()=>true,api:async(route,options)=>{if(route.startsWith('channels?'))return{channels:[{...data.channel,dataAdapter:'platform'}]};if(options){calls.push({route,body:JSON.parse(options.body)});if(fail)throw Object.assign(Error('연결 실패. 다시 등록해 주세요.'),{status:503});entry.status='approved';entry.version++;return{itemId:'item1'};}return structuredClone(data)}};
+ const client={escapeHtml:esc,verifyAdmin:async()=>true,api:async(route,options)=>{if(route.startsWith('channels?'))return{channels:[{...data.channel,dataAdapter:'platform'}]};if(options){calls.push({route,body:JSON.parse(options.body)});if(fail)throw Object.assign(Error('연결 실패. 다시 등록해 주세요.'),{status:fail===409?409:503});entry.status='approved';entry.version++;return{itemId:'item1'};}return structuredClone(data)}};
  if(sirePair){data.groups[0].parents[0].photoId2='photo2';data.groups[0].media.push({id:'photo2',url:'/sire2.svg',thumbnailUrl:'/sire2.svg'});}
  const query='?channel='+channel+(channel==='national-cre'?'&broadcastDate=2026-10-21':'')+(status!=='submitted'?'&status='+status:'');
  const context={document,window:{CreoPlatform:client,CreoEntryIntake:Intake,CreoEntryNumbering:require('../public/entry-numbering'),CreoEntryLabelPrint:{...Labels,create:()=>({open(){}})},CreoCheckoutItemView:{...View,createViewer:()=>({isOpen:()=>false,open:(...args)=>views.push(args)})},addEventListener(){}},location:{search:query,href:'https://test.local/vendor-entry-review.html'+query,origin:'https://test.local'},history:{replaceState(){}},URL,URLSearchParams,crypto:{randomUUID:()=> 'request-0000000'+(++seq)}};
  vm.runInNewContext(script,context);await tick();const $=id=>document.getElementById(id);
  return{document,dom,$,calls,views,data,entry,fail:v=>fail=v,open(){const button=$('entry-list').querySelector('[data-entry]');$('entry-list').onclick({target:button});},input(id,value){$(id).value=value;$(id).dispatchEvent(new dom.Event('input',{bubbles:true}));},submit:()=>$('review-form').onsubmit({preventDefault(){}})};
 }
+test('during batch programming only the vendor-edited slot needs to be reviewed again',async()=>{
+ const s=await page();
+ s.data.groups[0].entries.push({...structuredClone(s.entry),id:'entry2',entryNumber:2,code:'개체 2'});
+ await s.$('refresh').onclick();
+ s.$('select-all').onchange({target:{checked:true}});
+ assert.equal(s.$('selection-count').textContent,'2마리 선택');
+ s.entry.version++;s.entry.submission.weight='21';s.fail(409);
+ await s.$('approve-selected').onclick();
+ assert.equal(s.calls.length,1);
+ assert.equal(s.$('selection-count').textContent,'1마리 선택');
+ const selected=Array.from(s.$('entry-list').querySelectorAll('[data-check][checked]'),el=>el.dataset.check);
+ assert.deepEqual(selected,['v1:entry2']);
+ assert.match(s.$('list-message').textContent,/가상 업체 개체 1 변경됨/);
+ assert.match(s.$('entry-list').textContent,/21g/);
+});
 test('list identifies the morph and parents without notes; detail retains complete escaped notes and photos',async()=>{
  const s=await page();assert.match(s.$('entry-list').textContent,/개체 1 · 릴리화이트 <테스트>/);assert.match(s.$('entry-list').textContent,/암컷 · 20g · 출생 2026-08-23/);assert.match(s.$('entry-list').textContent,/부모사진 1\/2/);assert.doesNotMatch(s.$('entry-list').textContent,/비고 전체 내용/);assert.equal(s.$('entry-list').querySelector('[onerror]'),null);
  s.open();assert.match(s.$('entry-information').textContent,/부개체가상 부개체 <이름>사진 등록됨/);assert.match(s.$('entry-information').textContent,/모개체가상 모개체사진 미등록/);

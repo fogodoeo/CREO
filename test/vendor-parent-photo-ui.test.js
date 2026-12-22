@@ -45,9 +45,11 @@ test('unlimited registration remains editable and needs attention after the form
  reservation.session.entriesDueAt='2026-10-18T11:00:00.000Z';vm.runInContext('result=registrationOpen(r)',context);assert.equal(context.result,false);
 });
 test('photo redraw replaces only the assigned-item table and preserves the bulk registration form',()=>{
- const table={outerHTML:''},active={id:'item-0'},context={$:selector=>{assert.equal(selector,'#auction-photo-table');return table},auctionPhotoList:()=>'<table>updated</table>',auctionPhotoItem:active,auctionItems:()=>rows};
+ const table={outerHTML:''},active={id:'item-0'},context={panelMode:false,$:selector=>{assert.equal(selector,'#auction-photo-table');return table},auctionPhotoList:items=>'<table>'+items.length+'</table>',auctionPhotoItem:active,auctionItems:()=>rows};
  vm.createContext(context);vm.runInContext(fn('refreshAuctionPhotos','auctionPhotoError').split(' async function saveAuctionPhoto(')[0],context);context.refreshAuctionPhotos();
- assert.equal(table.outerHTML,'<table>updated</table>');assert.equal(context.auctionPhotoItem,rows[0]);
+ assert.equal(table.outerHTML,'<table>4</table>');assert.equal(context.auctionPhotoItem,rows[0]);
+ context.panelMode=true;context.auctionItems=()=>[...rows,{id:'panel-1',auctionKind:'event'}];
+ context.refreshAuctionPhotos();assert.equal(table.outerHTML,'<table>1</table>');
 });
 test('new and partially approved reservations still open the existing bulk editor',()=>{
  for(const assigned of [[],rows.slice(0,1)]){

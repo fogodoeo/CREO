@@ -67,7 +67,7 @@
       const [sireCount,damCount]=['부','모'].map(role=>pictures.filter(p=>p.group===role).length);
       const photoStatus=sireCount>1?`부 ${sireCount}장 · 모 ${damCount}장`:`부모사진 ${Number(!!sireCount)+Number(!!damCount)}/2`;
       const allocation=data.allocation.find(i=>i.id===entry.itemId);
-      return `<article class="entry-row">${status==='draft'?'':`<label class="entry-check"><input type="checkbox" data-check="${esc(key(row))}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 선택" ${checked.has(key(row))?'checked':''}></label>`}${picture?`<img src="${esc(picture.thumbnailUrl)}" alt="" loading="lazy">`:''}<div class="row-text"><small>${allocation&&status==='approved'?`<span class="order-badge">${allocation.order}번째</span> `:''}${esc(row.group.vendor.name)}${entry.broadcastDate&&!broadcastDate?' · '+esc(entry.broadcastDate):''}${entry.approved&&entry.status==='submitted'?' · 변경안':''}</small><strong class="entry-identity">${esc(entry.lot||entry.code)} · ${esc(s.morph||'모프 미입력')}</strong><p class="entry-summary">${esc(traits)}</p>${names?`<p class="entry-parents">${esc(names)}</p>`:''}<span class="entry-photo-status">${photoStatus}</span></div><button class="row-detail secondary" type="button" data-entry="${esc(entry.id)}" data-vendor="${esc(row.group.vendor.id)}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 상세">상세</button></article>`;
+      return `<article class="entry-row">${status==='draft'?'':`<label class="entry-check"><input type="checkbox" data-check="${esc(key(row))}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 선택" ${checked.has(key(row))?'checked':''}></label>`}${picture?`<img src="${esc(picture.thumbnailUrl)}" alt="" loading="lazy">`:''}<div class="row-text"><small>${allocation&&status==='approved'?`<span class="order-badge">${allocation.order}번째</span> `:''}${esc(row.group.vendor.name)}${entry.broadcastDate&&!broadcastDate?' · '+esc(entry.broadcastDate):''}${entry.approved&&entry.status==='submitted'?' · 변경안':''}${entry.vendorCorrectedAt&&status==='approved'?' · 업체 수정':''}</small><strong class="entry-identity">${esc(entry.lot||entry.code)} · ${esc(s.morph||'모프 미입력')}</strong><p class="entry-summary">${esc(traits)}</p>${names?`<p class="entry-parents">${esc(names)}</p>`:''}<span class="entry-photo-status">${photoStatus}</span></div><button class="row-detail secondary" type="button" data-entry="${esc(entry.id)}" data-vendor="${esc(row.group.vendor.id)}" aria-label="${esc(row.group.vendor.name+' '+(entry.lot||entry.code))} 상세">상세</button></article>`;
     }).join(''):`<p class="empty">${{submitted:'검토할 개체가 없어요',draft:'작성 중인 개체가 없어요',changes_requested:'수정 요청한 개체가 없어요',approved:'검토 대기에서 개체를 선택해 출품해 주세요'}[status]}</p>`;
     $('entry-list').querySelectorAll('[data-entry]').forEach(button=>{
       const row=visible.find(r=>r.entry.id===button.dataset.entry&&r.group.vendor.id===button.dataset.vendor);
@@ -292,7 +292,25 @@
       const refreshed=await load();if(channelId!==completedChannel)return;
       if(refreshed){for(const row of rows())if(row.entry.status==='approved'&&result.itemIds.includes(row.entry.itemId))checked.set(key(row),row.entry.version);renderList();}
       notice(!refreshed?'편성은 저장됐어요. 새로고침해 목록을 확인해 주세요.':type==='approve-many'?`${broadcastDate?broadcastDate+' 방송에 ':''}${result.count}마리 등록 완료`:`${part} 교차 배치 완료 · ${checked.size}마리 라벨 출력 준비`);
-    }catch(e){error('list-message',e.message);if(e.status===409){batchPending=null;checked.clear();setBusy(false);await load();error('list-message',e.message);}}
+    }catch(e){
+      error('list-message',e.message);
+      if(e.status===409){
+        const previous=new Map(checked),scope=[channelId,broadcastDate,vendorId,status];
+        batchPending=null;checked.clear();setBusy(false);
+        if(!await load()||scope.some((value,i)=>value!==[channelId,broadcastDate,vendorId,status][i]))return;
+        let changed=[];
+        if(type==='approve-many'&&channelId==='national-cre'){
+          // A vendor may have corrected a submission mid-review. Never approve
+          // that revision silently or discard the other reviewed selections.
+          for(const row of visibleRows())if(previous.get(key(row))===row.entry.version)checked.set(key(row),row.entry.version);
+          changed=selection.filter(row=>!checked.has(key(row)));
+          renderList();
+        }
+        const names=changed.slice(0,3).map(r=>r.group.vendor.name+' '+(r.entry.lot||r.entry.code)).join(', ');
+        const more=changed.length>3?' 외 '+(changed.length-3)+'마리':'';
+        error('list-message',changed.length?names+more+' 변경됨 · 다시 확인해 주세요. 기존 '+checked.size+'마리 선택 유지':e.message);
+      }
+    }
     finally{setBusy(false);}
   }
   $('approve-selected').onclick=()=>runBatch('approve-many');

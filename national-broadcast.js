@@ -110,7 +110,11 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
  async function view(context){
   const {state}=await read(context.channel),participation=participationFor(context.vendor,state),region=participation.enabled?participation.region:-1;
   const entryState=context.profile?await entries.read(context):{entries:[],parents:[],media:[],events:[]};
-  if(context.profile&&entries.auctionPhotos)entryState.auctionItems=(await entries.auctionPhotos(context)).map(item=>({...item,canEdit:item.canEdit&&item.date>=Legacy.day(now())&&participatesOn(context.vendor,state,item.date,{panel:item.auctionKind==='event'})}));
+  if(context.profile&&entries.auctionPhotos)entryState.auctionItems=(await entries.auctionPhotos(context)).map(item=>{
+   const canEdit=item.canEdit&&item.date>=Legacy.day(now())&&participatesOn(context.vendor,state,item.date,{panel:item.auctionKind==='event'});
+   const canCorrect=canEdit&&['active','draft'].includes(context.channel.status)&&!state.sessions?.[item.date]?.paused;
+   return {...item,canEdit,correction:canCorrect?item.correction:undefined};
+  });
   const reservations=state.reservations.filter(r=>r.vendorId===context.vendor.id).map(r=>{
    const participationBlocked=r.date>=Legacy.day(now())&&!participatesOn(context.vendor,state,r.date);
    return {...r,linkCode:undefined,participationBlocked,session:{...policySession(state,r.date,context.vendors),...(participationBlocked?{paused:true}:{})},...entryProgress(r,entryState.entries,limitFor(state,r,context.vendors)),proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};

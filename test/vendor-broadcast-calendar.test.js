@@ -267,6 +267,28 @@ test('the parent shortcut opens editable fields without withdrawing and today st
  const f=await fixture(data);f.$('.parent-task').click();assert.equal(f.$('[data-bulk-row="0"] details').open,true);
  assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),false);assert.ok(f.$('[data-bulk-photo="sire"]'));assert.equal(f.requests.length,0);
 });
+test('an approved row and a submitted row can be edited from one round without duplicate inputs',async()=>{
+ const data=submitted(),entry=data.reservations[0].entries[0];
+ Object.assign(entry,{status:'approved',itemId:'lot-1'});
+ data.entryState.auctionItems=[{id:'lot-1',channelId:'national-cre',date:data.reservations[0].date,auctionKind:'regular',displayNumber:'A01',status:'waiting',traits:{weight:'3'},canEdit:true,correction:{entryId:entry.id,version:2,note:'<script>문구</script>'}}];
+ const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();await tick();
+ assert.ok(f.$('[data-action="correct-assigned"]'));assert.equal(f.$('[data-bulk-row="0"]'),null);
+ assert.equal(f.$('.auction-correction script'),null);assert.match(f.$('.auction-correction p').textContent,/문구/);
+ f.$('[data-action="bulk-reopen"][data-index="1"]').click();await tick();
+ const weight=f.$('[name="weight-1"]');weight.value='8';weight.dispatchEvent(f.event('input'));
+ for(const input of f.document.querySelectorAll('input,select'))input.checkValidity=()=>true;
+ f.$('#bulk-entry-form').dispatchEvent(f.event('submit'));await tick();await tick();
+ assert.equal(f.requests.length,1);assert.deepEqual(f.requests[0].entries.map(row=>row.slot),[1]);
+ assert.equal(f.requests[0].entries[0].entry.weight,'8');assert.ok(f.$('[data-action="correct-assigned"]'));
+});
+test('after new intake closes, a submitted entry is editable until a manual pause',async()=>{
+ const data=submitted();data.entryState.events[0]={id:'national-cre',entriesOpen:false,status:'active'};
+ const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();f.$('[data-action="bulk-reopen"]').click();await tick();
+ assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),false);
+ data.reservations[0].session.paused=true;
+ const paused=await fixture(data);paused.$('.vendor-round-card [data-date]').click();
+ assert.equal(paused.$('[data-action="bulk-reopen"]'),null);
+});
 test('unsaved submitted edits survive closing locally and only the explicit save sends an atomic replacement',async()=>{
  const f=await fixture(submitted());f.$('.vendor-round-card [data-date]').click();f.$('[data-action="bulk-reopen"]').click();await tick();
  const weight=f.$('[name="weight-0"]');weight.value='8';weight.dispatchEvent(f.event('input'));await f.$('#close').onclick();

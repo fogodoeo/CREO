@@ -182,3 +182,28 @@ textarea{font:inherit;resize:vertical;line-height:1.7}.field textarea{display:bl
 .entry-note-hint[hidden]{display:none}
 textarea[aria-invalid="true"]{border-color:#b12727}
 textarea[aria-invalid="true"]~.entry-note-hint{color:#b12727}
+.entry-sheet .entry-saved{margin:6px 0 0;flex-shrink:0;color:#176046;font-weight:600;font-size:14px;text-align:center;line-height:1.45}
+.auction-correction{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding-bottom:8px}
+.auction-correction p{margin:0 auto 0 0;flex:1 1 112px;font-size:14px;white-space:pre-line;overflow-wrap:anywhere;color:#404b5b}
+.auction-correction .text,.bulk-row-state .text[data-action="bulk-reopen"]{border-radius:10px;background:var(--pale);min-height:44px;padding:10px 14px;white-space:nowrap}
+#assigned-edit{width:min(460px,calc(100% - 24px));padding:0;max-height:94dvh;overflow:hidden}
+#assigned-edit form{display:flex;flex-direction:column;max-height:94dvh;padding:20px;box-sizing:border-box}
+#assigned-edit h2{font-size:20px;line-height:1.4;margin:0 0 4px;letter-spacing:-.03em}
+#assigned-edit .assigned-fields{padding:2px 4px 5px;margin:0 -4px;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:12px}
+#assigned-edit .assigned-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#assigned-edit .field{margin-top:14px;min-width:0}
+#assigned-edit .field :is(select,input,textarea){box-sizing:border-box;display:block;min-width:0;margin-top:5px;min-height:46px;padding:10px 12px}
+#assigned-edit .field textarea{resize:vertical;line-height:1.5;min-height:94px}
+#assigned-edit .assigned-counter{display:flex;gap:8px;justify-content:flex-end}
+#assigned-edit .entry-note-hint{margin-right:auto;color:#b12727}
+#assigned-edit .entry-note-counter{white-space:nowrap}
+#assigned-edit .assigned-photo:not([hidden]){display:flex;align-items:center;gap:12px;margin-top:10px}
+#assigned-edit .assigned-photo img{object-fit:cover;border-radius:9px}
+#assigned-edit [data-remove]{min-width:44px;color:#a62c2c;margin-left:auto}
+#assigned-edit .form-error{margin:6px 0 0;min-height:0}
+#assigned-edit .step-footer{display:grid;grid-template-columns:minmax(74px,1fr) minmax(132px,2fr);gap:10px;flex-shrink:0;padding-top:12px}
+#assigned-edit .step-footer button{padding-inline:10px;min-height:48px;font-size:15px;margin:0}
+#assigned-edit .primary:disabled{color:#536071;background:#e5eaf1}
+#assigned-edit :focus-visible,.auction-correction .text:focus-visible{outline:3px solid #245bd4;outline-offset:1px}
+#assigned-edit [hidden]{display:none}
+@media(max-width:480px){#assigned-edit{width:100%;max-width:none;margin:auto auto 0;border-radius:22px 22px 0 0}#assigned-edit form{padding-bottom:max(16px,env(safe-area-inset-bottom))}}
