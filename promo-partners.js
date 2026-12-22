@@ -85,13 +85,51 @@ async function logoBytes(logo,fetcher=fetch,storage){
  for await(const chunk of response.body){size+=chunk.length;if(size>3*1024*1024)throw Error('logo size');chunks.push(chunk);}
  return Buffer.concat(chunks);
 }
-function createPromoPartners({repository,vendorsFor,storage,render=require('./promo-partner-render').render,renderGrand=require('./promo-grand-poster').render,now=Date.now}){
+function createPromoPartners({repository,vendorsFor,storage,permitsFor,render=require('./promo-partner-render').render,renderGrand=require('./promo-grand-poster').render,now=Date.now}){
  const pending=new Map();
  const catalog=async()=>makeCatalog(await vendorsFor());
+ // A permit image is revocable. No contact fields in partner JSON, object
+ // storage, URLs, the permanent logo cache, or responses for an old version.
+ const Permits=require('./promo-permits');
+ const activeReads=new Map();
+ async function permitPages(current,regions){
+  if(!permitsFor)return [];
+  const ids=[...new Set(current.items.filter(i=>!regions.length||regions.includes(i.region)).map(i=>i.vendorId))];
+  const key=JSON.stringify(ids);
+  if(!activeReads.has(key))activeReads.set(key,Promise.resolve().then(()=>permitsFor(ids)).finally(()=>activeReads.delete(key)));
+  const rows=await activeReads.get(key);
+  if(!rows.length)return [];
+  const groups=Permits.pages(rows),version=hash(JSON.stringify(['permit-v1',current.version,regions,rows]));
+  const query=regions.length?'?'+regions.map(r=>'region='+r).join('&'):'';
+  return groups.map((group,index)=>{
+   const file='permit-'+version+'-'+(index+1)+'.png';
+   const title='야생동물 영업허가 정보 '+(index+1)+' / '+groups.length;
+   return {file,group,info:{src:'/api/platform/promo-library/'+file+query,title,alt:title,
+     count:0,permitCount:group.length,kind:'business-permits'}};
+  });
+ }
+ async function permitImage(filename,regions){
+  const chosen=selection({mode:regions.length?'regions':'all',regions});
+  const pages=await permitPages(await catalog(),chosen.regions);
+  const i=pages.findIndex(p=>p.file===filename);
+  if(i<0)throw fail('업체 영업 정보가 바뀌었어요. 원고를 다시 열어 주세요.',404);
+  if(!pending.has(filename)){
+   const task=Permits.render(pages[i].group,i+1,pages.length);
+   pending.set(filename,task);
+   task.finally(()=>pending.delete(filename)).catch(()=>{});
+  }
+  return pending.get(filename);
+ }
  async function image(body){
-  const chosen=selection(body),current=await catalog();
+  const permitsOnly=body.mode==='permits';
+  const chosen=selection(permitsOnly?{mode:body.regions?.length?'regions':'all',regions:body.regions}:body),current=await catalog();
   if(body.catalogVersion!==current.version)throw fail('업체 명단이 변경됐어요. 최신 명단을 불러온 뒤 다시 선택해 주세요.',409);
   if(current.items.length>100)throw fail('참여업체가 많아요. 운영자에게 이미지 구성을 요청해 주세요.');
+  if(permitsOnly){
+   const permits=await permitPages(current,chosen.regions);
+   return {mode:'permits',catalogVersion:current.version,regions:chosen.regions,count:0,
+    images:permits.map(p=>p.info),permitCount:permits.reduce((sum,p)=>sum+p.group.length,0)};
+  }
   const grand=chosen.mode===Grand.MODE;
   const groups=grand?Grand.groups(current.items,National.REGIONS):chosen.mode==='all'
    ?[{key:'all',title:'전국크레자랑과 함께하는 업체들',items:current.items,columns:4}]
@@ -126,10 +164,13 @@ function createPromoPartners({repository,vendorsFor,storage,render=require('./pr
    images.push({src:stored.url,alt:stored.title+' · '+stored.names.join(', '),count:stored.count,columns:stored.columns,...(grand?{title:stored.title}:{})});
   }
   const shown=populated.flatMap(group=>group.items);
+  const permits=await permitPages(current,chosen.regions);
+  images.push(...permits.map(p=>p.info));
   if(grand)images.push(Grand.closing);
   return {catalogVersion:current.version,mode:chosen.mode,regions:chosen.regions,images,
+   ...(permits.length?{permitCount:permits.reduce((sum,p)=>sum+p.group.length,0)}:{}),
    count:shown.length,vendorCount:new Set(shown.map(v=>v.vendorId)).size,...(grand?{missing:current.items.length-shown.length}:{})};
  }
- return {view:async()=>publicCatalog(await catalog()),image};
+ return {view:async()=>publicCatalog(await catalog()),image,permitImage};
 }
 module.exports={createPromoPartners,makeCatalog,publicCatalog,selection,safeLogoURL,logoBytes,curatedId};

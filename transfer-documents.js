@@ -5,6 +5,15 @@ const Retention=require('./transfer-retention');
 const {ROOT}=Retention;
 const fail=(message,status=422)=>Object.assign(new Error(message),{status});
 const partyFields=['name','phone','address'];
+const sellerFields=[...partyFields,'permitNumber'];
+function permitNumber(value){
+ // Permit formats vary by issuing authority. Keep district names, separators
+ // and leading zeroes. Never derive this from the tax registration number.
+ const n=cleanField(value).normalize('NFKC');
+ if(!/^(?=.{3,60}$)(?=.*[0-9])[\p{L}0-9 .()·/–—-]+$/u.test(n)||!/[1-9]/.test(n))
+  throw fail('허가증에 적힌 야생동물 영업허가번호를 확인해 주세요.');
+ return n;
+}
 const cleanField=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim():'';
 const ContactNumber=require('./public/contact-number');
 const cleanPhone=ContactNumber.normalize;
@@ -25,10 +34,12 @@ function party(value={}){
  return Object.fromEntries(partyFields.map(field=>[field,partyField(field,value?.[field])]));
 }
 function complete(value){try{party(value);return true;}catch{return false;}}
-function overridesFrom(input){
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(field=>!partyFields.includes(field)))
+function overridesFrom(input,held){
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(field=>!(held?sellerFields:partyFields).includes(field)))
   throw fail('신고서에 따로 사용할 항목을 확인해 주세요.');
- return Object.fromEntries(partyFields.filter(field=>Object.hasOwn(input,field)).map(field=>[field,partyField(field,input[field])]));
+ const result=Object.fromEntries(partyFields.filter(field=>Object.hasOwn(input,field)).map(field=>[field,partyField(field,input[field])]));
+ if(held)result.permitNumber=permitNumber(input.permitNumber);
+ return result;
 }
 async function signature(value){
  if(value===null||value==='')return '';
@@ -90,16 +101,18 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  const roles=['buyer','vendor'];
  const opposite=role=>role==='buyer'?'vendor':'buyer';
  const notice='transfer-share-20261213-1y';
- const provisionNotice='vendor-automatic-20261220-1y';
- // The publication is a separate encrypted projection of the three approved
+ const previousNotice='vendor-automatic-20261220-1y';
+ const provisionNotice='vendor-permit-promo-20261222-1y';
+ const approvedGrant=grant=>!!grant?.party&&[provisionNotice,previousNotice].includes(grant.notice);
+ // The publication is a separate encrypted projection of the approved
  // fields. A buyer never reads another person's defaults, signature or login.
  const publicationKey=c=>profileKey('approved-for-sales:'+vendorSigner(c.presetSubject
   ?{vendorSubject:c.presetSubject,filingEpoch:c.presetEpoch}:c));
  function approvedSeller(c,grant){
-  if(!c.activeSale||!grant?.party||grant.notice!==provisionNotice)return null;
+  if(!c.activeSale||!approvedGrant(grant))return null;
   if(!c.presetSubject&&c.broadcastDate&&c.broadcastDate<grant.since)return null;
   return {id:digest(JSON.stringify(['automatic',grant.id,c.identity])),automatic:true,
-   notice:provisionNotice,party:grant.party,confirmedAt:grant.updatedAt,overrides:partyFields};
+   notice:grant.notice,party:grant.party,confirmedAt:grant.updatedAt,overrides:partyFields};
  }
  const cleanupExpired=Retention.createCleanup({repository,now,openRow,seal,lock});
  const shareKey=(c,role,identity=c.identity)=>ROOT+'sale-party::'+digest(JSON.stringify([c.channelId,c.buyerSubject,vendorSigner(c),identity,role]));
@@ -164,7 +177,9 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    // Old tabs can save private drafts only. Every completed registration
    // made in the new form publishes the reviewed values, with no on/off flag.
    if(body.action==='register'&&body.provisionNotice!==provisionNotice)throw fail('신고 정보 제공 안내를 다시 확인해 주세요.',409);
-   preferences=overridesFrom(body.preferences);
+   if(body.action==='register'&&!['held','none'].includes(body.permitStatus))
+    throw fail('야생동물 영업허가 보유 여부를 선택해 주세요.');
+   preferences=overridesFrom(body.preferences,body.action==='register'&&body.permitStatus==='held');
    await require('./transfer-pdf').validateParty(preferences,'vendor',{partial:true});
   }
   return context=>vendorPreferences(context,body,preferences);
@@ -175,13 +190,21 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   const name=profileKey(vendorSigner(context)),publication=publicationKey(context);
   function project(stored,grant){
    const {registeredProfile,registrationVersion,profile,profileOverrides}=registration(context,stored);
-   const active=grant?.notice===provisionNotice&&!!grant.party;
+   const active=approvedGrant(grant);
+   const permitStatus=active&&grant.notice===provisionNotice?grant.permitStatus||'':'';
+   if(permitStatus==='held'&&grant.party.permitNumber)profile.permitNumber=grant.party.permitNumber;
+   const changed=active&&sellerFields.some(k=>grant.party[k]!==profile[k]);
    return {registeredProfile,registrationVersion,profile,profileOverrides,revision:stored?.revision||0,provisionNotice,
     registeredForSales:active,
-    ...(active&&partyFields.some(k=>grant.party[k]!==profile[k])?{publishedProfile:grant.party}:{}),
+    permitStatus,businessComplete:active&&!changed&&(permitStatus==='none'||permitStatus==='held'&&!!profile.permitNumber),
+    ...(changed?{publishedProfile:grant.party}:{}),
     reusableUntil:Retention.expiry(name,stored),...(context.clabPreset?{clabPreset:true}:{})};
   }
   if(!body.action||body.action==='read')return project(...await readMany([name,publication]));
+  if(body.action==='status'){
+   const {businessComplete,permitStatus}=project(...await readMany([name,publication]));
+   return {businessComplete,permitStatus};
+  }
   if(body.action==='forget'){
    const result=await forget(context,body,publication);
    return {...project(result.value,await read(publication)),duplicate:result.duplicate};
@@ -189,7 +212,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   if(!['save','register'].includes(body.action))throw fail('신고 정보 요청을 확인해 주세요.');
   const id=request(body);
   const receipt=ROOT+'receipt::'+digest(vendorSigner(context)+':defaults:'+id);
-  const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice]));
+   const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice,body.permitStatus]));
   return lock(name,async()=>{
    const [stored,old,grant]=await readMany([name,receipt,publication]);
    if(old){
@@ -204,15 +227,30 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    let approved=grant;
    if(body.action==='register'){
     const value=party(registration(context,next).profile);
+    if(body.permitStatus==='held')value.permitNumber=preferences.permitNumber;
     await require('./transfer-pdf').validateParty(value,'vendor');
-    const same=grant?.notice===provisionNotice&&partyFields.every(k=>grant.party?.[k]===value[k]);
-    approved={revision,id:digest(receipt),notice:provisionNotice,party:value,updatedAt:at,lastUsedAt:at,
+    const same=grant?.notice===provisionNotice&&sellerFields.every(k=>grant.party?.[k]===value[k]);
+    approved={revision,id:digest(receipt),notice:provisionNotice,permitStatus:body.permitStatus,party:value,updatedAt:at,lastUsedAt:at,
      since:same?grant.since:new Date(at+9*3600000).toISOString().slice(0,10)};
     next.publicationAt=at;
     rows.push(seal(publication,approved));
    }
    await persist(context,[...rows,seal(name,next),seal(receipt,{signature:fingerprint,createdAt:at})]);
    return {...project(next,approved),duplicate:false};
+  });
+ }
+ // Read only the currently authorised four-field public projection. A sale,
+ // personal draft, legacy grant or event-only CLAB link is never a source.
+ async function promotionalPermits(contexts){
+  const keys=contexts.map(c=>publicationKey(c));
+  const grants=[];
+  for(let i=0;i<keys.length;i+=64)grants.push(...await readMany(keys.slice(i,i+64)));
+  return grants.map((grant,i)=>{
+   const c=contexts[i];
+   if(c.presetSubject||c.clabPreset||c.vendorSubject?.startsWith('clab-preset:')||
+    grant?.notice!==provisionNotice||grant.permitStatus!=='held'||!grant.party?.permitNumber)return null;
+   const {name,phone,address,permitNumber}=grant.party;
+   return {name,permitNumber,address,phone};
   });
  }
  const itemInfo=c=>({id:c.item.id,name:c.item.name||'개체',vendorName:c.vendorName||'',morph:c.item.category||c.item.traits?.morph||''});
@@ -262,6 +300,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   const snapshot=context.readOnly?s.document:null;
   const business=context.role==='vendor'?s.business:null;
   const profile=snapshot?.parties[context.role]||business?.profile||own?.party||s.personal?.party||context.defaults||{name:'',phone:'',address:''};
+  if(!snapshot&&business&&own?.party?.permitNumber)profile.permitNumber=own.party.permitNumber;
   const profileSaved=!!(snapshot||own?.party)&&!business?.registrationChanged;
   const counterparty=snapshot?.parties[opposite(context.role)]||
    (context.role==='buyer'&&s.business?.registrationChanged?null:other?.party||null);
@@ -354,7 +393,11 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    // never the reusable profile's content or last-use time.
    const next=remember?{revision,party:value,signature:ink,updatedAt,lastUsedAt:updatedAt,...choices,...(version?{registrationVersion:version}:{})}:
     {...stored,revision};
-   const share={id:digest(receipt),party:value,remember,confirmedAt:updatedAt,notice,scopeVersion:scope.version,...choices};
+   // A signature or a per-sale phone edit must not drop the approved permit.
+   // Neither side can introduce a new number through the per-sale form.
+   const approvedPermit=context.role==='vendor'&&existing?.party?.name===value.name&&existing.party.permitNumber;
+   const saleParty=approvedPermit?{...value,permitNumber:approvedPermit}:value;
+   const share={id:digest(receipt),party:saleParty,remember,confirmedAt:updatedAt,notice,scopeVersion:scope.version,...choices};
    // One encrypted signature copy per confirmation, regardless of lot count.
    // Only its signer can resolve it. No address or phone is stored in the key.
    const rows=[...saleRows(context,s,context.role),seal(name,next)];
@@ -471,6 +514,6 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  }
  const register=require('./transfer-register').createRegister({readMany,digest,seal,now,lock,fail,party,assert,request,itemInfo,profileKey,shareKey,
   publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget});
- return {view,save,create,pdf,preparePreferences,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
+ return {view,save,create,pdf,preparePreferences,promotionalPermits,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
 }
 module.exports={createTransferDocuments,party,complete};

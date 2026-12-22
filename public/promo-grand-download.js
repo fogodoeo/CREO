@@ -14,7 +14,7 @@
     const data=await request({action:'partner-image',mode,catalogVersion:version,requestId:crypto.randomUUID()});
     signal.throwIfAborted();
     if(data.mode!==mode||data.catalogVersion!==version||!Array.isArray(data.images)||data.images.length<3||
-       data.images.length>20||data.count+data.missing!==current.partners.count||
+       data.images.length>60||data.count+data.missing!==current.partners.count||
        data.images.slice(1,-1).reduce((n,image)=>n+image.count,0)!==data.count)throw invalid();
     return data;
    }catch(e){if(i||e.status!==409)throw e;}
@@ -22,7 +22,8 @@
  }
  async function download(page,index,signal,fetcher,origin){
   const url=new URL(page.src,origin);
-  if(url.origin!==origin||!/^\/(?:promo-assets\/jeoncre-grand-20261223-|api\/(?:media\/public\/)?broadcast-assets\/national-cre\/promo-partners-)/.test(url.pathname))throw invalid();
+  const permit=page.kind==='business-permits'&&/^\/api\/platform\/promo-library\/permit-[a-f0-9]{64}-[1-9]\d?\.png$/.test(url.pathname);
+  if(url.origin!==origin||(!permit&&!/^\/(?:promo-assets\/jeoncre-grand-20261223-|api\/(?:media\/public\/)?broadcast-assets\/national-cre\/promo-partners-)/.test(url.pathname)))throw invalid();
   const response=await fetcher(url.href,{credentials:'omit',signal,mode:'cors'});
   if(!response.ok||Number(response.headers.get('content-length'))>6000000)throw invalid();
   const bytes=new Uint8Array(await response.arrayBuffer());
@@ -84,7 +85,9 @@
      a.target='_blank';a.rel='noopener';
      a.setAttribute('aria-label',data.images[i].title+' 포스터 저장');
      a.setAttribute('aria-description',data.images[i].alt);
-     img.alt=data.images[i].alt;img.width=1080;img.height=1350;img.src=a.href;
+     img.alt=data.images[i].alt;img.width=1080;
+     if(data.images[i].kind!=='business-permits')img.height=1350;else img.style.objectFit='contain';
+     img.src=a.href;
      caption.textContent=i===files.length-1?'특별 패널·후원사':data.images[i].title;
      a.append(img,caption);
      return a;

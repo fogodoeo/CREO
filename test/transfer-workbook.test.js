@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const XLSX=require('../public/assets/vendor/xlsx.mini.min');
 const {create}=require('../public/transfer-workbook');
-const seller={name:'가상 업체',phone:'0212341234',address:'가상시 1로 23'};
+const seller={name:'가상 업체',permitNumber:'001-2026-01',phone:'0212341234',address:'가상시 1로 23'};
 const buyer={name:'=2+3',phone:'01000000001',address:'가상시 2로 56'};
 const first={name:'A01',broadcastDate:'2026-12-23',vendorName:'가상 경매',buyer,vendor:seller,buyerLabel:'hidden nickname',morph:'아잔틱'};
 const second={name:'B02',vendor:seller,vendorName:'가상 경매',buyerLabel:'hidden nickname',signature:'secret-ink'};
@@ -13,7 +13,7 @@ for(const role of ['vendor','buyer'])test('filing spreadsheet puts the other par
  const xml=path=>Buffer.from(XLSX.CFB.find(zip,'/xl/'+path).content).toString();
  const sheet=xml('worksheets/sheet1.xml');
  assert.ok(sheet.includes('state="frozen"'));
- assert.ok(sheet.includes('autoFilter ref="B5:M7"'));
+ assert.ok(sheet.includes('autoFilter ref="B5:N7"'));
  assert.doesNotMatch(sheet,/hidden nickname|<f>|secret-ink/);
  assert.doesNotMatch(xml('sharedStrings.xml'),/hidden nickname|secret-ink/);
  assert.ok(xml('workbook.xml').includes('!$1:$5'));
@@ -27,6 +27,9 @@ for(const role of ['vendor','buyer'])test('filing spreadsheet puts the other par
  const index=role==='buyer'?7:4;
  assert.deepEqual(row.slice(index,index+3),Object.values(buyer));
  assert.equal(row[12],1);
+ assert.equal(ws.N5.v,'양도인 영업허가번호');
+ assert.equal(ws.N6.t,'s');
+ assert.equal(row[13],'001-2026-01');
  const missing=rows.find(r=>r[1]==='B02');
  assert.equal(missing[3],'양수인 미등록');
  assert.deepEqual(missing.slice(index,index+3),['','','']);

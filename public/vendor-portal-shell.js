@@ -170,6 +170,11 @@
   const main=document.getElementById('main')||document.querySelector('main');if(!main)return;
   if(!seasonHost?.isConnected){seasonHost=document.createElement('section');seasonHost.className='vendor-season-notice';seasonHost.tabIndex=-1;seasonHost.setAttribute('aria-label','시즌 참가 여부');main.prepend(seasonHost);}
   seasonBanner();
+  if(global.CreoVendorTransferProfile){
+   const generation=seasonGeneration;
+   await global.CreoVendorTransferProfile.priority?.();
+   if(generation!==seasonGeneration||seasonCompany!==company)return;
+  }
   if(!s.open||!s.canRespond||s.status!=='pending'||s.seenAt||seasonClaiming||document.querySelector('dialog[open]'))return;
   seasonClaiming=true;const generation=seasonGeneration;
   try{const result=await seasonWrite('seen');if(generation!==seasonGeneration)return;seasonState=result;seasonBanner();if(result.show)openSeason();}

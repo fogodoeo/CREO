@@ -152,8 +152,23 @@
   $('main').innerHTML=(html[screen]||html.login)();
   if(screen.startsWith('work'))$('back').hidden=true;
   if(screen==='auctions'&&!state.companies.length&&!state.participations?.length)$('back').hidden=true;
+  let asked=false;
   if(screen==='work')for(const card of document.querySelectorAll('.work-card')){
    const row=workRows[Number(card.querySelector('[data-work]')?.dataset.work)];if(!row)continue;
+   const owned=row.kind==='national'&&state.companies?.some(c=>c.id===row.companyId&&c.role==='owner'&&!c.canClaim);
+   if(owned||(!asked&&row.kind==='channel'&&!row.finished&&!state.companies?.length)){
+    const button=document.createElement('button');
+    button.type='button';button.className='text-button';button.dataset.workPermit='';
+    card.querySelector('.work-vendor').after(button);
+    const key=owned?'company:'+row.companyId:'event:'+JSON.stringify([row.channelId,row.vendorId]);
+    let selection;
+    const send=owned?body=>request('transfer-profile',{...body,companyId:row.companyId}):async body=>{
+      selection ||= request('select',{channelId:row.channelId,vendorId:row.vendorId}).catch(e=>{selection=null;throw e;});
+      return window.CreoVendorTransferProfile.channelRequest({token:(await selection).token,event:row.channelId},body);
+    };
+    window.CreoVendorTransferProfile?.ensure({key,button,request:send,automatic:!asked,active:()=>screen==='work'&&button.isConnected});
+    asked=true;
+   }
    if(row.kind==='channel'&&(/rtb/i.test(row.channelId)||/RTB|열성가락/.test(row.name||''))){const link=document.createElement('a');link.className='help-link';link.href='/rtb-promo.html';link.textContent='RTB 홍보 원고';card.append(link);}
    if(row.kind==='national'){
     const link=document.createElement('a');link.className='help-link';link.href='/promo-center.html?company='+encodeURIComponent(row.companyId);link.textContent='전크자 홍보 원고';card.append(link);
@@ -313,7 +328,6 @@
    ${owner?`<section class="deletion-section">${deletion?.status==='pending'?`<p>업체 삭제 승인 대기</p>${action('cancel-deletion','요청 취소','text-button')}`:`${deletion?.status==='rejected'?`<p>삭제 요청 반려 · ${esc(deletion.note)}</p>`:''}${action('request-deletion','업체 삭제 요청','text-button danger-text')}`}</section>`:''}`;
  }
  function bindProfile(){
-  window.CreoVendorShell?.showSeason(company,profile);
   bind('edit-contact',()=>openEditor('contact'));bind('edit-bank',()=>openEditor('bank'));bind('edit-address',()=>openEditor('address'));bind('edit-business-registration',()=>openEditor('business-registration'));bind('refresh-profile',loadProfile);bind('choose-company',async()=>{await refresh();go('companies');});
   $('edit-business-registration')?.setAttribute('aria-label','사업자등록번호 '+(profile.businessRegistrationNumber?'변경':'등록'));
   bind('edit-inquiry',()=>openEditor('inquiry'));
@@ -323,8 +337,10 @@
    transfer.setAttribute('aria-label','양도·양수 신고 정보 설정');
    transfer.setAttribute('aria-haspopup','dialog');
    const companyId=company;
-   transfer.onclick=()=>window.CreoVendorTransferProfile.open({opener:transfer,request:body=>request('transfer-profile',{...body,companyId})});
+   window.CreoVendorTransferProfile?.ensure({key:'company:'+companyId,button:transfer,
+    active:()=>screen==='profile'&&company===companyId,request:body=>request('transfer-profile',{...body,companyId})});
   }
+  window.CreoVendorShell?.showSeason(company,profile);
   bind('profile-next',()=>profile.setupRequired?openEditor(profile.required.includes('contact')?'contact':'bank'):navigate('home'));
   form('setup-bank-form',async()=>{await request('profile',{companyId:company,action:'bank',revision:profile.revision,bankName:$('setup-bank-name').value.trim(),bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});await loadProfile();if(!profile.setupRequired)await navigate('home');});
   $('profile-logout').onclick=()=>$('account').click();

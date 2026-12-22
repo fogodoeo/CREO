@@ -7,7 +7,7 @@
   // The same bundled browser engine as the settlement export. The register
   // comes from a fresh authorized request and never touches a server file.
   const tab='신고 자료';
-  const widths=[2.71484375,15,16,21,20,18,40,20,18,40,20,19,11];
+  const widths=[2.71484375,15,16,21,20,18,40,20,18,40,20,19,11,29];
   const fields=p=>[p?.name??null,p?.phone??null,p?.address??null];
   const heading=role=>[role,role+' 연락처',role+' 주소'];
   function dateSerial(iso){
@@ -19,11 +19,11 @@
     const buyer=register.role==='buyer';
     const title=buyer?'양수 신고용 낙찰 내역':'양도 신고용 낙찰 내역';
     const data=[[],[null,title,...Array(widths.length-2).fill('')],[null,tab],[],
-      [null,'개체번호','방송일','정보 등록',...heading(buyer?'양도인':'양수인'),...heading(buyer?'양수인':'양도인'),'출품업체','모프','수량']];
+      [null,'개체번호','방송일','정보 등록',...heading(buyer?'양도인':'양수인'),...heading(buyer?'양수인':'양도인'),'출품업체','모프','수량','양도인 영업허가번호']];
     for(const row of register.rows){
       const status=!row.buyer&&!row.vendor?'양측 미등록':!row.vendor?'양도인 미등록':!row.buyer?'양수인 미등록':'양측 등록';
       data.push([null,String(row.name),dateSerial(row.broadcastDate),status,...fields(buyer?row.vendor:row.buyer),
-        ...fields(buyer?row.buyer:row.vendor),row.vendorName||null,row.morph||null,1]);
+        ...fields(buyer?row.buyer:row.vendor),row.vendorName||null,row.morph||null,1,row.vendor?.permitNumber||null]);
     }
     return data;
   }
@@ -60,7 +60,7 @@
       }));
       return {hpt:Math.min(398,lines===1?14:lines*16+2)};
     });
-    sheet['!autofilter']={ref:'B5:M'+rows.length};
+    sheet['!autofilter']={ref:'B5:N'+rows.length};
     XLSX.utils.book_append_sheet(book,sheet,tab);
     const zip=XLSX.CFB.read(new Uint8Array(XLSX.write(book,{bookType:'xlsx',bookSST:true,type:'array'})),{type:'buffer'});
     const read=path=>new TextDecoder().decode(new Uint8Array(XLSX.CFB.find(zip,'/'+path).content));
@@ -75,7 +75,7 @@
       .replace('<dimension','<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension')
       .replace(/<sheetViews>.*?<\/sheetViews>/,'<sheetViews><sheetView workbookViewId="0" showGridLines="0">'+
         '<pane xSplit="2" ySplit="5" topLeftCell="C6" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>')
-      .replace(/<c r="([B-M])(\d+)"/g,(cell,col,row)=>{
+      .replace(/<c r="([B-N])(\d+)"/g,(cell,col,row)=>{
         const style=row==='2'?1:row==='3'?2:row==='5'?('EFG'.includes(col)?4:3):
           col==='C'?6:'FI'.includes(col)?7:col==='M'?8:col==='B'?9:5;
         return cell+' s="'+style+'"';

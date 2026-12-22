@@ -38,7 +38,7 @@
   const pdfUrl = revision => endpoint + '/pdf?' + new URLSearchParams({...input, revision});
   const esc = v => String(v ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const row = (label,value) => '<dt>' + label + '</dt><dd>' + esc(value) + '</dd>';
-  const partyRows = (p,isVendor) => p ? row(isVendor ? '상호·성명' : '이름',p.name) + row('연락처',window.CreoContactNumber.format(p.phone)) + row('주소',p.address) : '';
+  const partyRows = (p,isVendor) => p ? row(isVendor ? '상호·성명' : '이름',p.name) + (isVendor && p.permitNumber ? row('야생동물 영업허가번호',p.permitNumber) : '') + row('연락처',window.CreoContactNumber.format(p.phone)) + row('주소',p.address) : '';
   const phoneValid = window.CreoContactNumber.valid;
   function profileIssue(p) {
     if (!p.name?.trim()) return ['name',vendor ? '상호 또는 성명을 입력해 주세요.' : '낙찰자 본인의 실명을 입력해 주세요.'];

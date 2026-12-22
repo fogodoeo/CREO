@@ -113,7 +113,7 @@ test('automatic seller information is bounded by sale ownership, activation, bro
  const f=await setup(t),s=f.service();
  const settings=async body=>(await s.preparePreferences(body))(directory);
  const before=await settings();
- const posted=await settings({action:'register',preferences:{phone:party.phone},requestId:'registration-window-01',
+ const posted=await settings({action:'register',permitStatus:'none',preferences:{phone:party.phone},requestId:'registration-window-01',
   expectedRevision:0,registrationVersion:before.registrationVersion,provisionNotice:before.provisionNotice});
  const context={...buyer,registeredProfile:directory.registeredProfile,activeSale:true,broadcastDate:'2026-12-13'};
  assert.equal(posted.registeredForSales,true);
@@ -132,7 +132,7 @@ test('seller withdrawal concurrent with a register save cannot be resurrected by
  const f=await setup(t),s=f.service();
  const settings=async body=>(await s.preparePreferences(body))(directory);
  const before=await settings();
- const posted=await settings({action:'register',preferences:{phone:party.phone},requestId:'registration-window-02',
+ const posted=await settings({action:'register',permitStatus:'none',preferences:{phone:party.phone},requestId:'registration-window-02',
   expectedRevision:0,registrationVersion:before.registrationVersion,provisionNotice:before.provisionNotice});
  let writes=0;
  const context={...buyer,activeSale:true,registeredProfile:directory.registeredProfile,

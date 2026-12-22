@@ -1,41 +1,47 @@
 (() => {
   'use strict';
-  // Mount only on demand. No personal data in the shared checkout model,
-  // attributes, URL, draft storage, clipboard, analytics or background polling.
+  // The venue, permit and phone form a separate approved business profile.
+  // Never put form data in the directory, a draft, the URL or a client cache.
   const fields = [
-    { key:'name', label:'상호 또는 성명', type:'text', max:30 },
-    { key:'phone', label:'신고용 연락처', type:'tel', max:24 },
-    { key:'address', label:'신고용 주소', type:'textarea', max:100 }
+    {key:'name', label:'상호', type:'text', max:30, auto:'organization'},
+    {key:'permitNumber', label:'야생동물 영업허가번호', type:'text', max:60, auto:'off'},
+    {key:'address', label:'영업장 주소', type:'textarea', max:100, auto:'street-address'},
+    {key:'phone', label:'전화번호', type:'tel', max:24, auto:'tel'}
   ];
-  function fieldMarkup({key,label,type,max}) {
-    const prefix = 'vtp-' + key;
+  function fieldMarkup({key,label,type,max,auto}) {
+    const id = 'vtp-' + key;
     const input = type === 'textarea' ? '<textarea rows="2"' : '<input type="'+type+'"';
-    return '<div class="vtp-field">' +
-      '<div class="vtp-row"><label for="'+prefix+'">'+label+'</label>'+
+    return '<div class="vtp-field" data-field="'+key+'"><div class="vtp-row"><label for="'+id+'">'+label+'</label>'+
       (key==='address'?'<button type="button" data-search hidden>주소 검색</button>':'')+
-      '<label class="vtp-option"><input type="checkbox" id="'+prefix+'-own" aria-label="'+label+' 따로 입력" aria-controls="'+prefix+'">따로 입력</label></div>'+
-      '<p id="'+prefix+'-default"></p>'+input+' id="'+prefix+'" autocomplete="off" maxlength="'+max+'" aria-describedby="'+prefix+'-default" required disabled hidden>'+
+      (key==='permitNumber'?'':'<button type="button" data-restore="'+key+'" hidden>등록값 사용</button>')+
+      '</div>'+input+' id="'+id+'" name="'+key+'" autocomplete="'+auto+'" maxlength="'+max+'" required>'+
       (type==='textarea'?'</textarea>':'')+'</div>';
   }
-  const markup = '<div class="vtp-head"><h2 id="vtp-title">양도·양수 신고 정보</h2>'+
+  const markup = '<div class="vtp-head"><h2 id="vtp-title">야생동물 영업허가</h2>'+
     '<button type="button" data-close>닫기</button></div>'+
-    '<p class="vtp-copy" id="vtp-help">양도인 정보예요. 빈칸과 업체 정보에서 달라진 항목만 입력하세요. 로그인·알림 번호는 그대로예요.</p>'+
-    '<form autocomplete="off" hidden><fieldset>'+fields.map(fieldMarkup).join('')+
-    '<div class="vtp-provision"><strong>낙찰자에게 제공되는 정보</strong>'+
-    '<p class="vtp-copy" id="vtp-terms"></p><p class="vtp-copy">동의를 거부할 수 있어요. 이 경우 신고 정보를 등록할 수 없어요. 자동 입력 정보는 마지막 사용 후 1년간 보관해요.</p>'+
-    '<p class="vtp-change" hidden></p></div></fieldset></form>'+
+    '<p id="vtp-company"></p>'+
+    '<form autocomplete="off" hidden><fieldset>'+
+    '<fieldset class="vtp-choice"><legend>야생동물 영업허가 보유 여부</legend><div>'+
+    '<label><input type="radio" required name="permitStatus" value="held">보유</label>'+
+    '<label><input type="radio" required name="permitStatus" value="none">미보유</label></div></fieldset>'+
+    '<div data-details hidden><p id="vtp-help" class="vtp-copy"></p>'+fields.map(fieldMarkup).join('')+
+    '<p class="vtp-change" hidden></p>'+
+    '<div class="vtp-provision"><p id="vtp-terms" class="vtp-copy"></p>'+
+    '<details><summary>정보 제공 및 보관 안내</summary><p class="vtp-copy" id="vtp-recipient"></p>'+
+    '<p class="vtp-copy">자동 입력 정보는 마지막 사용 후 1년간 보관해요. 신고를 마친 상대방은 법정 보관분을 제외하고 파기해야 해요. 동의를 거부하면 등록할 수 없어요. <a href="/vendor-privacy.html#wildlife-permit" target="_blank" rel="noopener">개인정보처리방침</a></p></details></div>'+
+    '</div></fieldset></form>'+
     '<details data-manage hidden><summary>자동 입력 관리</summary>'+
-    '<p class="vtp-copy" id="vtp-forget-help">다음 거래에 쓸 정보와 서명만 삭제해요. 업체 등록 정보, 상대에게 제공한 정보와 발급한 PDF는 그대로 남아요.</p>'+
+    '<p class="vtp-copy" id="vtp-forget-help">자동 입력 정보와 서명을 삭제하고 새 홍보 이미지에서 제외해요. 기존 거래, 발급한 PDF와 이미 배포된 이미지는 그대로 남아요.</p>'+
     '<button type="button" data-forget aria-describedby="vtp-forget-help">자동 입력 정보 삭제</button></details>'+
     '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p>'+
     '<div class="vtp-actions"><button type="button" data-refresh hidden>다시 불러오기</button>'+
-    '<button type="submit" data-save aria-describedby="vtp-terms" hidden>제공에 동의하고 등록</button></div>';
-  function open({opener,request,onSaved}) {
+    '<button type="submit" data-save aria-describedby="vtp-terms" hidden>동의하고 저장</button></div>';
+  function open({opener,request,onSaved,onClosed,onStatus,auto=false}) {
     if (typeof request !== 'function' || document.querySelector('dialog.vendor-transfer-profile')) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'vendor-transfer-profile';
     dialog.setAttribute('aria-labelledby','vtp-title');
-    dialog.setAttribute('aria-describedby','vtp-help');
+    dialog.setAttribute('aria-describedby','vtp-company');
     dialog.innerHTML = markup;
     document.body.append(dialog);
     const el = sel => dialog.querySelector(sel);
@@ -44,71 +50,101 @@
     form.id = 'vendor-transfer-preferences';
     submit.setAttribute('form',form.id);
     let loaded, busy = '', pending, baseline, updated=false;
-    const controls = fields.map(({key})=>({
-      key, choice:el('#vtp-'+key+'-own'), input:el('#vtp-'+key), display:el('#vtp-'+key+'-default')
+    const controls = fields.map(({key,label})=>({
+      key,label,input:el('#vtp-'+key),reset:el('[data-restore="'+key+'"]'),row:el('[data-field="'+key+'"]')
     }));
-    const preferences = () => Object.fromEntries(controls.filter(c=>c.choice.checked).map(c=>[c.key,c.input.value.trim()]));
-    const selection = () => JSON.stringify(preferences());
+    const radios = [...dialog.querySelectorAll('[name=permitStatus]')];
+    const mode = () => radios.find(r=>r.checked)?.value || '';
+    const norm = (key,v) => key==='phone' ? window.CreoContactNumber.normalize(v) : (v||'').trim();
+    const display = (key,v) => key==='phone' ? window.CreoContactNumber.format(v) : v||'';
+    const preferences = () => {
+      const values={};
+      for(const {key,input} of controls){
+        if(key==='permitNumber'){
+          if(mode()==='held')values[key]=input.value.trim();
+        }else if(loaded.profileOverrides.includes(key)&&!restored.has(key)||!loaded.registeredProfile[key]||
+          norm(key,input.value)!==norm(key,loaded.registeredProfile[key]))values[key]=input.value.trim();
+      }
+      return values;
+    };
+    const restored=new Set();
+    const selection = () => loaded ? JSON.stringify([mode(),preferences()]) : '';
     function sync() {
       cancel.disabled = busy === 'save' || busy === 'forget';
       el('fieldset').disabled = reload.disabled = !!busy;
       const changed = selection()!==baseline;
-      const registered = loaded?.registeredForSales && !changed && !loaded.publishedProfile;
+      const registered = loaded?.businessComplete && !changed;
+      submit.hidden = !loaded || !mode();
       submit.disabled = !!busy || !loaded || !!registered;
       el('[data-forget]').disabled = !!busy || !loaded || changed;
-      submit.textContent = busy==='save'?'저장 중…':registered?'등록 완료':'제공에 동의하고 등록';
-    }
-    function displayControl(c) {
-      const v = c.key==='phone' ? window.CreoContactNumber.format(loaded.registeredProfile.phone) : loaded.registeredProfile[c.key];
-      c.input.hidden = c.input.disabled = !c.choice.checked;
-      c.choice.closest('label').hidden = !v;
-      c.display.hidden = !v;
-      c.display.textContent = c.choice.checked ? (v?'업체 등록값 · '+v:'') : v;
-      c.display.classList.toggle('vtp-copy', c.choice.checked || !v);
-      if(c.key==='address'){
-        el('[data-search]').hidden = c.input.hidden || !window.CreoTransferAddress;
-        c.input.placeholder='도로명과 건물 번호, 동·호수';
-        c.input.autocomplete='street-address';
+      submit.textContent = busy==='save'?'저장 중…':registered?'등록 완료':mode()==='held'&&!loaded?.clabPreset?'공개에 동의하고 저장':'제공에 동의하고 저장';
+      if(!loaded)return;
+      for(const c of controls){
+        if(!c.reset)continue;
+        const def=loaded.registeredProfile[c.key];
+        c.reset.hidden=!def||norm(c.key,c.input.value)===norm(c.key,def)&&(!loaded.profileOverrides.includes(c.key)||restored.has(c.key));
       }
+    }
+    function showMode() {
+      const held=mode()==='held';
+      el('[data-details]').hidden=!mode();
+      for(const c of controls){
+        c.row.hidden=c.key==='permitNumber'&&!held;
+        c.input.disabled=c.row.hidden||!mode();
+        c.row.querySelector('label').textContent=held?c.label:({name:'상호 또는 성명',phone:'신고용 연락처',address:'신고용 주소'}[c.key]||c.label);
+      }
+      el('#vtp-help').textContent=held?'허가증과 같은 정보로 입력해 주세요.':'양도·양수 신고 정보만 등록해요. 허가를 받으면 업체 정보에서 반드시 등록해 주세요.';
+      el('#vtp-terms').textContent=held?(loaded.clabPreset?'이번 씨랩 방송 낙찰자에게 네 항목을 제공해요.':'상호·허가번호·영업장 주소·전화번호를 낙찰자에게 제공해요. 전국크레자랑 참여 시 홍보 이미지에도 공개돼요.'):
+        '낙찰자에게만 신고 정보를 제공해요. 홍보 이미지에는 싣지 않아요.';
+      el('#vtp-recipient').textContent=(loaded.clabPreset?'이번 씨랩 방송의 낙찰자':'오늘부터 연결된 방송의 해당 낙찰자')+
+        '에게 양도·양수 신고용으로 '+(held?'상호·허가번호·영업장 주소·전화번호':'상호 또는 성명·연락처·주소')+'를 제공해요. 로그인·알림 번호는 바뀌지 않아요.';
     }
     function render(data) {
       loaded = data;
-      el('#vtp-terms').textContent=(data.clabPreset?'이번 씨랩 방송의 낙찰자':'오늘부터 연결된 방송에서 내 개체를 낙찰받은 분')+
-        '에게 신고용 상호·성명, 연락처, 주소를 제공해요. 상대는 신고 후 파기해야 해요. 법정 보관 기간은 예외예요.';
+      restored.clear();
+      el('#vtp-company').textContent=data.registeredProfile.name;
+      radios.forEach(r=>r.checked=r.value===data.permitStatus);
       const change=el('.vtp-change'),published=data.publishedProfile;
-      change.hidden = !published;
-      change.textContent = published?'현재 제공 중인 정보는 '+[published.name,window.CreoContactNumber.format(published.phone),published.address].join(' · ')+'입니다. 저장하면 위 내용으로 바뀌어요.':'';
-      if (data.clabPreset) {
-        el('#vtp-forget-help').textContent='이번 씨랩 회차에 따로 입력한 정보만 삭제해요. 대표 서명과 기존 거래, 다른 방송 정보는 그대로 남아요.';
-      }
-      for (const c of controls) {
-        c.choice.checked = !data.registeredProfile[c.key] || data.profileOverrides.includes(c.key);
-        c.input.value = data.profile[c.key] || '';
+      change.hidden=!published;
+      change.textContent=published?'기존 제공 정보 · '+[published.name,published.permitNumber,published.address,display('phone',published.phone)].filter(Boolean).join(' · '):'';
+      if(data.clabPreset)el('#vtp-forget-help').textContent='이번 씨랩 회차에 따로 입력한 정보만 삭제해요. 대표 서명과 기존 거래, 다른 방송 정보는 그대로 남아요.';
+      for(const c of controls){
+        c.input.value=display(c.key,data.profile[c.key]);
         c.input.setCustomValidity('');
-        displayControl(c);
       }
-      baseline = selection();
-      el('[data-manage]').hidden = !data.reusableUntil;
-      el('[data-manage]').open = false;
-      form.hidden = submit.hidden = false;
-      problem.hidden = reload.hidden = true;
+      el('#vtp-permitNumber').placeholder='허가증의 번호 그대로';
+      el('#vtp-address').placeholder='도로명과 건물 번호, 동·호수';
+      el('[data-search]').hidden=!window.CreoTransferAddress;
+      showMode();
+      baseline=selection();
+      el('[data-manage]').hidden=!data.reusableUntil;
+      el('[data-manage]').open=false;
+      form.hidden=false;
+      problem.hidden=reload.hidden=true;
+      onStatus?.({businessComplete:data.businessComplete,permitStatus:data.permitStatus});
     }
     function onEdit() {
-      if (!loaded || busy) return;
-      status.textContent = '';
-      if (reload.hidden) problem.hidden = true;
+      if(!loaded||busy)return;
+      status.textContent='';
+      if(reload.hidden)problem.hidden=true;
       sync();
     }
-    for (const c of controls) {
-      c.choice.onchange = () => {
-        displayControl(c);
-        onEdit();
-        if (c.choice.checked) { c.input.focus(); c.input.select(); }
-      };
-      c.input.oninput = () => {
-        const invalid = c.key==='phone' && c.input.value && !window.CreoContactNumber.valid(c.input.value);
-        c.input.setCustomValidity(invalid?'지역번호를 포함한 연락처를 확인해 주세요.':'');
-        onEdit();
+    function validate(c) {
+      const v=c.input.value.trim();
+      let message='';
+      if(!c.input.disabled && !v)message='이 항목을 입력해 주세요.';
+      else if(c.key==='phone'&&!window.CreoContactNumber.valid(v))message='지역번호를 포함한 전화번호를 확인해 주세요.';
+      else if(c.key==='permitNumber'&&!c.input.disabled&&(!/^(?=.{3,60}$)[\p{L}0-9 .()·/–—-]+$/u.test(v.normalize('NFKC'))||!/[1-9]/.test(v.normalize('NFKC'))))
+        message='허가증에 적힌 영업허가번호를 확인해 주세요.';
+      c.input.setCustomValidity(message);
+    }
+    for(const radio of radios)radio.onchange=()=>{showMode();onEdit();};
+    for(const c of controls){
+      c.input.oninput=()=>{validate(c);onEdit();};
+      if(c.reset)c.reset.onclick=()=>{
+        restored.add(c.key);
+        c.input.value=display(c.key,loaded.registeredProfile[c.key]);
+        validate(c);onEdit();c.input.focus();
       };
     }
     el('[data-search]').onclick = () => window.CreoTransferAddress.open(el('#vtp-address'));
@@ -117,6 +153,10 @@
       const clearing = action==='forget',saving = action==='save'||clearing;
       let payload = {action};
       if (saving) {
+        if(!clearing){
+          if(!mode())return;
+          controls.forEach(validate);
+        }
         if (clearing ? el('[data-forget]').disabled : submit.disabled || !form.reportValidity()) return;
         const next = clearing ? {} : preferences();
         if (Object.hasOwn(next,'phone') && !window.CreoContactNumber.valid(next.phone)) {
@@ -125,10 +165,10 @@
           input.reportValidity();
           return;
         }
-        const fingerprint = JSON.stringify([action,loaded.revision,loaded.registrationVersion,next]);
+        const fingerprint = JSON.stringify([action,loaded.revision,loaded.registrationVersion,mode(),next]);
         if (pending?.fingerprint !== fingerprint) pending = {fingerprint,id:crypto.randomUUID()};
         payload = {action,requestId:pending.id,preferences:next,confirmForget:clearing,registrationVersion:loaded.registrationVersion,expectedRevision:loaded.revision};
-        if (!clearing) Object.assign(payload,{action:'register',provisionNotice:loaded.provisionNotice});
+        if (!clearing) Object.assign(payload,{action:'register',permitStatus:mode(),provisionNotice:loaded.provisionNotice});
       }
       busy = action;
       sync();
@@ -140,8 +180,13 @@
         pending = null;
         render(data);
         status.textContent = clearing?'자동 입력 정보를 삭제했어요.':saving?
-          '신고 정보를 저장했어요. 해당 낙찰자에게 바로 제공돼요.':'';
-        if (saving) { updated=true; status.focus(); cancel.textContent = '완료'; }
+          (data.permitStatus==='none'?'신고 정보를 저장했어요. 허가를 받으면 업체 정보에서 반드시 등록해 주세요.':'영업 정보와 신고 정보를 저장했어요.'):'';
+        if (saving) {
+          updated=true;
+          cancel.textContent = '완료';
+          if(auto&&!clearing&&data.businessComplete) dialog.close();
+          else status.focus();
+        }
         else if (document.activeElement === reload) cancel.focus();
       } catch (error) {
         if (!dialog.open) return;
@@ -172,13 +217,15 @@
         problem.focus();
       } finally {
         busy = '';
-        sync();
+        if(dialog.open)sync();
       }
     }
     form.onsubmit = e => {e.preventDefault(); perform('save');};
     submit.onclick = e => {e.preventDefault(); perform('save');};
     reload.onclick = () => perform('read');
-    el('[data-forget]').onclick = () => perform('forget');
+    el('[data-forget]').onclick = () => {
+      if(confirm('자동 입력 정보를 삭제할까요? 다음 거래에 다시 등록해야 해요.'))perform('forget');
+    };
     el('[data-manage]').ontoggle = e => {
       if (e.target.open) el('[data-forget]').scrollIntoView({block:'nearest'});
     };
@@ -193,11 +240,58 @@
       dialog.remove();
       if (opener?.isConnected) opener.focus({preventScroll:true});
       if (updated) onSaved?.();
+      onClosed?.();
     };
     dialog.showModal();
     perform('read');
   }
-  function mount(container,request,restricted) {
+  // A once-per-view probe returns flags only. Unanswered is distinct from
+  // "none". Never auto-open over an editor, a different company, or a sale.
+  const checks=new Map();
+  const bindings=new WeakMap();
+  let current='',pendingCheck=Promise.resolve();
+  function describe(button,state){
+    if(!button)return;
+    const held=state?.permitStatus==='held',ready=state?.businessComplete;
+    const message=ready?(held?'보유 · 등록 완료':'미보유 · 허가 취득 후 등록'):'보유 여부 확인';
+    button.dataset.permitStatus=ready?state.permitStatus:'pending';
+    button.textContent='야생동물 영업허가 · '+message;
+    button.setAttribute('aria-label',button.textContent+' · 양도·양수 신고 정보 설정');
+    button.setAttribute('aria-haspopup','dialog');
+  }
+  function ensure({key,request,button,active=()=>true,restricted=false,automatic=true}){
+    if(restricted||typeof request!=='function'||!key)return Promise.resolve();
+    const row=checks.get(key)||{};
+    checks.set(key,row);
+    function update(s){
+      row.state={businessComplete:s.businessComplete,permitStatus:s.permitStatus};
+      if(button&&bindings.get(button)===key)describe(button,row.state);
+    }
+    if(button){
+      bindings.set(button,key);
+      describe(button,row.state);
+      button.onclick=()=>{if(active())open({opener:button,request,onStatus:update});};
+    }
+    if(automatic)current=key;
+    if(!row.task)row.task=request({action:'status'}).then(s=>{
+      row.auth=false;
+      row.state={businessComplete:s.businessComplete,permitStatus:s.permitStatus};
+    }).catch(err=>{
+      row.auth=err.status===403||err.status===401;
+      row.task=null;
+    });
+    const check=row.task.then(()=>{
+      if(!active()||button&&(!button.isConnected||bindings.get(button)!==key))return;
+      if(row.state)describe(button,row.state);
+      if(!automatic||row.prompted||current!==key||row.state?.businessComplete||row.auth)return;
+      if(document.querySelector('dialog[open]'))return;
+      row.prompted=true;
+      return new Promise(resolve=>open({opener:button||document.activeElement,request,onStatus:update,onClosed:resolve,auto:true}));
+    });
+    if(automatic)pendingCheck=check;
+    return check;
+  }
+  function mount(container,request,restricted,key='vendor') {
     if (!container) return;
     let button = container.querySelector('[data-transfer-preferences]');
     if (restricted) {button?.remove();return;}
@@ -210,7 +304,16 @@
       // Keep the action in the first viewport, above both sticky footers.
       container.prepend(button);
     }
-    button.onclick = () => open({opener:button,request});
+    return ensure({key,request,button,automatic:!container.closest('dialog')});
   }
-  window.CreoVendorTransferProfile = {open,mount};
+  async function channelRequest(credentials,body){
+    const response=await fetch('/api/platform/vendor-checkout/transfer-profile',{
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',
+      body:JSON.stringify({...body,...credentials}),signal:AbortSignal.timeout(20000)
+    });
+    const data=await response.json();
+    if(!response.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:response.status,filingLogin:data.filingLogin});
+    return data;
+  }
+  window.CreoVendorTransferProfile = {open,mount,ensure,channelRequest,priority:()=>pendingCheck};
 })();

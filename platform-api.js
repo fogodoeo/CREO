@@ -4100,7 +4100,24 @@ function createPlatformApi({
         notifications:notificationService, origin:vendorAccessOrigin, secret:sessionSecret, now:vendorAccessNow
     });
     const promoCenter = require('./promo-center').createPromoCenter({repository, vendorsFor:async()=>(await vendorDirectory.list('national-cre')).filter(v=>!v.deletedAt&&require('./national-broadcast').participationFor(v).enabled), now:vendorAccessNow});
-    const promoPartners = require('./promo-partners').createPromoPartners({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), storage:vendorLogoStorage, now:vendorAccessNow});
+    async function publicPermitRows(ids){
+        const [vendors,directory,epochs]=await Promise.all([
+            vendorDirectory.list('national-cre',{verifiedDirectory:true}),vendorDirectory.read(),vendorAccess.filingEpochs()
+        ]);
+        const companies=new Map(vendors.map(v=>[v.id,v])),contexts=[],seen=new Set();
+        for(const id of ids){
+            const v=companies.get(id);
+            if(!v||v.deletedAt||v.active===false||!epochs.has(id)||!require('./national-broadcast').participationFor(v).enabled)continue;
+            const d=directory.profiles.find(p=>p.id===v.directoryId);
+            if(!d||d.deletedAt||!d.members.some(m=>m.channelId==='national-cre'&&m.vendorId===id))continue;
+            const vendorSubject=transferVendorSubject('national-cre',v);
+            if(seen.has(vendorSubject))continue;
+            seen.add(vendorSubject);
+            contexts.push({vendorSubject,filingEpoch:epochs.get(id)||d.standaloneFilingEpoch||''});
+        }
+        return (await transferDocuments.promotionalPermits(contexts)).filter(Boolean);
+    }
+    const promoPartners = require('./promo-partners').createPromoPartners({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), permitsFor:publicPermitRows, storage:vendorLogoStorage, now:vendorAccessNow});
     async function handle(req, res, url) {
         if(await vendorAccess.handle(req,res,url))return true;
         if (!url.pathname.startsWith('/api/platform/')) return false;
@@ -4109,6 +4126,12 @@ function createPlatformApi({
             const segments = url.pathname.slice('/api/platform/'.length).split('/').filter(Boolean).map(decodeURIComponent);
             const method = req.method || 'GET';
             if(segments[0]==='promo-library'){
+                if(method==='GET'&&segments.length===2&&/^permit-[a-f0-9]{64}-[1-9]\d?\.png$/.test(segments[1])){
+                    const image=await promoPartners.permitImage(segments[1],url.searchParams.getAll('region').map(Number));
+                    res.writeHead(200,{'Content-Type':'image/png','Content-Length':image.length,'X-Content-Type-Options':'nosniff',
+                        'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, noarchive, noimageindex'});
+                    res.end(image);return true;
+                }
                 if(method!=='GET'||segments.length>2||(segments.length===2&&segments[1]!=='partners')){replyJson(res,405,{error:'홍보 원고는 조회와 복사만 할 수 있어요.'});return true;}
                 let payload;
                 if(segments[1]==='partners')payload=await promoPartners.image({mode:url.searchParams.get('mode'),catalogVersion:url.searchParams.get('catalogVersion'),regions:url.searchParams.getAll('region').map(Number)});

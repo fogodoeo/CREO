@@ -176,17 +176,18 @@
   for(const input of host.querySelectorAll('input'))input.checked=partnerRegions.has(Number(input.value));
  }
  async function updatePartners(){
-  const sequence=++partnerSequence,mode=partnerMode,regions=[...partnerRegions];partnerImages=[];partnerReady=mode==='none';$('copy-status').textContent='';$('partner-refresh').hidden=mode==='none';$('partner-retry').hidden=true;$('partner-status').removeAttribute('aria-busy');drawPost();
+  const sequence=++partnerSequence,mode=partnerMode,regions=[...partnerRegions];partnerImages=[];partnerReady=false;$('copy-status').textContent='';$('partner-refresh').hidden=false;$('partner-retry').hidden=true;$('partner-status').removeAttribute('aria-busy');drawPost();
   const current=()=>sequence===partnerSequence&&$('detail').open;
-  if(mode==='none'){$('partner-status').textContent=singlePoster(template)?`이미지 ${template.blocks.filter(b=>b.type==='image').length}장과 원고를 복사합니다.`:'업체 소개 이미지 없이 복사합니다. 하단 후원·파트너 배너는 포함됩니다.';return;}
+  // Hiding the logo grid must not suppress the sellers' permit information.
   if(mode==='regions'&&!regions.length){$('partner-status').textContent='소개할 지역을 한 곳 이상 선택해 주세요.';return;}
   $('partner-status').textContent='최신 참여업체로 이미지를 준비하고 있어요';$('partner-status').setAttribute('aria-busy','true');
   try{
    const latest=await request();if(!current())return;state.partners=latest.partners;showPartnerRegions();
-   const result=await request({action:'partner-image',requestId:crypto.randomUUID(),catalogVersion:state.partners.version,mode,regions});if(!current())return;
+   const result=await request({action:'partner-image',requestId:crypto.randomUUID(),catalogVersion:state.partners.version,mode:mode==='none'?'permits':mode,regions});if(!current())return;
    await Promise.all(result.images.map(i=>new Promise((resolve,reject)=>{const image=new Image(),timeout=setTimeout(()=>reject(Error('image timeout')),20000);image.onload=()=>{clearTimeout(timeout);resolve();};image.onerror=()=>{clearTimeout(timeout);reject(Error('image load'));};image.src=imageURL(i.src);})));if(!current())return;
    partnerImages=result.images;partnerReady=true;drawPost();
-   $('partner-status').textContent=`${result.count}개 브랜드 · ${result.images.length}장 포함 · ${mode==='all'?'4열':'지역별 3열'} 구성. 업체별 일정에 따라 순차 출연합니다.`;
+   const permits=result.permitCount?'영업허가 정보 '+result.permitCount+'곳 포함':'등록된 영업허가 정보 없음';
+   $('partner-status').textContent=(mode==='none'?'업체 로고 제외':result.count+'개 브랜드')+' · '+permits;
   }catch(e){if(!current())return;$('partner-status').textContent=e.status?e.message:'업체 이미지를 준비하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';$('partner-retry').hidden=false;}
   finally{if(current()){$('partner-status').removeAttribute('aria-busy');syncCopyButtons();}}
  }

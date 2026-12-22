@@ -577,6 +577,12 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   }
   return company.filingEpoch||'';
  }
- return {handle,authorize,authorizeCompany,filingAuthority,assertNotification,view,verifyToken,cleanupExpired,directory,preregister,review};
+ // Resolve ownership once per set of public plates. Never pass portal
+ // records, phone numbers or actor IDs to the promotion renderer.
+ async function filingEpochs(){
+  const companies=(await read(STATE)).value?.companies||[];
+  return new Map(companies.filter(c=>c.ownerId&&!c.deletedAt).map(c=>[c.id,c.filingEpoch||'']));
+ }
+ return {handle,authorize,authorizeCompany,filingAuthority,filingEpochs,assertNotification,view,verifyToken,cleanupExpired,directory,preregister,review};
 }
 module.exports={createVendorAccess,phone};

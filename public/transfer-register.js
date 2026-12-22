@@ -3,6 +3,7 @@
   // Keep filing details in this dialog only, never in the checkout model,
   // browser history, drafts, analytics, or revision polling.
   const fields = [['name','성명·상호'],['phone','연락처'],['address','주소']];
+  const partyFields=p=>p.permitNumber?[['name','상호'],['permitNumber','영업허가번호'],['address','영업장 주소'],['phone','전화번호']]:fields;
   const esc = value => window.CreoCheckoutClient.escapeHtml(String(value??''));
   const phone = value => window.CreoContactNumber.format(value);
   const requests = new Map();
@@ -19,7 +20,7 @@
   }
   async function workbook() {
     if(!window.XLSX) await loadScript('/assets/vendor/xlsx.mini.min.js');
-    if(!window.CreoTransferWorkbook) await loadScript('/transfer-workbook.js?v=20261220-1');
+    if(!window.CreoTransferWorkbook) await loadScript('/transfer-workbook.js?v=20261222-permit');
     if(!window.XLSX||!window.CreoTransferWorkbook)throw new Error('엑셀을 준비하지 못했어요. 다시 시도해 주세요.');
     return window.CreoTransferWorkbook;
   }
@@ -37,7 +38,7 @@
   }
   function counterparty(p,role,heading) {
     if(!p)return '<p class="tfr-muted">'+heading+' 미등록</p>';
-    return '<h4>'+heading+'</h4><dl>'+fields.map(([key,label])=>
+    return '<h4>'+heading+'</h4><dl>'+partyFields(p).map(([key,label])=>
       '<div><dt>'+label+'</dt><dd><span>'+esc(key==='phone'?phone(p[key]):p[key])+'</span>'+
       '<button type="button" data-copy="'+role+'.'+key+'" aria-label="'+heading+' '+label+' 복사">복사</button></dd></div>'
     ).join('')+'</dl>';
@@ -227,7 +228,7 @@
     async function copy(button) {
       const section=button.closest('[data-row]');
       const [role,key]=button.dataset.copy.split('.'),p=model.rows[Number(section.dataset.row)][role];
-      const value=key==='all'?fields.map(([k])=>p[k]).join('\n'):p[key];
+      const value=key==='all'?partyFields(p).map(([k])=>p[k]).join('\n'):p[key];
       try{
         await navigator.clipboard.writeText(value);
       }catch{
@@ -324,7 +325,10 @@
       window.CreoVendorTransferProfile.open({opener:button,request:body=>client.request('/transfer-profile',{event:data.channel.id,...body})});
     if(!buyer&&location.hash==='#transfer'){
       history.replaceState(null,'',location.pathname+location.search);
-      button.click();
+      queueMicrotask(async()=>{
+        await window.CreoVendorTransferProfile?.priority?.();
+        if(button.isConnected&&!document.querySelector('dialog[open]'))button.click();
+      });
     }
   }
   window.CreoTransferRegister={mount};

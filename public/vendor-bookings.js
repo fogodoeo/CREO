@@ -81,7 +81,11 @@
   async function load(){
     if(busy)return;const id=++sequence;error('booking-error','');$('booking-refresh').disabled=true;
     try{const data=await request();if(id!==sequence)return;if(!accept(data))return;document.querySelectorAll('.region-help').forEach(el=>el.remove());render();$('booking-status').textContent='';
-      if(!openedLink&&data.linkedReservationId){openedLink=true;openDetail(data.linkedReservationId);}
+      const channel=event,creds={...credential,event};
+      if(!creds.bookingCode)await window.CreoVendorTransferProfile?.ensure({key:'event:'+event,
+        request:body=>window.CreoVendorTransferProfile.channelRequest(creds,body),active:()=>channel===event&&id===sequence,
+        restricted:data.vendor?.transferRestricted});
+      if(id===sequence&&!openedLink&&data.linkedReservationId){openedLink=true;openDetail(data.linkedReservationId);}
     }catch(e){error('booking-error',e.message);$('booking-retry').hidden=false;$('booking-status').textContent='';if(e.status===401||e.status===404){$('booking-content').hidden=true;document.querySelector('.vendor-bottom-nav').hidden=true;}}
     finally{if(id===sequence)$('booking-refresh').disabled=false;}
   }

@@ -208,6 +208,11 @@
       const loaded = await profileApi(); if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       profile = loaded; profileEventId = event;
       updateProfileStatus();
+      if (Store.live && Store.transferProfile && !profile.transferRestricted) {
+        await window.CreoVendorTransferProfile?.ensure({key:'event:'+event,
+          request:body=>Store.transferProfile(body),active:()=>event===eventId&&section==='entries'&&!dirty&&!uploading});
+        if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
+      }
       if (currentEvent()?.entriesOpen && !profileReady(profile) && !profilePromptSeen() && !document.querySelector('dialog[open]') && !busy && !uploading) openProfilePopup();
     } catch {
       if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
@@ -245,7 +250,7 @@
     window.CreoVendorContactForm.bind($('profile-form').querySelector('.vendor-contact-settings'));
     if (Store.live && Store.transferProfile) {
       window.CreoVendorTransferProfile?.mount($('profile-form'),
-        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true');
+        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true','event:'+eventId);
     }
     $('profile-form').oninput = event => {
         if (event.target.id === 'profile-logo-file') return;

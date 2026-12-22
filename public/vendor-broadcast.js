@@ -238,6 +238,10 @@
    await Store.read({state:{...next.entryState,bookingSummary:{enabled:true,mode:next.mode}}});recovery=Store.recovery.read()?.nationalDrafts||{};state=next;
    if(!month)month=(state.dates.find(d=>d.startsAt>=state.now&&mineDate(d))||state.dates[0]).date.slice(0,7);
    $('#company-name').textContent=state.vendor.name;
+   if(Store.live&&Store.transferProfile)window.CreoVendorTransferProfile?.ensure({
+    key:'event:'+next.channel.id,request:body=>Store.transferProfile(body),
+    active:()=>state?.channel?.id===next.channel.id&&!sheet.open,restricted:next.vendor.transferRestricted
+   });
    $('#nav-broadcast').href=location.pathname+location.search;$('#nav-settlement').href=Store.pageUrl('settlement');$('#nav-profile').href=Store.pageUrl('profile');window.CreoVendorShell.mount($('.channel-vendor-nav'),{active:'booking',companyName:state.vendor.name});$('.channel-vendor-nav').hidden=false;
    $('#channel-picker').href='/vendor-access.html?'+new URLSearchParams({section:'channels',...(q.get('portal')?{company:q.get('portal')}:{})});
    renderCalendar();

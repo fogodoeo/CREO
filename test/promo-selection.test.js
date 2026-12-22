@@ -22,9 +22,15 @@ test('opening a common manuscript starts with all partners, including after a pr
  }
  assert.equal(updates,2);
 });
-test('switching to none cancels old results and restores copying without stale logos',async()=>{
+test('hiding the logo grid cancels stale logos but retains the fresh permit sheets before enabling copy',async()=>{
  const f=fixture(),first=f.ctx.updatePartners();assert.equal(f.ctx.partnerReady,false);
- f.ctx.partnerMode='none';await f.ctx.updatePartners();assert.equal(f.ctx.partnerReady,true);f.calls[0].resolve({partners:{version:'old'}});await first;assert.equal(f.calls.length,1);assert.equal(f.ctx.partnerImages.length,0);assert.equal(f.ctx.partnerReady,true);
+ f.ctx.partnerMode='none';const update=f.ctx.updatePartners();assert.equal(f.ctx.partnerReady,false);
+ f.calls[1].resolve({partners:{version:'current'}});await new Promise(setImmediate);
+ assert.equal(f.calls[2].body.mode,'permits');
+ f.calls[2].resolve({images:[{src:'permit.png',kind:'business-permits'}],permitCount:1,count:0});await update;
+ f.calls[0].resolve({partners:{version:'old'}});await first;
+ assert.equal(f.calls.length,3);assert.equal(f.ctx.partnerImages.length,1);
+ assert.equal(f.ctx.partnerImages[0].src,'permit.png');assert.equal(f.ctx.partnerReady,true);
 });
 
 test('regional posters include their participating logos on first open and reset when switching episodes',()=>{

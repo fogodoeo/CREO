@@ -4,12 +4,12 @@ const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 const {registeredFixture,ok}=require('../tools/transfer-cycle-fixture.cjs');
 const {fixture,item}=require('../tools/national-settlement-fixture.cjs');
-const seller={name:'가상 양도처',phone:'0212347890',address:'가상시 샘플로 25'};
+const seller={permitNumber:'제 2026-0001호',name:'가상 양도처',phone:'0212347890',address:'가상시 샘플로 25'};
 const buyer={name:'가상 실명',phone:'01000000009',address:'가상시 양수로 16'};
 const b='/buyer-shipping',v='/vendor-checkout',register='/transfer-register';
 const submission=(state,options={})=>({action:'save',requestId:randomUUID(),target:'missing',profile:buyer,remember:true,
  shareConfirmed:true,sharingVersion:state.sharingVersion,expectedRevision:state.revision,...options});
-const publish=(state,options={})=>({action:'register',requestId:randomUUID(),preferences:seller,
+const publish=(state,options={})=>({action:'register',permitStatus:'held',requestId:randomUUID(),preferences:seller,
  expectedRevision:state.revision,registrationVersion:state.registrationVersion,provisionNotice:state.provisionNotice,...options});
 async function clab(t){
  const f=await registeredFixture({auctionId:'clab-1217'});t.after(f.close);
@@ -51,13 +51,13 @@ test('a CLAB link is scoped to its own event even when a linked company has regi
  assert.deepEqual(ok(await f.read()).rows[0].vendor,event);
  assert.deepEqual((await f.ownerPost('transfer-profile')).profile,seller);
 });
-test('every CLAB registration provides only the three fields to the actual buyer, for both checkout and PDF',async t=>{
+test('every CLAB registration provides only the four approved business fields to the actual buyer, for both checkout and PDF',async t=>{
  const f=await clab(t);
  const before=ok(await f.pref());
  assert.equal(before.registeredForSales,false);
  assert.equal(ok(await f.read()).rows[0].vendor,null);
  assert.equal((await f.pref(publish(before,{provisionNotice:''}))).status,409);
- assert.equal((await f.pref(publish(before,{preferences:{address:' '}}))).status,422);
+ assert.equal((await f.pref(publish(before,{preferences:{...seller,address:' '}}))).status,422);
  const form=publish(before);
  const results=await Promise.all([f.pref(form),f.pref(form)]);
  assert.deepEqual(results.map(r=>ok(r).duplicate).sort(),[false,true]);

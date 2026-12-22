@@ -52,7 +52,42 @@ button[data-transfer-preferences] {
 .vendor-transfer-profile button[data-forget] {color:#a52b32;}
 .vendor-transfer-profile .vtp-field {margin-block:12px 16px; text-align:start;}
 .vendor-transfer-profile .vtp-field label {display:flex; margin:0; width:auto; font:inherit; font-weight:650; font-size:15px; color:inherit;}
-.vendor-transfer-profile label.vtp-option {display:flex; cursor:pointer; min-height:44px; align-items:center; gap:7px; font-size:14px; font-weight:500; margin:0; color:var(--vtp-ink);}
+.vendor-transfer-profile #vtp-company {font-size:15px;color:var(--vtp-muted);margin:0 0 14px;text-align:start}
+.vendor-transfer-profile .vtp-choice legend {font-size:16px;font-weight:650;margin:0;padding:0;text-align:start;color:var(--vtp-ink)}
+.vendor-transfer-profile .vtp-choice > div {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 14px}
+.vendor-transfer-profile .vtp-choice label {
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:48px;gap:8px;
+  border:1px solid #838c98;border-radius:10px;font:inherit;font-size:16px;font-weight:600;
+  margin:0;padding:0;cursor:pointer;box-sizing:border-box;color:var(--vtp-ink);width:100%;
+}
+.vendor-transfer-profile .vtp-choice label:has(:checked) {
+  color:var(--vtp-action);background:#edf5ff;border-color:var(--vtp-action);box-shadow:inset 0 0 0 1px var(--vtp-action);
+}
+.vendor-transfer-profile .vtp-choice input[type=radio] {
+  appearance:auto;accent-color:var(--vtp-action);margin:0;padding:0;min-height:0;flex-shrink:0;width:18px;height:18px;
+}
+.vendor-transfer-profile #vtp-help,.vendor-transfer-profile .vtp-provision {text-align:start}
+.vendor-transfer-profile .vtp-provision summary {font-size:14px;color:var(--vtp-action);cursor:pointer;padding-block:10px;min-height:44px;box-sizing:border-box}
+.vendor-transfer-profile .vtp-field button {font-size:14px}
+.vendor-transfer-profile #vtp-terms {font-weight:500;color:var(--vtp-ink)}
+.vendor-transfer-profile [data-details] {margin-top:2px}
+.vendor-transfer-profile .vtp-status {text-align:start}
+.vendor-transfer-profile button[data-save] {white-space:normal;overflow-wrap:anywhere}
+.vendor-transfer-profile .vtp-field:has(.vtp-row button:not([hidden])) {margin-block:6px 12px}
+.vendor-transfer-profile .vtp-row:has(button:not([hidden])) + textarea {margin-top:0}
+button[data-permit-status] {white-space:normal;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;min-height:44px}
+button[data-permit-status="pending"] {color:#a12d21}
+button[data-permit-status="none"] {color:#87490a}
+.vendor-transfer-profile .vtp-field [data-restore] {margin-inline-start:4px}
+.vendor-transfer-profile fieldset.vtp-choice {width:100%;box-sizing:border-box}
+.vendor-transfer-profile button:focus-visible,.vendor-transfer-profile button[data-save]:focus-visible,button[data-permit-status]:focus-visible {outline:3px solid #214f79;outline-offset:2px}
+@media (max-width:360px){
+  .vendor-transfer-profile .vtp-choice > div {gap:8px}
+  .vendor-transfer-profile .vtp-choice label {gap:5px}
+}
+@media (max-height:410px) {
+  .vendor-transfer-profile .vtp-head,.vendor-transfer-profile .vtp-actions {position:static}
+}
 .vendor-transfer-profile .vtp-row > label:first-child {margin-right:auto;}
 .vendor-transfer-profile .vtp-provision {border-top:1px solid var(--vtp-line); padding-top:14px;}
 .vendor-transfer-profile .vtp-provision strong + p {margin-top:6px;}
@@ -61,7 +96,7 @@ button[data-transfer-preferences] {
 .vendor-transfer-profile p.vtp-change {color:#904407; font-size:14px;}
 .vendor-transfer-profile .vtp-status:focus {outline-offset:1px;}
 .vendor-transfer-profile input[type="checkbox"],.vtp-inquiry-choice input[type="checkbox"] {width:20px; height:20px; margin:0; accent-color:#214f79; flex-shrink:0; appearance:auto;}
-.vendor-transfer-profile input:not([type="checkbox"]),.vendor-transfer-profile textarea {
+.vendor-transfer-profile input:is([type="text"],[type="tel"]),.vendor-transfer-profile textarea {
   box-sizing:border-box; font:inherit; font-size:16px; line-height:1.45; color:inherit; width:100%; min-height:48px;
   border-radius:9px; padding:10px 12px; border:1px solid #838c98; background:#fff; margin:7px 0 0; resize:vertical;
 }

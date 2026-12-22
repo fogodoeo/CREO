@@ -1,0 +1,102 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const {parseHTML}=require('linkedom');
+const {registeredFixture}=require('../tools/transfer-cycle-fixture.cjs');
+const controller=fs.readFileSync(require.resolve('../public/vendor-transfer-profile.js'),'utf8');
+
+function screen(){
+ const {window,document}=parseHTML('<html><body><button id="status"></button></body></html>');
+ const one=s=>document.querySelector(s),create=document.createElement.bind(document);
+ document.createElement=tag=>{
+  const n=create(tag);
+  if(tag==='dialog'){
+   n.showModal=()=>{n.open=true;n.setAttribute('open','');};
+   n.close=()=>{if(!n.open)return;n.open=false;n.removeAttribute('open');n.onclose();};
+  }
+  return n;
+ };
+ const patch=window.HTMLElement.prototype;
+ if(!patch.setCustomValidity)patch.setCustomValidity=function(v){this.error=v};
+ if(!patch.reportValidity)patch.reportValidity=function(){
+   return ![...this.querySelectorAll('input,textarea')].some(e=>!e.disabled&&e.type!=='radio'&&e.error);
+ };
+ window.CreoContactNumber=require('../public/contact-number.js');
+ vm.runInNewContext(controller,{document,window,crypto:require('node:crypto'),confirm:()=>true});
+ const select=value=>{
+  for(const radio of document.querySelectorAll('input[name=permitStatus]'))radio.checked=radio.value===value;
+  one('input[value="'+value+'"]').onchange();
+ };
+ const set=(field,value)=>{const input=one('#vtp-'+field);input.value=value;input.oninput();};
+ const save=()=>one('[data-save]').onclick({preventDefault(){}});
+ return {one,select,set,save,button:one('#status'),ui:window.CreoVendorTransferProfile};
+}
+async function ready(check){
+ for(let i=0;i<120;i++){
+  if(check())return;
+  await new Promise(resolve=>setTimeout(resolve,10));
+ }
+ assert.fail('form did not reach its expected state');
+}
+test('vendor prompt asks only for status first, remembers none and accepts a permit later without changing login',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());
+ await f.settings();
+ const calls=[];
+ const request=b=>{calls.push(b);return f.ownerPost('transfer-profile',b)};
+ const {ui,one,button,select,set,save}=screen();
+ const key='owner';
+ const closed=ui.ensure({key,request,button});
+ await ready(()=>one('dialog form')?.hidden===false);
+ assert.deepEqual(calls.map(c=>c.action),['status','read']);
+ assert.ok(one('[data-details]').hidden&&one('[data-save]').hidden);
+ assert.equal(one('input[value=held]').checked,false);
+ assert.equal(one('input[value=none]').checked,false);
+ select('held');
+ assert.equal(one('#vtp-permitNumber').disabled,false);
+ set('permitNumber','BAD');
+ save();
+ assert.ok(one('#vtp-permitNumber').error);
+ assert.equal(calls.length,2);
+ select('none');
+ assert.ok(one('#vtp-permitNumber').disabled&&one('[data-field=permitNumber]').hidden);
+ assert.match(one('#vtp-help').textContent,/받으면.*반드시/);
+ assert.match(one('#vtp-terms').textContent,/싣지 않아요/);
+ save();save();
+ await ready(()=>one('dialog')===null);
+ await closed;
+ assert.equal(calls.filter(c=>c.action==='register').length,1);
+ assert.equal(Object.hasOwn(calls.at(-1).preferences,'permitNumber'),false);
+ assert.equal(button.dataset.permitStatus,'none');
+ const next=screen();
+ await next.ui.ensure({key,request,button:next.button});
+ assert.equal(next.one('dialog'),null);
+ assert.match(next.button.textContent,/미보유/);
+ next.button.onclick();
+ await ready(()=>next.one('dialog form')?.hidden===false);
+ assert.equal(next.one('#vtp-phone').value,'010-0000-0008');
+ next.select('held');
+ assert.match(next.one('#vtp-terms').textContent,/홍보 이미지.*공개/);
+ next.set('permitNumber','제2026-055호');
+ next.save();
+ await ready(()=>next.button.dataset.permitStatus==='held');
+ assert.equal(next.one('#vtp-address').value,'가상시 양도로 10');
+ assert.equal(next.one('#vtp-permitNumber').value,'제2026-055호');
+ assert.equal((await f.ownerPost('transfer-profile')).registeredProfile.phone,'01000000004');
+ next.one('[data-close]').onclick();
+ assert.equal(next.one('dialog'),null);
+});
+test('no prompt or private profile read for staff, revoked access or company switched during slow probe',async()=>{
+ const {ui,one,button}=screen();
+ const never=()=>assert.fail('private profile accessed');
+ await ui.ensure({key:'staff',restricted:true,button,request:never});
+ const calls=[];
+ await ui.ensure({key:'revoked',request:async b=>{calls.push(b.action);throw Object.assign(Error('denied'),{status:403});}});
+ assert.deepEqual(calls,['status']);
+ let respond;
+ const a=ui.ensure({key:'a',button,request:b=>b.action==='status'?new Promise(r=>respond=r):never()});
+ await ui.ensure({key:'b',button,request:async()=>({permitStatus:'held',businessComplete:true})});
+ respond({permitStatus:'',businessComplete:false});
+ await a;
+ assert.equal(one('dialog'),null);
+ assert.equal(button.dataset.permitStatus,'held');
+});
