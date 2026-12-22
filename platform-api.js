@@ -5,6 +5,8 @@ const LegacySale = require('./legacy-sale');
 const AuctionRounds = require('./auction-rounds');
 const WorkspaceItemSave = require('./workspace-item-save');
 const OperationRounds = require('./operation-rounds');
+const {GRAND, isGrand} = require('./national-special');
+const AuctionContract = require('./public/auction-contract');
 const CheckoutRounds = require('./checkout-rounds');
 const {listVendorSettlementRounds}=require('./vendor-settlement-rounds');
 const NationalRounds = require('./national-round-operations');
@@ -985,15 +987,41 @@ function publicBroadcastWinner(item, channelId, sessionSecret, requireExplicitWi
     };
 }
 
+function projectsLiveBid(theme) {
+    return theme === 'material-rtb-signal';
+}
+
+function currentAuctionBid(items, channelId, state) {
+    if (state?.mode !== 'live') return null;
+    const active = BroadcastStandby.view(state, items, channelId).item;
+    if (active?.status !== 'live' || /(?:^|\|)\s*sale_mode\s*:\s*(?:quiz|buy_now)\s*(?:\||$)/i.test(active.attributes?.checklist || active.checklist || '')) return null;
+    const top = BroadcastSummary.leadingBid(rawItemBidLog(active));
+    return top?.won > 0 ? { active, top } : null;
+}
+
+function publicVendorLeaders(items, channelId, state, vendors) {
+    const vendorName = item => vendors.get(item.vendorId)?.name || item.vendorName;
+    const records = items.map(item => ({
+        id: item.id, channelId: item.channelId, updatedAt: item.updatedAt, status: item.status,
+        vendorId: item.vendorId, vendorName: vendorName(item), soldPrice: item.soldPrice
+    }));
+    const bid = currentAuctionBid(items, channelId, state);
+    const live = bid && {
+        id: bid.active.id, channelId, vendorId: bid.active.vendorId,
+        vendorName: vendorName(bid.active), soldPrice: bid.top.won
+    };
+    return BroadcastSummary.projectedVendors(records, channelId, live);
+}
+
 function publicBuyerLeaders(items, channelId, sessionSecret, state, theme) {
-    const rtb = theme === 'material-rtb-signal';
+    const rtb = projectsLiveBid(theme);
     if (!rtb && theme !== 'material-clab-throne') return null;
     // Preserve P2's active-item-only contract. The other lots, bid logs and keys stay on the server.
     const records = items.map(item => ({
         id: item.id, channelId: item.channelId, updatedAt: item.updatedAt, status: item.status, soldPrice: item.soldPrice,
         ...(Number(item.soldPrice) > 0 ? publicBroadcastWinner(item, channelId, sessionSecret, rtb) : {})
     }));
-    // C-LAB mirrors the two settled P3 rankings. Only RTB projects an active bid.
+    // C-LAB mirrors the two settled P3 rankings. RTB projects the active bidder.
     if (!rtb) {
         const { amount, count } = BroadcastSummary.buyerLeaders(records, channelId);
         return {
@@ -1002,17 +1030,15 @@ function publicBuyerLeaders(items, channelId, sessionSecret, state, theme) {
         };
     }
     let live = null;
-    const active = state?.mode === 'live' && BroadcastStandby.view(state, items, channelId).item;
-    if (active?.status === 'live' && !/(?:^|\|)\s*sale_mode\s*:\s*(?:quiz|buy_now)\s*(?:\||$)/i.test(active.attributes?.checklist || active.checklist || '')) {
-        const top = BroadcastSummary.leadingBid(rawItemBidLog(active));
-        if (top?.won > 0) {
-            const bid = top.bid;
-            // Resolve identity from the leading bid alone, never a previous award on a reopened lot.
-            const identity = publicBroadcastWinner({
-                winnerAlias: bid.name || bid.bidder || bid.winner, bidLog: [bid], winnerPhone: phoneFromBid(bid)
-            }, channelId, sessionSecret, true);
-            if (identity.winnerAlias) live = {id:active.id, channelId, soldPrice:top.won, ...identity};
-        }
+    const projection = currentAuctionBid(items, channelId, state);
+    if (projection) {
+        const { active, top } = projection;
+        const bid = top.bid;
+        // Resolve identity from the leading bid alone, never a previous award on a reopened lot.
+        const identity = publicBroadcastWinner({
+            winnerAlias: bid.name || bid.bidder || bid.winner, bidLog: [bid], winnerPhone: phoneFromBid(bid)
+        }, channelId, sessionSecret, true);
+        if (identity.winnerAlias) live = {id:active.id, channelId, soldPrice:top.won, ...identity};
     }
     return BroadcastSummary.projectedTop(records, channelId, live);
 }
@@ -5803,12 +5829,19 @@ function createPlatformApi({
                 const requestedPageRaw = Number.parseInt(url.searchParams.get('page'), 10);
                 const requestedPage = [1, 2, 3].includes(requestedPageRaw) ? requestedPageRaw : 0;
                 const orderedItems = data.items.slice().sort((a, b) => Number(a.lotNumber) - Number(b.lotNumber) || String(a.id).localeCompare(String(b.id)));
-                const completedItem = (item) => Number(item.soldPrice) > 0 || ['sold', 'completed', 'complete', 'passed', 'cancelled'].includes(String(item.status || '').toLowerCase());
+                // A draw can start anywhere. Count the full scoped lineup, not the page's subset.
+                // Reopening a lot supersedes any price left over from its previous sale.
+                const draw = OperationRounds.family(channel) === GRAND.familyId && isGrand(data.round.date);
+                const completedItem = draw
+                    ? item => AuctionContract.isTerminalStatus(item.status) || /^(?:complete|completed)$/i.test(item.status)
+                        || (!item.status && AuctionContract.isSoldItem(item))
+                    : item => Number(item.soldPrice) > 0 || ['sold', 'completed', 'complete', 'passed', 'cancelled'].includes(String(item.status || '').toLowerCase());
                 const completedCount = orderedItems.filter(completedItem).length;
                 const activeIndex = orderedItems.findIndex((item) => item.id === activeItemId || item.status === 'live');
                 const totalItems = orderedItems.length;
                 const currentItem = totalItems ? Math.max(1, Math.min(totalItems, activeIndex >= 0 ? activeIndex + 1 : completedCount + 1)) : 0;
                 const itemProgress = {
+                    ...(draw ? { mode: 'remaining' } : {}),
                     current: currentItem,
                     total: totalItems,
                     completed: completedCount,
@@ -5860,6 +5893,8 @@ function createPlatformApi({
                 const revealedBidderKeys = new Set(audience.revealedBidderKeys || []);
                 const buyerLeaders = requestedPage === 2
                     && publicBuyerLeaders(data.items, channelId, sessionSecret, data.broadcast, channel.broadcastTheme);
+                const vendorLeaders = requestedPage === 2 && channel.broadcastTheme === 'material-grand-palace'
+                    && publicVendorLeaders(data.items, channelId, data.broadcast, vendors);
                 replyJson(res, 200, {
                     revision: snapshot.revision,
                     broadcastEpoch,
@@ -5867,6 +5902,7 @@ function createPlatformApi({
                     audience,
                     itemProgress,
                     ...(buyerLeaders ? { buyerLeaders } : {}),
+                    ...(vendorLeaders ? { vendorLeaders } : {}),
                     page4Vendors: require('./public/broadcast-p4-vendors').catalog(data.vendors),
                     pricing: { bidUnitManwon: Number.isFinite(bidUnit) && bidUnit >= 0 && bidUnit <= 999999 ? bidUnit : 0 },
                     state: data.broadcast ? {
@@ -5893,7 +5929,7 @@ function createPlatformApi({
                             vendorContributionRate: vendor?.contributionRate ?? 1,
                             groupId: item.groupId || vendor?.groupId || ''
                         });
-                        Object.assign(publicRecord, publicBroadcastWinner(item, channelId, sessionSecret, channel.broadcastTheme === 'material-rtb-signal'));
+                        Object.assign(publicRecord, publicBroadcastWinner(item, channelId, sessionSecret, projectsLiveBid(channel.broadcastTheme)));
                         publicRecord.bidLog = publicRecord.bidLog.map((bid) => {
                             const pending = bid.crewart_house_source === 'random'
                                 && !revealedBidderKeys.has(bid.bidder_key);

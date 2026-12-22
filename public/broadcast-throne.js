@@ -16,8 +16,8 @@
  function program(m){return `<header class="th-program">${crest()}<div><strong>${esc(title(m))}</strong><time>${esc(dateLabel(m.channel))}</time></div></header>`;}
  function progress(m,page){
   if(m.state[`page${page}ProgressOn`]===false)return '';
-  const p=m.progress||{},total=Math.max(0,+p.total||0),current=Math.max(0,+p.current||0),done=Math.min(total,Math.max(0,+p.completed||0));
-  return slot(`p${page}-progress`,'th-progress',`${surface()}<div><span>${m.item?'진행':'오늘의 경매'}</span><strong>${current}<small> / ${total}</small></strong></div><progress value="${done}" max="${total||1}" aria-label="${total}개 중 ${done}개 완료"></progress>`);
+  const {total,value,completed,draw}=Native.progressCounts(m.progress);
+  return slot(`p${page}-progress`,'th-progress',`${surface()}<div><span>${draw?'남음':m.item?'진행':'오늘의 경매'}</span><strong>${value}<small> / ${total}</small></strong></div><progress value="${completed}" max="${total||1}" aria-label="${total}개 중 ${completed}개 완료"></progress>`);
  }
  function ticker(m,page){
   if(m.state[`page${page}TickerOn`]===false)return '';

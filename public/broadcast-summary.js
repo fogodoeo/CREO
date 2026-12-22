@@ -48,6 +48,18 @@
   }));
   return {amount};
  }
+ // A gala slot belongs to a vendor. Replace that lot once, never sum individual bids.
+ function projectedVendors(items,channelId,live){
+  const name=String(live?.vendorName||'').trim();
+  const valid=live?.id&&name&&(!channelId||!live.channelId||live.channelId===channelId)
+   &&Number.isFinite(Number(live.soldPrice))&&Number(live.soldPrice)>0;
+  const key=valid?String(live.vendorId||name):'';
+  const records=(items||[]).filter(row=>String(row.vendorName||'').trim()&&(!valid||row.id!==live.id));
+  if(valid)records.push({...live,status:'sold'});
+  return {amount:rankings(records,'vendor',channelId).slice(0,3).map(row=>({
+   name:row.name,total:row.total,...(row.key===key?{provisional:true}:{})
+  }))};
+ }
  function scene(state,items,elapsed=0,channelId=''){const rows=scenes(state,items,channelId);return rows.length?rows[Math.floor(Math.max(0,elapsed)/(seconds(state.page3RankingInterval)*1000))%rows.length]:null}
  function photoUrl(value){const url=String(value||'').trim();return !url.startsWith('/__entry_photo__/')&&(/^(https?:\/\/|\/[^/])/.test(url))?url:''}
  function parentPhotos(item){
@@ -69,5 +81,5 @@
   ['s1','크레용 대구본점','김민준',450000],['s2','크레용 양산','이서연',320000],['s3','오늘도마뱀','박지훈',280000],
   ['s4','크레용 부천','최유진',210000],['s5','크레용 과천','정도윤',180000],['s6','크레용 대구본점','이서연',150000]
  ].map(([id,vendorName,winnerAlias,soldPrice])=>({id,vendorId:vendorName,vendorName,winnerAlias,winnerPublicKey:winnerAlias,soldPrice,status:'sold'}))}
- return Object.freeze({standard,rankings,buyerLeaders,leadingBid,projectedTop,scenes,scene,seconds,parentPhotos,samples});
+ return Object.freeze({standard,rankings,buyerLeaders,leadingBid,projectedTop,projectedVendors,scenes,scene,seconds,parentPhotos,samples});
 });

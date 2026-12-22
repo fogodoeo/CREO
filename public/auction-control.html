@@ -23,14 +23,14 @@
     <script src="channel-runtime.js?v=20260901-operator-routing-v1"></script>
     <script src="auction-contract.js?v=20260819-contract-v1"></script>
     <script src="supabase-bridge.js?v=20260720-quota-fallback-v2"></script>
-    <script src="broadcast-profiles.js?v=20261212-rtb-signal"></script>
+    <script src="broadcast-profiles.js?v=20261223-gala"></script>
     <script src="broadcast-summary.js?v=20261220-sire-pair"></script>
     <script src="studio-settings-draft.js?v=20261023-settings"></script>
     <script src="studio-settings-view.js?v=20261130-vendor-logo"></script>
     <script src="studio-asset-save.js?v=20261023-whole-work"></script>
     <style>#standard-rankings[hidden],#special-scoreboard-settings[hidden]{display:none!important}#standard-rankings>.field{max-width:240px;margin-top:14px}#standard-rankings>small{display:block;margin-top:8px;color:#a4b0c2}</style>
     <style>
-        #rtb-live-controls[hidden]{display:none!important}
+        #rtb-live-controls[hidden],#rtb-live-controls [hidden]{display:none!important}
         #rtb-live-controls .switch{min-height:44px;cursor:pointer;word-break:keep-all}
         #rtb-live-controls .switch:has(input:checked){border-color:var(--gold)}
         #rtb-live-controls .switch:focus-within{outline:2px solid var(--gold);outline-offset:2px}
@@ -73,8 +73,8 @@
                     <div class="switch-grid">
                         <label class="switch"><input type="checkbox" role="switch" name="page2BidTermsOn" checked> 시작가·입찰단위</label>
                         <label class="switch"><input type="checkbox" role="switch" name="page2BuyerAmountOn" checked> 누적 낙찰액 순위</label>
-                        <div class="field"><label>참고 사진 선택</label><select name="page2ParentRole"><option value="all">전체 순환</option><option value="sire">부만</option><option value="dam">모만</option><option value="sibling">동배만</option><option value="hatchling">해츨링만</option><option value="mating">메이팅만</option></select></div>
-                        <div class="field"><label>P1~P3 테마</label><select name="rtbFinish"><option value="champagne">블랙 · 샴페인 골드</option><option value="mono">블랙 · 화이트</option></select></div>
+                        <div class="field"><label for="parent-role">참고 사진 선택</label><select id="parent-role" name="page2ParentRole"><option value="all">전체 순환</option><option value="sire">부만</option><option value="dam">모만</option><option value="sibling">동배만</option><option value="hatchling">해츨링만</option><option value="mating">메이팅만</option></select></div>
+                        <div class="field"><label for="rtb-finish">P1~P3 테마</label><select id="rtb-finish" name="rtbFinish"><option value="champagne">블랙 · 샴페인 골드</option><option value="mono">블랙 · 화이트</option></select></div>
                     </div>
                 </div>
                 <div class="section"><div class="section-head"><h2>경매 화면 요소</h2><small>필요한 것만 켜고 배치 화면에서 직접 조절</small></div><div class="switch-grid"><label class="switch"><input name="page2ProgressOn" type="checkbox"> 진행률</label><label class="switch"><input name="page2InfoOn" type="checkbox"> 개체·업체</label><label class="switch"><input name="page2BiddersOn" type="checkbox"> 실시간 입찰자</label><label class="switch"><input name="page2PhotoOn" type="checkbox"> 개체 사진</label><label class="switch"><input name="page2ParentsOn" type="checkbox"> 부모 사진 · 5초 교대</label><label class="switch" data-page2-price-control><input name="page2PriceOn" type="checkbox"> 가격</label><label class="switch" data-page2-sold-control><input name="page2SoldOn" type="checkbox"> 낙찰 연출</label></div></div>
@@ -266,11 +266,27 @@ async function fileToBase64(file){const bytes=new Uint8Array(await file.arrayBuf
 async function loadCatalog(){const data=await CreoPlatform.api('channels?includeArchived=1');catalog={...data,channels:(data.channels||[]).filter(channel=>CreoChannelRuntime.operationalFeatureAvailable(channel,'broadcast'))};runtime=CreoChannelRuntime.create({client:CreoPlatform,catalog,location,allowActiveFallback:false});await runtime.load();channelId=runtime.channel.id;$('channel-select').innerHTML=catalog.channels.map(channel=>`<option value="${esc(channel.id)}" ${channel.id===channelId?'selected':''}>${esc(channel.name)}</option>`).join('')}
     async function load(){const requestedChannelId=channelId,sequence=++workspaceLoadSequence,nextWorkspace=await CreoPlatform.api(`channels/${encodeURIComponent(requestedChannelId)}/workspace`);if(sequence!==workspaceLoadSequence||requestedChannelId!==channelId)return;if(nextWorkspace.channel?.id!==requestedChannelId)throw new Error('방송 채널 자료가 일치하지 않습니다. 새로고침해 주세요.');nextWorkspace.items=nextWorkspace.items||[];nextWorkspace.vendors=nextWorkspace.vendors||[];nextWorkspace.assets=nextWorkspace.assets||[];const channel=catalog.channels.find(row=>row.id===requestedChannelId),profile=CreoBroadcastProfiles.resolve(channel),profileDefaults=profile.defaultState||{};if(CreoBroadcastProfiles.usesLegacyData(channel)&&typeof getBroadcastItemsCached==='function'){const legacy=await getBroadcastItemsCached(false,15000);if(sequence!==workspaceLoadSequence||requestedChannelId!==channelId)return;if(legacy.length)nextWorkspace.items=legacy.map(item=>({id:`legacy_${item.row}`,lotNumber:Number(item.num)||0,name:item.name||item.displayName||'개체'}))}workspace=nextWorkspace;state={...defaults,...profileDefaults,...CreoBroadcastProfiles.defaultState(channel),...(workspace.broadcast||{})};$('title').textContent=(channel?.name||requestedChannelId)+' 방송 관리';$('legacy-import-box').hidden=!CreoBroadcastProfiles.usesLegacyData(channel);$('seed-crewart-assets').hidden=profile.assetPack!=='crewart';$('seed-crewart-assets-dialog').hidden=profile.assetPack!=='crewart';$('vendor-names').innerHTML=workspace.vendors.map(vendor=>`<option value="${esc(vendor.name)}"></option>`).join('');fill();syncLinks();renderAssets();setPage(page)}
 document.querySelectorAll('.page-tab').forEach(button=>button.onclick=()=>setPage(button.dataset.page));
+function supportsQuickControl(theme,name){
+    return name==='page2ParentsOn'||theme==='material-rtb-signal'||(theme==='material-grand-palace'&&name!=='rtbFinish');
+}
+function syncQuickControls(){
+    const theme=selectedChannel()?.broadcastTheme,hosted=compactMode&&window.frameElement?.id==='settings-frame';
+    $('rtb-live-controls').hidden=hosted||!supportsQuickControl(theme,'page2ParentRole');
+    const finish=form.elements.rtbFinish;
+    finish.disabled=finish.closest('.field').hidden=!supportsQuickControl(theme,'rtbFinish');
+    form.elements.page2BuyerAmountOn.closest('label').lastChild.textContent=theme==='material-grand-palace'?' 실시간 업체 순위':' 누적 낙찰액 순위';
+    form.elements.page2ParentsOn.closest('label').hidden=hosted;
+}
 window.addEventListener('message',event=>{
     const data=event.data;
-    if(!compactMode||page!==2||!settingsDraft||!selectedChannel()||event.origin!==location.origin||event.source!==window.parent||
-        data?.type!=='creo-rtb-toggle'||data.channelId!==channelId||!rtbQuickFields.includes(data.name))return;
-    if(data.name!=='page2ParentsOn'&&selectedChannel().broadcastTheme!=='material-rtb-signal')return;
+    if(!compactMode||page!==2||!selectedChannel()||event.origin!==location.origin||event.source!==window.parent||data?.channelId!==channelId)return;
+    if(data.type==='creo-broadcast-theme'&&typeof data.broadcastTheme==='string'){
+        selectedChannel().broadcastTheme=data.broadcastTheme;
+        syncQuickControls();
+        return;
+    }
+    if(!settingsDraft||data.type!=='creo-rtb-toggle'||!rtbQuickFields.includes(data.name)||
+        !supportsQuickControl(selectedChannel().broadcastTheme,data.name))return;
     const el=form.elements[data.name],fields=[data.name];
     if(el.type==='checkbox'&&typeof data.value==='boolean')el.checked=data.value;
     else if(el.tagName==='SELECT'&&[...el.options].some(option=>option.value===data.value))el.value=data.value;
@@ -287,7 +303,7 @@ function saveVendorTag(value,requestedChannelId){
     return settingsDraft.save(['page2VendorTagOn'],{automatic:true});
 }
 form.addEventListener('change',event=>{
-    const quick=rtbQuickFields.includes(event.target.name)&&!$('rtb-live-controls').hidden;
+    const quick=rtbQuickFields.includes(event.target.name)&&!event.target.disabled&&!$('rtb-live-controls').hidden;
     const enablePhotos=quick&&event.target.name==='page2ParentRole';
     if(enablePhotos)form.elements.page2ParentsOn.checked=true;
     updatePositionWarnings();captureSettings();
@@ -305,9 +321,7 @@ const fillDraftSettings=fill;fill=function(){
     state.rtbFinish??='champagne';
     state.page2ParentRole??='all';
     fillDraftSettings();
-    const isRtb=selectedChannel()?.broadcastTheme==='material-rtb-signal';
-    $('rtb-live-controls').hidden=!isRtb||(compactMode&&window.frameElement?.id==='settings-frame');
-    form.elements.page2ParentsOn.closest('label').hidden=compactMode&&window.frameElement?.id==='settings-frame';
+    syncQuickControls();
     receiveSettings();
 };
 form.elements.page2VendorTagOn.closest('label').append(' · 즉시 반영');

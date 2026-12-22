@@ -9,16 +9,16 @@
     <script src="auction-contract.js?v=20260819-contract-v1"></script>
     <script src="broadcast-identity.js?v=20261212-bidders"></script>
     <script src="broadcast-palette.js?v=20260915-retro-console"></script>
-    <script src="broadcast-summary.js?v=20261220-sire-pair"></script>
-    <script src="broadcast-atelier-presets.js?v=20261213-signature"></script>
+    <script src="broadcast-summary.js?v=20261223-grand"></script>
+    <script src="broadcast-atelier-presets.js?v=20261223-gala"></script>
     <script src="broadcast-themes.js?v=20261201-materials-v2"></script>
-    <script src="broadcast-material-layout.js?v=20261220-four-panels"></script>
-    <script src="broadcast-atelier-preview.js?v=20261213-signature"></script>
+    <script src="broadcast-material-layout.js?v=20261223-gala"></script>
+    <script src="broadcast-atelier-preview.js?v=20261223-gala"></script>
     <script src="broadcast-standby.js?v=20260915-reveal-tv"></script>
     <script src="broadcast-parent-photos.js?v=20261220-sire-pair"></script>
     <script src="basic-dice-core.js?v=20260830-balance-v2"></script>
     <script src="supabase-bridge.js?v=20260720-quota-fallback-v2"></script>
-    <script src="broadcast-profiles.js?v=20261212-rtb-signal"></script>
+    <script src="broadcast-profiles.js?v=20261223-gala"></script>
     <script src="broadcast-text-layout.js?v=20261126-boxing"></script>
     <script src="broadcast-start-notice.js?v=20261215-start"></script>
     <link rel="stylesheet" href="broadcast-start-notice.css?v=20261215-start">
@@ -176,7 +176,7 @@
     <link rel="stylesheet" href="broadcast-vendor-mark.css?v=20261130-vendor-logo">
     <script src="broadcast-vendor-mark.js?v=20261130-vendor-logo"></script>
     <link rel="stylesheet" href="broadcast-native.css?v=20261130-rebuilt">
-    <script src="broadcast-native-renderer.js?v=20261130-vendor-logo"></script>
+    <script src="broadcast-native-renderer.js?v=20261223-gala"></script>
     <script src="broadcast-native-layout.js?v=20261220-four-panels"></script>
     <link rel="stylesheet" href="broadcast-signature.css?v=20261212-reference">
     <link rel="stylesheet" href="broadcast-signature-cinema.css?v=20261130-rebuilt">
@@ -185,7 +185,7 @@
     <link rel="stylesheet" href="broadcast-signature-national.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-heritage.css?v=20261130-rebuilt">
     <link rel="stylesheet" href="broadcast-signature-editorial.css?v=20261130-rebuilt">
-    <script src="broadcast-signature-renderer.js?v=20261212-reference"></script>
+    <script src="broadcast-signature-renderer.js?v=20261223-gala"></script>
     <link rel="stylesheet" href="broadcast-mobile.css?v=20261130-vendor-logo">
     <link rel="stylesheet" href="broadcast-material.css?v=20261201-materials-v2">
     <link rel="stylesheet" href="broadcast-material-results.css?v=20261201-materials-v2">
@@ -199,11 +199,13 @@
     <link rel="stylesheet" href="broadcast-rtb.css?v=20261213-rtb-switch">
     <link rel="stylesheet" href="broadcast-rtb-switches.css?v=20261213-switch">
     <link rel="stylesheet" href="broadcast-rtb-signature.css?v=20261215-compact-info">
-    <script src="broadcast-throne.js?v=20261220-parent-stable"></script>
-    <script src="broadcast-material-content.js?v=20261213-rtb-switch"></script>
+    <script src="broadcast-grand-palace.js?v=20261223-gala" defer></script>
+    <link rel="stylesheet" href="broadcast-grand-palace.css?v=20261223-gala">
+    <script src="broadcast-throne.js?v=20261223-gala"></script>
+    <script src="broadcast-material-content.js?v=20261223-grand"></script>
     <script src="broadcast-material-parents.js?v=20261212-rtb-signal"></script>
-    <script src="broadcast-mobile-renderer.js?v=20261213-rtb-switch"></script>
-    <script src="broadcast-cue-motion.js?v=20261213-rtb-guide"></script>
+    <script src="broadcast-mobile-renderer.js?v=20261223-gala"></script>
+    <script src="broadcast-cue-motion.js?v=20261223-gala"></script>
     <script type="module" src="broadcast-signature-motion.js?v=20261201-materials-v2"></script>
 </head>
 <body><main class="stage" id="stage"></main><div class="error" id="error" hidden></div>
@@ -275,10 +277,12 @@ function pageOneProgress(progress,state={}){
  const total=count(progress?.total),completed=Math.min(total,count(progress?.completed)),remaining=total-completed;
  const ready=completed===0&&!['live','sold'].includes(state.mode),finished=total>0&&completed===total;
  const current=finished?total:total&&!ready?Math.max(1,Math.min(total,count(progress?.current))):0;
- const label=!total||ready?'경매 준비':finished?'경매 완료':'경매 진행';
- const detail=!total?'출품 대기 중':ready?`전체 ${total}개체 · 시작 대기`:`${completed}개체 완료 · ${remaining}개체 남음`;
+ const draw=progress?.mode==='remaining';
+ const label=draw&&total?'남음':!total||ready?'경매 준비':finished?'경매 완료':'경매 진행';
+ const detail=!total?'출품 대기 중':draw?`무작위 추첨 · ${completed}개체 완료`:ready?`전체 ${total}개체 · 시작 대기`:`${completed}개체 완료 · ${remaining}개체 남음`;
  const accessible=total?`전체 ${total}개체 중 ${completed}개체 진행 완료`:'출품 대기 중';
- const counter=total?`<strong aria-label="현재 ${current}번째, 전체 ${total}개체">${current}<small> / ${total}</small></strong>`:'<strong>대기</strong>';
+ const description=draw?`${remaining}개체 남음`:`현재 ${current}번째`;
+ const counter=total?`<strong aria-label="${description}, 전체 ${total}개체">${draw?remaining:current}<small> / ${total}</small></strong>`:'<strong>대기</strong>';
  return `<aside class="auction-progress" aria-label="오늘의 경매 진행 상황"><div class="auction-progress-heading"><span>${label}</span>${counter}</div><progress max="${total||1}" value="${completed}" aria-label="${accessible}"></progress><div class="auction-progress-detail">${detail}</div></aside>`;
 }
 function pageOne(c,s,assets,progress){const national=c.broadcastTheme==='national-stage',hostRows=[{slot:1,name:s.hostName1,role:s.hostRole1},{slot:2,name:s.hostName2,role:s.hostRole2},{slot:3,name:s.hostName3,role:s.hostRole3}].filter(row=>String(row.name||'').trim());const hosts=s.page1HostsOn!==false?hostRows.map(row=>`<div class="host-card host-slot glass" data-host-index="${row.slot}" style="--host-name-units:${Math.max(8,[...String(row.name)].length)}"><strong><span class="host-name" title="${esc(row.name)}">${esc(row.name)}</span>${hostCaptionRole(row.role,c.broadcastTheme)}</strong></div>`).join(''):'';return`<section class="layer enter">${national&&progress?pageOneProgress(progress,s):''}${hosts}${banner(showBanner(c,s.page1BannerOn),s.page1BannerUrl,assets,1,'is-page1')}${s.page1TickerOn!==false?pageTicker(c,s,1):''}</section>`}
@@ -294,7 +298,12 @@ function pageTwoBidders(item,s,pricingMarkup=''){
         `<div class="live-bid-row" data-bidder-key="${esc(bid.key)}" data-rank="${index+1}"><strong class="live-bid-name" title="${esc(bid.name)}" style="--bid-name-units:${Math.max(1,[...bid.name].length)}">${esc(bid.name)}</strong><strong class="live-bid-amount">${bid.isQuiz?'정답!':bidAmountLabel(bid.amount)}</strong></div>`
     ).join(''):'<div class="live-bid-row is-empty"><span class="live-bid-name">입찰 대기</span></div>'}</div>`;
 }
-function pageTwoProgress(s,progress){if(s.page2ProgressOn===false)return'';const current=Math.max(0,Number(progress?.current)||0),total=Math.max(0,Number(progress?.total)||0);return`<div class="item-progress glass"><strong>${current}/${total}</strong></div>`}
+function pageTwoProgress(s,progress){
+ if(s.page2ProgressOn===false)return'';
+ const {total,value,draw}=CreoBroadcastNative.progressCounts(progress);
+ const current=draw?`남음 ${value}`:value;
+ return`<div class="item-progress glass"><strong>${current}/${total}</strong></div>`;
+}
 function pageTwoInfoTraits(item){const checklist=CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||''),gender={M:'수컷',F:'암컷',U:'미구분'},yn={O:'O',X:'X'},rows=[];const add=(text,accent=false)=>{const value=String(text||'').trim();if(value&&!['none','null','undefined'].includes(value.toLowerCase())&&!rows.some(row=>row.text===value))rows.push({text:value,accent})};if(checklist.gender)add(gender[checklist.gender]||checklist.gender,true);if(checklist.weight)add(`${checklist.weight}g`,true);if(checklist.birth)add(checklist.birth);if(checklist.spot)add(`점:${yn[checklist.spot]||checklist.spot}`);if(checklist.pin)add(`풀핀:${yn[checklist.pin]||checklist.pin}`);if(checklist.size)add(`도살:${checklist.size}`);if(checklist.wall)add(`월높이:${checklist.wall}`);if(checklist.color)add(`색감:${checklist.color}`);if(checklist.activity)add(`활동성:${checklist.activity}`);if(checklist.feed)add(`먹이:${checklist.feed}`);if(checklist.structure)add(`체형:${checklist.structure}`);return rows}
 function pageTwoInlineInfo(item,vendorTag,showNote=true,national=false,lower=false,pricing={},pricingByBidders=false){
     const traits=pageTwoInfoTraits(item),checklist=CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||''),description=pricingByBidders?CreoBroadcastItemNotes.itemText(item,checklist):CreoBroadcastItemNotes.text(checklist.memo,item?.note),note=showNote?CreoBroadcastItemNotes.markup(description,...(pricingByBidders?[]:CreoBroadcastItemNotes.pricingTerms(item,pricing))):'',traitMarkup=traits.length?`<div class="item-inline-traits">${traits.map(row=>`<span class="item-inline-pill${row.accent?' is-accent':''}">${esc(row.text)}</span>`).join('')}</div>`:'';
@@ -350,7 +359,7 @@ function renderScoreboardPageThree(channel,state,items){
 window.addEventListener('message',event=>{if(!editorMode||event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='creo-preview-examples')return;previewExamples=event.data.enabled===true;if(latestData){lastRevision='';renderIfChanged(latestData)}});
 window.addEventListener('message',event=>{
     if(!editorMode||page!==2||event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='creo-rtb-display')return;
-    if(!latestData||event.data.channelId!==latestData.channel?.id||latestData.channel.broadcastTheme!=='material-rtb-signal')return;
+    if(!latestData||event.data.channelId!==latestData.channel?.id||!['material-rtb-signal','material-grand-palace'].includes(latestData.channel.broadcastTheme))return;
     for(const key of ['page2BidTermsOn','page2BuyerAmountOn','page2ParentsOn']){
         if(typeof event.data.patch?.[key]==='boolean')latestData.state[key]=event.data.patch[key];
     }
@@ -431,7 +440,7 @@ function reconcileRenderChildren(parent,nextParent){
 function reconcileStage(markup){const template=document.createElement('template');template.innerHTML=markup;reconcileRenderChildren(stage,template.content)}
 const contributionCounters=new Map();
 function hydrateContributionCounters(){for(const el of stage.querySelectorAll('[data-contribution-key]')){const key=el.dataset.contributionKey,target=Number(el.dataset.contributionValue)||0,old=contributionCounters.get(key);if(old?.element===el&&old.target===target)continue;if(old?.frame)cancelAnimationFrame(old.frame);const from=old?.value??target,entry={element:el,target,value:from,frame:0},start=performance.now();contributionCounters.set(key,entry);const tick=now=>{if(!el.isConnected)return;const progress=Math.min(1,(now-start)/850);entry.value=Math.round((from+(target-from)*progress)*10000)/10000;el.textContent=entry.value.toLocaleString('ko-KR',{maximumFractionDigits:progress===1?4:1});if(progress<1)entry.frame=requestAnimationFrame(tick)};tick(start)}}
-function nativeBroadcastModel(data,state,items,assets,progress,profile,material=false){
+function nativeBroadcastModel(data,state,items,assets,progress,profile,material=false,variant){
     const channel=data.channel,contract=CreoBroadcastProfiles.pageContract(channel,3,state).id,item=CreoBroadcastStandby.view(state,items,channel.id).item;
     const boards=channel.scoreboards||[],grouped=['tournament','academy'].includes(contract);
     const board=(grouped?boards.find(row=>row.dimension==='group'):boards.find(row=>row.id===state.scoreboardId))||boards[0]||{dimension:grouped?'group':'vendor',metric:contract==='academy'?'points':'soldAmount',topN:contract==='academy'?4:8};
@@ -442,7 +451,7 @@ function nativeBroadcastModel(data,state,items,assets,progress,profile,material=
     const rtb=page===2&&material==='rtb-signal';
     const top=rtb&&item?CreoBroadcastSummary.leadingBid(item.bidLog):null;
     const bids=rtb?(top?pageTwoBidRows({bidLog:[{...top.bid,amount:top.won/10000}]},1):[]):item?pageTwoBidRows(item,material?3:2):[];
-    let buyerLeaders=null;
+    let buyerLeaders=null,vendorLeaders=null;
     if(page===3)buyerLeaders=CreoBroadcastSummary.buyerLeaders(examples?CreoBroadcastSummary.samples():items,channel.id);
     else if(page===2&&material==='clab-throne'){
         // In a real P2 response the item list contains only the current lot.
@@ -451,6 +460,12 @@ function nativeBroadcastModel(data,state,items,assets,progress,profile,material=
         buyerLeaders=examples||atelierPreviewRequested
             ?CreoBroadcastSummary.buyerLeaders(examples?CreoBroadcastSummary.samples():items,channel.id)
             :data.buyerLeaders;
+    }
+    else if(rtb&&variant==='material-grand-palace'){
+        const preview=atelierPreviewRequested||examples;
+        const live=preview&&top?.won>0&&state.mode==='live'&&item.status==='live'
+            ?{id:item.id,channelId:channel.id,vendorId:item.vendorId,vendorName:item.vendorName,soldPrice:top.won}:null;
+        vendorLeaders=preview?CreoBroadcastSummary.projectedVendors(examples?CreoBroadcastSummary.samples():items,channel.id,live):data.vendorLeaders;
     }
     else if(rtb){
         const preview=atelierPreviewRequested||examples;
@@ -469,12 +484,13 @@ function nativeBroadcastModel(data,state,items,assets,progress,profile,material=
         note:item?CreoBroadcastItemNotes.itemText(item,CreoAuctionContract.parseChecklist(item.attributes?.checklist||item.checklist||''),{preserveLines:!!material}):'',
         terms:item?CreoBroadcastItemNotes.pricingTerms(item,data.pricing||{},{showZeroUnit:!!material}):[],parents:item?CreoBroadcastSummary.parentPhotos(item):[],
         priceEnabled:profile.settings?.page2Price!==false,soldEnabled:profile.settings?.soldEffectPage!==3,
-        summary:page===3?summaryScene(channel,state,items):null,buyerLeaders,order:page===3?CreoVendorOrder.model(channel,state,items):[],
+        summary:page===3?summaryScene(channel,state,items):null,buyerLeaders,vendorLeaders,order:page===3?CreoVendorOrder.model(channel,state,items):[],
         scoreRows:page===3?scoreboardRows(channel,items,board):[],scoreUnit:board.unit||(board.metric==='soldCount'?'건':board.metric==='points'?'점':'원')};
 }
 function render(data){
     const visualChannel=data.channel;
-    if(visualChannel.broadcastTheme==='material-rtb-signal')document.body.dataset.rtbFinish=data.state?.rtbFinish==='mono'?'mono':'champagne';
+    if(visualChannel.broadcastTheme==='material-grand-palace')document.body.dataset.rtbFinish='palace';
+    else if(visualChannel.broadcastTheme==='material-rtb-signal')document.body.dataset.rtbFinish=data.state?.rtbFinish==='mono'?'mono':'champagne';
     else delete document.body.dataset.rtbFinish;
     const profile=CreoBroadcastProfiles.resolve(data.channel);document.body.dataset.channel=data.channel?.id||'';document.body.dataset.skin=data.channel?.overlay?.skin||'clean';document.body.dataset.layout=data.channel?.overlay?.layout||'balanced';document.body.dataset.broadcastProfile=profile.id;theme(data.channel);
     // Existing visual variants keep their proven layout; native-studio owns independent components.
@@ -486,7 +502,8 @@ function render(data){
     if(editorMode&&page===2&&editorP2Scene!=='waiting'){state.page2InfoOn=true;state.page2ProgressOn=true;state.page2PhotoOn=true;state.page2PriceOn=true;state.page2SoldOn=true;state.page2BiddersOn=true;state.page2TickerOn=true;state.page2BannerOn=true;if(!activeItem(state,items)){const sample={id:'layout-sample',lotNumber:1,name:'개체명 미리보기',vendorName:'업체명',note:'비고와 개체 설명이 표시되는 영역입니다.',startPrice:100000,soldPrice:100000,bidLog:[{name:'입찰자',region:'지역',amount:10}]};if(document.body.dataset.broadcastTheme==='national-stage')Object.assign(sample,{name:'A01',vendorName:'업체명 예시',note:'비고 예시',attributes:{checklist:'gender:U|weight:3|birth:26.09.09'}});items=[sample,...items];state.activeItemId=sample.id;state.mode='sold'}}
     if(editorMode&&page===3){state.page3On=true;if((data.channel.scoreboards||[]).some(b=>b.metric==='vendorContribution')){const active=activeItem(state,items)||{id:'layout-contribution-sample',vendorName:'업체명',soldPrice:30000};const sample={...active,status:'sold',soldPrice:active.soldPrice||30000};items=[sample,...items.filter(i=>i.id!==sample.id)];state.activeItemId=sample.id;state.mode='sold'}}
     const assets=state.bannerSelectionConfigured?(data.assets||[]):data.assets?.length?data.assets:(profile.assetPack==='crewart'?CREWART_DEFAULT_ASSETS:[]),itemFont=Math.max(16,Math.min(96,Number(state.page2ItemFontSize)||33))*1.2,bidderFont=Math.max(10,Math.min(64,Number(state.page2BiddersFontSize)||20))*1.2;stage.style.setProperty('--p2-item-font-size',itemFont+'px');stage.style.setProperty('--p2-bidder-font-size',bidderFont+'px');
-    const progress=editorMode&&page===1?{current:18,total:34,completed:17,remaining:17}:editorMode&&page===2?{current:1,total:34,completed:0,remaining:34}:data.itemProgress;
+    const sampleProgress=editorMode&&data.itemProgress?.mode!=='remaining';
+    const progress=sampleProgress&&page===1?{current:18,total:34,completed:17,remaining:17}:sampleProgress&&page===2?{current:1,total:34,completed:0,remaining:34}:data.itemProgress;
     stage.style.setProperty('--native-item-scale',String(itemFont/39.6));stage.style.setProperty('--native-bidder-scale',String(bidderFont/24));
     const visualPreset=CreoBroadcastThemes.resolve(visualChannel.broadcastTheme),nativeRequested=Boolean(visualPreset.native),page3Contract=CreoBroadcastProfiles.pageContract(data.channel,3,state).id;
     if(visualPreset.material&&window.CreoBroadcastMaterialLayout)state.layoutPlacements=CreoBroadcastMaterialLayout.resolve(visualChannel.broadcastTheme,state);
@@ -494,8 +511,8 @@ function render(data){
     const nextP2View=page===2?CreoBroadcastStandby.view(state,items,nativeScene?data.channel.id:channelId):null;
     const revealP2=nextP2View&&CreoBroadcastStandby.shouldReveal(lastP2View,nextP2View);
     if(nextP2View)lastP2View=nextP2View;
-    const model=nativeScene?nativeBroadcastModel(data,state,items,assets,progress,profile,visualPreset.material):null;
-    const markup=nativeScene?(visualPreset.throne?CreoBroadcastThrone.render(model):visualPreset.mobile?CreoBroadcastMobile.render({...model,mobile:visualPreset.mobileStyle||'live',material:visualPreset.material}):visualPreset.signature?CreoBroadcastSignature.render({...model,signature:visualPreset.signature}):CreoBroadcastNative.render(model)):page===1?pageOne(data.channel,state,assets,progress):page===2?pageTwo(data.channel,state,items,assets,progress,data.pricing):profilePageThree(data.channel,state,items,assets);reconcileStage(markup+CreoBroadcastThemes.frame(visualChannel));
+    const model=nativeScene?nativeBroadcastModel(data,state,items,assets,progress,profile,visualPreset.material,visualPreset.id):null;
+    const markup=nativeScene?(visualPreset.throne?CreoBroadcastThrone.render(model):visualPreset.mobile?CreoBroadcastMobile.render({...model,mobile:visualPreset.mobileStyle||'live',material:visualPreset.material,variant:visualPreset.id}):visualPreset.signature?CreoBroadcastSignature.render({...model,signature:visualPreset.signature}):CreoBroadcastNative.render(model)):page===1?pageOne(data.channel,state,assets,progress):page===2?pageTwo(data.channel,state,items,assets,progress,data.pricing):profilePageThree(data.channel,state,items,assets);reconcileStage(markup+CreoBroadcastThemes.frame(visualChannel));
     window.CreoCountdownStartNotice?.sync(stage,page===2&&!editorMode?state:null,activeItem(state,items),channelId);
     if(nativeScene){document.body.dataset.page3Renderer=page3Contract;const placements=CreoBroadcastNativeLayout.apply(stage,state,page);CreoBroadcastVendorMark.hydrate(stage);window.CreoBroadcastThrone?.hydrate(stage);window.CreoBroadcastMaterialParents?.hydrate(stage);window.CreoBroadcastMaterialContent?.hydrate(stage,model);window.CreoBroadcastCueRuntime?.update({page,phase:nextP2View?.phase,key:nextP2View?.key,theme:visualChannel.broadcastTheme,editor:editorMode});if(editorMode)window.parent.postMessage({type:'creo-layout-ready',page,placements,broadcastVariant:visualChannel.broadcastTheme},location.origin);return;}
     CreoBroadcastNativeLayout.release(stage);window.CreoBroadcastThrone?.release(stage);
@@ -503,10 +520,10 @@ function render(data){
     if(revealP2&&!window.CreoBroadcastCueRuntime&&!editorMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches)stage.querySelector('.item-copy')?.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'});
     const appliedPlacements=applyLayoutPlacements(state);if(page===2)for(const element of stage.querySelectorAll('[data-layout-slot]'))window.CreoBroadcastTextLayout?.apply(element,data.channel.broadcastTheme,element.dataset.layoutSlot,appliedPlacements[element.dataset.layoutSlot]);CreoBroadcastVendorMark.hydrate(stage);syncParentCaptionFont(appliedPlacements);window.CreoBroadcastItemNotes?.hydrate(stage);window.CreoParentPhotos?.hydrate(stage);hydrateOdometers();hydrateContributionCounters();window.CreoBannerPlayer?.hydrate(stage);window.CreoAirportLayout?.schedule();window.CreoClabCompat?.schedule();window.CreoBroadcastAtelierLayout?.schedule();window.CreoBroadcastCueRuntime?.update({page,phase:nextP2View?.phase,key:nextP2View?.key,theme:visualChannel.broadcastTheme,editor:editorMode});if(editorMode)window.parent.postMessage({type:'creo-layout-ready',page,placements:appliedPlacements,broadcastVariant:visualChannel.broadcastTheme},location.origin)
 }
-function renderIfChanged(data){data={...data,state:{...CreoBroadcastProfiles.defaultState(data.channel),...(data.state||{})}};const banners=pageAssets(data.assets,page,'banner'),rotation=banners.length>1?Math.floor(Date.now()/6000):0,tickerText=page===1?data.state?.page1Ticker:data.state?.page2Ticker,tickerInterval=page===1?data.state?.page1TickerInterval:data.state?.page2TickerInterval,tickerLines=String(tickerText||((page===1||page===2)&&data.channel.broadcastTheme==='material-rtb-signal'?data.channel.description:'')||'').split(/\r?\n/).filter(line=>line.trim()).length,tickerPhase=tickerLines>1?Math.floor(Date.now()/(Math.max(1,Math.min(30,Number(tickerInterval)||5))*1000)):0;const summary=page===3&&CreoBroadcastSummary.standard(data.channel,CreoBroadcastProfiles.resolve(data.channel).page3Renderer)?summaryScene(data.channel,data.state||{},data.items):null;const summaryPhase=summary?summary.kind+':'+summary.page:'';const resultPhase=CreoContributionResult.visible(activeItem(data.state||{},data.items),data.state?.mode,Date.now(),editorMode);const parentPhase=CreoBroadcastThemes.resolve(data.channel.broadcastTheme).native&&page===2&&data.state.page2ParentsOn!==false?Math.floor(Date.now()/5000):0;const revision=(data.buyerLeaders?JSON.stringify(data.buyerLeaders):'')+':'+parentPhase+':'+summaryPhase+':'+String(resultPhase)+':'+String(data.revision??data.state?.revision??data.state?.updatedAt??'0')+':'+page+':'+rotation+':'+tickerPhase+':'+data.assets.map(a=>`${a.id}:${a.imageUrl}`).join('|')+':'+data.items.map(i=>{const a=i.attributes||{},reveal=Date.parse(a.audience_contribution_effective_at||''),phase=Number.isFinite(reveal)?Date.now()<reveal?0:Date.now()<reveal+5000?1:2:2;return`${i.id}:${i.status}:${i.soldPrice}:${a.audience_group_key||''}:${a.audience_dice_event_id||''}:${phase}`}).join('|');if(revision!==lastRevision){render(data);lastRevision=revision}}
+function renderIfChanged(data){data={...data,state:{...CreoBroadcastProfiles.defaultState(data.channel),...(data.state||{})}};const banners=pageAssets(data.assets,page,'banner'),rotation=banners.length>1?Math.floor(Date.now()/6000):0,tickerText=page===1?data.state?.page1Ticker:data.state?.page2Ticker,tickerInterval=page===1?data.state?.page1TickerInterval:data.state?.page2TickerInterval,tickerLines=String(tickerText||((page===1||page===2)&&['material-rtb-signal','material-grand-palace'].includes(data.channel.broadcastTheme)?data.channel.description:'')||'').split(/\r?\n/).filter(line=>line.trim()).length,tickerPhase=tickerLines>1?Math.floor(Date.now()/(Math.max(1,Math.min(30,Number(tickerInterval)||5))*1000)):0;const summary=page===3&&CreoBroadcastSummary.standard(data.channel,CreoBroadcastProfiles.resolve(data.channel).page3Renderer)?summaryScene(data.channel,data.state||{},data.items):null;const summaryPhase=summary?summary.kind+':'+summary.page:'';const resultPhase=CreoContributionResult.visible(activeItem(data.state||{},data.items),data.state?.mode,Date.now(),editorMode);const parentPhase=CreoBroadcastThemes.resolve(data.channel.broadcastTheme).native&&page===2&&data.state.page2ParentsOn!==false?Math.floor(Date.now()/5000):0;const revision=(data.channel.broadcastTheme||'')+':'+(data.itemProgress?.mode==='remaining'?data.itemProgress.remaining+'/'+data.itemProgress.total:'')+':'+(data.vendorLeaders?JSON.stringify(data.vendorLeaders):data.buyerLeaders?JSON.stringify(data.buyerLeaders):'')+':'+parentPhase+':'+summaryPhase+':'+String(resultPhase)+':'+String(data.revision??data.state?.revision??data.state?.updatedAt??'0')+':'+page+':'+rotation+':'+tickerPhase+':'+data.assets.map(a=>`${a.id}:${a.imageUrl}`).join('|')+':'+data.items.map(i=>{const a=i.attributes||{},reveal=Date.parse(a.audience_contribution_effective_at||''),phase=Number.isFinite(reveal)?Date.now()<reveal?0:Date.now()<reveal+5000?1:2:2;return`${i.id}:${i.status}:${i.soldPrice}:${a.audience_group_key||''}:${a.audience_dice_event_id||''}:${phase}`}).join('|');if(revision!==lastRevision){render(data);lastRevision=revision}}
 async function refreshFull(){if(entryPreviewRequested)return false;if(atelierPreviewRequested){try{if(!atelierPreviewTheme||!window.CreoBroadcastAtelierPreview)throw Error("미리보기 테마를 찾을 수 없습니다.");const data=CreoBroadcastAtelierPreview.data(atelierPreviewTheme.id,params);latestData=data;renderIfChanged(data);error.hidden=true;return true}catch(e){error.hidden=false;error.textContent=e.message;return false}}if(fullRefreshInFlight)return false;if(!channelId){error.hidden=false;error.textContent='채널 ID가 없습니다.';return false}fullRefreshInFlight=true;
  const reading=p2Reveal;
- const controller=page===2&&latestData?.channel?.broadcastTheme==='material-rtb-signal'?new AbortController():null;
+ const controller=page===2&&['material-rtb-signal','material-grand-palace'].includes(latestData?.channel?.broadcastTheme)?new AbortController():null;
  p2Read=controller;
  const timeout=controller?setTimeout(()=>controller.abort(),8000):null;
  try{

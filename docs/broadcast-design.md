@@ -1,5 +1,12 @@
 # Broadcast caption layout
 
+## 전국 크레大자랑 · 궁연 — 2026-12-23
+
+- `material-grand-palace` uses Gothic lettering, enamel and gold edge details, and a rotating seal. Keep the centre of P2 clear for the camera. Preserve the caption baseline on scene changes and honour reduced motion.
+- For a random draw, count all entries still in play including the current lot. A sale or pass removes one, reopening restores it. Never derive remaining lots from the selected number.
+- P2 ranks vendors by confirmed sales plus the active lot's leading bid. Replace that bid on each update and remove the projection at close. P3 retains separate confirmed vendor and buyer boards.
+- Check an out-of-order first draw, repeat events, reopen, reload, long names and the end of the sale animation. Keep the remaining count and standings visible after the result clears.
+
 ## C-LAB silver plates and embedded-browser sizing — 2026-11-17
 
 - Latest production reread shows `clab-1117` now selects `departure-blue`. Silver plates and the unzoomed host fitter therefore cover both C-LAB and night-airport presets. The airport general fitter defers host cards to the shared nameplate fitter; the remaining airport fit logic is unchanged. This preserves the user's current theme selection. Both presets passed 48 combined render cases; the final server suite passed 2,069/2,069.

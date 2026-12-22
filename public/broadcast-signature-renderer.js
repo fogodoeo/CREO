@@ -27,10 +27,10 @@
   return `<header class="sig-masthead" aria-label="${esc(name)}"><div class="sig-masthead-mark">${jjun(m)&&name==='쭌이네'?`<img src="${logo}" alt="쭌이네">`:''}<strong>${esc(name)}</strong></div>${subtitle?`<p>${esc(subtitle)}</p>`:''}</header>`;
  }
  function progress(m,page){
-  const p=m.progress||{},s=m.state,total=Math.max(0,+p.total||0),current=Math.max(0,+p.current||0),completed=Math.max(0,+p.completed||0),remaining=Math.max(0,+p.remaining||0);
+  const s=m.state,{total,value,completed,remaining,draw}=Native.progressCounts(m.progress);
   if(s[`page${page}ProgressOn`]===false)return '';
-  if(page===2)return slot('p2-progress','sig-count',`${jjun(m)&&brand(m)==='쭌이네'?`<img class="sig-count-logo" src="${logo}" alt="쭌이네">`:''}<span class="sig-count-label">진행</span><strong>${current}<small>/ ${total}</small></strong>`);
-  return slot('p1-progress','sig-progress',`<div class="sig-progress-head"><span>오늘의 경매</span><strong>${current}<small> / ${total}</small></strong></div><progress max="${total||1}" value="${completed}" aria-label="총 ${total}개 중 ${completed}개 완료"></progress><div class="sig-progress-foot"><span>${completed}개 완료</span><span>${remaining}개 남음</span></div>`);
+  if(page===2)return slot('p2-progress','sig-count',`${jjun(m)&&brand(m)==='쭌이네'?`<img class="sig-count-logo" src="${logo}" alt="쭌이네">`:''}<span class="sig-count-label">${draw?'남음':'진행'}</span><strong>${value}<small>/ ${total}</small></strong>`);
+  return slot('p1-progress','sig-progress',`<div class="sig-progress-head"><span>${draw?'남음':'오늘의 경매'}</span><strong>${value}<small> / ${total}</small></strong></div><progress max="${total||1}" value="${completed}" aria-label="총 ${total}개 중 ${completed}개 완료"></progress><div class="sig-progress-foot"><span>${completed}개 완료</span><span>${draw?'무작위 추첨':remaining+'개 남음'}</span></div>`);
  }
  function ticker(m,page){
   if(m.state[`page${page}TickerOn`]===false)return '';

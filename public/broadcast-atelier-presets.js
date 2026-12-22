@@ -52,16 +52,17 @@
   ['coral-collective','코랄 컬렉티브','차콜 · 코랄 포인트 · 비대칭 엣지'],
   ['signature-duet','시그니처 듀엣','블랙과 그린 · 두 브랜드 · 크림 명판'],
   ['clab-throne','씨랩 · 열성의 왕좌','생성 스틸 명판 · 검날 문양 · 내용에 따라 펼쳐지는 정보'],
-  ['rtb-signal','RTB · 시그널','블랙 · 샴페인 골드 기본, P2에서 블랙 · 화이트로 전환']
+  ['rtb-signal','RTB · 시그널','블랙 · 샴페인 골드 기본, P2에서 블랙 · 화이트로 전환'],
+  ['grand-palace','전국 크레大자랑 · 궁연','단청과 금박, 무작위 추첨과 실시간 낙찰 순위']
  ];
- const selectedNumbers=new Set([2,5,9,14,16,17,18,21,22]);
- const availableNumbers=new Set([5,9,16,18,21,22]);
+ const selectedNumbers=new Set([2,5,9,14,16,17,18,21,22,23]);
+ const availableNumbers=new Set([5,9,16,18,21,22,23]);
  const selectedMaterials=materialRows.map((row,index)=>[...row,index+1]).filter(row=>selectedNumbers.has(row[3]));
  const materialIds=Object.freeze(selectedMaterials.map(([slug])=>'material-'+slug));
  const nationalIds=Object.freeze(['national-stage','clab-gallery']);
  const mobileBackgrounds={'mobile-live':'/assets/broadcast-signature/national-show-studio.webp','mobile-collection':'/assets/broadcast-signature/jjun-signature-studio.webp','mobile-focus':'/assets/broadcast-signature/rtb-research-studio.webp','mobile-score':'/assets/broadcast-signature/superleague-live-studio.webp'};
  for(const [id]of rows)if(id!=='native-studio'&&!mobileIds.includes(id)&&!signatureKinds[id])signatureKinds[id]=id;
- const presets=Object.freeze([...rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id],mobile=mobileIds.includes(id);return Object.freeze({id,name,description,shape,atelier:true,native:true,...(mobile?{mobile:true,mobileStyle:id.slice(7)}:{}),...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:mobileBackgrounds[id]||(signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`)});}),...selectedMaterials.map(([slug,name,description,conceptNumber])=>Object.freeze({id:'material-'+slug,name:['clab-throne','rtb-signal'].includes(slug)?name:String(conceptNumber).padStart(2,'0')+' · '+name,description,shape:slug,material:slug,throne:slug==='clab-throne',conceptNumber,atelier:true,native:true,mobile:true,mobileStyle:'live',layoutTheme:'native-studio',frame:'',studio:slug==='clab-throne'?'/assets/clab-throne/throne-studio.webp':'/assets/broadcast-materials/'+slug+'.webp',thumbnail:slug==='clab-throne'?'/assets/clab-throne/preview.webp':'/assets/broadcast-materials/'+slug+'-preview.webp'}))]);
+ const presets=Object.freeze([...rows.map(([id,name,description,shape])=>{const signature=signatureKinds[id],mobile=mobileIds.includes(id);return Object.freeze({id,name,description,shape,atelier:true,native:true,...(mobile?{mobile:true,mobileStyle:id.slice(7)}:{}),...(signature?{signature}:{}),layoutTheme:'native-studio',frame:'',studio:mobileBackgrounds[id]||(signatureArtwork.has(id)?`/assets/broadcast-signature/${id}-studio.webp`:`/assets/broadcast-atelier/${id==='native-studio'?'gallery-white':id}-studio.webp`)});}),...selectedMaterials.map(([slug,name,description,conceptNumber])=>Object.freeze({id:'material-'+slug,name:['clab-throne','rtb-signal','grand-palace'].includes(slug)?name:String(conceptNumber).padStart(2,'0')+' · '+name,description,shape:slug,material:slug==='grand-palace'?'rtb-signal':slug,throne:slug==='clab-throne',conceptNumber,atelier:true,native:true,mobile:true,mobileStyle:'live',layoutTheme:'native-studio',frame:'',studio:slug==='grand-palace'?'/assets/broadcast-atelier/royal-lacquer-studio.webp':slug==='clab-throne'?'/assets/clab-throne/throne-studio.webp':'/assets/broadcast-materials/'+slug+'.webp',thumbnail:slug==='grand-palace'?'/promo-assets/jeoncre-grand-20261223-v2.thumb.webp':slug==='clab-throne'?'/assets/clab-throne/preview.webp':'/assets/broadcast-materials/'+slug+'-preview.webp'}))]);
  // Retired IDs remain resolvable for old rounds, but are not offered as choices.
  function selectionGroup(id){return presets.some(theme=>theme.id===id&&availableNumbers.has(theme.conceptNumber))?'materials':nationalIds.includes(id)?'national':'compatibility';}
  function selectionGroups(themes){

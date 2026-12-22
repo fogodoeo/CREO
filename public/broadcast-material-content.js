@@ -185,7 +185,7 @@
    }
   }
   return (element,model,preview=false)=>{
-   const id=model?.channel?.id,rows=model?.buyerLeaders?.amount?.slice(0,3)||[];
+   const id=model?.channel?.id,rows=(model?.vendorLeaders||model?.buyerLeaders)?.amount?.slice(0,3)||[];
    // Manual hiding owns the transition. Don't spin a second cue timer or
    // run rank-change effects behind it. Keep the open marker for the exit.
    const revealing=muted&&channelId===id;

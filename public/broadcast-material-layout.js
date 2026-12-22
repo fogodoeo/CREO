@@ -21,6 +21,15 @@
   'bronze-vault':{'p1-host-1':box(16,77,22,9),'p1-host-2':box(62,77,22,9),'p1-ticker':box(0,90,100,10),'p2-info':{...box(71,4,27,19),rightEdge:98},'p2-bidders':box(2,15,24,53),'p2-price':box(2,71,28,24),'p3-board':box(5,5,90,91)},
   'oled-live':{'p1-host-1':box(12,75,19,10),'p1-host-2':box(69,75,19,10),'p1-ticker':box(1.5,90,97,9),'p2-info':{...box(72,4,26,19),rightEdge:98},'p2-bidders':box(3,13,24,57),'p2-price':box(3,70,24,25),'p3-board':box(3,4,94,92)}
  };
+ // Independent coordinates keep sponsor reels out of the three nameplates and the parent photos.
+ rows['grand-palace']={
+  ...rows['rtb-signal'],
+  'p1-progress':box(.9,1.6,19.5,10.8),
+  'p1-host-1':box(9.7,78.4,26,11.3),'p1-host-2':box(64.3,78.4,26,11.3),
+  'p1-host-3':box(38,78.4,24,11.3),'p1-banner':box(81.1,1.6,18,18),
+  'p2-banner':box(.6,75.8,16.2,16.2),
+  'p3-board':box(4,4.5,92,91)
+ };
  const supported=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(rows,id.replace(/^material-/,''))&&id.startsWith('material-');
  const copy=value=>JSON.parse(JSON.stringify(value));
  function defaults(id){

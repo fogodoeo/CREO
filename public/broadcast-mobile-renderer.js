@@ -12,7 +12,11 @@
  const check='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  const materials=new Set(['porcelain-native','graphite-glass','cinema-scarlet','signal-modern','daylight-air','bronze-vault','oled-live','rtb-signal']);
  const skin=m=>materials.has(m.material)?'<i class="mat-skin" aria-hidden="true"><i class="mat-skin-body"></i><i class="mat-skin-rim"></i><i class="mat-skin-light"></i></i>':'';
+ const palace=m=>(m.variant||m.channel.broadcastTheme)==='material-grand-palace';
+ const seal='<creo-gala-seal aria-hidden="true">大</creo-gala-seal>';
+ const grandMark='<span class="gala-brand" role="img" aria-label="전국 크레大자랑"><span>전국 크레</span>'+seal+'<span>자랑</span></span>';
  function materialProgram(m){
+  if(palace(m))return '<header class="gala-mast">'+grandMark+'</header>';
   if(m.material==='rtb-signal')return '<header class="mob-program mat-program rtb-mast"><span class="rtb-mark" role="img" aria-label="RTB"></span><span class="rtb-subtitle">Recessive Trait Broadcast</span></header>';
   let logos=(m.vendorMarks||[]).filter(v=>url(v.logoUrl)).slice(0,4);
   if(!logos.length&&String(m.channel.name||'').includes('쭌이네')&&String(m.channel.name||'').includes('크레마인'))logos=[{name:'쭌이네',logoUrl:'/assets/jjunine/official-logo-alpha.png'},{name:'크레마인',logoUrl:'/assets/broadcast-materials/cremine-logo.webp'}];
@@ -24,9 +28,17 @@
  function program(m){const name=brand(m.channel),sub=detail(m.channel);return `<header class="mob-program"><div class="mob-program-brand">${name==='쭌이네'?'<img src="/assets/jjunine/official-logo-alpha.png" alt="" class="mob-brand-logo">':''}<strong>${esc(name)}</strong></div>${sub?`<p class="mob-program-detail">${esc(sub)}</p>`:''}</header>`;}
  function progress(m,page){
   if(m.state[`page${page}ProgressOn`]===false)return '';
-  const p=m.progress||{},total=Math.max(0,+p.total||0),current=Math.max(0,+p.current||0),done=Math.max(0,+p.completed||0),remaining=Math.max(0,+p.remaining||0);
-  if(page===2){const head=`<span class="mob-state-dot" aria-hidden="true"></span><span class="mob-count-label">${m.item?'진행':'대기'}</span><strong>${current}<small> / ${total}</small></strong>`;return slot('p2-progress','mob-count',m.material?`${skin(m)}<div class="mat-count-head">${head}</div><progress class="mat-count-track" value="${Math.min(done,total)}" max="${total||1}" aria-label="${total}개 중 ${Math.min(done,total)}개 완료"></progress>`:head);}
-  return slot('p1-progress','mob-progress',`<div class="mob-progress-head"><span>오늘의 경매</span><strong>${current}<small> / ${total}</small></strong></div><progress value="${done}" max="${total||1}" aria-label="${total}개 중 ${done}개 완료"></progress><div class="mob-progress-foot"><span>${done}개 완료</span><span>${remaining}개 남음</span></div>`);
+  const {total,value,completed,remaining,draw}=Native.progressCounts(m.progress);
+  if(draw&&!total&&palace(m)){
+   const label='<span class="gala-idle">추첨 대기</span>';
+   return slot('p'+page+'-progress',page===2?'mob-count':'mob-progress',(palace(m)?seal:'')+label,'data-count-mode="waiting"');
+  }
+  const mode=draw?'data-count-mode="remaining"':'';
+  if(page===2){
+   const head=`${palace(m)?seal:''}<span class="mob-state-dot" aria-hidden="true"></span><span class="mob-count-label">${draw?'남음':m.item?'진행':'대기'}</span><strong>${value}<small> / ${total}</small></strong>`;
+   return slot('p2-progress','mob-count',m.material?`${skin(m)}<div class="mat-count-head">${head}</div><progress class="mat-count-track" value="${completed}" max="${total||1}" aria-label="${total}개 중 ${completed}개 완료"></progress>`:head,mode);
+  }
+  return slot('p1-progress','mob-progress',`<div class="mob-progress-head"><span>${draw?'남음':'오늘의 경매'}</span><strong>${value}<small> / ${total}</small></strong></div><progress value="${completed}" max="${total||1}" aria-label="${total}개 중 ${completed}개 완료"></progress><div class="mob-progress-foot"><span>${completed}개 완료</span><span>${draw?'무작위 추첨':remaining+'개 남음'}</span></div>`,mode);
  }
  function ticker(m,page){
   if(m.state[`page${page}TickerOn`]===false)return '';
@@ -100,7 +112,8 @@
  }
  function buyerAmounts(m){
   if(m.material!=='rtb-signal')return '';
-  const rows=(m.buyerLeaders?.amount||[]).slice(0,3);
+  const vendors=palace(m);
+  const rows=((vendors?m.vendorLeaders:m.buyerLeaders)?.amount||[]).slice(0,3);
   if(!rows.length&&!m.editor)return '';
   const trophy='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 2v5m-4 2h8"/></svg>';
   const list=rows.map(({name,total,provisional},i)=>{
@@ -108,11 +121,12 @@
    const ratio=Math.max(0,Math.min(1,total/(rows[0].total||1)));
    return `<li${provisional?' class="rtb-live-lead"':''}${amount.length>7?' data-precise="1"':''} style="--rtb-ratio:${ratio}"><i class="rtb-place" aria-hidden="true">${i+1}</i><span class="rtb-buyer-name">${esc(name)}</span><strong class="rtb-buyer-total">${amount}</strong><i class="rtb-share" aria-hidden="true"></i></li>`;
   }).join('');
-  const body=list?`<ol aria-label="낙찰자별 누적 낙찰액 상위 3명">${list}</ol>`:'<p>첫 낙찰 후 표시됩니다</p>';
-  return slot('p2-buyer-amount','rtb-buyers',`<div class="rtb-standings"><h2>${trophy}실시간 누적 낙찰액 <small>(단위: 만)</small></h2>${body}</div>`);
+  const body=list?`<ol aria-label="${vendors?'실시간 업체 순위 상위 3곳':'낙찰자별 누적 낙찰액 상위 3명'}">${list}</ol>`:'<p>첫 낙찰 후 표시됩니다</p>';
+  return slot('p2-buyer-amount','rtb-buyers',`<div class="rtb-standings">${vendors?'<span class="gala-vendor-label">업체 순위 <small>(만원)</small></span>':''}<h2>${trophy}${vendors?'실시간 업체 순위':'실시간 누적 낙찰액'} <small>(단위: 만)</small></h2>${body}</div>`);
  }
  function two(m){
   const common=progress(m,2)+ticker(m,2)+banner(m,2)+buyerAmounts(m),i=m.item,s=m.state;
+  if(!i&&palace(m))return common+slot('p2-waiting','mob-waiting gala-wait',grandMark+'<h1>'+(!m.progress?.total?'잠시 후 시작합니다':m.progress.completed>=m.progress.total?'추첨 종료':'다음 추첨을 준비 중입니다')+'</h1>');
   if(!i)return common+slot('p2-waiting','mob-waiting',`<span class="mob-state-dot" aria-hidden="true"></span><h1>다음 개체를 준비하고 있어요</h1><p>잠시만 기다려 주세요</p>`);
   const sold=s.mode==='sold';
   const highest=m.material?Math.max(0,...(m.bids||[]).filter(b=>!b.isQuiz).map(b=>Number(b.amount)*10000||0)):0;
@@ -123,7 +137,7 @@
   const winner=alias?`<strong class="mob-sold-winner">${esc(alias)}</strong>`:'';
   const seller=String(i.vendorName||'').trim()?`<p>${esc(i.vendorName)}</p>`:'';
   const badge=m.material==='rtb-signal'?'':`<div class="mob-sold-state">${check}<span>낙찰 완료</span></div>`;
-  const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','mob-sold',`${badge}<h1>${esc(i.name)}</h1>${winner}<strong class="mob-sold-amount">${money(i.soldPrice)}<small>원</small></strong>${seller}`,`${badge?'':'role="group" aria-label="낙찰 결과" '}data-mobile-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
+  const result=sold&&m.soldEnabled&&s.page2SoldOn!==false?slot('p2-sold','mob-sold',`${palace(m)?seal:''}${badge}<h1>${esc(i.name)}</h1>${winner}<strong class="mob-sold-amount">${money(i.soldPrice)}<small>원</small></strong>${seller}`,`${badge?'':'role="group" aria-label="낙찰 결과" '}data-mobile-key="sold:${esc(i.id||i.name)}:${Number(i.soldPrice)||0}"`):'';
   const photo=s.page2PhotoOn!==false&&url(i.photoUrl)?slot('p2-photo','mob-item-photo',`<img src="${esc(url(i.photoUrl))}" alt="${esc(i.name)}">`):'';
   let vendor=VendorMark.slot(i,m.assets,s,'mob-slot');
   const dock=m.material?Content.flow(m.material,s,'p2-vendor-logo'):null;
@@ -136,9 +150,17 @@
   return `<span class="mob-rank-identity">${source?`<img class="mob-rank-logo" src="${esc(source)}" alt="">`:''}<span class="mob-rank-name" data-native-fit="box">${esc(row.name)}</span></span>`;
  }
  function rank(m,rows,title,offset=0,unit='원',pagination='',buyer=false){
+  if(palace(m)&&unit==='원')return galaRanking(m,rows,offset,pagination,buyer);
   if(m.material&&unit==='원')return materialSummary(m,rows,title,offset,pagination,buyer);
   const list=rows.map((r,n)=>`<li class="mob-rank-row" data-rank="${offset+n+1}" data-native-fit-bounds><span class="mob-rank-number">${offset+n+1}</span>${rankName(m,r,buyer)}<strong class="mob-rank-amount" data-native-fit="box">${money(r.total)}<small>${esc(unit)}</small></strong></li>`).join('');
   return slot('p3-board','mob-board',boardHead(m,title,pagination)+`<ol class="mob-ranking" start="${offset+1}">${list||'<li class="mob-empty">집계 내역을 기다리고 있어요</li>'}</ol><footer class="mob-board-foot"><span>${esc(brand(m.channel))}</span><span>${dateLabel(m.channel)}</span></footer>`,'data-mobile-board="ranking"');
+ }
+ function galaRanking(m,rows,offset,pagination,buyer){
+  const heading=buyer?'낙찰자별 누적 낙찰액':'업체별 낙찰액';
+  const list=rows.map((r,n)=>`<li data-rank="${offset+n+1}" data-native-fit-bounds><span class="gala-number">${offset+n+1}</span>${rankName(m,r,buyer)}<strong data-native-fit="box">${money(r.total)}<small>원</small></strong></li>`).join('');
+  const {remaining,total}=Native.progressCounts(m.progress);
+  const page=pagination?`<span class="gala-pages">${esc(pagination)}</span>`:'';
+  return slot('p3-board','mob-board gala-board',`<header>${grandMark}<h1>${heading}</h1>${page}</header><ol start="${offset+1}">${list||'<li class="gala-empty">첫 낙찰을 기다립니다</li>'}</ol><footer><span>${esc(dateLabel(m.channel))}</span>${total?`<span>남음 <b>${remaining}</b> / ${total}</span>`:''}</footer>`,'data-mobile-board="gala"');
  }
  function materialSummary(m,rows,title,offset,pagination,buyer){
   const cards=rows.map((r,n)=>{

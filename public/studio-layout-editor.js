@@ -4,17 +4,21 @@
  const $=id=>document.getElementById(id),frame=$('frame'),settingsFrame=$('settings-frame'),drafts=new Map();let model=CreoLayoutDraft.create(),layoutThemeId='';
  const quick=$('rtb-quick');
  let displayReady=false;
- const rtbControls=()=>layoutThemeId==='material-rtb-signal';
+ const fullQuickControls=()=>['material-rtb-signal','material-grand-palace'].includes(layoutThemeId);
  function showQuick(){
   quick.hidden=page!==2||!displayReady;
-  const rtb=rtbControls();
+  const full=fullQuickControls();
+  const gala=layoutThemeId==='material-grand-palace',rank=quick.querySelector('[data-display="page2BuyerAmountOn"]').closest('label');
+  rank.lastChild.textContent=$('ranking-shortcut').textContent=gala?'업체 순위':'누적 순위';
+  rank.title=gala?'실시간 업체 순위 표시 전환 (Alt+2)':'누적 낙찰액 순위 표시 전환 (Alt+2)';
   for(const input of quick.querySelectorAll('[data-display]')){
-   const unsupported=!rtb&&input.dataset.display!=='page2ParentsOn';
+   const field=input.dataset.display;
+   const unsupported=field==='rtbFinish'?layoutThemeId!=='material-rtb-signal':!full&&field!=='page2ParentsOn';
    (input.closest('label')||input).hidden=unsupported;
    input.disabled=unsupported;
   }
-  quick.querySelector('details').hidden=!rtb;
-  quick.classList.toggle('photos-only',!rtb);
+  quick.querySelector('details').hidden=!full;
+  quick.classList.toggle('photos-only',!full);
  }
  function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);showQuick();}
  for(const input of quick.querySelectorAll('[data-display]'))input.onchange=()=>{
@@ -26,7 +30,7 @@
   const key=event.code?.replace(/^(?:Digit|Numpad)/,'');
   const role=({0:'all',4:'sire',5:'dam',6:'sibling'})[key];
   const field=role?'page2ParentRole':({1:'page2BidTermsOn',2:'page2BuyerAmountOn',3:'page2ParentsOn'})[key];
-  if(!field||(!rtbControls()&&field!=='page2ParentsOn'))return;
+  if(!field||(!fullQuickControls()&&field!=='page2ParentsOn'))return;
   event.preventDefault();
   const control=quick.querySelector('[data-display="'+field+'"]');
   if(role)control.value=role;else control.checked=!control.checked;
@@ -59,7 +63,11 @@
  labels['p3-buyer-amount']='최다 낙찰자·누적 낙찰액';
  labels['p3-buyer-count']='최다 낙찰자 TOP 3';
  const throneLabels={'p2-bid-terms':'시작가·입찰단위','p2-bidders':'실시간 입찰','p2-buyer-amount':'누적 낙찰액','p2-buyer-count':'최다 낙찰자'};
- const slotLabel=slot=>(layoutThemeId==='material-clab-throne'&&throneLabels[slot])||labels[slot]||slot;
+ function slotLabel(slot){
+  if(channelId==='national-cre-20261223'&&['p1-progress','p2-progress'].includes(slot))return '남은 개체 수';
+  if(layoutThemeId==='material-grand-palace'&&slot==='p2-buyer-amount')return '실시간 업체 순위';
+  return (layoutThemeId==='material-clab-throne'&&throneLabels[slot])||labels[slot]||slot;
+ }
  const buyerPanel=slot=>slot==='p3-buyer-amount'||slot==='p3-buyer-count';
   const throneFlowSlot=slot=>buyerPanel(slot)||(slot==='p2-parents'&&layoutThemeId==='material-clab-throne');
   const placedKey=slot=>slot==='p2-parents'?'thParentPlaced':'thBuyerPlaced';
@@ -173,7 +181,7 @@
   if(event.origin!==location.origin)return;
   if(event.source===window.parent&&event.data?.type==='creo-broadcast-theme'&&event.data.channelId===channelId){pendingTheme=event.data.theme;pendingStyle=event.data.broadcastTheme;useTheme(pendingStyle);frame.contentWindow?.CreoApplyBroadcastTheme?.(pendingTheme,pendingStyle);settingsFrame.contentWindow?.postMessage(event.data,location.origin);requestAnimationFrame(install);return;}
   if(event.source===frame.contentWindow&&event.data?.type==='creo-layout-ready'&&Number(event.data.page)===page){if(pendingStyle&&event.data.broadcastVariant!==pendingStyle)return;useTheme(event.data.broadcastVariant||doc()?.body.dataset.broadcastVariant);
-   if(page===2)$('example-option').hidden=!['material-rtb-signal','material-clab-throne'].includes(layoutThemeId);
+   if(page===2)$('example-option').hidden=!fullQuickControls()&&layoutThemeId!=='material-clab-throne';
    if(event.data.broadcastVariant==='material-clab-throne'){
     const previewDoc=doc();await previewDoc?.fonts?.ready;
     await Promise.all([...previewDoc.querySelectorAll('.th-parent img')].map(img=>img.decode?.().catch(()=>{})));
@@ -185,11 +193,11 @@
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-admin-required'){window.parent.postMessage({type:'creo-admin-required'},location.origin);return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-asset-manager'){const open=event.data.open===true;settingsFrame.classList.toggle('assets-open',open);document.querySelectorAll('.editor-head,.workspace,.settings-head').forEach(element=>{element.inert=open});window.parent.postMessage({type:'creo-asset-manager',channelId,page,open},location.origin);if(!open&&assetTrigger){assetTrigger.focus();assetTrigger=null}return;}
   if(event.source===settingsFrame.contentWindow&&event.data?.type==='creo-broadcast-settings-saved'&&event.data.channelId===channelId){
-   if(page===2&&ready&&layoutThemeId==='material-rtb-signal'&&event.data.rtbDisplay){
+   if(page===2&&ready&&fullQuickControls()&&event.data.rtbDisplay){
     frame.contentWindow.postMessage({type:'creo-rtb-display',channelId,patch:event.data.rtbDisplay},location.origin);
     return;
    }
-   if(page===2&&!rtbControls()&&typeof event.data.rtbDisplay?.page2ParentsOn==='boolean'){
+   if(page===2&&!fullQuickControls()&&typeof event.data.rtbDisplay?.page2ParentsOn==='boolean'){
     // Other editors keep reference placeholders visible for layout. Reloading
     // their canvas would interrupt drag edits without changing the preview.
     toast(event.data.rtbDisplay.page2ParentsOn?'송출에 참고 사진을 표시해요.':'송출에서 참고 사진을 숨겼어요.');

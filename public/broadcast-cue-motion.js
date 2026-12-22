@@ -10,11 +10,14 @@
   const delay=env.setTimeout||win.setTimeout.bind(win),clear=env.clearTimeout||win.clearTimeout.bind(win);
   let state=null,epoch=0,closed=false,timer=null,shown=doc.visibilityState!=='hidden',sourceActive=null,sourceVisible=null,disposed=false;
   let awaitingSnapshot=false,expiry=null;
-  const rtb=()=>state?.page===2&&!state.editor&&state.theme==='material-rtb-signal';
+  const rtb=()=>state?.page===2&&!state.editor&&['material-rtb-signal','material-grand-palace'].includes(state.theme);
   // Leave the common ticker and banner on air even while the camera is waiting for a fresh lot.
   function mute(value){
    if(!stage.dataset)return;
    if(value)stage.dataset.rtbMuted='1';else delete stage.dataset.rtbMuted;
+   // The gala keeps the verified standings between draws, never a stale snapshot on reveal.
+   if(value&&state?.theme==='material-grand-palace'&&state.phase==='sold'&&shown&&!awaitingSnapshot)stage.dataset.galaClosed='1';
+   else delete stage.dataset.galaClosed;
   }
   const running=new Map(),targets=new WeakMap(),listeners=[];
   const alpha=el=>{const computed=win.getComputedStyle(el),authored=computed.getPropertyValue?.('--layout-opacity')?.trim();const value=Number(authored||computed.opacity);return Number.isFinite(value)?value:1;};
@@ -28,14 +31,21 @@
    if(state?.phase!=='live'||!state.key||state.editor||!shown||awaitingSnapshot)return;
    cancel();closed=false;mute(false);
    if(reduced())return;
+   const gala=state.theme==='material-grand-palace';
+   if(gala)stage.querySelector('.mob-count creo-gala-seal')?.spin?.();
    const group=ordered(),sides={left:0,right:0},stamp=epoch;
    for(const el of group){const x=edge(el),side=x<0?'left':'right',index=sides[side]++,opacity=alpha(el);
-    const a=play(el,[{translate:x+'px 0',opacity:0},{translate:'0px 0',opacity}],{duration:380,delay:index*65,easing:EASE,fill:'both'});
+    const flip=gala&&el.dataset.layoutSlot==='p2-info';
+    const a=flip?play(el,[
+     {transform:'perspective(65vw) rotateX(-85deg) translateZ(-1.2vw)',opacity:0},
+     {transform:'perspective(65vw) rotateX(4deg) translateZ(.1vw)',opacity,offset:.74},
+     {transform:'perspective(65vw) rotateX(0deg) translateZ(0)',opacity}
+    ],{duration:550,delay:55,easing:'cubic-bezier(.16,.76,.25,1)',fill:'both'}):play(el,[{translate:x+'px 0',opacity:0},{translate:'0px 0',opacity}],{duration:380,delay:index*65,easing:EASE,fill:'both'});
     a?.finished?.then(()=>{if(epoch===stamp&&running.get(el)===a){a.cancel();running.delete(el);}}).catch(()=>{});
    }
   }
   function leave(immediate=false){
-   closed=true;const group=ordered(),sides={left:0,right:0};
+   closed=true;const group=ordered().filter(el=>state.theme!=='material-grand-palace'||el.dataset.layoutSlot!=='p2-progress'),sides={left:0,right:0};
    for(const el of group){if(immediate||reduced()||!shown){hide(el);continue;}const x=edge(el),side=x<0?'left':'right',index=sides[side]++,opacity=alpha(el);
     play(el,[{translate:'0px 0',opacity},{translate:x+'px 0',opacity:0}],{duration:300,delay:index*40,easing:EASE,fill:'forwards'});
    }
@@ -43,7 +53,13 @@
   function sold(){
    cancel();closed=false;if(state?.editor)return;
    const notice=stage.querySelector('[data-layout-slot="p2-sold"]');
-   if(notice&&!reduced()&&shown){const a=play(notice,[{opacity:0,translate:'0 12px'},{opacity:alpha(notice),translate:'0 0'}],{duration:220,easing:EASE,fill:'both'});a?.finished?.then(()=>{if(running.get(notice)===a){a.cancel();running.delete(notice);}}).catch(()=>{});}
+   if(notice&&!reduced()&&shown){
+    const gala=state.theme==='material-grand-palace';
+    const a=gala?play(notice,[
+     {opacity:0,rotate:'x -46deg',scale:'.69',translate:'0 12%'},
+     {opacity:alpha(notice),rotate:'x 2deg',scale:'1.026',translate:'0 -1%',offset:.69},
+     {opacity:alpha(notice),rotate:'x 0deg',scale:'1',translate:'0 0'}
+    ],{duration:510,easing:'cubic-bezier(.2,.74,.22,1)',fill:'both'}):play(notice,[{opacity:0,translate:'0 12px'},{opacity:alpha(notice),translate:'0 0'}],{duration:220,easing:EASE,fill:'both'});a?.finished?.then(()=>{if(running.get(notice)===a){a.cancel();running.delete(notice);}}).catch(()=>{});}
    // The sold message reads first. This timer belongs to this lot only.
    const stamp=epoch;timer=delay(()=>{timer=null;if(stamp===epoch&&state?.phase==='sold')leave();},900);
    if(rtb())expiry=delay(()=>{
@@ -70,7 +86,7 @@
    for(const [el,a]of running)if(el.isConnected===false){a.cancel?.();running.delete(el);}
    // A live opacity edit wins immediately, even during a staggered entrance.
    if(!closed)for(const [el,a]of running)if(Math.abs(alpha(el)-targets.get(el))>.001){a.cancel?.();running.delete(el);}
-   if(closed)for(const el of nodes())if(!running.has(el))hide(el);
+   if(closed)for(const el of nodes())if(!running.has(el)&&(state.theme!=='material-grand-palace'||el.dataset.layoutSlot!=='p2-progress'))hide(el);
   }
   function visibility(){
    const next=doc.visibilityState!=='hidden'&&sourceActive!==false&&sourceVisible!==false;if(next===shown)return;

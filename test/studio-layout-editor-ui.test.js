@@ -21,6 +21,39 @@ test('saving content refreshes the preview without publishing an unsaved placeme
  f.document.getElementById('reset').onclick();f.settingsSaved();f.ready();assert.equal(f.messages.at(-1).dirty,true);assert.deepEqual(f.writes,[]);
 });
 
+test('Grand Palace P2 keeps live shortcuts and preview refresh across theme switches without RTB finishes',()=>{
+ const f=setup({page:2,slot:'p2-buyer-amount',theme:'native-studio'});
+ const field=name=>f.document.querySelector('[data-display="'+name+'"]');
+ for(const select of f.document.querySelectorAll('select[data-display]'))Object.defineProperty(select,'value',{writable:true,value:''});
+ const frame=f.document.getElementById('frame').contentWindow,updates=[];
+ frame.postMessage=message=>updates.push(message);
+ const variant=id=>{f.preview.body.dataset.broadcastVariant=id;f.ready();};
+ variant('material-grand-palace');
+ f.settingsMessage({type:'creo-settings-draft',channelId:'national-cre',page:2,display:{page2ParentsOn:false,page2ParentRole:'all',rtbFinish:'mono'}});
+ assert.equal(f.document.getElementById('rtb-quick').hidden,false);
+ assert.equal(f.document.getElementById('example-option').hidden,false);
+ assert.equal(field('rtbFinish').hidden,true);
+ assert.equal(field('rtbFinish').disabled,true);
+ assert.equal(f.document.getElementById('ranking-shortcut').textContent,'업체 순위');
+ assert.equal(field('page2BuyerAmountOn').closest('label').title,'실시간 업체 순위 표시 전환 (Alt+2)');
+ assert.equal(f.document.querySelector('#slot [value="p2-buyer-amount"]').textContent,'실시간 업체 순위');
+ for(const [num,name,value] of [[1,'page2BidTermsOn',false],[2,'page2BuyerAmountOn',false],[3,'page2ParentsOn',true],[4,'page2ParentRole','sire'],[5,'page2ParentRole','dam'],[6,'page2ParentRole','sibling'],[0,'page2ParentRole','all']]){
+  assert.equal(field(name).disabled,false);
+  f.window.CreoP2Shortcut({code:'Digit'+num,altKey:true,preventDefault(){}});
+  assert.deepEqual(f.messages.at(-1),{type:'creo-rtb-toggle',channelId:'national-cre',name,value});
+ }
+ f.settingsMessage({type:'creo-broadcast-settings-saved',channelId:'national-cre',page:2,rtbDisplay:{page2BuyerAmountOn:false}});
+ assert.equal(updates.at(-1).type,'creo-rtb-display');
+ assert.equal(updates.at(-1).patch.page2BuyerAmountOn,false);
+ variant('material-rtb-signal');
+ assert.equal(f.document.getElementById('ranking-shortcut').textContent,'누적 순위');
+ assert.equal(f.document.querySelector('#slot [value="p2-buyer-amount"]').textContent,'낙찰자별 누적 낙찰액');
+ assert.equal(field('rtbFinish').hidden,false);assert.equal(field('rtbFinish').disabled,false);
+ assert.equal(field('rtbFinish').value,'mono');
+ variant('national-stage');
+ assert.equal(field('page2ParentsOn').disabled,false);assert.equal(field('page2BidTermsOn').disabled,true);
+});
+
 test('reset previews RTB anchors and automatic sizing before save while deleting only the override',async()=>{
  const layout=require('../public/broadcast-material-layout'),variant='material-rtb-signal';
  for(const slot of ['p2-info','p2-bidders']){

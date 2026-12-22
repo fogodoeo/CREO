@@ -20,6 +20,20 @@ function harness(options={}){
 }
 
 const rtb={theme:'material-rtb-signal',key:'rtb:A12'};
+test('gala cues never replay on bids and keep settled standings only after a fresh snapshot',()=>{
+ const h=harness(),gala={theme:'material-grand-palace',key:'gala:34'};
+ h.update(gala);
+ assert.match(h.animations.find(a=>a.el===h.info).frames[0].transform,/rotateX/);
+ const entries=h.animations.length;
+ h.update(gala);assert.equal(h.animations.length,entries);
+ h.update({...gala,phase:'sold'});h.tick(3010);
+ assert.equal(h.stage.dataset.galaClosed,'1');
+ h.win.emit('obsSourceActiveChanged',{active:false});assert.equal(h.stage.dataset.galaClosed,undefined);
+ h.win.emit('obsSourceActiveChanged',{active:true});assert.equal(h.stage.dataset.galaClosed,'1');
+ h.update({...gala,key:'gala:03'});assert.equal(h.stage.dataset.galaClosed,undefined);
+ assert.equal(h.stage.dataset.rtbMuted,undefined);
+ const quiet=harness({reduced:true});quiet.update(gala);assert.equal(quiet.animations.length,0);
+});
 test('RTB clears the entire lot three seconds after a sale and never revives it on an edit or reload',()=>{
  for(const reduced of [true,false]){
   const h=harness({reduced});

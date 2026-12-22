@@ -56,6 +56,32 @@ test('P2 display switches write immediately in order without saving other drafts
  assert.equal(f.server().page2Ticker,'아직 저장 전');assert.equal(f.status().dirty,false);
 });
 
+test('Grand Palace control saves terms, standings and photo role independently, ignoring foreign requests and RTB-only finish',async()=>{
+ const f=setup({compact:true,page:2}),channel={broadcastTheme:'material-grand-palace'};
+ f.context.selectedChannel=()=>channel;
+ vm.runInContext(between('function supportsQuickControl(','function saveVendorTag('),f.context);
+ const post=(data,channelId=f.context.channelId)=>f.window.dispatchEvent(Object.assign(new f.window.Event('message'),{
+  source:f.window.parent,origin:'http://test.invalid',data:{type:'creo-rtb-toggle',channelId,...data}
+ }));
+ f.edit('page2Ticker','미저장 자막');f.edit('page2ParentsOn',false);
+ post({name:'page2BidTermsOn',value:false},'other');
+ post({name:'rtbFinish',value:'mono'});
+ post({name:'page2BidTermsOn',value:false});
+ post({name:'page2BuyerAmountOn',value:false});
+ post({name:'page2ParentRole',value:'sire'});
+ await tick();
+ assert.deepEqual(f.writes.map(([,body])=>body),[{page2BidTermsOn:false},{page2BuyerAmountOn:false},{page2ParentRole:'sire',page2ParentsOn:true}]);
+ assert.equal(f.value('page2Ticker'),'미저장 자막');assert.equal(f.status().dirty,true);
+ post({type:'creo-broadcast-theme',broadcastTheme:'material-rtb-signal'});
+ post({name:'rtbFinish',value:'mono'});await tick();
+ assert.deepEqual(f.writes.at(-1)[1],{rtbFinish:'mono'});
+ post({type:'creo-broadcast-theme',broadcastTheme:'material-grand-palace'});
+ const finish=f.document.querySelector('[name="rtbFinish"]');
+ assert.equal(finish.closest('.field').hidden,true);assert.equal(finish.disabled,true);
+ assert.equal(f.document.querySelector('[name="page2BuyerAmountOn"]').closest('label').textContent.trim(),'실시간 업체 순위');
+ assert.equal(f.document.getElementById('rtb-live-controls').hidden,false);
+});
+
 test('P2 logo draft has independent show and zero opacity, survives failed save and refresh, and submits only changed settings',async()=>{
  const f=setup({compact:true,page:2});assert.equal(f.document.querySelector('[name="page2VendorLogoOn"]').checked,true);assert.equal(f.value('page2VendorLogoOpacity'),'100');
  const slider=f.document.getElementById('page2-vendor-logo-opacity');assert.equal(f.document.querySelector('label[for="page2-vendor-logo-opacity"]').textContent.includes('로고 진하기'),true);

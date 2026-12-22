@@ -57,6 +57,8 @@
         for (const other of channels) {
             if (other.id === channel.id || !['active', 'archived'].includes(other.status) ||
                 other.features?.broadcast === false || seriesId(other) !== series) continue;
+            // The New Year regional shows must not inherit the one-off gala branding or hosts.
+            if (series === 'national-cre' && other.id === 'national-cre-20261223') continue;
             const prior = seriesDate(other, date);
             if (series === 'rtb' && prior < '2026-12-15') continue;
             if (!prior && (!other.broadcastTheme || other.broadcastTheme === 'base')) continue;

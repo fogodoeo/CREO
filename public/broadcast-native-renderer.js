@@ -25,12 +25,18 @@
   return slot(`p${page}-banner`,'native-banner',video?`<video src="${esc(source)}" autoplay muted playsinline loop></video>`:`<img src="${esc(source)}" alt="방송 배너">`);
  }
  function host(name,role,index){return slot(`p1-host-${index}`,'native-host',`<div class="native-host-copy" data-native-fit-bounds><strong class="native-host-name">${fit(name)}</strong>${role?`<span class="native-host-role">${fit(role)}</span>`:''}</div>`);}
+ // All scenes share server counts. P1 has no items and P2 only has the active item.
+ function progressCounts(progress){
+  const p=progress||{},count=n=>Number.isFinite(+n)?Math.max(0,Math.floor(+n)):0;
+  const total=count(p.total),completed=Math.min(total,count(p.completed)),remaining=total-completed,draw=p.mode==='remaining';
+  return {total,completed,remaining,draw,value:draw?remaining:count(p.current)};
+ }
  function progress(model,page){
-  const s=model.state,p=model.progress||{},total=Math.max(0,+p.total||0),current=Math.max(0,+p.current||0),complete=Math.max(0,+p.completed||0),remaining=Math.max(0,+p.remaining||0);
+  const s=model.state,{total,value,completed,remaining,draw}=progressCounts(model.progress);
   if(page===2&&s.page2ProgressOn===false)return '';
-  if(page===2)return slot('p2-progress','native-count',`<strong aria-label="총 ${total}개 중 ${current}번째">${current}<span>/ ${total}</span></strong>`);
+  if(page===2)return slot('p2-progress','native-count',`<strong aria-label="총 ${total}개 중 ${value}${draw?'개 남음':'번째'}">${draw?'남음 ':''}${value}<span>/ ${total}</span></strong>`);
   if(s.page1ProgressOn===false)return '';
-  return slot('p1-progress','native-progress',`<div class="native-progress-heading"><span>오늘의 경매</span><strong>${current}<small> / ${total}</small></strong></div><progress max="${total||1}" value="${complete}" aria-label="총 ${total}개 중 ${complete}개 완료"></progress><div class="native-progress-caption">${complete}개 완료<span>${remaining}개 남음</span></div>`);
+  return slot('p1-progress','native-progress',`<div class="native-progress-heading"><span>${draw?'남음':'오늘의 경매'}</span><strong>${value}<small> / ${total}</small></strong></div><progress max="${total||1}" value="${completed}" aria-label="총 ${total}개 중 ${completed}개 완료"></progress><div class="native-progress-caption">${completed}개 완료<span>${draw?'무작위 추첨':remaining+'개 남음'}</span></div>`);
  }
  function pageOne(m){
   const {channel:c,state:s}=m,title=c.shortName||c.name||'',date=dateLabel(c),hosts=s.page1HostsOn===false?'':[1,2,3].map(i=>{const name=String(s[`hostName${i}`]||'').trim();return name?host(name,String(s[`hostRole${i}`]||'').trim(),i):'';}).join('');
@@ -85,5 +91,5 @@
  }
  function pageThree(m){if(m.state.page3On===false)return '';if(m.state.quizOn)return quiz(m);if(m.contract==='vendor-order')return order(m);if(['tournament','academy'].includes(m.contract))return scoreboard(m);return ranking(m);}
  function render(model){const m={now:Date.now(),state:{},channel:{},...model};return `<section class="native-scene" data-native-scene="${m.page}">${m.page===1?pageOne(m):m.page===2?pageTwo(m):pageThree(m)}</section>`;}
- return Object.freeze({render,esc,url,dateLabel});
+ return Object.freeze({render,esc,url,dateLabel,progressCounts});
 });
