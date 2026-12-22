@@ -40,6 +40,13 @@
   });
  }
  function openPanels(date){if(selected!==date)pendingPanelId='';selected=date;panelMode=true;openBulk();}
+ async function addPanel(date){
+  if(selected!==date)pendingPanelId='';
+  selected=date;pendingPanelId||=uid();
+  state=await request({type:'save-panels',date,submit:false,entries:[{entry:{id:pendingPanelId},expectedVersion:0}]});
+  pendingPanelId='';
+  openPanels(date);sheet.querySelector('.bulk-row:last-child select')?.focus();
+ }
  function entry(r=reservation(),i=slot){return r?.entries[i]||null}
  const entryLimit=r=>r.entryLimit??Math.min(4,r.entryIds.length);
  const policyText=d=>`${d.regionName} ${d.regionVendorCount}개 업체 · 업체당 ${d.vendorEntryLimit??4}마리`;
@@ -58,7 +65,11 @@
   }
   let response;try{response=await fetch('/api/platform/vendor-bookings'+(body?'':'?'+new URLSearchParams(params())),{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},cache:'no-store',...(body?{body:JSON.stringify({...body,requestId,...params()})}:{}),signal:AbortSignal.timeout(30000)})}catch{throw Error('연결하지 못했어요. 작성 내용은 유지돼요. 다시 시도해 주세요.')}
   const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:response.status});
-  if(body)sessionStorage.removeItem(storageKey);return data;
+  if(body)sessionStorage.removeItem(storageKey);
+  if(body?.type==='save-panels'&&body.submit||['delete-panel','reopen-panel'].includes(body?.type)){
+   window.dispatchEvent(new Event('vendor-tasks-changed'));
+  }
+  return data;
  }
  function persistRecovery(){const value={nationalDrafts:structuredClone(recovery)};recoveryQueue=recoveryQueue.catch(()=>{}).then(()=>Store.recovery.save(value));return recoveryQueue}
   function fields(){const f=$('#entry-step-form');if(!f)return draft;const data=Object.fromEntries(new FormData(f));return {...draft,winnerOnlyPhotos:privacySelection(f),sex:data.sex||'',weight:String(data.weight||''),hatchDate:data.hatchDate||'',note:data.note||'',parents:Object.fromEntries(['sire','dam','sibling','hatchling'].map(side=>[side,{...draft.parents?.[side],name:data[side+'-name']??draft.parents?.[side]?.name??''}]))}}
@@ -196,7 +207,37 @@
   });
   if(!sheet.open){lastTrigger=document.activeElement;sheet.showModal()}
  }
+ function panelHome(){
+  return state.dates.find(d=>d.panelOnly&&d.panelAssigned&&d.date>=koreanDay(state.now));
+ }
+ function renderPanelHome(d){
+  const current=panelEntries(d.date)[0];
+  const open=registrationOpen({date:d.date,session:d})&&['draft','active'].includes(state.channel.status)&&
+   state.entryState.events?.find(e=>e.id===state.channel.id)?.entriesOpen!==false;
+  const label=current?labels[current.status]||'등록 내역':open?'등록 가능':'접수 마감';
+  const button=current?(open&&current.status!=='approved'?'패널개체 보기·수정':'패널개체 보기'):'패널개체 추가';
+  $('#main h1').textContent='패널 출품';
+  const content=$('#calendar-content');
+  content.innerHTML=`<section class="my-broadcasts" aria-label="특별 패널 출품">
+   <article class="vendor-round-card panel-round">
+    <h2>${esc(d.regionName)}</h2><p class="round-region">${esc(dateLabel(d.date))} 오후 8시</p>
+    <div class="profile-row panel-permit"><div>야생동물 영업허가<small data-permit-summary>보유 여부 확인</small></div><button class="text" type="button" id="panel-permit">설정</button></div>
+    <p class="round-status">패널개체 ${d.panelLimit}마리 · ${esc(label)}</p>
+    ${current||open?`<button type="button" class="primary" data-panel-date="${esc(d.date)}"${current?'':' data-panel-create="1"'}>${button}</button>`:''}
+   </article>
+  </section>`;
+  const permit=$('#panel-permit');
+  if(Store.live&&Store.transferProfile&&window.CreoVendorTransferProfile&&!window.CreoVendorTransferProfile.restricted(state.vendor)){
+   window.CreoVendorTransferProfile.ensure({
+    key:'event:'+state.channel.id+':'+state.vendor.id,button:permit,request:body=>Store.transferProfile(body),
+    active:()=>permit.isConnected&&!sheet.open
+   });
+  }else permit.closest('.panel-permit').remove();
+ }
  function renderCalendar(){
+  const panel=panelHome();
+  if(panel){renderPanelHome(panel);return;}
+  $('#main h1').textContent='출품 관리';
    const calendarOpen=$('#all-broadcast-dates')?.open,deliveryOpen=$('#vendor-delivery')?.open;
   const months=[...new Set(state.dates.map(d=>d.date.slice(0,7)))];
   if(!months.includes(month))month=months[0];
@@ -238,14 +279,14 @@
    await Store.read({state:{...next.entryState,bookingSummary:{enabled:true,mode:next.mode}}});recovery=Store.recovery.read()?.nationalDrafts||{};state=next;
    if(!month)month=(state.dates.find(d=>d.startsAt>=state.now&&mineDate(d))||state.dates[0]).date.slice(0,7);
    $('#company-name').textContent=state.vendor.name;
-   if(Store.live&&Store.transferProfile)window.CreoVendorTransferProfile?.ensure({
+   if(!panelHome()&&Store.live&&Store.transferProfile)window.CreoVendorTransferProfile?.ensure({
     key:'event:'+next.channel.id,request:body=>Store.transferProfile(body),
     active:()=>state?.channel?.id===next.channel.id&&!sheet.open,restricted:window.CreoVendorTransferProfile.restricted(next.vendor)
    });
    $('#nav-broadcast').href=location.pathname+location.search;$('#nav-settlement').href=Store.pageUrl('settlement');$('#nav-profile').href=Store.pageUrl('profile');window.CreoVendorShell.mount($('.channel-vendor-nav'),{active:'booking',companyName:state.vendor.name});$('.channel-vendor-nav').hidden=false;
    $('#channel-picker').href='/vendor-access.html?'+new URLSearchParams({section:'channels',...(q.get('portal')?{company:q.get('portal')}:{})});
    renderCalendar();
-   inboundReady?.then(()=>{if(state)renderCalendar()});
+   inboundReady?.then(()=>{if(state&&!panelHome())renderCalendar()});
   }catch(e){
    $('#load-error').textContent=e.message;
    if(!state||e.status===401){state=null;$('#calendar-content').innerHTML='';$('.channel-vendor-nav').hidden=true;}
@@ -501,6 +542,14 @@
  document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||busy||photoBusy)return;
   if(b.dataset.panelDate){run(async()=>{
+    if(b.dataset.panelCreate){
+     const panel=panelHome();
+     if(!panel||panel.date!==b.dataset.panelDate||panelEntries(panel.date).length)return;
+     await window.CreoVendorTransferProfile?.priority();
+     if(!b.isConnected)return;
+     if(!await window.CreoEntryReview.confirmPanel())return;
+     await addPanel(panel.date);return;
+    }
     panelConfirmed=false;
     if(!panelEntries(b.dataset.panelDate).length){
      if(!await window.CreoEntryReview.confirmPanel())return;
@@ -513,7 +562,7 @@
   if(b.dataset.slot!==undefined){run(async()=>{await commit(false);openDate(selected,Number(b.dataset.slot))});return}
   const action=b.dataset.action;
   if(action==='panel-back'){if(state.dates.find(d=>d.date===selected)?.regionName!==state.vendor.region){close();return;}run(async()=>{await commit(false);openDate(selected)});return;}
-  if(action==='panel-add'){run(async()=>{if(!panelConfirmed&&!await window.CreoEntryReview.confirmPanel())return;panelConfirmed=false;await commit(false);pendingPanelId||=uid();state=await request({type:'save-panels',date:selected,submit:false,entries:[{entry:{id:pendingPanelId},expectedVersion:0}]});pendingPanelId='';openPanels(selected);sheet.querySelector('.bulk-row:last-child select')?.focus();});return;}
+  if(action==='panel-add'){run(async()=>{if(!panelConfirmed&&!await window.CreoEntryReview.confirmPanel())return;panelConfirmed=false;await commit(false);await addPanel(selected)});return;}
   if(action==='panel-delete'){const id=reservation().entries[Number(b.dataset.index)]?.id;if(!id||!confirm('이 패널개체를 삭제할까요? 일반 출품 개체는 유지됩니다.'))return;run(async()=>{await commit(false);const entry=panelEntries(selected).find(e=>e.id===id);state=await request({type:'delete-panel',date:selected,entryId:id,expectedVersion:entry.version});delete recovery[id];await persistRecovery();openPanels(selected);});return;}
   if(action==='retry-draft-photo'){run(()=>retryDraftPhoto(b.dataset.photoId,b.dataset.index===undefined?undefined:Number(b.dataset.index)));return}
   if(action==='auction-photo-refresh'){run(async()=>{state=await request();auctionPhotoPending=null;for(const row of auctionNameDrafts.values()){const item=auctionItem(row.itemId,row.itemChannelId);if(item)row.expectedUpdatedAt=item.updatedAt;}refreshAuctionPhotos();$('#step-error').textContent=''});return}

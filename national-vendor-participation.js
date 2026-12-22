@@ -71,8 +71,8 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
  // Explicit operator participation supersedes the old all-or-nothing region
  // reassignment. Preserve every entry/booking and synchronize only unstarted
  // future channel memberships, atomically with the authoritative setting.
- async function setParticipation(vendorId,state,commit){
-  const catalog=await repository.getCatalog(),channels=catalog.channels.filter(c=>c.nationalRound?.parentId===ROOT).sort((a,b)=>a.id.localeCompare(b.id));
+ async function setParticipation(vendorId,state,commit,onlyDate=null){
+  const catalog=await repository.getCatalog(),channels=catalog.channels.filter(c=>c.nationalRound?.parentId===ROOT&&(!onlyDate||c.nationalRound.date===onlyDate)).sort((a,b)=>a.id.localeCompare(b.id));
   const run=index=>index<channels.length?lock('channel:'+channels[index].id,()=>run(index+1)):directory.lifecycle(ROOT,'',async(_profile,document,key)=>{
    const vendor=await directory.find(ROOT,vendorId);
    if(!vendor||vendor.active===false||vendor.deletedAt)throw fail('참여 업체를 다시 확인해 주세요.');

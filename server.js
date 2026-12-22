@@ -420,6 +420,9 @@ const server = http.createServer(async (req, res) => {
             return;
         }
 
+        if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/hatch-lab') {
+            if (await serveStatic(req, res, new URL('/vendor-access.html', url))) return;
+        }
         const buyerShippingShortMatch = /^\/s\/([A-Za-z0-9_-]{8,24})$/.exec(url.pathname);
         if ((req.method === 'GET' || req.method === 'HEAD') && /^\/o\/[A-Za-z0-9_-]{24}$/.test(url.pathname)) {
             if (await serveStatic(req,res,new URL('/organizer-shipping.html',url))) return;

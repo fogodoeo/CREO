@@ -3,4 +3,12 @@
 // This one-off nationwide round does not change the five-region rotation.
 const GRAND = Object.freeze({ familyId: 'national-cre', date: '2026-12-23', name: '전국 크레 대자랑', detail: '업체당 1마리' });
 const isGrand = date => date === GRAND.date;
-module.exports = { GRAND, isGrand };
+// These are root-channel vendor IDs, not display names or login credentials.
+// A role alone never allocates a slot. The operator must assign a specific date.
+const HATCH_LAB = 'nv-1ed6c2d672b0403fb84ddd7db292b722';
+const panelOnlyIds = new Set([
+  'va-1f5076c05fbd46e6a08d1228cefd6c5a', // AMJI
+  HATCH_LAB,
+]);
+const isPanelOnly = id => panelOnlyIds.has(id);
+module.exports = { GRAND, isGrand, isPanelOnly, HATCH_LAB };

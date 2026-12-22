@@ -1281,8 +1281,8 @@ function createPlatformApi({
         entries:vendorEntries,
         contextForVendor:async(channel,vendor)=>({channel,vendor,profile:await vendorDirectory.profileFor(channel.id,vendor.id),catalog:await loadCatalog()}),
         now: bookingNow, notificationService,
-        withParticipation:(context,input,commit,state)=>input.type==='participation'
-            ?nationalParticipation.setParticipation(input.vendorId,state,commit)
+        withParticipation:(context,input,commit,state)=>input.type==='participation'||(input.type==='panel-assignment'&&input.quantity===0)
+            ?nationalParticipation.setParticipation(input.vendorId,state,commit,input.type==='panel-assignment'?input.date:null)
             :input.type==='region'
             ?nationalParticipation.reassign(input.vendorId,input.region,commit)
             :nationalParticipation.transaction(async stage=>commit(await stage(['panel-assignment','guest-assignment'].includes(input.type)?context.vendors.find(v=>v.id===input.vendorId):context.vendor,{date:input.date}))),

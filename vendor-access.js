@@ -1,7 +1,8 @@
 'use strict';
+const {HATCH_LAB,GRAND,isPanelOnly}=require('./national-special');
 const crypto=require('node:crypto');
 const {channelKey}=require('./platform-core');
-const {REGIONS,regionIndex,regionForVendor}=require('./national-broadcast');
+const {REGIONS,regionIndex,regionForVendor,participatesOn}=require('./national-broadcast');
 const {profileStatus}=require('./vendor-profile-status');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const SeasonResponse=require('./vendor-season-response');
@@ -184,6 +185,9 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   const base={available:ready,preregisteredOnly:!await selfRegistrationAllowed(),channelLogin:!!existingVendorsFor,smsAvailable:ready&&smsProvider?.readiness('vendor_otp','sms').ready===true&&!smsProvider.testMode,kakaoAvailable:ready&&buyerAccount?.enabled===true,regions:REGIONS};
   if(!actor)return {...base,authenticated:false};
   const records=await vendorsFor(),companies=state.companies.filter(c=>!c.deletedAt&&(member(state,s.actorId,c.id)||(!c.ownerId&&phone(s.verifiedPhone)&&c.loginPhone===phone(s.verifiedPhone)))).map(c=>{const v=records.find(v=>v.id===c.id&&v.active!==false),canClaim=!c.ownerId&&!!phone(s.verifiedPhone)&&c.loginPhone===phone(s.verifiedPhone),role=canClaim||c.ownerId===actor.id?'owner':'staff';return v?{id:c.id,name:v.name,region:REGIONS[regionForVendor(v)]||'',role,canClaim,...profileStatus(v,role,state.requests.filter(r=>r.companyId===c.id&&r.status==='pending'))}:null;}).filter(Boolean);
+  // Only a verified representative or existing member can see this shortcut.
+  const panel=companies.find(c=>c.id===HATCH_LAB);
+  if(panel)panel.panelPage='hatch-lab';
   const requests=await Promise.all(state.requests.filter(r=>r.actorId===actor.id&&r.status==='pending'&&records.some(v=>v.id===r.companyId&&v.active!==false)).map(async r=>({id:r.id,companyId:r.companyId,name:records.find(v=>v.id===r.companyId)?.name||'업체',status:r.status,notificationStatus:r.notificationId?(await repository.getRecord('national-cre','notification',r.notificationId))?.status||'configuration_pending':'configuration_pending'})));
   const participations=existingVendorsFor&&phone(s.verifiedPhone)?await existingVendorsFor(phone(s.verifiedPhone)):[];
    const requestResults=state.requests.filter(r=>r.actorId===actor.id&&['rejected','removed'].includes(r.status)&&!r.acknowledgedAt).slice(-20).reverse().map(r=>({id:r.id,name:records.find(v=>v.id===r.companyId)?.name||'업체',status:r.status}));
@@ -252,6 +256,14 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
      let tasks={};
      if(!c.canClaim&&!c.setupRequired&&taskSummary)try{tasks=await taskSummary(c.id);}catch{tasks={unavailable:true};}
      const registered=member(seasonDirectory,s.actorId,c.id);
+     // First login has no claimed profile yet. Show the actual assignment
+     // without fetching sales, granting membership or creating a reservation.
+     if(isPanelOnly(c.id)&&new Date(now()+9*3600000).toISOString().slice(0,10)<=GRAND.date){
+      const schedule=await repository.getRecord(GRAND.familyId,'setting','national-broadcasts');
+      if(schedule&&participatesOn(c,schedule,GRAND.date,{panel:true})){
+       tasks.specialPanel=true;tasks.date=GRAND.date;tasks.name=GRAND.name;
+      }
+     }
      rows.push({kind:'national',companyId:c.id,name:'전국크레자랑',vendorName:c.name,region:c.region,setupRequired:c.setupRequired,canClaim:c.canClaim,...tasks,seasonResponse:registered?SeasonResponse.summary(registered,now(),registered.ownerId===s.actorId?'owner':'staff'):null});
     }
     const nationalIds=new Set((current.companies||[]).map(c=>c.id));

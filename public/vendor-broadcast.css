@@ -174,6 +174,9 @@ textarea{font:inherit;resize:vertical;line-height:1.7}.field textarea{display:bl
 .panel-registration h3{margin:0 0 8px;font-size:1rem}
 .panel-registration p{margin:0 0 12px;line-height:1.6}
 .panel-actions{display:flex;gap:12px;flex-wrap:wrap;margin-block:16px}
+.panel-round .panel-permit{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;border-block:1px solid #e0e5ed;padding:14px 0;font-weight:650;line-height:1.5}
+.panel-round .panel-permit small{display:block;color:#596579;font-size:14px;font-weight:450}
+.panel-round .panel-permit button{min-height:44px;min-width:52px;flex:none}
 .bulk-row [data-action="panel-delete"]{grid-column:1/-1;justify-self:start;width:auto;white-space:nowrap;min-height:44px}
 .entry-note-counter,.entry-note-hint{display:block;margin-top:6px;font-size:12px;line-height:1.5;font-weight:400;color:var(--muted,#596579);font-variant-numeric:tabular-nums}
 .entry-note-hint[hidden]{display:none}

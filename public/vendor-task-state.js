@@ -21,6 +21,15 @@
    const items=state.entryState?.auctionItems||[],parents=state.entryState?.parents||[];
    const today=new Date(Date.parse(state.now)+9*3600000).toISOString().slice(0,10);
    return state.dates.filter(d=>d.panelAssigned||(d.allRegions?!d.participationBlocked:d.regionName===state.vendor.region)||state.reservations.some(r=>r.date===d.date&&r.status==='confirmed')||items.some(i=>i.date===d.date)).map(date=>{
+    if(date.panelOnly){
+     const entries=(state.entryState?.entries||[]).filter(e=>e.channelId==='national-cre'&&e.channelVendorId===state.vendor.id&&e.broadcastDate===date.date&&e.auctionKind==='event'&&e.status!=='deleted');
+     const assigned=items.some(i=>i.date===date.date&&i.auctionKind==='event');
+     const submitted=entries.filter(e=>['submitted','approved'].includes(e.status)).length;
+     const complete=assigned||submitted>0,canStart=date.panelAssigned&&!date.paused&&!date.participationBlocked&&date.date>=today&&(!date.entriesDueAt||date.entriesDueAt>state.now);
+     return {date:date.date,region:date.regionName,panelOnly:true,entryLimit:date.panelLimit,past:date.date<today,
+      assigned,complete,count:Math.max(entries.length,Number(assigned)),submitted,canStart,
+      needsChanges:entries.some(e=>e.status==='changes_requested'),hasDraft:entries.some(e=>e.status==='draft')};
+    }
     const reservation=state.reservations.find(r=>r.date===date.date&&r.status==='confirmed'),lots=items.filter(i=>i.date===date.date&&i.auctionKind!=='event');
     const entries=reservation?.entries.slice(0,reservation.entryLimit??4).filter(Boolean)||[],assigned=lots.length>=(reservation?.entryLimit??1);
     const complete=assigned||!!reservation&&broadcastRegistrationComplete(reservation),count=assigned?lots.length:entries.length;
