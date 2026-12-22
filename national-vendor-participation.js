@@ -99,10 +99,15 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
     const next={...(existing||vendor),...(!existing?profile.info:{}),id,channelId:channel.id,active:true,broadcastRegion:National.REGIONS[participation.region]||'',nationalParticipation:participation,updatedAt:stamp};
     delete next.nationalAssignmentReleasedAt;
     if(!existing)next.createdAt=stamp;
-    // Keep an existing round's original display region/profile; inclusion alone
-    // changes. Directory identity stays shared, never matched by name.
-    if(existing){next.broadcastRegion=existing.broadcastRegion;delete next.nationalParticipation;}
-    if(!existing||existing.active===false){rows.push({key:channelKey(channel.id,'vendor',id),value:JSON.stringify(next)});touched.push(channel.id);}
+    // A grand show includes every region, so a move keeps the same membership.
+    // Refresh only that unstarted show's display data, even on a repeat save.
+    // Ordinary regional guest/panel assignments must keep their original team.
+    const grand=National.isGrand(date)&&Number.isInteger(participation.region);
+    if(grand)next.bookingRegion=[0,3,4,6,7][participation.region];
+    const moved=grand&&existing&&(National.regionForVendor(existing)!==participation.region||
+     existing.broadcastRegion!==next.broadcastRegion||existing.bookingRegion!==next.bookingRegion);
+    if(existing&&!grand){next.broadcastRegion=existing.broadcastRegion;delete next.nationalParticipation;}
+    if(!existing||existing.active===false||moved){rows.push({key:channelKey(channel.id,'vendor',id),value:JSON.stringify(next)});touched.push(channel.id);}
    }
    if(JSON.stringify(document)!==before)rows.push({key,value:JSON.stringify(document)});
    const result=await commit(rows);touch(ROOT);for(const id of touched)touch(id);return result;

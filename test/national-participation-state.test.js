@@ -74,6 +74,50 @@ test('moving region suspends booked/submitted work without deleting it, and rest
  assert.equal((await f.book({type:'save-entry',id:reservation.id,slot:0,entry:{weight:'9'},expectedVersion:1})).status,200);
 });
 
+test('a prepared grand show follows region corrections without a new vendor, submission or duplicated side effect',async t=>{
+ const f=await setup(t),date='2026-12-23',grand=ROOT+'-20261223';
+ f.advance(55*86400000);
+ f.owner=await f.login('01000000001');
+ f.token=(await f.post(f.owner,'select',{id:f.id})).json().token;
+ assert.equal((await f.change(await f.body(true,1))).status,200);
+ assert.equal((await f.prepare(date)).status,200);
+ const get=()=>f.repository.getRecord(grand,'vendor',f.id);
+ const previous=await get();
+ assert.equal(National.regionForVendor(previous),1);
+ const reserved=await f.book({type:'reserve',date,quantity:1});
+ assert.equal(reserved.status,200,reserved.body);
+ const reservation=(await f.view()).reservations.find(r=>r.date===date);
+ const saved=await f.book({type:'save-entry',id:reservation.id,slot:0,entry:{weight:'9',note:'가상 출품'}});
+ assert.equal(saved.status,200,saved.body);
+ const entries=(await f.view()).entryState.entries;
+ const move=await f.body(true,0);
+ const changed=await f.change(move);
+ assert.equal(changed.status,200,changed.body);
+ const updated=await get();
+ assert.equal(updated.broadcastRegion,'서울·인천');
+ assert.equal(National.regionForVendor(updated),0);
+ assert.equal(updated.bookingRegion,0);
+ assert.equal(updated.id,previous.id);
+ assert.equal(updated.createdAt,previous.createdAt);
+ assert.equal(updated.name,previous.name);
+ assert.equal((await f.directory.profileFor(grand,f.id)).id,f.profile.id);
+ assert.equal((await ownCatalog(f))[0].region,0);
+ assert.deepEqual((await f.view()).entryState.entries,entries);
+ assert.equal((await f.view()).reservations.find(r=>r.date===date).id,reservation.id);
+ f.restart();
+ assert.equal((await f.change(move)).json().duplicate,true);
+ assert.deepEqual(await get(),updated);
+ // An earlier release may have saved only the root. Re-applying the
+ // correct selection must repair that stale copy before bidding starts.
+ await f.repository.upsertRecord(grand,'vendor',previous);
+ assert.equal((await f.change(await f.body(true,0))).status,200);
+ assert.equal(National.regionForVendor(await get()),0);
+ await f.repository.upsertRecord(grand,'broadcast',{id:'state',mode:'live'});
+ const snapshot=await get();
+ assert.equal((await f.change(await f.body(true,1))).status,200);
+ assert.deepEqual(await get(),snapshot);
+});
+
 test('past, live, sold, shipping and archived channels are untouched while future prepared membership changes',async t=>{
  for(const kind of ['past','live','sold','shipment','archived']){
   const f=await setup(t);
