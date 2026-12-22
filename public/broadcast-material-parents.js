@@ -22,7 +22,8 @@
   const name=caption?.querySelector('strong'),label=caption?.querySelector(':scope > span'),count=caption?.querySelector('small');
   const nameText=name?.textContent?.trim()||'';
   slot.dataset.parentCaptionName=nameText?'1':'0';
-  if(caption)caption.hidden=![label,name,count].some(node=>node?.textContent?.trim());
+  const overlay=caption?.classList?.contains('gala-photo-label');
+  if(caption)caption.hidden=overlay?!caption.textContent.trim():![label,name,count].some(node=>node?.textContent?.trim());
   if(label&&!label.textContent.trim())label.hidden=true;
   if(count&&!count.textContent.trim())count.hidden=true;
   const expanded=nameText.replace(/\s/g,'').length>12;
@@ -40,7 +41,7 @@
    }
   }
   const ratio=clamp(image.naturalWidth>0&&image.naturalHeight>0?image.naturalWidth/image.naturalHeight:16/9,4/3,16/9);
-  const capHeight=caption?caption.getBoundingClientRect().height:0;
+  const capHeight=caption&&!overlay?caption.getBoundingClientRect().height:0;
   px(slot,'--mat-parent-corner',clamp(width*.32,72,120));
   px(slot,'--mat-parent-media-width',width);
   px(slot,'--mat-parent-media-height',Math.min(width/ratio,Math.max(1,height-capHeight)));

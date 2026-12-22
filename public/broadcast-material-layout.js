@@ -27,9 +27,15 @@
   'p1-progress':box(.9,1.6,19.5,10.8),
   'p1-host-1':box(9.7,78.4,26,11.3),'p1-host-2':box(64.3,78.4,26,11.3),
   'p1-host-3':box(38,78.4,24,11.3),'p1-banner':box(81.1,1.6,18,18),
-  'p2-banner':box(.6,75.8,16.2,16.2),
+  'p2-progress':box(.6,1.05,28.4,6.45),
+  'p2-bidders':box(.6,8,28.4,6.4,1.1),
+  'p2-info':{...box(72.9,1.05,26.5,24,1.2),rightEdge:99.4,autoWidth:true},
+  'p2-parents':box(78.4,60,21,32),
+  'p2-banner':box(.6,71.5,20.5,20.5),
+  'p2-solo-banner':box(78.9,71.5,20.5,20.5),
   'p3-board':box(4,4.5,92,91)
  };
+ delete rows['grand-palace']['p2-bid-terms'];
  const supported=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(rows,id.replace(/^material-/,''))&&id.startsWith('material-');
  const copy=value=>JSON.parse(JSON.stringify(value));
  function defaults(id){

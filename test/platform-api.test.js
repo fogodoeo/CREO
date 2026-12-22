@@ -1329,7 +1329,8 @@ test('entry photo upload is authenticated, durable and private through approval 
     assert.equal((await call(api,'GET','/api/platform/channels/alpha/broadcast',null,'')).json().items[0].photoUrl,'');
     await call(api,'PUT','/api/platform/channels/alpha/broadcast-state',{mode:'live',activeItemId:item.id});
     const activePhoto=(await call(api,'GET','/api/platform/channels/alpha/broadcast?page=2',null,'')).json().items[0].photoUrl;
-    assert.ok(activePhoto.includes('signature='));assert.equal((await call(api,'GET',activePhoto,null,'')).status,200);
+    assert.equal(activePhoto,'','vendor submission photos stay off the public camera feed');
+    assert.equal((await call(api,'GET',visible.url,null,'')).status,200,'the author can still use the review photo');
     assert.equal((await call(api,'GET','/api/platform/channels/alpha/broadcast?page=3',null,'')).json().items[0].photoUrl,'');
     await repository.upsertRecord('alpha','item',{...item,status:'sold',soldPrice:80000,winnerName:'가상 구매자',winnerPhone:'01022223333'});
     const buyer=(await call(api,'POST','/api/platform/channels/alpha/buyer-shipping-link',{itemId:item.id})).json().code;

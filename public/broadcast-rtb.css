@@ -75,7 +75,7 @@ body[data-broadcast-material="rtb-signal"] .mob-scene[data-mobile-page] .mob-tic
 .rtb-ticker-index .is-current{transform:scale(1.3);background:var(--rtb-mint);box-shadow:0 0 .44vw #72ffe1a8}
 .rtb-ticker-index .is-edge{transform:scale(.65)}
 /* Keep slots measurable while awaiting an authoritative camera return. */
-#stage[data-rtb-muted="1"] .mob-scene[data-mobile-page="2"] [data-layout-slot^="p2-"]:not([data-layout-slot="p2-ticker"],[data-layout-slot="p2-banner"]){
+#stage[data-rtb-muted="1"] .mob-scene[data-mobile-page="2"] [data-layout-slot^="p2-"]:not([data-layout-slot="p2-ticker"],[data-layout-slot="p2-banner"],[data-layout-slot="p2-solo-banner"]){
  visibility:hidden!important;opacity:0!important;pointer-events:none;
 }
 /* The table shares the right gutter with the vendor mark. Keep its layout

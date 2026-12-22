@@ -29,7 +29,7 @@ test('gala P2 displays only the top three vendors, keeps the bidder separate and
  const vendorLeaders={amount:['한강','&달빛','<새벽>','은하수'].map((name,i)=>({name,total:2000000-i*100000,provisional:!i}))};
  const props={vendorLeaders,buyerLeaders:{amount:[{name:'PRIVATE',total:888888}]},bids:[{name:'입찰별명',amount:200}]};
  const doc=view(2,props);
- assert.equal(doc.querySelector('.mob-count').textContent.includes('남음45 / 50'),true);
+ assert.equal(doc.querySelector('.mob-count .mat-count-head').textContent,'전국크레대자랑 45/50');
  assert.deepEqual([...doc.querySelectorAll('.rtb-buyer-name')].map(x=>x.textContent),['한강','&달빛','<새벽>']);
  assert.equal(doc.querySelector('.rtb-live-lead strong').textContent,'200');
  assert.equal(doc.querySelector('.mob-bid-name').textContent,'입찰별명');
@@ -37,6 +37,63 @@ test('gala P2 displays only the top three vendors, keeps the bidder separate and
  assert.equal(view(2,{...props,vendorLeaders:null}).querySelector('.rtb-buyers'),null);
  const muted=view(2,{...props,state:{page2BuyerAmountOn:false,page2BidTermsOn:false}});
  assert.ok(muted.querySelector('[data-rtb-rank-off][data-rtb-terms-off]'));
+});
+test('one P2 placement rotates the actual remaining count with valid terms without resetting on bids',()=>{
+ const live={state:{mode:'live'},progress:{mode:'remaining',current:34,total:50,completed:26},terms:['시작가 500만원','입찰단위 5만원']};
+ const page=view(2,{...live,bids:[{name:'푸른 숲',amount:30}]});
+ const count=page.querySelector('.gala-count[data-switching]');
+ assert.equal(count.dataset.layoutSlot,'p2-progress');
+ assert.equal(count.querySelector('.mat-count-head').textContent,'전국크레대자랑 24/50');
+ assert.deepEqual([...count.querySelectorAll('.gala-term')].map(e=>e.textContent),['시작가 500','입찰단위 5']);
+ assert.equal(page.querySelector('.mob-bid-value').textContent,'30만원');
+ assert.equal(page.querySelector('[data-layout-slot="p2-bid-terms"]'),null);
+ const next=view(2,{...live,bids:[{name:'새 입찰',amount:1234.5}]});
+ assert.equal(next.querySelector('.gala-count').outerHTML,count.outerHTML);
+ assert.equal(next.querySelector('.mob-bid-value').textContent,'1,234.5만원');
+ for(const patch of [{terms:[]},{terms:['입찰단위 만원']},{state:{mode:'sold'}},{state:{mode:'live',quizOn:true}},{state:{mode:'live',page2BidTermsOn:false}},{item:null}]){
+  const other=view(2,{...live,...patch});
+  assert.equal(other.querySelector('.gala-pricing,[data-switching]'),null);
+  assert.ok(other.querySelector('.mat-count-head'));
+ }
+ const only=view(2,{...live,state:{mode:'live',page2ProgressOn:false},terms:['시작가 1,200.5만원','입찰단위 만원']});
+ assert.equal(only.querySelector('.gala-pricing').textContent,'시작가 1,200.5');
+ assert.equal(only.querySelector('.mat-count-head,[data-switching]'),null);
+ assert.equal(view(2,{...live,state:{mode:'live',page2ProgressOn:false,page2BidTermsOn:false}}).querySelector('.gala-count'),null);
+});
+test('the parent caption belongs to its own picture, and the specimen never airs',()=>{
+ const photos=['부','모','동배','해츨링','메이팅'].map((label,i)=>({label,role:['sire','dam','sibling','hatchling','mating'][i],name:'이름'+i,url:'/reference'+i+'.png',morph:'정보 <'+i+'>'}));
+ for(const [i,p]of photos.entries()){
+  const doc=view(2,{item:{name:'A34',photoUrl:'/review-only.png'},parents:photos,now:5000*i,
+   state:{mode:'live',page2PhotoOn:true,page2InfoOn:i!==1}});
+  const frame=doc.querySelector('.mob-parent figure');
+  assert.equal(frame.querySelector('img').getAttribute('src'),p.url);
+  assert.equal(frame.querySelector('figcaption .gala-lineage').textContent,p.label+' '+p.name);
+  assert.equal(frame.querySelector('figcaption .gala-detail').textContent,p.morph);
+  assert.equal(frame.querySelector('.gala-photo-count').textContent,(i+1)+'/5');
+  assert.equal(doc.querySelector('.mob-info .gala-lineage,.mob-item-photo,[src="/review-only.png"]'),null);
+ }
+});
+test('only a visible public reference moves an active sponsor to the left. Both editor scenarios are local',()=>{
+ const left='p2-banner',right='p2-solo-banner',base=Layout.defaults(id);
+ assert.ok(base[right].x>base['p2-buyer-amount'].x+base['p2-buyer-amount'].width);
+ const parents=[{role:'sire',label:'부',url:'/sire.webp'}];
+ function check(key,{state,...opts}={}){
+  const doc=view(2,{parents,state:{mode:'live',page2BannerOn:true,...state},assets:[{id:'one',kind:'banner',page:'2',imageUrl:'/sponsor.mp4'}],...opts});
+  assert.equal(doc.querySelectorAll('.mob-banner').length,1);
+  assert.equal(doc.querySelector('.mob-banner').dataset.layoutSlot,key);
+  assert.equal(doc.querySelector('.mob-banner video').getAttribute('src'),'/sponsor.mp4');
+  assert.equal(!!doc.querySelector('.mob-parent img'),key===left);
+ }
+ check(left);
+ check(left,{state:{page2ParentRole:'sire'}});
+ check(right,{state:{page2ParentRole:'dam'}});
+ check(right,{state:{page2ParentsOn:false}});
+ check(right,{state:{layoutPlacements:{'p2-parents':{visible:false}}}});
+ check(right,{parents:[]});check(right,{parents:[{url:'javascript:void(0)'}]});check(right,{item:null});
+ check(left,{editor:true,referencePreview:'family',parents:[]});
+ check(right,{editor:true,referencePreview:'solo'});
+ check(right,{editor:false,referencePreview:'family',parents:[]});
+ check(left,{editor:false,referencePreview:'solo'});
 });
 test('gala P3 uses page offsets, switches ranking identity, and preserves quiz and blank states',()=>{
  const summary={kind:'vendor',offset:5,page:2,pages:3,rows:[{name:'한강',total:340000}]};

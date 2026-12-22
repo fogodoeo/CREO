@@ -114,6 +114,25 @@ test('competition native adapters select the profile group board even when anoth
  const h=harness({page:3}),data=fixture();data.channel.broadcastProfile='crewart-academy';data.channel.groups=[{id:'one',name:'기숙사'}];data.items=[{id:'a',channelId:'alpha',status:'sold',groupId:'one',soldPrice:30000,points:7}];const fallback=h.model(data);assert.equal(fallback.scoreUnit,'점');assert.equal(fallback.scoreRows[0].total,7);
 });
 
+test('Grand Palace keeps both the ad playhead and scoreboard clock while photos move or bids change',()=>{
+ const h=harness(),data=fixture();data.channel.broadcastTheme='material-grand-palace';
+ h.context.CreoBroadcastMaterialLayout=require('../public/broadcast-material-layout');
+ data.itemProgress={mode:'remaining',total:50,completed:26,current:34};
+ data.state.page2ParentsOn=true;data.state.page2BannerOn=true;
+ data.state.page2BannerUrl='/ad.mp4';
+ h.context.render(data);
+ const video=h.stage.querySelector('.mob-banner video'),rail=h.stage.querySelector('.gala-count');
+ assert.ok(video&&rail);
+ assert.equal(video.parentElement.dataset.layoutSlot,'p2-banner');
+ video.currentTime=2.25;video.pause=()=>assert.fail('ad interrupted');
+ data.state.page2ParentsOn=false;data.items[0].bidLog=[{amount:30,name:'새 입찰자'}];h.context.render(data);
+ assert.equal(h.stage.querySelector('video'),video);assert.equal(h.stage.querySelector('.gala-count'),rail);
+ assert.equal(video.parentElement.dataset.layoutSlot,'p2-solo-banner');
+ data.state.page2ParentsOn=true;h.context.render(data);
+ assert.equal(h.stage.querySelector('video'),video);assert.equal(video.currentTime,2.25);
+ assert.equal(video.parentElement.dataset.layoutSlot,'p2-banner');
+});
+
 test('native render branch uses its layout adapter exclusively and does not mutate stored data or placements',()=>{
  const h=harness({editor:true}),data=frozen(fixture()),before=JSON.stringify(data);h.context.render(data);
  assert.equal(h.calls.native,1);assert.equal(h.calls.legacy,0);assert.ok(h.stage.querySelector('.native-scene'));assert.equal(h.stage.querySelector('.item-copy,.layer'),null);assert.equal(h.document.body.dataset.broadcastNative,'1');assert.equal(h.document.body.dataset.broadcastAtelier,undefined);

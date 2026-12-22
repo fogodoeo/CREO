@@ -5,6 +5,8 @@
 - `material-grand-palace` uses Gothic lettering, enamel and gold edge details, and a rotating seal. Keep the centre of P2 clear for the camera. Preserve the caption baseline on scene changes and honour reduced motion.
 - For a random draw, count all entries still in play including the current lot. A sale or pass removes one, reopening restores it. Never derive remaining lots from the selected number.
 - P2 ranks vendors by confirmed sales plus the active lot's leading bid. Replace that bid on each update and remove the projection at close. P3 retains separate confirmed vendor and buyer boards.
+- Keep the camera centre and the chat column clear. P2 alternates the programme name and remaining fraction with the opening price and increment in a single horizontal slot every four seconds. Each live bid uses 만원. Check the 1920 × 1080 source after reducing to 1280 × 720 and a phone-width preview.
+- In the layout editor, use 혈통 사진 있음 or 혈통 사진 없음 to place the two sponsor positions independently. A visible reference uses the left placement, all other cases use the right. Keep its name and details right-aligned inside the picture. Vendor specimen photos stay in review and buyer records.
 - Check an out-of-order first draw, repeat events, reopen, reload, long names and the end of the sale animation. Keep the remaining count and standings visible after the result clears.
 
 ## C-LAB silver plates and embedded-browser sizing — 2026-11-17

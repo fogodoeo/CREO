@@ -232,7 +232,7 @@ function sanitizeBroadcastState(input = {}) {
     const itemFontSize = Number.isFinite(itemFontSizeRaw) ? Math.max(16, Math.min(96, itemFontSizeRaw)) : 33;
     const allowedLayoutSlots = new Set([
         'p1-progress', 'p1-hosts', 'p1-host-1', 'p1-host-2', 'p1-host-3', 'p1-banner', 'p1-ticker', 'p1-brand',
-        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-bid-terms', 'p2-buyer-amount', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-ticker', 'p2-brand',
+        'p2-progress', 'p2-info', 'p2-vendor-logo', 'p2-bidders', 'p2-bid-terms', 'p2-buyer-amount', 'p2-photo', 'p2-parents', 'p2-price', 'p2-sold', 'p2-banner', 'p2-solo-banner', 'p2-ticker', 'p2-brand',
         'p3-board', 'p3-buyer-amount', 'p3-buyer-count', 'p3-effect', 'p1-frame', 'p2-frame', 'p3-frame', 'p2-waiting'
     ]);
     const clampLayoutNumber = (value, min, max, fallback) => {
@@ -5865,7 +5865,7 @@ function createPlatformApi({
                 if (audienceCompetitionEnabled(channel) && requestedPage !== 1) {
                     audience.roulette = await crewartRoulettePayload(channelId, data.broadcast);
                 }
-                // Publish entry photos only for the specimen currently on P2, not waiting submissions.
+                // Hydrate references for the live lot. The uploaded specimen is for review only.
                 const visiblePhotoItems = !requestedPage || requestedPage === 2 ? pageItems.filter(item => item.id === activeItemId || (!activeItemId && data.broadcast?.mode === 'live' && item.status === 'live')) : [];
                 const hydratedPhotos = new Map((await vendorEntries.hydrateItems(channelId, visiblePhotoItems,{broadcast:true})).map(item => [item.id, item]));
                 const photoItems = pageItems.map(item => hydratedPhotos.get(item.id) || item);
@@ -5929,6 +5929,7 @@ function createPlatformApi({
                             vendorContributionRate: vendor?.contributionRate ?? 1,
                             groupId: item.groupId || vendor?.groupId || ''
                         });
+                        if (draw || item.attributes?.vendor_entry) publicRecord.photoUrl = '';
                         Object.assign(publicRecord, publicBroadcastWinner(item, channelId, sessionSecret, projectsLiveBid(channel.broadcastTheme)));
                         publicRecord.bidLog = publicRecord.bidLog.map((bid) => {
                             const pending = bid.crewart_house_source === 'random'

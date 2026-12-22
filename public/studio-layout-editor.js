@@ -20,7 +20,13 @@
   quick.querySelector('details').hidden=!full;
   quick.classList.toggle('photos-only',!full);
  }
- function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);showQuick();}
+ function useTheme(id){const key=String(id||'');if(key===layoutThemeId)return;drafts.set(layoutThemeId,model);layoutThemeId=key;model=drafts.get(key)||CreoLayoutDraft.create();drafts.set(key,model);showQuick();
+  const gala=key==='material-grand-palace';
+  for(const option of $('p2-scene').querySelectorAll('[data-gala-scene]'))option.hidden=!gala;
+  if(!gala&&['solo','family'].includes($('p2-scene').value)){
+   $('p2-scene').value='item';
+   frame.contentWindow?.postMessage({type:'creo-preview-p2-scene',scene:'item'},location.origin);
+  }}
  for(const input of quick.querySelectorAll('[data-display]'))input.onchange=()=>{
   if(!quick.hidden&&!input.disabled)settingsFrame.contentWindow.postMessage({type:'creo-rtb-toggle',channelId,name:input.dataset.display,value:input.type==='checkbox'?input.checked:input.value},location.origin);
  };
@@ -28,7 +34,7 @@
   if(quick.hidden||event.defaultPrevented||event.repeat||event.isComposing||!event.altKey||event.ctrlKey||event.shiftKey||event.metaKey||
       event.target?.isContentEditable||event.target?.closest?.('textarea,select:not([data-display]),input:not([type="checkbox"]),[contenteditable]'))return;
   const key=event.code?.replace(/^(?:Digit|Numpad)/,'');
-  const role=({0:'all',4:'sire',5:'dam',6:'sibling'})[key];
+  const role=({0:'all',4:'sire',5:'dam',6:'sibling',7:'hatchling',8:'mating'})[key];
   const field=role?'page2ParentRole':({1:'page2BidTermsOn',2:'page2BuyerAmountOn',3:'page2ParentsOn'})[key];
   if(!field||(!fullQuickControls()&&field!=='page2ParentsOn'))return;
   event.preventDefault();
@@ -64,6 +70,10 @@
  labels['p3-buyer-count']='최다 낙찰자 TOP 3';
  const throneLabels={'p2-bid-terms':'시작가·입찰단위','p2-bidders':'실시간 입찰','p2-buyer-amount':'누적 낙찰액','p2-buyer-count':'최다 낙찰자'};
  function slotLabel(slot){
+  if(layoutThemeId==='material-grand-palace'){
+   const titles={'p2-progress':'남은 수 · 시작가·입찰단위','p2-parents':'혈통 사진','p2-banner':'광고 · 혈통 사진 있음','p2-solo-banner':'광고 · 혈통 사진 없음'};
+   if(titles[slot])return titles[slot];
+  }
   if(channelId==='national-cre-20261223'&&['p1-progress','p2-progress'].includes(slot))return '남은 개체 수';
   if(layoutThemeId==='material-grand-palace'&&slot==='p2-buyer-amount')return '실시간 업체 순위';
   return (layoutThemeId==='material-clab-throne'&&throneLabels[slot])||labels[slot]||slot;
@@ -216,7 +226,11 @@
  const settings=()=>$('settings-dock').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});
  $('content').onclick=settings;$('banners').onclick=()=>{assetTrigger=$('banners');settingsFrame.contentWindow?.postMessage({type:'creo-open-assets',filter:'banner'},location.origin)};
   $('save').onclick=()=>save();$('retry-preview').onclick=loadPreview;
-  $('p2-scene').onchange=()=>frame.contentWindow?.postMessage({type:'creo-preview-p2-scene',scene:$('p2-scene').value},location.origin);
+  $('p2-scene').onchange=()=>{
+   const scene=$('p2-scene').value;
+   if(layoutThemeId==='material-grand-palace'&&['family','solo'].includes(scene))selected=scene==='solo'?'p2-solo-banner':'p2-banner';
+   frame.contentWindow?.postMessage({type:'creo-preview-p2-scene',scene},location.origin);
+  };
  $('p2-scene-option').hidden=page!==2;
  $('example-preview').onchange=()=>frame.contentWindow?.postMessage({type:'creo-preview-examples',enabled:$('example-preview').checked},location.origin);
  $('page-chip').textContent=$('settings-page').textContent='P'+page;$('editor-title').textContent=({1:'진행 화면',2:'경매 화면',3:'집계 화면'})[page]+' 배치';if(page===3)$('banners').hidden=true;$('example-option').hidden=page!==3;

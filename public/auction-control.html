@@ -276,6 +276,10 @@ function syncQuickControls(){
     finish.disabled=finish.closest('.field').hidden=!supportsQuickControl(theme,'rtbFinish');
     form.elements.page2BuyerAmountOn.closest('label').lastChild.textContent=theme==='material-grand-palace'?' 실시간 업체 순위':' 누적 낙찰액 순위';
     form.elements.page2ParentsOn.closest('label').hidden=hosted;
+    const gala=theme==='material-grand-palace';
+    form.elements.page2PhotoOn.closest('label').hidden=gala;
+    form.elements.page2ProgressOn.closest('label').lastChild.textContent=gala?' 남은 개체 수':' 진행률';
+    form.elements.page2ParentsOn.closest('label').lastChild.textContent=gala?' 혈통 사진 · 5초 교대':' 부모 사진 · 5초 교대';
 }
 window.addEventListener('message',event=>{
     const data=event.data;

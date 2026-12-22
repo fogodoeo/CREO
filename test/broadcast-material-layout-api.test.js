@@ -17,6 +17,21 @@ test('material geometry persists independently per theme, channel and legacy lay
  const other=await f.call(f.client(),'GET','/api/platform/channels/other/broadcast?page=2');assert.equal(other.status,200);assert.equal(other.json().state?.themeLayoutPlacements?.[ids[0]],undefined);
 });
 
+test('Grand Palace keeps sponsor placements for photos and for no photos separate across saves and restart',async t=>{
+ const f=await fixture(t),id='material-grand-palace';
+ const saved={'p2-banner':{...box(2),width:20},'p2-solo-banner':{...box(76),width:20}};
+ const r=await f.request('PUT','/broadcast-state',{layoutThemeId:id,layoutPlacements:saved});
+ assert.equal(r.status,200,r.body);
+ await f.request('PUT','/broadcast-state',{page2ParentRole:'hatchling'});
+ f.restart();
+ const state=(await f.request('GET','/broadcast?page=2',null,false)).json().state;
+ for(const [key,val]of Object.entries(saved)){
+  const position=state.themeLayoutPlacements[id][key];
+  assert.equal(position.x,val.x);assert.equal(position.width,val.width);assert.equal(position.visible,true);
+ }
+ assert.equal(state.page2ParentRole,'hatchling');
+});
+
 test('independent buyer panel positions persist through repeats, restart and generic settings saves',async t=>{
  const f=await fixture(t),id='material-clab-throne';
  const placements={'p3-buyer-amount':{x:60,y:8,width:24,height:32,fontScale:1.1,opacity:100,visible:true},'p3-buyer-count':{x:5,y:61,width:23,height:30,fontScale:1,opacity:80,visible:true}};
