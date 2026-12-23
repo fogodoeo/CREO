@@ -36,7 +36,7 @@ async function listOperatorVendors(channels,vendorDirectory,repository){
 }
 // A separate, admin-only projection. Never send the full directory, the
 // business's legal contact details, or an event-only grant to this view.
-async function listOperatorPermitStatuses({vendorDirectory,vendorAccess,transferDocuments,transferVendorSubject,scope}){
+async function listOperatorPermitStatuses({vendorDirectory,vendorAccess,transferDocuments,transferVendorSubject,scope,onlyCompanyId}){
  const channel='national-cre';
  const [all,directory,epochs]=await Promise.all([
   vendorDirectory.list(channel,{verifiedDirectory:true}),vendorDirectory.read(),vendorAccess.filingEpochs()
@@ -45,6 +45,7 @@ async function listOperatorPermitStatuses({vendorDirectory,vendorAccess,transfer
  const profiles=new Map(directory.profiles.map(p=>[p.id,p]));
  const seen=new Set(),vendors=[],contexts=[],indices=[];
  for(const v of all){
+  if(onlyCompanyId&&v.id!==onlyCompanyId)continue;
   if(!v.id||v.deletedAt||v.active===false||eligible.has(v.id)!==(scope==='participating'))continue;
   const subject=transferVendorSubject(channel,v);
   if(seen.has(subject))continue;

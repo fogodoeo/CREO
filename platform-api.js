@@ -4102,6 +4102,12 @@ function createPlatformApi({
 
     const profileReminder = require('./vendor-profile-reminder').createProfileReminder({
         repository, directory:()=>vendorAccess.directory(), vendors:()=>vendorDirectory.list(Booking.CHANNEL_ID),
+        permitPending:async id=>{
+            const {vendors}=await require('./operator-vendors').listOperatorPermitStatuses({
+                vendorDirectory,vendorAccess,transferDocuments,transferVendorSubject,scope:'participating',onlyCompanyId:id
+            });
+            return vendors.length===1&&vendors[0].status==='pending';
+        },
         notifications:notificationService, origin:vendorAccessOrigin, secret:sessionSecret, now:vendorAccessNow
     });
     const promoCenter = require('./promo-center').createPromoCenter({repository, vendorsFor:async()=>(await vendorDirectory.list('national-cre')).filter(v=>!v.deletedAt&&require('./national-broadcast').participationFor(v).enabled), now:vendorAccessNow});
@@ -4176,7 +4182,7 @@ function createPlatformApi({
                 if(method==='POST'){
                     if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin){replyJson(res,403,{error:'운영 페이지에서 다시 요청해 주세요.'});return true;}
                     const body=await readJson(req);
-                    if (['profile-reminder-preview','profile-reminder-send'].includes(body.action)) {
+                    if (['profile-reminder-preview','profile-reminder-send','permit-reminder-preview','permit-reminder-send'].includes(body.action)) {
                         if (req.headers.origin!==vendorAccessOrigin) {replyJson(res,403,{error:'운영 페이지에서 다시 요청해 주세요.'});return true;}
                         replyJson(res,200,await profileReminder.command(body),{'Cache-Control':'no-store, private'});return true;
                     }
@@ -7381,7 +7387,7 @@ function createPlatformApi({
     }
 
     async function assertBuyerNotificationLink(channelId,notification) {
-        if(notification.templateKey==='vendor_profile_reminder')return profileReminder.assertCurrent(channelId,notification);
+        if(['vendor_profile_reminder','vendor_permit_reminder'].includes(notification.templateKey))return profileReminder.assertCurrent(channelId,notification);
         if(notification.templateKey==='buyer_parge_schedule_changed')return pargeDelay.assertCurrent(channelId,notification);
         if(notification.templateKey==='buyer_parge_booking_confirmed')return pargeDispatch.assertNotification(channelId,notification);
         await closingOperations.assertCurrent(channelId,notification);

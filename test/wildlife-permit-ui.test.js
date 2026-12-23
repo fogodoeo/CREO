@@ -107,3 +107,39 @@ test('no prompt or private profile read for restricted, revoked access or compan
  assert.equal(one('dialog'),null);
  assert.equal(button.dataset.permitStatus,'held');
 });
+test('work view opens the first unanswered company even if a completed owner is listed first',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());
+ await f.settings();
+ const {ui,one,button}=screen(),calls=[];
+ const other=button.cloneNode(false);button.parentNode.appendChild(other);
+ let finish;
+ const first={key:'done',button,request:async b=>{
+  calls.push('done:'+b.action);return new Promise(r=>{finish=r;});
+ }};
+ const second={key:'todo',button:other,request:b=>{
+  calls.push('todo:'+b.action);return f.ownerPost('transfer-profile',b);
+ }};
+ const p=ui.ensureFirst([first,second]);
+ await new Promise(r=>setImmediate(r));
+ assert.equal(one('dialog'),null);
+ finish({businessComplete:true,permitStatus:'none'});
+ await ready(()=>one('dialog form')?.hidden===false);
+ assert.deepEqual(calls,['done:status','todo:status','todo:read']);
+ assert.equal(button.dataset.permitStatus,'none');
+ assert.equal(other.dataset.permitStatus,'pending');
+ one('[data-close]').onclick();await p;
+ await ui.ensureFirst([first,second]);
+ assert.equal(one('dialog'),null);
+ assert.equal(calls.length,3);
+});
+test('a late status from a former work view cannot read another company or show a dialog',async()=>{
+ const {ui,one,button}=screen(),calls=[];let release;
+ const slow=ui.ensureFirst([{key:'former',button,request:b=>{
+  calls.push(b.action);return new Promise(r=>{release=r;});
+ }}]);
+ await ui.ensure({key:'current',button,request:async()=>({businessComplete:true,permitStatus:'held'})});
+ release({businessComplete:false,permitStatus:''});await slow;
+ assert.equal(one('dialog'),null);
+ assert.deepEqual(calls,['status']);
+ assert.equal(button.dataset.permitStatus,'held');
+});

@@ -163,11 +163,11 @@
   $('main').innerHTML=(html[screen]||html.login)();
   if(screen.startsWith('work'))$('back').hidden=true;
   if(screen==='auctions'&&!state.companies.length&&!state.participations?.length)$('back').hidden=true;
-  let asked=false;
+  const permitChecks=[];
   if(screen==='work')for(const card of document.querySelectorAll('.work-card')){
    const row=workRows[Number(card.querySelector('[data-work]')?.dataset.work)];if(!row)continue;
    const companyMember=row.kind==='national'&&state.companies?.some(c=>c.id===row.companyId&&['owner','staff'].includes(c.role)&&!c.canClaim);
-   if(companyMember||(!asked&&row.kind==='channel'&&!row.finished&&!state.companies?.length)){
+   if(companyMember||(!permitChecks.length&&row.kind==='channel'&&!row.finished&&!state.companies?.length)){
     const button=document.createElement('button');
     button.type='button';button.className='text-button';button.dataset.workPermit='';
     card.querySelector('.work-vendor').after(button);
@@ -177,8 +177,7 @@
       selection ||= request('select',{channelId:row.channelId,vendorId:row.vendorId}).catch(e=>{selection=null;throw e;});
       return window.CreoVendorTransferProfile.channelRequest({token:(await selection).token,event:row.channelId},body);
     };
-    window.CreoVendorTransferProfile?.ensure({key,button,request:send,automatic:!asked,active:()=>screen==='work'&&button.isConnected});
-    asked=true;
+    permitChecks.push({key,button,request:send,active:()=>screen==='work'&&button.isConnected});
    }
    if(row.kind==='channel'&&(/rtb/i.test(row.channelId)||/RTB|열성가락/.test(row.name||''))){const link=document.createElement('a');link.className='help-link';link.href='/rtb-promo.html';link.textContent='RTB 홍보 원고';card.append(link);}
    if(row.kind==='national'){
@@ -204,6 +203,7 @@
    }
   }
   if(screen==='work'){
+   window.CreoVendorTransferProfile?.ensureFirst(permitChecks);
    const next=workRows.find(r=>r.kind==='national'&&r.seasonResponse?.visible&&r.seasonResponse.open&&r.seasonResponse.canRespond&&r.seasonResponse.status==='pending'&&!r.seasonResponse.seenAt);
    if(next)window.CreoVendorShell?.showSeason(next.companyId,next);
   }

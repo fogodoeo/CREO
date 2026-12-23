@@ -19,6 +19,7 @@ const TEMPLATE_KEYS = Object.freeze([
     'broadcast_booking_updated',
     'vendor_join_requested',
     'vendor_profile_reminder',
+    'vendor_permit_reminder',
     'buyer_win_initial',
     'buyer_win_additional',
     'vendor_win',
@@ -39,7 +40,7 @@ const TEMPLATE_KEYS = Object.freeze([
 ]);
 
 const NOTIFICATION_TRANSPORTS = Object.freeze(['alimtalk', 'sms']);
-const ACTION_SMS_TEMPLATE_KEYS = new Set(['vendor_profile_reminder','shipping_data_refresh_failed', 'vendor_settlement_reported', 'operator_carrier_request','operator_vendor_reminder','operator_buyer_reminder']);
+const ACTION_SMS_TEMPLATE_KEYS = new Set(['vendor_profile_reminder','vendor_permit_reminder','shipping_data_refresh_failed', 'vendor_settlement_reported', 'operator_carrier_request','operator_vendor_reminder','operator_buyer_reminder']);
 
 function notificationTransport(templateKey) {
     return ACTION_SMS_TEMPLATE_KEYS.has(templateKey) ? 'sms' : 'alimtalk';
@@ -244,7 +245,7 @@ class AligoNotificationProvider {
 
     async sendSms(notification, testMode = this.testMode) {
         const message = messageText(notification.fallbackText, 2000);
-        const manualLms=['vendor_profile_reminder','operator_vendor_reminder','operator_buyer_reminder','buyer_parge_schedule_changed'].includes(notification.templateKey);
+        const manualLms=['vendor_profile_reminder','vendor_permit_reminder','operator_vendor_reminder','operator_buyer_reminder','buyer_parge_schedule_changed'].includes(notification.templateKey);
         if (manualLms && (!message || Buffer.byteLength(message,'utf8')>2000)) throw new Error('안내 문자 본문이 없거나 너무 깁니다.');
         if (!manualLms && (!message || Buffer.byteLength(message, 'utf8') > 90)) {
             throw new Error('SMS 90바이트 초과 또는 빈 본문: 자동 LMS 전환하지 않습니다.');

@@ -295,6 +295,27 @@
     if(automatic)pendingCheck=check;
     return check;
   }
+  // Check flags together, but choose in card order. A completed company
+  // must not suppress the next company's unanswered permit. Only the
+  // selected, still visible company may load the private form.
+  function ensureFirst(entries){
+    const eligible=entries.filter(e=>e.key&&!e.restricted&&typeof e.request==='function');
+    if(!eligible.length)return Promise.resolve();
+    const view={};
+    current=view;
+    const probes=eligible.map(entry=>ensure({...entry,automatic:false}));
+    pendingCheck=(async()=>{
+      for(const [i,entry] of eligible.entries()){
+        await probes[i];
+        if(current!==view||document.querySelector('dialog[open]'))return;
+        const {key,button,active}=entry,row=checks.get(key);
+        if(!row||row.prompted||row.auth||row.state?.businessComplete!==false)continue;
+        if((active&&!active())||(button&&(!button.isConnected||bindings.get(button)!==key)))continue;
+        return ensure({...entry,automatic:true});
+      }
+    })();
+    return pendingCheck;
+  }
   function mount(container,request,restricted,key='vendor') {
     if (!container) return;
     let button = container.querySelector('[data-transfer-preferences]');
@@ -322,5 +343,5 @@
   // A staff member can maintain a business profile without access to sale documents.
   const restricted = vendor => vendor?.transferProfileEditable===false ||
     (vendor?.transferRestricted===true && vendor.transferProfileEditable!==true);
-  window.CreoVendorTransferProfile = {open,mount,ensure,restricted,channelRequest,priority:()=>pendingCheck};
+  window.CreoVendorTransferProfile = {open,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
 })();
