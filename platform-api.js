@@ -6015,9 +6015,14 @@ function createPlatformApi({
                     ? item => AuctionContract.isTerminalStatus(item.status) || /^(?:complete|completed)$/i.test(item.status)
                         || (!item.status && AuctionContract.isSoldItem(item))
                     : item => Number(item.soldPrice) > 0 || ['sold', 'completed', 'complete', 'passed', 'cancelled'].includes(String(item.status || '').toLowerCase());
-                const completedCount = orderedItems.filter(completedItem).length;
-                const activeIndex = orderedItems.findIndex((item) => item.id === activeItemId || item.status === 'live');
-                const totalItems = orderedItems.length;
+                // A gala quiz still goes on air, but it is never a specimen in the P2 counter.
+                const progressItems = draw && requestedPage === 2
+                    ? orderedItems.filter(item => !item.attributes?.quizSlot
+                        && !/(?:^|\|)\s*sale_mode\s*:\s*quiz\s*(?:\||$)/i.test(item.attributes?.checklist || item.checklist || ''))
+                    : orderedItems;
+                const completedCount = progressItems.filter(completedItem).length;
+                const activeIndex = progressItems.findIndex((item) => item.id === activeItemId || item.status === 'live');
+                const totalItems = progressItems.length;
                 const currentItem = totalItems ? Math.max(1, Math.min(totalItems, activeIndex >= 0 ? activeIndex + 1 : completedCount + 1)) : 0;
                 const itemProgress = {
                     ...(draw ? { mode: 'remaining' } : {}),

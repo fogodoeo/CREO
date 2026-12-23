@@ -29,7 +29,7 @@ test('gala P2 displays only the top three vendors, keeps the bidder separate and
  const vendorLeaders={amount:['한강','&달빛','<새벽>','은하수'].map((name,i)=>({name,total:2000000-i*100000,provisional:!i}))};
  const props={vendorLeaders,buyerLeaders:{amount:[{name:'PRIVATE',total:888888}]},bids:[{name:'입찰별명',amount:200}]};
  const doc=view(2,props);
- assert.equal(doc.querySelector('.mob-count .mat-count-head').textContent,'전국크레대자랑 45/50');
+ assert.equal(doc.querySelector('.mob-count .mat-count-head').textContent,'전국크레대자랑 5/50');
  assert.deepEqual([...doc.querySelectorAll('.rtb-buyer-name')].map(x=>x.textContent),['한강','&달빛','<새벽>']);
  assert.equal(doc.querySelector('.rtb-live-lead strong').textContent,'200');
  assert.equal(doc.querySelector('.mob-bid-name').textContent,'입찰별명');
@@ -38,12 +38,14 @@ test('gala P2 displays only the top three vendors, keeps the bidder separate and
  const muted=view(2,{...props,state:{page2BuyerAmountOn:false,page2BidTermsOn:false}});
  assert.ok(muted.querySelector('[data-rtb-rank-off][data-rtb-terms-off]'));
 });
-test('one P2 placement rotates the actual remaining count with valid terms without resetting on bids',()=>{
+test('one P2 placement rotates the completed count with valid terms without resetting on bids',()=>{
  const live={state:{mode:'live'},progress:{mode:'remaining',current:34,total:50,completed:26},terms:['시작가 500만원','입찰단위 5만원']};
  const page=view(2,{...live,bids:[{name:'푸른 숲',amount:30}]});
  const count=page.querySelector('.gala-count[data-switching]');
  assert.equal(count.dataset.layoutSlot,'p2-progress');
- assert.equal(count.querySelector('.mat-count-head').textContent,'전국크레대자랑 24/50');
+ assert.equal(count.querySelector('.mat-count-head').textContent,'전국크레대자랑 26/50');
+ assert.equal(count.dataset.countMode,'completed');
+ assert.equal(count.querySelector('strong').getAttribute('aria-label'),'완료된 개체 26 / 50');
  assert.deepEqual([...count.querySelectorAll('.gala-term')].map(e=>e.textContent),['시작가 500','입찰단위 5']);
  assert.equal(page.querySelector('.mob-bid-value').textContent,'30만원');
  for(const el of ['.mat-count-head','.gala-terms','.mob-bid-value'])assert.equal(page.querySelector(el).dataset.nativeFit,'rail');
@@ -61,6 +63,13 @@ test('one P2 placement rotates the actual remaining count with valid terms witho
  assert.equal(only.querySelector('.gala-pricing').textContent,'시작가 1,200.5');
  assert.equal(only.querySelector('.mat-count-head,[data-switching]'),null);
  assert.equal(view(2,{...live,state:{mode:'live',page2ProgressOn:false,page2BidTermsOn:false}}).querySelector('.gala-count'),null);
+});
+test('gala P2 starts at zero, tracks the progress bar and finishes at the specimen total',()=>{
+ for(const completed of [0,1,48]){
+  const doc=view(2,{progress:{mode:'remaining',total:48,current:37,completed,remaining:48-completed}});
+  assert.equal(doc.querySelector('.gala-count strong').textContent,completed+'/48');
+  assert.equal(doc.querySelector('.gala-count progress').getAttribute('value'),String(completed));
+ }
 });
 test('the parent caption belongs to its own picture, and the specimen never airs',()=>{
  const photos=['부','모','동배','해츨링','메이팅'].map((label,i)=>({label,role:['sire','dam','sibling','hatchling','mating'][i],name:'이름'+i,url:'/reference'+i+'.png',morph:'정보 <'+i+'>'}));

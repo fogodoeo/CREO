@@ -28,7 +28,7 @@
  function program(m){const name=brand(m.channel),sub=detail(m.channel);return `<header class="mob-program"><div class="mob-program-brand">${name==='쭌이네'?'<img src="/assets/jjunine/official-logo-alpha.png" alt="" class="mob-brand-logo">':''}<strong>${esc(name)}</strong></div>${sub?`<p class="mob-program-detail">${esc(sub)}</p>`:''}</header>`;}
  // The two faces are one placement. Updating a bid must not restart the clock.
  function galaCount(m){
-  const {total,remaining,completed}=Native.progressCounts(m.progress);
+  const {total,completed}=Native.progressCounts(m.progress);
   const count=m.state.page2ProgressOn!==false;
   const live=m.item&&m.state.mode==='live'&&m.item.status!=='sold'&&m.state.quizOn!==true;
   const terms=live&&m.state.page2BidTermsOn!==false?(m.terms||[]).map(text=>{
@@ -37,12 +37,12 @@
    return `<div class="gala-term" aria-label="${esc(text)}"><span>${part[1]}</span> <b>${esc(part[2])}</b></div>`;
   }).filter(Boolean).join('<span class="gala-divider" aria-hidden="true">/</span>'):'';
   if(!count&&!terms)return '';
-  const value=total?`<strong aria-label="남은 개체 ${remaining} / ${total}">${remaining}<small>/${total}</small></strong>`:'<span class="gala-idle">추첨 대기</span>';
+  const value=total?`<strong aria-label="완료된 개체 ${completed} / ${total}">${completed}<small>/${total}</small></strong>`:'<span class="gala-idle">추첨 대기</span>';
   const front=count?`<div class="mat-count-head" data-native-fit="rail"><span class="mob-count-label">전국크레대자랑</span> ${value}</div>`:'';
   const back=terms?`<div class="gala-pricing" data-native-fit-bounds><div class="gala-terms" data-native-fit="rail">${terms}</div></div>`:'';
   const bar=count&&total?`<progress class="mat-count-track" value="${completed}" max="${total}" aria-label="${total}개 중 ${completed}개 완료"></progress>`:'';
   return slot('p2-progress','mob-count gala-count',skin(m)+front+back+bar,
-   `data-count-mode="${total?'remaining':'waiting'}"${front&&back?' data-switching':''} data-draw-size="${total>99?'wide':'regular'}" data-draw-item="${esc(m.item?.id||'')}"`);
+   `data-count-mode="${total?'completed':'waiting'}"${front&&back?' data-switching':''} data-draw-size="${total>99?'wide':'regular'}" data-draw-item="${esc(m.item?.id||'')}"`);
  }
  function progress(m,page){
   if(page===2&&palace(m))return galaCount(m);
