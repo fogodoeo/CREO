@@ -5,7 +5,7 @@ const Legacy=require('./broadcast-booking');
 const Inbound=require('./public/broadcast-inbound-core'),inboundData=require('./public/broadcast-inbound-data.json');
 const Origin=require('./public/broadcast-origin-core');
 const Tasks=require('./public/vendor-task-state');
-const {GRAND,isGrand,isPanelOnly}=require('./national-special');
+const {GRAND,isGrand,isPanelOnly,canGrandPanel}=require('./national-special');
 const REGIONS=['서울·인천','경기','전라·충청','대구·경북','부산·울산·경남'];
 const START='2026-10-14',MODE='regional-cycle-v1',ENTRY_COUNT=4,KEY=channelKey('national-cre','setting','national-broadcasts');
 // Each announced cycle is explicit; unannounced weeks remain closed.
@@ -37,7 +37,8 @@ function participationFor(v,state={}){
 }
 function regionForVendor(v){const p=participationFor(v);return p.enabled?p.region:-1;}
 function grandPanelSlot(state,date,vendor){
- return !!vendor&&vendor.active!==false&&!vendor.deletedAt&&isGrand(date)&&isPanelOnly(vendor.id)&&state.panels?.[date]?.[vendor.id]===1;
+ return !!vendor&&vendor.active!==false&&!vendor.deletedAt&&isGrand(date)&&canGrandPanel(vendor.id)
+  &&(isPanelOnly(vendor.id)||participationFor(vendor,state).enabled)&&state.panels?.[date]?.[vendor.id]===1;
 }
 function participatesOn(v,state,date,{panel=false}={}){
  if(isGrand(date)&&isPanelOnly(v?.id))return panel&&grandPanelSlot(state,date,v);
@@ -194,7 +195,7 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    const payload=type==='reopen-entry'?{type:'withdraw',id:r.entryIds[input.slot]}:{type:input.submit===true?'submit':'save',entry:{...input.entry,id:r.entryIds[input.slot]},parents:input.parents};
     return entries.command(scoped,{...payload,replaceSubmitted:input.replaceSubmitted===true,expectedVersion:input.expectedVersion,requestId});
   }
-  if(isGrand(input.date)&&(type==='guest-assignment'||type==='panel-assignment'&&(!isPanelOnly(input.vendorId)||input.quantity>1)))throw fail('대자랑은 일반 업체당 1마리, 특별 패널만 별도 1마리를 배정할 수 있어요.',422);
+  if(isGrand(input.date)&&(type==='guest-assignment'||type==='panel-assignment'&&(!canGrandPanel(input.vendorId)||input.quantity>1)))throw fail('대자랑은 일반 업체당 1마리, 지정된 패널 업체만 별도 1마리를 배정할 수 있어요.',422);
   if(type==='guest-assignment'){
    if(input.expectedVersion!==state.version)throw fail('설정이 변경됐어요. 새로고침 후 다시 저장해 주세요.');
    const vendor=context.vendors.find(v=>v.id===input.vendorId&&v.active!==false&&!v.deletedAt);

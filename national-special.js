@@ -11,4 +11,8 @@ const panelOnlyIds = new Set([
   HATCH_LAB,
 ]);
 const isPanelOnly = id => panelOnlyIds.has(id);
-module.exports = { GRAND, isGrand, isPanelOnly, HATCH_LAB };
+// 크레용 대구본점 keeps its ordinary grand-round entry. Its additional panel
+// is available only after an operator assigns a slot on this date.
+const DAEGU_MAIN = 'va-f1c154d3e683440cb75da6c4a79087f4';
+const canGrandPanel = id => isPanelOnly(id) || id===DAEGU_MAIN;
+module.exports = { GRAND, isGrand, isPanelOnly, canGrandPanel, HATCH_LAB };
