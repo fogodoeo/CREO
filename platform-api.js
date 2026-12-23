@@ -25,6 +25,7 @@ const FALLBACK_PARGE_RATES = require('./public/parge_data.json');
 const Checkout = require('./checkout-core');
 const { shortSms } = require('./checkout-notifications');
 const { checkoutItem } = require('./checkout-item-data');
+const PrizeQuiz = require('./quiz-prize');
 const { withCapturePhotos, withCollectionCapturePhotos } = require('./checkout-capture-photos');
 const Inquiry = require('./public/checkout-inquiry');
 const ShippingHistory = require('./shipping-destination-history');
@@ -567,7 +568,7 @@ function sanitizeRecord(type, input = {}, current = {}) {
             status: cleanText(input.status || 'pending', 30),
             note: cleanText(input.note, 500),
             bundleId: cleanText(input.bundleId, 80),
-            destinationType: ['pickup', 'parge', 'dodosi'].includes(input.destinationType) ? input.destinationType : '',
+            destinationType: ['pickup', 'parge', 'dodosi', 'parcel'].includes(input.destinationType) ? input.destinationType : '',
             destinationId: cleanText(input.destinationId, 80),
             pargeRegion: cleanText(input.pargeRegion, 80),
             pargeShop: cleanText(input.pargeShop, 120),
@@ -1911,7 +1912,10 @@ function createPlatformApi({
             .sort(Checkout.itemOrder);
         if (!bundleItems.length) return null;
         const anchorPhone = resolved.find((entry) => bundleItems.some((item) => item.id === entry.item.id))?.phone || '';
-        return { token:{...token,checkoutRound:round.key}, catalog, channel, round:CheckoutRounds.publicRound(round), rounds:(token.itemId?[round]:rounds).map(CheckoutRounds.publicRound), items:roundItems, shipments:shipments.filter(s=>roundIds.has(s.itemId)), vendors, anchorPhone, bundleItems };
+        const prizeItems=bundleItems.filter(i=>i.attributes?.quizPrize);
+        const ordinary=bundleItems.filter(i=>!i.attributes?.quizPrize);
+        return { token:{...token,checkoutRound:round.key}, catalog, channel, round:CheckoutRounds.publicRound(round), rounds:(token.itemId?[round]:rounds).map(CheckoutRounds.publicRound), items:roundItems, shipments:shipments.filter(s=>roundIds.has(s.itemId)), vendors, anchorPhone,
+            bundleItems:ordinary.length?ordinary:bundleItems, prizeItems };
     }
 
     function groupSettlement(context, group) {
@@ -2107,6 +2111,12 @@ function createPlatformApi({
             revision: checkoutRevision(context.channel.id),
             editVersion: buyerEditVersion(context),
             round:context.round,rounds:context.rounds,
+            ...(context.prizeItems?.length?{
+                prizeOnly:context.bundleItems.every(i=>i.attributes?.quizPrize),
+                prizes:context.prizeItems.map(i=>({id:i.id,name:i.name,delivery:i.attributes.quizPrize.delivery,
+                    run:i.attributes.quizPrize.runId,
+                    submittedAt:context.shipments.find(s=>s.itemId===i.id&&s.destinationType==='parcel')?.buyerSubmittedAt||''}))
+            }:{}),
             savedDestination: submittedAt || readOnly ? null : await savedBuyerDestination(context, fixedDestinations, carriers),
             channel: { id: context.channel.id, name: context.channel.name, status: context.channel.status },
             shippingSupport: context.channel.shippingSupport || null,
@@ -2414,7 +2424,41 @@ function createPlatformApi({
         return {record:reviewed,duplicate:false};
     }
 
+    async function savePrizeAddress(context,body){
+        if(!CheckoutRounds.open(context.channel))throw buyerInputError('종료된 회차입니다.',409);
+        const input=body.prizeAddress;
+        const item=context.prizeItems?.find(i=>i.id===input?.itemId&&i.attributes.quizPrize.runId===input.run);
+        if(!item||item.status!=='sold')throw buyerInputError('이번 회차의 당첨 상품을 다시 확인해 주세요.',409);
+        const old=context.shipments.find(s=>s.itemId===item.id);
+        const requestId=cleanText(body.requestId,80);
+        if(requestId.length<8)throw buyerInputError('저장 요청을 확인할 수 없습니다.');
+        if(old?.buyerRequestId===requestId)return {duplicate:true,payload:await buyerShippingPayload(context)};
+        if(old?.buyerSubmittedAt||old?.trackingNumber||old?.status==='shipped'||old?.address)
+            throw buyerInputError('이미 배송지가 등록되었습니다. 변경은 진행자에게 문의해 주세요.',409);
+        const recipientName=cleanText(input.name,50),recipientPhone=normalizePhone(input.phone);
+        const postcode=cleanText(input.postcode,10),road=cleanText(input.road,150),detail=cleanText(input.detail,110);
+        if(!recipientName||!/^010\d{8}$/.test(recipientPhone||'')||!/^\d{5}$/.test(postcode)||road.length<5||
+            String(input.road||'').length>150||String(input.detail||'').length>110)
+            throw buyerInputError('받는 분, 휴대폰 번호, 우편번호와 주소를 확인해 주세요.');
+        const now=new Date().toISOString(),cod=item.attributes.quizPrize.delivery==='winner';
+        const shipment=sanitizeRecord('shipment',{
+            id:old?.id||stableBuyerId('shipment',context.channel.id+':'+item.id),
+            itemId:item.id,itemName:item.name,itemLotNumber:item.lotNumber,itemVendorName:item.vendorName,
+            vendorId:item.vendorId,recipientName,recipientPhone,address:'['+postcode+'] '+road+(detail?' '+detail:''),
+            destinationType:'parcel',destinationId:'quiz-parcel',method:'delivery',carrier:'택배',
+            cost:0,status:'pending',paymentStatus:'paid',paymentRequestedAmount:0,paymentConfirmedAmount:0,
+            note:cod?'퀴즈 경품 · 택배 착불':'퀴즈 경품 · 배송비 주최 측 부담',
+            buyerSubmittedAt:now,destinationRegisteredAt:now,buyerRequestId:requestId
+        },old||{});
+        const saved=await repository.upsertRecord(context.channel.id,'shipment',shipment);
+        context.shipments=[...context.shipments.filter(s=>s.itemId!==item.id),saved];
+        touchCheckout(context.channel.id);
+        touchChannel(context.channel.id);
+        return {payload:await buyerShippingPayload(context)};
+    }
+
     async function saveBuyerShipping(context, body = {}, options = {}) {
+        if(context.bundleItems.some(i=>i.attributes?.quizPrize))throw buyerInputError('당첨 상품은 택배 주소를 직접 입력해 주세요.');
         const previousNotices=shippingNoticeSnapshot(context);
         const requirePaymentMethod = options.requirePaymentMethod !== false;
         const responsePayload = options.responsePayload || buyerShippingPayload;
@@ -3573,8 +3617,8 @@ function createPlatformApi({
         const buyerLink = await prepareBuyerCheckoutLink(req, channel.id, phone,item);
         const buyerContext = await buyerBundleContext(buyerLink.payload,prepareOnly?{prospectiveItem:item}:{});
         const buyerPayload = buyerContext ? await buyerShippingPayload(buyerContext) : null;
-        const additional = Boolean(buyerPayload && buyerPayload.items.length > 1);
-        const itemSummary = buyerSmsItemSummary(additional && buyerContext ? [item] : buyerContext?.bundleItems || [item]);
+        const additional = Boolean(!item.attributes?.quizPrize && buyerPayload && buyerPayload.items.length > 1);
+        const itemSummary = buyerSmsItemSummary(item.attributes?.quizPrize || (additional && buyerContext) ? [item] : buyerContext?.bundleItems || [item]);
         const buyerTemplate = additional ? 'buyer_win_additional' : 'buyer_win_initial';
         const buyerDue = buyerPayload?.payment?.additionalDue || buyerPayload?.totals?.totalAmount || 0;
         buyerResult = await queue({
@@ -3586,7 +3630,7 @@ function createPlatformApi({
             variables: {
                 구매자명: buyerName,
                 업체명: vendorName,
-                개체명: itemSummary,
+                개체명: item.attributes?.quizPrize ? ('퀴즈 당첨 · '+itemSummary) : itemSummary,
                 낙찰금액: `${Math.max(0, Number(item.soldPrice) || 0).toLocaleString('ko-KR')}원`,
                 추가결제금액: `${Math.max(0, Number(buyerDue) || 0).toLocaleString('ko-KR')}원`,
                 접속코드: buyerLink.code
@@ -3599,7 +3643,7 @@ function createPlatformApi({
             buyerResult = { failed: true, error: error.message };
         }
         let vendorResult = { skipped: 'missing_vendor_phone' };
-        if (normalizePhone(vendor.phone) && vendorKey) {
+        if (!item.attributes?.quizPrize && normalizePhone(vendor.phone) && vendorKey) {
             const vendorLink = await prepareVendorCheckoutLink(req, channel.id, vendorKey);
             vendorResult = await queue({
                 eventKey: `${eventPrefix}:${item.id}:${eventVersion}:vendor`,
@@ -4442,7 +4486,8 @@ function createPlatformApi({
                 await withMutationLock(`channel:${context.channel.id}`, async () => {
                     const freshContext = await buyerBundleContext(context.token);
                     if (!freshContext) throw buyerInputError('배송 정보를 다시 불러와 주세요.', 409);
-                    const result = await saveBuyerShipping(freshContext, body,{notificationRequest:req});
+                    const result = body.prizeAddress ? await savePrizeAddress(freshContext,body)
+                        : await saveBuyerShipping(freshContext, body,{notificationRequest:req});
                     const notifications = result.notifications||[];
                     replyJson(res, 200, { ...result.payload, duplicate: result.duplicate, notifications }, buyerCorsHeaders(req));
                 });
@@ -5981,6 +6026,7 @@ function createPlatformApi({
                 replyJson(res, 200, {
                     revision: snapshot.revision,
                     broadcastEpoch,
+                    prizeQuiz: PrizeQuiz.overlay(data.items.find(item=>item.id===activeItemId),data.broadcast),
                     channel,
                     audience,
                     itemProgress,
@@ -6093,12 +6139,31 @@ function createPlatformApi({
                         if(selected&&!OperationRounds.scopeWorkspace(channel,data).items.some(i=>i.id===selected.id))throw buyerInputError('다른 회차의 개체를 방송에 선택할 수 없습니다.',409);
                         if(selected)NationalRounds.assertDate(channel,{...selected,status:'live'});
                     }
+                    if (body.quizConfirm && (current?.status !== 'live' || !current?.attributes?.quizRunId ||
+                        body.status !== 'sold' || body.mode !== 'sold')) {
+                        throw buyerInputError('이미 종료되었거나 진행 중이지 않은 퀴즈입니다.',409);
+                    }
                     if (body.expectedUpdatedAt && body.expectedUpdatedAt !== current?.updatedAt) {
                         replyJson(res, 409, { code: 'ITEM_CHANGED', error: '개체 정보가 변경되었습니다. 새로고침 후 다시 진행해 주세요.' });
                         return;
                     }
                     const requestedStatus = ['waiting', 'live', 'sold', 'passed'].includes(body.status) ? body.status : '';
                     if(current?.participationHold&&(requestedStatus||body.mode==='live'||body.mode==='sold'))throw buyerInputError('업체 참여가 보류된 개체입니다. 참여 설정을 확인해 주세요.',409);
+                    const registeredPhone=async (item,key)=>{
+                        const registered = await buyerContacts.correctedPhone(channelId,item);
+                        if (registered) return registered;
+                        if (!bandMembership?.resolveMemberIdentity) throw buyerInputError('회원 정보를 조회할 수 없습니다.',503);
+                        const member = await bandMembership.resolveMemberIdentity({bandMemberKey:key,requireMemberKey:true});
+                        return member?.phone;
+                    };
+                    if(body.quizClaim){
+                        const reserved=await PrizeQuiz.reserve({current,body,broadcast:data.broadcast,registeredPhone});
+                        if(!reserved){replyJson(res,200,{quizSkipped:true});return;}
+                        const item=await repository.upsertRecord(channelId,'item',reserved);
+                        touchChannel(channelId);
+                        replyJson(res,200,{quizReserved:true,item});
+                        return;
+                    }
                     const requestedMode = ['standby', 'live', 'sold'].includes(body.mode) ? body.mode : (requestedStatus === 'live' ? 'live' : requestedStatus === 'sold' ? 'sold' : 'standby');
                     const staleShipments = current && ['waiting', 'live'].includes(requestedStatus)
                         ? data.shipments.filter((shipment) => shipment.itemId === current.id)
@@ -6139,6 +6204,7 @@ function createPlatformApi({
                             if (current.attributes?.[key] !== undefined) candidate.attributes[key] = current.attributes[key];
                         }
                         candidate = NationalRounds.assertDate(channel,candidate);
+                        await PrizeQuiz.transition({current,candidate,body,broadcast:data.broadcast,registeredPhone});
                         if (staleSaleOutcome) {
                             candidate = {
                                 ...candidate,
@@ -6179,7 +6245,7 @@ function createPlatformApi({
                                 }
                             };
                         }
-                        if (requestedStatus !== 'live' && audienceCompetitionEnabled(channel)) {
+                        if (!candidate.attributes.quizPrize && requestedStatus !== 'live' && audienceCompetitionEnabled(channel)) {
                             const decorated = await decorateCrewartBidLog(channelId, channel, audienceState, candidate);
                             candidate = decorated.item;
                             audienceState = decorated.state;
@@ -6188,6 +6254,7 @@ function createPlatformApi({
                         const fixedHouseKey = cleanText(candidate.attributes?.crewart_house_key, 8).toUpperCase();
                         if (
                             requestedStatus === 'sold'
+                            && !candidate.attributes.quizPrize
                             && audienceCompetition.enabled === true
                             && audienceCompetition.assignment === 'survey-random'
                             && !['R', 'G', 'B', 'Y'].includes(fixedHouseKey)
@@ -6217,6 +6284,7 @@ function createPlatformApi({
                         }
                         if (
                             requestedStatus === 'sold'
+                            && !candidate.attributes.quizPrize
                             && audienceCompetitionEnabled(channel)
                             && current.status !== 'sold'
                         ) {
@@ -6275,7 +6343,7 @@ function createPlatformApi({
                                 }
                             };
                         }
-                        if (requestedStatus === 'sold' && current.status !== 'sold') {
+                        if (requestedStatus === 'sold' && current.status !== 'sold' && !candidate.attributes.quizPrize) {
                             candidate.winnerPhone = await buyerContacts.correctedPhone(channelId,candidate)
                                 || await resolveWinnerPhone(candidate, bandMembership, data.vendors);
                         } else if (requestedStatus === 'sold' && current.status === 'sold'
@@ -7177,10 +7245,7 @@ function createPlatformApi({
                     if(editorSave)WorkspaceItemSave.assertScope(channel,data,body,record);
                     if(type==='shipment'){OperationRounds.assertShipmentScope(channel,data,record,body);await assertShipmentNotPending(channelId,record);}
                     if (type === 'item' && body.allocateNextLot === true) {
-                        const nextLotNumber = AuctionRounds.currentItems(data.items).reduce(
-                            (maximum, item) => Math.max(maximum, Number(item.lotNumber) || 0),
-                            0
-                        ) + 1;
+                        const nextLotNumber = AuctionRounds.nextLot(AuctionRounds.currentItems(data.items));
                         record = { ...record, lotNumber: nextLotNumber };
                     }
                     const errors = validateRecord(type, record, { ...data, groups: channel.groups || [] });

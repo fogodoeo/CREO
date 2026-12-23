@@ -3,15 +3,52 @@
     const numeric=['lotNumber','startPrice','soldPrice','points'];
     const keys=['lotNumber','name','vendorId','groupId','category','startPrice','soldPrice','points','winnerName','winnerAlias','status','photoUrl','note'];
     const text=value=>String(value??'');
+    function prizeConfig(record){
+        const parts=String(record?.attributes?.checklist||'').split('|');
+        const part=parts.find(x=>x.startsWith('sale_config_b64:'));
+        if(!part||!parts.includes('sale_mode:quiz'))return null;
+        try{
+            const bytes=Uint8Array.from(atob(part.slice(16).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+            const cfg=JSON.parse(new TextDecoder().decode(bytes));
+            return ['free','winner'].includes(cfg.prizeDelivery)?cfg:null;
+        }catch{return null;}
+    }
+    async function prepareQuiz(record,v){
+        if(v.prizeMode!=='quiz')return record;
+        const cfg={...prizeConfig(record),version:2,question:v.quizQuestion.trim(),prizeDelivery:v.quizDelivery};
+        delete cfg.answer;
+        if(v.quizAnswer.trim()){
+            const enc=new TextEncoder();
+            cfg.answer_salt=crypto.randomUUID().replaceAll('-','');
+            const key=await crypto.subtle.importKey('raw',enc.encode(cfg.answer_salt),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+            const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(v.quizAnswer.trim().normalize('NFC'))));
+            cfg.answer_digest=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+        }
+        const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(cfg)))).replaceAll('/','_').replaceAll('+','-').replace(/=+$/,'');
+        const attrs={...record.attributes};
+        const parts=String(attrs.checklist||'').split('|').filter(p=>p&&!/^(sale_mode|sale_config_b64|quiz_answer_b64|quiz_question_b64|quiz_price):/.test(p));
+        attrs.checklist=[...parts,'sale_mode:quiz','sale_config_b64:'+encoded].join('|');
+        return {...record,...(!record.vendorId&&!record.vendorName?{vendorName:'방송 퀴즈'}:{}),startPrice:0,attributes:attrs};
+    }
     function initial(record,context){
         const row=record||{},values=Object.fromEntries(keys.map(key=>[key,text(row[key])]));
         values.status=row.status||'waiting';
-        if(!record)values.lotNumber=text(Math.max(0,...context.items.map(i=>Number(i.lotNumber)||0))+1);
+        if(!record){
+            let n=Math.max(0,...context.items.filter(i=>!i.attributes?.quizSlot).map(i=>Number(i.lotNumber)||0))+1;
+            while(context.items.some(i=>Number(i.lotNumber)===n))n++;
+            values.lotNumber=text(n);
+        }
         values.auctionKind=row.attributes?.auctionKind==='event'?'event':'normal';
         values.broadcastDate=row.attributes?.broadcastDate||context.round?.date||context.channel?.nationalRound?.date||context.channel?.shippingDefaults?.deliverySchedule?.auctionDate||context.channel?.shippingSupport?.broadcastDate||new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-        return {...values,...Facts.initial(record),photoEdits:{}};
+        const cfg=prizeConfig(record);
+        return {...values,...Facts.initial(record),photoEdits:{},prizeMode:cfg?'quiz':'',quizQuestion:cfg?.question||'',quizAnswer:'',quizDelivery:cfg?.prizeDelivery||'free'};
     }
     function validate(values,context,record){
+        if(values.prizeMode==='quiz'){
+            if(!text(values.quizQuestion).trim()||values.quizQuestion.length>180)return {field:'quizQuestion',message:'문제를 180자 이내로 입력해 주세요.'};
+            if(!text(values.quizAnswer).trim()&&!prizeConfig(record)?.answer_digest)return {field:'quizAnswer',message:'정답을 입력해 주세요.'};
+            if(!['winner','free'].includes(values.quizDelivery))return {field:'quizDelivery',message:'배송비 부담을 선택해 주세요.'};
+        }
         if(!text(values.name).trim())return {field:'name',message:'개체 번호나 이름을 입력해 주세요.'};
         if(!Number.isSafeInteger(Number(values.lotNumber))||Number(values.lotNumber)<1)return {field:'lotNumber',message:'진행 순서는 1 이상의 정수로 입력해 주세요.'};
         for(const key of ['startPrice','soldPrice'])if(!Number.isSafeInteger(Number(values[key]||0))||Number(values[key]||0)<0)return {field:key,message:'금액은 0 이상의 원 단위 숫자로 입력해 주세요.'};
@@ -55,7 +92,7 @@
                     // Resolve an uncertain previous response before applying any newly edited input.
                     if(unresolved){const previous=unresolved;const result=await write(context.channelId,previous.method,previous.body);if(!result?.record?.id)throw Error('저장 결과를 확인하지 못했어요. 다시 저장해 주세요.');record=result.record;unresolved=null;if(JSON.stringify(values)===previous.signature){baseline=JSON.stringify(values);await onSaved(record);return true;}}
                     if(scope()!==context.channelId)throw Error('방송일이 바뀌었습니다. 원래 방송일에서 다시 열어 주세요.');
-                    let next=payload(record,values,context);next.id=record?.id||createId;if(prepare)next=await prepare(next,values,context);
+                    let next=payload(record,values,context);if(values.prizeMode==='quiz')next=await prepareQuiz(next,values);next.id=record?.id||createId;if(prepare)next=await prepare(next,values,context);
                     if(scope()!==context.channelId)throw Error('방송일이 바뀌었습니다. 원래 방송일에서 다시 열어 주세요.');
                     unresolved={signature:JSON.stringify(values),method:record?'PUT':'POST',body:{record:next,expectedUpdatedAt:record?.updatedAt,expectedRoundDate:context.round?.date||context.channel?.nationalRound?.date||context.channel?.shippingDefaults?.deliverySchedule?.auctionDate||'',editorRequestId:'editor_'+makeId(),...correctionBase(record,values,context)}};
                     const result=await write(context.channelId,unresolved.method,unresolved.body);
@@ -68,5 +105,5 @@
         }
         return {open,save,busy,dirty,uncertain:()=>Boolean(unresolved)};
     }
-    return {initial,validate,payload,create};
+    return {initial,validate,payload,create,prizeConfig,prepareQuiz};
 });

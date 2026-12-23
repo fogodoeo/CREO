@@ -40,6 +40,7 @@ function checkoutItem(item = {}) {
         displayNumber,
         name: cleanText(item.name || '개체', 100),
         soldAmount: Math.max(0, Number(item.soldPrice) || 0),
+        ...(attributes.quizPrize ? {quizDelivery:attributes.quizPrize.delivery} : {}),
         ...(traits.morph||traits.sex!=='unknown'||traits.weight||traits.size||traits.hatchDate?{traits}:{}),
         ...(child.length ? { media: child } : {}),
         ...(parents.length ? { parents } : {}),

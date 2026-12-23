@@ -21,6 +21,7 @@
     <div class="loading checkout-skeleton" id="loading" role="status" aria-live="polite"><b class="sr-only">불러오는 중…</b><div class="skeleton-top" aria-hidden="true"><div class="skeleton-brand"><span class="skeleton-mark"></span><span class="skeleton-word"></span></div><span class="skeleton-line skeleton-kicker"></span><span class="skeleton-line skeleton-title"></span></div><div class="skeleton-body" aria-hidden="true"><div class="skeleton-card"><span class="skeleton-thumb"></span><div class="skeleton-meta"><span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line price"></span></div></div><div class="skeleton-card"><span class="skeleton-thumb"></span><div class="skeleton-meta"><span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line price"></span></div></div></div></div>
     <div class="error" id="error" hidden><b data-ongdong-brand>옹동2</b><h1>페이지를 열 수 없어요</h1><span id="error-message" role="alert"></span><p id="error-link-help" hidden>링크 재발급은 운영자에게 요청해 주세요.</p><div class="error-actions"><a id="error-round-recovery" class="btn checkout-round-recovery" hidden>낙찰 내역 다시 열기</a><button id="retry" type="button">다시 시도</button><a id="error-library" href="/buyer-library.html" hidden>내 보관함</a></div></div>
     <div id="app" hidden>
+        <section id="prize-desk" hidden></section>
         <header class="top"><div class="brand"><b data-ongdong-brand>옹동2</b><span class="page-context">배송·결제</span><div class="brand-right" hidden><span id="channel-name"></span><i class="sync" id="sync" role="status">실시간</i></div></div><p class="buyer-event-label" id="buyer-event-label"></p><div class="buyer-greeting"><span id="buyer-name"></span>님</div><div class="flow-steps" aria-label="진행 단계"><span id="step-shipping">1 수령지</span><span aria-hidden="true">›</span><span id="step-payment">2 결제</span></div><div id="flow-symbol" class="flow-symbol" aria-hidden="true" hidden></div><h1 id="flow-title" tabindex="-1">어디서 받으시나요?</h1><div class="status" id="status" hidden><span id="status-label"></span><small id="status-detail"></small></div><div class="saved" id="saved" role="status" aria-live="polite" hidden><b>저장 완료</b></div></header>
         <main>
             <div id="transfer-register" hidden></div><div id="change-banner" class="waiting-note" role="status" hidden></div>
@@ -46,7 +47,9 @@
 </div>
 <script src="/buyer-delivery-notice.js?v=20261117-restored"></script>
 <script src="/delivery-schedule-view.js?v=20261113-care"></script>
-<script src="/checkout-rules.js?v=20261117-combined"></script>
+<script src="/checkout-rules.js?v=20261223-quiz"></script>
+<link rel="stylesheet" href="/quiz-parcel.css?v=20261223-1">
+<script src="/quiz-parcel.js?v=20261223-1"></script>
 <script src="/contact-number.js?v=20261213-1"></script><script src="/checkout-client.js?v=20261213-reuse"></script>
 <script src="/checkout-item-view.js?v=20261212-reference"></script>
 <script src="/checkout-inquiry.js?v=20261213-share"></script>
@@ -230,6 +233,10 @@ function renderPaymentSummary(){
 }
 function render(){
  const data=state.data;
+ if(window.CreoQuizParcel?.mount($('prize-desk'),data,api,next=>hydrate(next,true))){
+  $('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;
+  return;
+ }
  window.CreoTransferRegister?.mount($('transfer-register'),{role:'buyer',data,client});$('channel-name').textContent=data.channel.name;
  $('channel-name').dataset.testDelivery=String(data.testDeliveryEnabled===true);
  $('buyer-name').textContent=data.buyer.name;

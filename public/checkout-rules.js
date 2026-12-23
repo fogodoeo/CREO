@@ -71,8 +71,9 @@
     function broadcastDate(item = {}) { return item.broadcastDate || item.attributes?.broadcastDate || item.attributes?.vendor_entry?.broadcastDate || ''; }
 
     function allocateShipping(items = [], selection = null, channel = {}, pargeRates = [], saved = []) {
-        const ordered = items.slice().sort(itemOrder);
-        const allocations = new Map(ordered.map((item) => [item.id, 0]));
+        const all = items.slice().sort(itemOrder);
+        const ordered = all.filter(item => (item.quizDelivery || item.attributes?.quizPrize?.delivery) !== 'free');
+        const allocations = new Map(all.map((item) => [item.id, 0]));
         if (!selection || !['parge', 'dodosi'].includes(selection.destinationType) || !ordered.length) return { total: 0, allocations };
         const rate = selectedRate(pargeRates, selection.pargeRegion, selection.pargeShop);
         if (!rate) return { total: 0, allocations };
@@ -144,7 +145,8 @@
         // Its old card guide must not replace the outstanding items' current guide.
         const latest = newestShipment(due > 0 ? shipments.filter(shipment => shipment.paymentStatus !== 'paid') : shipments) || newestShipment(shipments);
         const missingShipment = Number(itemCount) > shipments.length;
-        if (Number(totalAmount) > 0 && confirmed >= Number(totalAmount) && !missingShipment) {
+        if (!missingShipment && ((Number(totalAmount) > 0 && confirmed >= Number(totalAmount)) ||
+            (Number(totalAmount) === 0 && shipments.length && shipments.every(s => s.buyerSubmittedAt && s.paymentStatus === 'paid')))) {
             return { status: 'paid', confirmedAmount: confirmed, additionalDue: 0, latest };
         }
         const reported = newestShipment(shipments.filter(shipment => ['bank_transfer_reported', 'card_payment_reported'].includes(shipment.paymentStatus)));

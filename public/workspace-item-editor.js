@@ -39,6 +39,35 @@
             const result=select('status','경매 상태',states,record?.status==='live')+input('soldPrice','낙찰가 (원)','number')+input('winnerName','낙찰자')+input('winnerAlias','방송에 표시할 낙찰자 이름');
             fields.innerHTML=`<div class="item-editor-fields">${basic}</div><details><summary>사진·부모 정보</summary><div class="item-editor-fields">${input('sireName','부개체 이름')+input('damName','모개체 이름')}</div><div id="item-editor-photos"></div></details><details><summary>경매 설정 · ${esc(values.lotNumber)}번째</summary><div class="item-editor-fields">${extra}</div></details><details><summary>낙찰 정보${record?.status==='sold'?' · 낙찰 완료':record?.status==='cancelled'?' · 취소':''}</summary><div class="item-editor-fields">${result}</div></details>`;
             photos.mount(fields.querySelector('#item-editor-photos'),record);
+            const quiz=values.prizeMode==='quiz';
+            if(!record||quiz){
+                const grid=fields.querySelector('.item-editor-fields');
+                grid.insertAdjacentHTML('afterbegin',select('prizeMode','진행 방식',[['','일반 경매'],['quiz','선착순 퀴즈']],!!record));
+                grid.insertAdjacentHTML('beforeend','<label class="full" data-quiz>퀴즈 문제<textarea name="quizQuestion" placeholder="문제와 보기를 입력하세요. 예) ① 서울 ② 대구 ③ 부산" maxlength="180">'+esc(values.quizQuestion)+'</textarea></label>'+
+                    '<label data-quiz>채팅 정답<input name="quizAnswer" type="text" maxlength="80" autocomplete="off" placeholder="'+(quiz?'변경할 때만 입력':'예) 2')+'"></label>'+
+                    select('quizDelivery','택배 배송비',[['free','주최 측 부담'],['winner','당첨자 부담 · 착불']])+
+                    '<p class="full" data-quiz>상품은 무료입니다. 경매 시작 시 P2에 문제가 표시됩니다. 연락처가 등록된 첫 정답자를 확인하고 낙찰을 누르면 택배 주소 입력 링크가 발송됩니다.</p>');
+                const el=form.elements;
+                el.quizDelivery.closest('label').dataset.quiz='';
+                function changeMode(){
+                    const enabled=el.prizeMode.value==='quiz';
+                    grid.querySelectorAll('[data-quiz]').forEach(node=>node.style.display=enabled?'':'none');
+                    for(const key of ['category','sex','weight','hatchDate','note']){
+                        el[key].closest('label').style.display=enabled?'none':'';
+                    }
+                    el.name.closest('label').firstChild.nodeValue=enabled?'상품명 · 퀴즈 번호':'개체 번호·이름';
+                    el.name.placeholder=enabled?'Q01 브리딩박스':'';
+                    for(const key of ['startPrice','auctionKind'])if(el[key])el[key].closest('label').style.display=enabled?'none':'';
+                    el.soldPrice.closest('details').style.display=enabled?'none':'';
+                    el.sireName.closest('details').style.display=enabled?'none':'';
+                    if(enabled&&!record&&el.auctionKind)el.auctionKind.value='normal';
+                    if(quiz&&record.status!=='waiting'){
+                        for(const field of [el.quizQuestion,el.quizAnswer,el.quizDelivery]){field.disabled=true;field.dataset.fixed='true';}
+                    }
+                }
+                el.prizeMode.addEventListener('change',changeMode);
+                changeMode();
+            }
             if((snapshot.round?.date||c?.nationalRound?.date)===values.broadcastDate&&form.elements.broadcastDate)form.elements.broadcastDate.readOnly=true;
             if(form.elements.auctionKind&&!record)form.elements.auctionKind.addEventListener('change',()=>{if(form.elements.auctionKind.value==='event'){const names=new Set(snapshot.items.map(i=>i.name));let n=1;while(names.has('E'+String(n).padStart(2,'0')))n++;form.elements.name.value='E'+String(n).padStart(2,'0');send();}});
         }

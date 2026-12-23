@@ -596,7 +596,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                     if(input.broadcastDate&&entry.broadcastDate!==input.broadcastDate)throw fail('선택한 방송일의 출품만 처리할 수 있어요.');
                     const currentItems=AuctionRounds.currentItems(await stage.listRecords(target.id,'item')),existing=currentItems.find(i=>i.id===entry.itemId||i.attributes?.roundSource?.channelId===channel.id&&i.attributes.roundSource.itemId===entry.itemId);
                     const part=entry.auctionKind==='event'?'이벤':input.part;
-                    let order=existing?.lotNumber||Math.max(0,...currentItems.map(i=>Number(i.lotNumber)||0))+1;
+                    let order=existing?.lotNumber||AuctionRounds.nextLot(currentItems);
                     if(!existing){
                         const nextPart=currentItems.filter(i=>Numbering.parts.indexOf(Numbering.partOf(i.attributes?.displayNumber||i.name))>Numbering.parts.indexOf(part)).sort((a,b)=>a.lotNumber-b.lotNumber)[0];
                         if(nextPart){

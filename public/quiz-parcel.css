@@ -1,0 +1,13 @@
+#app.only-prizes > :not(#prize-desk){display:none!important}
+#prize-desk:not([hidden]){display:block;background:#fff;padding:24px 19px;color:#14332d;border:1px solid #deebe7;border-radius:20px;margin:16px 0 24px;box-shadow:0 8px 26px #153a3110}
+#prize-desk small{color:#047857;font-weight:750;font-size:14px}
+#prize-desk h2{font-size:24px;margin:8px 0 20px;letter-spacing:-.04em}
+#prize-desk article{padding:18px 0 4px;border-top:1px solid #dce7e5}
+#prize-desk h3{margin:0;font-size:18px}
+#prize-desk p,#prize-desk article>b{display:block;font-size:14px;line-height:1.55;word-break:keep-all;margin:7px 0 14px;color:#4b635d}
+#prize-desk label{display:block;font-size:14px;font-weight:700;margin-top:14px}
+#prize-desk input{box-sizing:border-box;width:100%;border:1px solid #c6d8d2;border-radius:10px;font-size:16px;background:#fff;color:#102821;padding:12px;margin-top:6px}
+#prize-desk input:focus{outline:2px solid #07835d}
+#prize-desk button{display:block;background:#076951;color:#fff;border-radius:12px;padding:16px;width:100%;border:0;font-size:16px;font-weight:750;margin:14px 0}
+#prize-desk button:disabled{opacity:.6}
+#prize-desk [role=alert]{color:#a32828;font-size:14px;line-height:1.6}

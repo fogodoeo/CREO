@@ -143,6 +143,15 @@
         .item-inline-pill:first-child{padding-left:0}
         .item-inline-pill:last-child{padding-right:0}
         body[data-page="1"] .ticker-text,body[data-page="2"] .ticker-text{padding-right:24px;padding-left:24px;text-align:center}
+        #stage .prize-quiz{position:absolute;inset:0;display:grid;place-items:center;z-index:50;text-align:center;font-family:inherit;color:white;pointer-events:none}
+        .prize-quiz section{width:75%;padding:2.3vw 3vw;border-radius:2vw;border:2px solid #91f3cb;background:linear-gradient(125deg,#071528f7,#122840f5);box-shadow:0 1vw 3vw #07152866}
+        .prize-quiz header{font-size:2.25vw;font-weight:800;color:#91f3cb;overflow-wrap:anywhere}
+        .prize-quiz strong{display:block;font-size:3.5vw;line-height:1.3;margin:1.3vw 0;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
+        .prize-quiz .quiz-long{font-size:2.35vw}
+        .prize-quiz .quiz-options{display:flex;align-items:stretch;gap:1.1vw;justify-content:center;margin:1.8vw 0}
+        .quiz-options span{display:flex;flex:1;align-items:center;justify-content:center;gap:.55vw;border-radius:.8vw;padding:1vw .4vw;background:#ffffff16;color:#fff;font-weight:800;font-size:2.15vw;word-break:keep-all}
+        .quiz-options i{color:#91f3cb;font-style:normal}
+        .prize-quiz footer{font-size:1.8vw;font-weight:700;color:#ddeaff}
     </style>
     <link rel="stylesheet" href="broadcast-ui.css?v=20260907-white-traits-v2">
     <link rel="stylesheet" href="broadcast-modern.css?v=20260907-modern-v1">
@@ -539,6 +548,19 @@ function render(data){
     const visualPreset=CreoBroadcastThemes.resolve(visualChannel.broadcastTheme),nativeRequested=Boolean(visualPreset.native),page3Contract=CreoBroadcastProfiles.pageContract(data.channel,3,state).id;
     if(visualPreset.material&&window.CreoBroadcastMaterialLayout)state.layoutPlacements=CreoBroadcastMaterialLayout.resolve(visualChannel.broadcastTheme,state);
     const nativeScene=nativeRequested&&!(page===3&&(['pinball','dice-teams'].includes(page3Contract)||(data.channel.scoreboards||[]).some(b=>b.metric==='vendorContribution')));
+    if(page===2&&data.prizeQuiz&&!editorMode){
+        const q=data.prizeQuiz,won=q.status==='closed';
+        const parts=won?null:q.question.match(/^([\s\S]+?)①([^②]+)②([^③]+)③(.+)$/);
+        const line=won?q.winner+' 님 축하합니다!':parts?parts[1].trim():q.question;
+        const opts=parts?'<div class="quiz-options">'+parts.slice(2).map((text,i)=>'<span><i>'+['①','②','③'][i]+'</i>'+esc(text.trim())+'</span>').join('')+'</div>':'';
+        const hint=won?'알림톡에서 택배 주소를 입력해 주세요':q.reserved?q.reserved+' 님 정답 접수 · 낙찰 대기':((opts?'채팅에 1, 2, 3 중 숫자만 입력 · ':'')+'연락처 등록 회원 선착순 · '+(q.delivery==='free'?'배송비 무료':'택배 착불'));
+        window.CreoCountdownStartNotice?.sync(stage,null,null,channelId,{enabled:false});
+        CreoBroadcastNativeLayout.release(stage);
+        window.CreoBroadcastThrone?.release(stage);
+        reconcileStage(`<div class="prize-quiz"><section><header>${won?'퀴즈 당첨':'선착순 퀴즈'} · ${esc(q.prize)}</header><strong class="${line.length>64?'quiz-long':''}">${esc(line)}</strong>${opts}<footer>${esc(hint)}</footer></section></div>`);
+        lastP2View=null;
+        return;
+    }
     const nextP2View=page===2?CreoBroadcastStandby.view(state,items,nativeScene?data.channel.id:channelId):null;
     const revealP2=nextP2View&&CreoBroadcastStandby.shouldReveal(lastP2View,nextP2View);
     if(nextP2View)lastP2View=nextP2View;

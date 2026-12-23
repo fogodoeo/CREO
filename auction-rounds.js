@@ -45,4 +45,11 @@ async function closeRound(repository, channelId, archiveId) {
     return {archiveId, count:items.length, duplicate:false};
 }
 
-module.exports = {isArchived, currentItems, currentWorkspace, assertCurrent, closeRound};
+// Preloaded quiz slots must not advance the running number of A/B lots.
+function nextLot(items) {
+    const used=new Set(items.map(i=>Number(i.lotNumber)));
+    let n=Math.max(0,...items.filter(i=>!i.attributes?.quizSlot).map(i=>Number(i.lotNumber)||0))+1;
+    while(used.has(n))n++;
+    return n;
+}
+module.exports = {isArchived, currentItems, currentWorkspace, assertCurrent, closeRound, nextLot};
