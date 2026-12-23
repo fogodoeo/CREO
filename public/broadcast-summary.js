@@ -50,11 +50,16 @@
  }
  // A gala slot belongs to a vendor. Replace that lot once, never sum individual bids.
  function projectedVendors(items,channelId,live){
+  // Panels still count as specimens. Exclude their lot IDs here only, since
+  // a vendor may also have a regular entry and a live bid has no lot label.
+  const panel=row=>row?.attributes?.auctionKind==='event'||row?.auctionKind==='event'||/^E\d{2,}$/i.test(String(row?.name||'').trim());
+  const lots=(items||[]).filter(row=>!channelId||!row.channelId||row.channelId===channelId);
+  const panels=new Set(lots.filter(panel).map(row=>row.id));
   const name=String(live?.vendorName||'').trim();
-  const valid=live?.id&&name&&(!channelId||!live.channelId||live.channelId===channelId)
+  const valid=live?.id&&name&&!panels.has(live.id)&&!panel(live)&&(!channelId||!live.channelId||live.channelId===channelId)
    &&Number.isFinite(Number(live.soldPrice))&&Number(live.soldPrice)>0;
   const key=valid?String(live.vendorId||name):'';
-  const records=(items||[]).filter(row=>String(row.vendorName||'').trim()&&(!valid||row.id!==live.id));
+  const records=lots.filter(row=>!panels.has(row.id)&&String(row.vendorName||'').trim()&&(!valid||row.id!==live.id));
   if(valid)records.push({...live,status:'sold'});
   return {amount:rankings(records,'vendor',channelId).slice(0,3).map(row=>({
    name:row.name,total:row.total,...(row.key===key?{provisional:true}:{})

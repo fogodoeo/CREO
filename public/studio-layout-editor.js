@@ -93,6 +93,7 @@
  const theme=()=>doc()?.body.dataset.broadcastTheme;
  let selected='',drag=null,saving=false,ready=false,toastTimer,loadTimer,pendingTheme=null,pendingStyle=null,settingsDirty=false,settingsSaving=false,assetTrigger=null;
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number(value)||0));
+ const maxFontScale=slot=>CreoBroadcastNativeLayout.maxFontScale(layoutThemeId,slot);
  const doc=()=>frame.contentDocument;
  const target=(slot=selected)=>doc()?.querySelector(`[data-layout-slot="${slot}"]`);
  function status(){const dirty=model.dirty();$('save-status').textContent=saving?'저장 중…':dirty?'배치 수정 · 아직 저장 전':anyLayoutDirty()?'다른 테마에 저장 전 배치가 있어요':ready?'저장된 배치':'불러오는 중…';$('save-status').dataset.dirty=String(anyLayoutDirty());$('save').disabled=!ready||saving||!dirty;$('p2-scene').disabled=!ready;window.parent.postMessage({type:'creo-layout-draft',channelId,page,dirty:anyLayoutDirty()||settingsDirty,saving:saving||settingsSaving},location.origin);}
@@ -126,7 +127,7 @@
   if(element.classList.contains('th-bid-box')||element.classList.contains('th-parent')||element.classList.contains('th-ticker'))frame.contentWindow?.CreoBroadcastThrone?.hydrate(element.closest('.th-scene')?.parentElement);
  }
  function change(slot,value){
-  const next={x:clamp(value.x,0,96),y:clamp(value.y,0,96),width:clamp(value.width,4,100),height:clamp(value.height,4,100),fontScale:clamp(value.fontScale,.5,2.5),opacity:clamp(value.opacity??100,0,100),visible:value.visible!==false};
+  const next={x:clamp(value.x,0,96),y:clamp(value.y,0,96),width:clamp(value.width,4,100),height:clamp(value.height,4,100),fontScale:clamp(value.fontScale,.5,maxFontScale(slot)),opacity:clamp(value.opacity??100,0,100),visible:value.visible!==false};
   if(typeof value.autoWidth==='boolean')next.autoWidth=value.autoWidth;
   if(value.backgroundOpacity!==undefined)next.backgroundOpacity=clamp(value.backgroundOpacity,0,100);
   if(textLayout.rightAnchored(theme(),slot)||value.rightEdge!==undefined)next.rightEdge=textLayout.rightEdge(value.rightEdge!==undefined?value:(box(slot)||value),theme());
@@ -142,6 +143,8 @@
   const rightAnchored=textLayout.rightAnchored(theme(),selected);
   $('x-label').textContent=rightAnchored?'오른쪽 기준':'가로 X';$('x').min=rightAnchored?'4':'0';$('x').max=rightAnchored?'120':'96';$('right-anchor-note').hidden=!rightAnchored;
   if(value&&rightAnchored&&document.activeElement!==$('x'))$('x').value=textLayout.rightEdge(value,theme()).toFixed(1);
+  const maxScale=maxFontScale(selected);
+  $('font').max=String(maxScale);$('font-number').max=String(maxScale*100);
   $('font').disabled=!value||selected==='p2-parents'||selected==='p2-vendor-logo'||isFrame(selected);$('font').value=value?.fontScale||1;$('font-value').textContent=Math.round((value?.fontScale||1)*100)+'%';
   $('font-number').disabled=$('font').disabled;if(document.activeElement!==$('font-number'))$('font-number').value=Math.round((value?.fontScale||1)*100);
   const canFit=textLayout.supports(theme(),selected,layoutThemeId),autoWidth=textLayout.automatic(theme(),selected,value,layoutThemeId);
@@ -221,8 +224,8 @@
  $('slot').onchange=()=>select($('slot').value);
  for(const name of ['x','y','width','height','opacity'])$(name).oninput=()=>{if(box()&&$(name).value!=='')change(selected,{...(['width','height'].includes(name)?manualBox():box()),[name==='opacity'&&backgroundOnly(selected)?'backgroundOpacity':name==='x'&&textLayout.rightAnchored(theme(),selected)?'rightEdge':name]:name==='opacity'&&usesTransparency(selected)?100-Number($(name).value):$(name).value})};
  $('font').oninput=()=>box()&&change(selected,{...box(),fontScale:$('font').value});$('visible').onchange=()=>box()&&change(selected,{...box(),visible:$('visible').checked});
- $('font-number').oninput=()=>{const value=Number($('font-number').value);if(box()&&value>=50&&value<=250)change(selected,{...box(),fontScale:value/100});};
- $('font-number').onchange=()=>{if(box())change(selected,{...box(),fontScale:clamp($('font-number').value,50,250)/100});$('font-number').value=Math.round((box()?.fontScale||1)*100);};
+ $('font-number').oninput=()=>{const value=Number($('font-number').value);if(box()&&value>=50&&value<=maxFontScale(selected)*100)change(selected,{...box(),fontScale:value/100});};
+ $('font-number').onchange=()=>{if(box())change(selected,{...box(),fontScale:clamp($('font-number').value,50,maxFontScale(selected)*100)/100});$('font-number').value=Math.round((box()?.fontScale||1)*100);};
  $('auto-width').onchange=()=>{if(!box())return;const value=box(),actual=currentBox(target());change(selected,{...value,...(!$('auto-width').checked?{width:actual.width,height:actual.height,...(lowerCaption(target())?{y:actual.y}:{})}:{}),autoWidth:$('auto-width').checked});};
  $('reset').onclick=()=>{if(!selected)return;model.change(selected,null);paint(selected,null);syncFields();status();toast('배치 저장을 누르면 기본 위치로 반영돼요');};
  const settings=()=>$('settings-dock').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});

@@ -350,7 +350,8 @@
   }
   if(!ranks)sold?.style.removeProperty('--rtb-award-limit');
   const block=scene.querySelector('[data-material-bid-block="1"]');if(!block)return;
-  if(rtb&&scene.ownerDocument.body.dataset.broadcastVariant!=='material-grand-palace')clipLeader(block.querySelector('.mob-bid-name'));
+  const gala=scene.ownerDocument.body.dataset.broadcastVariant==='material-grand-palace';
+  if(rtb&&!gala)clipLeader(block.querySelector('.mob-bid-name'));
   const number=(key,fallback)=>{const n=parseFloat(block.style.getPropertyValue(key));return Number.isFinite(n)?n:fallback;};
   const {base,ceiling}=bidWidthLimits(100,number('--layout-x',2.5),number('--layout-width',18.5));
   block.style.setProperty('--mat-bids-min',base+'%');
@@ -359,11 +360,28 @@
   // rhythm. A normal bid immediately restores the operator's chosen size.
   delete block.dataset.bidDense;
   delete block.dataset.bidCondensed;
+  if(gala){
+   if(block.querySelector('.mob-bid-row'))block.dataset.galaBid='1';else delete block.dataset.galaBid;
+   block.style.removeProperty('--gala-bid-top');
+  }
   const ticker=scene.querySelector('.mob-ticker');
   let bottom=ticker?.offsetHeight?ticker.offsetTop:scene.clientHeight*.98;
   if(ranks?.offsetHeight&&ranks.offsetTop>block.offsetTop&&
      ranks.offsetLeft<block.offsetLeft+block.offsetWidth&&block.offsetLeft<ranks.offsetLeft+ranks.offsetWidth){
    bottom=Math.min(bottom,ranks.offsetTop);
+   if(gala){
+    const label=ranks.querySelector('.gala-vendor-label');
+    if(label?.offsetHeight&&block.offsetLeft<ranks.offsetLeft+label.offsetLeft+label.offsetWidth&&
+       ranks.offsetLeft+label.offsetLeft<block.offsetLeft+block.offsetWidth){
+     bottom=Math.min(bottom,ranks.offsetTop+label.offsetTop);
+    }
+   }
+  }
+  if(gala){
+   // Lift the single row clear of the ranking strip instead of shrinking
+   // it like a three-row rail. Never write the adjustment to the layout.
+   block.style.setProperty('--gala-bid-top',Math.max(0,bottom-8*scale-block.offsetHeight)+'px');
+   return;
   }
   if(block.offsetTop+block.offsetHeight>bottom-8*scale){
    block.dataset.bidDense='1';

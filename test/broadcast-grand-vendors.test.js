@@ -27,6 +27,54 @@ test('gala standings are bounded, stable on ties, and isolated by item and chann
     assert.equal(JSON.stringify(lots),before);
 });
 
+test('renamed panels stay separate from a regular lot for the same vendor in preview and live projections', () => {
+    const regular = {id:'lot-a', name:'A37', vendorName:'가람', channelId:id, status:'sold', soldPrice:320000};
+    const panel = {...regular, id:'lot-e', name:'초청 패널', soldPrice:990000, attributes:{auctionKind:'event'}};
+    const items = [regular, panel, {...panel, id:regular.id, channelId:'elsewhere'}];
+    const bid = {id:panel.id, channelId:id, vendorName:regular.vendorName, soldPrice:870000};
+    const settled = {amount:[{name:regular.vendorName,total:320000}]};
+    assert.deepEqual(projectedVendors(items,id,null),settled);
+    assert.deepEqual(projectedVendors(items,id,bid),settled);
+    assert.deepEqual(projectedVendors([regular,{...panel,attributes:{},auctionKind:'event'}],id,bid),settled);
+    assert.deepEqual(projectedVendors(items,id,{...bid,id:regular.id}),
+        {amount:[{name:regular.vendorName,total:870000,provisional:true}]});
+});
+
+test('gala P2 excludes live and sold panels from vendor standings but keeps their airtime and progress', async t => {
+    const f = await createFixture();
+    t.after(f.close);
+    await f.repository.saveCatalog([normalizeChannel({
+        id, name:id, status:'active', dataAdapter:'platform', broadcastTheme:theme,
+        nationalRound:{parentId:'national-cre', date:'2026-12-23'}
+    })]);
+    const regular = {id:'entry-d3cdff44-c121-49ae-88db-25b9f123e12a', name:'A37', lotNumber:37,
+        vendorId:'shared', vendorName:'가람', status:'sold', soldPrice:210000};
+    const panels = [
+        {id:'entry-8200babb-59de-4cc0-8ea2-16b930f8eecd', name:'E01', lotNumber:48,
+            vendorId:'guest', vendorName:'나무', attributes:{auctionKind:'event', displayNumber:'E01'}},
+        {id:'entry-40100777-d541-4641-bf28-4cb660fb8f0e', name:'E02', lotNumber:49,
+            vendorId:regular.vendorId, vendorName:regular.vendorName}
+    ];
+    const save = item => f.repository.upsertRecord(id, 'item', item);
+    await save(regular);
+    for (const panel of panels) await save({...panel, status:'waiting'});
+    for (const [index, panel] of panels.entries()) {
+        for (const mode of ['live', 'sold']) {
+            await save({...panel, status:mode, soldPrice:mode === 'sold' ? 760000 : 0,
+                bidLog:[{name:'입찰자', amount_won:760000}]});
+            await f.repository.upsertRecord(id, 'broadcast', {id:'state', mode, activeItemId:panel.id});
+            const reply = await f.call(f.client(), 'GET', '/api/platform/channels/'+id+'/broadcast?page=2');
+            assert.equal(reply.status, 200, reply.body);
+            const data = reply.json();
+            assert.deepEqual(data.items.map(item => item.id), [panel.id]);
+            assert.equal(data.itemProgress.total, 3);
+            assert.equal(data.itemProgress.completed, 1 + index + Number(mode === 'sold'));
+            assert.deepEqual(data.vendorLeaders, {amount:[{name:regular.vendorName, total:regular.soldPrice}]},
+                panel.name + ' ' + mode);
+        }
+    }
+});
+
 test('only gala P2 projects one highest bid into the current vendor total across sale, pass and reopen', async t => {
     const f = await createFixture();
     t.after(f.close);

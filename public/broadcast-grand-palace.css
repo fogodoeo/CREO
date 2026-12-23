@@ -185,11 +185,23 @@ body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene
 }
 @keyframes gala-draw-cut{0%{opacity:1}50%{opacity:0}}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block]::before{--cut:1.03vw}
+/* Keep the editor rectangle as the minimum width. Reserve three Hangul
+   glyphs and a normal price, independent of which bidder is leading. */
+body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block]{
+ top:min(var(--layout-y,0%),var(--gala-bid-top,100%))!important
+}
+body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block][data-gala-bid]{
+ --mob-scale:calc(var(--mat-p2-scale,1) * min(4,var(--layout-font-scale,1) * var(--native-bidder-scale,1)));
+ --gala-bid-width:max(var(--layout-width,19.8%),min(54.4%,calc(2.4vw + 248px * var(--mob-scale))));
+ width:var(--gala-bid-width)!important;max-width:100%!important;
+ left:clamp(0%,calc(var(--layout-x,0%) + (var(--layout-width,19.8%) - var(--gala-bid-width)) / 2),100% - var(--gala-bid-width))!important
+}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids[data-material-bid-block] .mob-bid-row:first-child{
- display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;padding:.24vw .93vw .33vw .78vw;gap:.44vw
+ display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;padding:.24vw .93vw .33vw .78vw;gap:.44vw;
+ min-height:calc(44px * var(--mob-scale) * 1.15 + .57vw)
 }
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-value{
- order:1;flex:none;max-width:66%;font-size:calc(44px * var(--mob-scale) * var(--native-fit-scale,1));letter-spacing:-.04em;line-height:1.15;white-space:nowrap
+ order:1;flex:none;max-width:min(66%,100% - .44vw - 102px * var(--mob-scale));font-size:calc(44px * var(--mob-scale) * var(--native-fit-scale,1));letter-spacing:-.04em;line-height:1.15;white-space:nowrap
 }
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-value small{font-size:.65em;letter-spacing:-.055em;color:var(--mat-ink)}
 body[data-broadcast-variant="material-grand-palace"][data-rtb-finish] .mob-scene[data-mobile-page="2"] .mob-bids .mob-bid-row:first-child .mob-bid-name{

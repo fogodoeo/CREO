@@ -10,6 +10,7 @@
  const watches=new WeakMap();
  const finite=(value,fallback)=>value!==null&&value!==''&&Number.isFinite(Number(value))?Number(value):fallback;
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const maxFontScale=(variant,slot)=>variant==='material-grand-palace'&&slot==='p2-bidders'?4:2.5;
  const supports=(theme,slot,variant)=>theme==='native-studio'&&(textSlots.has(slot)||(variant==='material-clab-throne'&&throneTextSlots.has(slot)));
  const automatic=(theme,slot,value,variant)=>supports(theme,slot,variant)&&value?.autoWidth!==false;
  const rightAnchored=(theme,slot)=>theme==='native-studio'&&slot==='p2-info';
@@ -131,7 +132,8 @@
   element.dataset.layoutCustom='1';
   element.dataset.layoutHidden=value.visible===false?'1':'0';
   for(const [key,number]of Object.entries(coords))set(element,'--layout-'+key,number+'%');
-  set(element,'--layout-font-scale',clamp(finite(value.fontScale,1),.5,2.5));
+  const variant=element.ownerDocument?.body?.dataset?.broadcastVariant;
+  set(element,'--layout-font-scale',clamp(finite(value.fontScale,1),.5,maxFontScale(variant,slot)));
   paintOpacity(element,value);
   // Generic editor paint still writes these aliases; native CSS intentionally uses exact dimensions.
   set(element,'--layout-content-width',coords.width+'%');
@@ -209,5 +211,5 @@
   };
   return Object.freeze(api);
  }
- return Object.freeze({apply,paint,paintOpacity,backgroundOnly,resolve,fit,fitAll,release,adapter,supports,automatic,rightAnchored,rightEdge,move,resize});
+ return Object.freeze({apply,paint,paintOpacity,backgroundOnly,resolve,fit,fitAll,release,adapter,supports,automatic,rightAnchored,rightEdge,move,resize,maxFontScale});
 });

@@ -33,6 +33,7 @@ const { collectionInquiries } = require('./vendor-inquiry');
 const { registeredVendorBuyerPhone } = require('./vendor-buyer-contact');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const MATERIAL_LAYOUT_THEME_IDS = new Set(require('./public/broadcast-atelier-presets').materialIds);
+const { maxFontScale } = require('./public/broadcast-native-layout');
 const BroadcastSummary = require('./public/broadcast-summary');
 const BroadcastStandby = require('./public/broadcast-standby');
 
@@ -261,7 +262,7 @@ function sanitizeBroadcastState(input = {}) {
                 y: clampLayoutNumber(raw.y, 0, 96, 4),
                 width: clampLayoutNumber(raw.width, 4, 100, 40),
                 height: clampLayoutNumber(raw.height, 4, 100, 20),
-                fontScale: clampLayoutNumber(raw.fontScale, 0.5, 2.5, 1),
+                fontScale: clampLayoutNumber(raw.fontScale, 0.5, maxFontScale(themeId, slot), 1),
                 opacity: clampLayoutNumber(raw.opacity, 0, 100, 100),
                 visible: raw.visible !== false
             };
@@ -1005,6 +1006,7 @@ function publicVendorLeaders(items, channelId, state, vendors) {
     const vendorName = item => vendors.get(item.vendorId)?.name || item.vendorName;
     const records = items.map(item => ({
         id: item.id, channelId: item.channelId, updatedAt: item.updatedAt, status: item.status,
+        name: item.name, auctionKind: item.attributes?.auctionKind,
         vendorId: item.vendorId, vendorName: vendorName(item), soldPrice: item.soldPrice
     }));
     const bid = currentAuctionBid(items, channelId, state);

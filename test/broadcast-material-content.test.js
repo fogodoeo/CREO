@@ -11,6 +11,40 @@ test('bidder width grows from the saved width but stops at the camera and viewpo
  assert.deepEqual(Content.bidWidthLimits(1920,80,24),{base:326.4,ceiling:326.4});
 });
 
+test('gala bidder clears the ranking label at 400% without changing saved placement or shrinking the name',()=>{
+ const {document}=parseHTML(`<html><body data-broadcast-material="rtb-signal" data-broadcast-variant="material-grand-palace">
+  <div class="mob-scene" data-mobile-page="2">
+   <div data-material-bid-block="1" data-bid-dense="2" data-bid-condensed="1"
+        style="--layout-y:76.28%;--layout-font-scale:4"><div class="mob-bid-row"></div></div>
+   <div class="rtb-buyers" style="--layout-width:54.4%"><span class="gala-vendor-label"></span></div>
+   <div class="mob-ticker"></div>
+  </div></body></html>`);
+ const scene=document.querySelector('.mob-scene'),block=scene.querySelector('[data-material-bid-block]');
+ const ranks=scene.querySelector('.rtb-buyers');
+ Object.assign(scene,{clientWidth:1920,clientHeight:1080});
+ Object.assign(block,{offsetLeft:442,offsetTop:824,offsetWidth:1038,offsetHeight:214});
+ Object.assign(ranks,{offsetLeft:438,offsetTop:883,offsetWidth:1044,offsetHeight:121});
+ Object.assign(ranks.firstElementChild,{offsetLeft:0,offsetTop:-27,offsetWidth:220,offsetHeight:45});
+ Object.assign(scene.querySelector('.mob-ticker'),{offsetTop:1006,offsetHeight:74});
+ const verify=(top)=>{
+  Content.prepare(scene);
+  assert.equal(block.style.getPropertyValue('--gala-bid-top'),top+'px');
+  assert.equal(block.style.getPropertyValue('--layout-y'),'76.28%');
+  assert.equal(block.style.getPropertyValue('--layout-font-scale'),'4');
+  assert.equal(block.dataset.bidDense,undefined);
+  assert.equal(block.dataset.bidCondensed,undefined);
+ };
+ verify(883-27-8-214);
+ assert.equal(block.dataset.galaBid,'1');
+ // The narrower waiting panel fits alongside the label.
+ block.firstElementChild.remove();
+ Object.assign(block,{offsetLeft:775,offsetWidth:372,offsetHeight:68});
+ verify(883-8-68);
+ assert.equal(block.dataset.galaBid,undefined);
+ ranks.dataset.layoutHidden='1';
+ verify(1006-8-68);
+});
+
 test('material names keep full escaped text without font fitting while amounts still fit',()=>{
  const name='가상 긴 입찰자 <이름> "테스트"',model={page:2,channel:{},state:{},item:{id:'one',name:'A01'},bids:[{name,amount:12345}]};
  const material=parseHTML(Mobile.render({...model,material:'oled-live'})).document;
