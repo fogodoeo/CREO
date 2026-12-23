@@ -86,4 +86,20 @@ async function render(rows,page,total){
  svg+=draw('전국크레자랑',69,height-32,26,ink,.85)+draw('참여 업체 등록 기준',1010,height-32,25,sub,.12,true)+'</svg>';
  return require('sharp')(Buffer.from(svg)).png({compressionLevel:7}).toBuffer();
 }
-module.exports={pages,render,row};
+// The same four public fields as the campaign sheet, in a single line.
+// Keep the complete registered address and number, even on a narrow output.
+async function ticker({name,permitNumber,address,phone}){
+ if(![name,permitNumber,address,phone].every(v=>typeof v==='string'&&v.trim()))return null;
+ const parts=[[name,'#ffda91'],[permitNumber,'#fff'],[address,'#fff'],[format(phone),'#ffda91']];
+ const size=72,height=92,gap=52;
+ let x=6,paths='';
+ for(const [i,[text,color]] of parts.entries()){
+  if(i)paths+='<path stroke="#e7c48b" stroke-width="3" d="M'+(x-gap/2)+' 22v50"/>';
+  paths+=draw(text,x,72,size,color,2.65);
+  x+=width(text,size)+gap;
+ }
+ const w=Math.ceil(x-gap+6);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+height+'">'+paths+'</svg>';
+ return require('sharp')(Buffer.from(svg)).png().toBuffer();
+}
+module.exports={pages,render,row,ticker};

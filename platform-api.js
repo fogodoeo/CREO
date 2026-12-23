@@ -5,7 +5,7 @@ const LegacySale = require('./legacy-sale');
 const AuctionRounds = require('./auction-rounds');
 const WorkspaceItemSave = require('./workspace-item-save');
 const OperationRounds = require('./operation-rounds');
-const {GRAND, isGrand} = require('./national-special');
+const {GRAND, isGrand, isPanelOnly} = require('./national-special');
 const AuctionContract = require('./public/auction-contract');
 const CheckoutRounds = require('./checkout-rounds');
 const {listVendorSettlementRounds}=require('./vendor-settlement-rounds');
@@ -4155,22 +4155,61 @@ function createPlatformApi({
         notifications:notificationService, origin:vendorAccessOrigin, secret:sessionSecret, now:vendorAccessNow
     });
     const promoCenter = require('./promo-center').createPromoCenter({repository, vendorsFor:async()=>(await vendorDirectory.list('national-cre')).filter(v=>!v.deletedAt&&require('./national-broadcast').participationFor(v).enabled), now:vendorAccessNow});
-    async function publicPermitRows(ids){
+    async function publicPermitRows(ids, expectedProfileId, liveDate){
         const [vendors,directory,epochs]=await Promise.all([
             vendorDirectory.list('national-cre',{verifiedDirectory:true}),vendorDirectory.read(),vendorAccess.filingEpochs()
         ]);
         const companies=new Map(vendors.map(v=>[v.id,v])),contexts=[],seen=new Set();
         for(const id of ids){
             const v=companies.get(id);
-            if(!v||v.deletedAt||v.active===false||!epochs.has(id)||!require('./national-broadcast').participationFor(v).enabled)continue;
+            if(!v||v.deletedAt||v.active===false||!epochs.has(id))continue;
+            const national=require('./national-broadcast');
+            if(expectedProfileId&&isGrand(liveDate)&&isPanelOnly(id)){
+                // Special panelists are excluded from the regional campaign but
+                // participate in the live show on their explicitly assigned date.
+                const cycle=await repository.getRecord(Booking.CHANNEL_ID,'setting','national-broadcasts');
+                if(!national.participatesOn(v,cycle||{},liveDate,{panel:true}))continue;
+            }else if(!national.participationFor(v).enabled)continue;
             const d=directory.profiles.find(p=>p.id===v.directoryId);
-            if(!d||d.deletedAt||!d.members.some(m=>m.channelId==='national-cre'&&m.vendorId===id))continue;
+            if(!d||d.deletedAt||(expectedProfileId&&d.id!==expectedProfileId)||!d.members.some(m=>m.channelId==='national-cre'&&m.vendorId===id))continue;
             const vendorSubject=transferVendorSubject('national-cre',v);
             if(seen.has(vendorSubject))continue;
             seen.add(vendorSubject);
             contexts.push({vendorSubject,filingEpoch:epochs.get(id)||d.standaloneFilingEpoch||''});
         }
         return (await transferDocuments.promotionalPermits(contexts)).filter(Boolean);
+    }
+    // The optional P2 graphic is deliberately outside the broadcast snapshot and
+    // its mutation lock. A failed lookup must never delay the live bid feed.
+    async function broadcastPermit(channel, params) {
+        if (!isBroadcastableChannel(channel) || OperationRounds.family(channel) !== Booking.CHANNEL_ID) return null;
+        const itemId = params.get('itemId'), vendorId = params.get('vendorId');
+        if (!itemId || !vendorId || params.getAll('itemId').length !== 1 || params.getAll('vendorId').length !== 1 ||
+            params.getAll('page').some(page => page !== '2')) return null;
+        const currentVendor = async () => {
+            const state = await repository.getRecord(channel.id, 'broadcast', 'state');
+            if (state?.mode !== 'live' || state.activeItemId !== itemId || state.page2TickerOn === false || state.quizOn) return null;
+            const layout = require('./public/broadcast-material-layout').stateFor(channel.broadcastTheme, state);
+            if (layout.layoutPlacements?.['p2-ticker']?.visible === false) return null;
+            const item = await repository.getRecord(channel.id, 'item', state.activeItemId);
+            if (item?.id !== itemId || item.status !== 'live' || item.vendorId !== vendorId || item.participationHold ||
+                item.attributes?.quizRunId || String(item.attributes?.checklist || '').split('|').includes('sale_mode:quiz') ||
+                !OperationRounds.scopeWorkspace(channel, {items:[item]}).items.length) return null;
+            const vendor = await repository.getRecord(channel.id, 'vendor', item.vendorId);
+            return vendor?.id === vendorId && !vendor.deletedAt && vendor.active !== false ? vendor : null;
+        };
+        const vendor = await currentVendor();
+        if (!vendor) return null;
+        // A round's local ID may differ from the parent company's ID. A display
+        // name, local directoryId or shared-ID prefix is never proof of linkage.
+        const profile = await vendorDirectory.profileFor(channel.id, vendor.id);
+        if (!profile?.id || profile.deletedAt) return null;
+        const companyId = filingCompanyId(channel.id, vendor, profile);
+        if (!companyId) return null;
+        const [row] = await publicPermitRows([companyId], profile.id, channel.nationalRound?.date);
+        if (!row) return null;
+        const image = await require('./promo-permits').ticker(row);
+        return await currentVendor() ? image : null;
     }
     const promoPartners = require('./promo-partners').createPromoPartners({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), permitsFor:publicPermitRows, storage:vendorLogoStorage, now:vendorAccessNow});
     async function handle(req, res, url) {
@@ -5928,6 +5967,18 @@ function createPlatformApi({
                     if(result.changed)touchChannel(channelId);
                     replyJson(res,200,result);
                 });
+                return true;
+            }
+
+            if (segments.length === 3 && segments[2] === 'broadcast-permit' && method === 'GET') {
+                const headers = {'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, noarchive, noimageindex',
+                    'X-Content-Type-Options':'nosniff'};
+                let image;
+                try { image = await broadcastPermit(channel, url.searchParams); }
+                catch { logger.warn?.('[platform] broadcast permit graphic unavailable', channelId); }
+                if (!image) { res.writeHead(204, headers); res.end(); return true; }
+                res.writeHead(200, {...headers,'Content-Type':'image/png','Content-Length':image.length});
+                res.end(image);
                 return true;
             }
 

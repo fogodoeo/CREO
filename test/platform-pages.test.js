@@ -709,11 +709,12 @@ test('new platform channels use the shared three-page arranger and isolated regi
 test('broadcast live updates reconcile changed regions without rebuilding the whole stage', () => {
     const live = fs.readFileSync(path.join(__dirname, '..', 'public', 'auction-live.html'), 'utf8');
     assert.match(live, /const renderSources=new WeakMap\(\)/);
-    assert.match(live, /function reconcileStage\(markup\)/);
+    assert.match(live, /function reconcileStage\(markup,permitSrc\)/);
     assert.match(live, /renderSources\.get\(current\)!==source/);
     assert.match(live, /reconcileRenderChildren\(current,next\)/);
     assert.match(live, /releaseRenderMedia\(current\)/);
-    assert.match(live, /reconcileStage\(markup\)/);
+    assert.match(live, /reconcileStage\(markup\+CreoBroadcastThemes\.frame\(visualChannel\),data\.permitSrc\)/);
+    assert.match(live, /reconcileRenderChildren\(stage,template\.content\)/);
     assert.doesNotMatch(live, /stage\.innerHTML\s*=/);
 });
 
