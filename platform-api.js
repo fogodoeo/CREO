@@ -6015,8 +6015,8 @@ function createPlatformApi({
                     ? item => AuctionContract.isTerminalStatus(item.status) || /^(?:complete|completed)$/i.test(item.status)
                         || (!item.status && AuctionContract.isSoldItem(item))
                     : item => Number(item.soldPrice) > 0 || ['sold', 'completed', 'complete', 'passed', 'cancelled'].includes(String(item.status || '').toLowerCase());
-                // A gala quiz still goes on air, but it is never a specimen in the P2 counter.
-                const progressItems = draw && requestedPage === 2
+                // Quiz slots remain playable but don't count as specimens on either live counter.
+                const progressItems = draw && (requestedPage === 1 || requestedPage === 2)
                     ? orderedItems.filter(item => !item.attributes?.quizSlot
                         && !/(?:^|\|)\s*sale_mode\s*:\s*quiz\s*(?:\||$)/i.test(item.attributes?.checklist || item.checklist || ''))
                     : orderedItems;

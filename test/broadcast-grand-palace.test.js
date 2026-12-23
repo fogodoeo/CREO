@@ -18,7 +18,7 @@ test('gala title, two hosts and full draw count survive native-studio normalizat
  assert.equal(doc.querySelector('.gala-brand').getAttribute('aria-label'),'전국 크레大자랑');
  assert.deepEqual([...doc.querySelectorAll('.mob-host-name')].map(x=>x.textContent),['김동욱','해치랩스튜디오']);
  assert.equal(doc.querySelector('.rtb-mast'),null);
- assert.match(doc.querySelector('.mob-progress-head').textContent,/남음45 \/ 50/);
+ assert.match(doc.querySelector('.mob-progress-head').textContent,/완료5 \/ 50/);
  assert.equal(view(1,{progress:{mode:'remaining',total:0}}).querySelector('.gala-idle').textContent,'추첨 대기');
  const lay=Layout.resolve(id,{themeLayoutPlacements:{'material-rtb-signal':{'p2-progress':{visible:false}}}});
  assert.equal(lay['p2-progress'].visible,true);
@@ -64,8 +64,12 @@ test('one P2 placement rotates the completed count with valid terms without rese
  assert.equal(only.querySelector('.mat-count-head,[data-switching]'),null);
  assert.equal(view(2,{...live,state:{mode:'live',page2ProgressOn:false,page2BidTermsOn:false}}).querySelector('.gala-count'),null);
 });
-test('gala P2 starts at zero, tracks the progress bar and finishes at the specimen total',()=>{
+test('gala P1 and P2 start at zero, track the progress bar and finish at the specimen total',()=>{
  for(const completed of [0,1,48]){
+  const first=view(1,{progress:{mode:'remaining',total:48,current:37,completed,remaining:48-completed}});
+  assert.equal(first.querySelector('.mob-progress-head').textContent,'완료'+completed+' / 48');
+  assert.equal(first.querySelector('.mob-progress').dataset.countMode,'completed');
+  assert.equal(first.querySelector('.mob-progress progress').getAttribute('value'),String(completed));
   const doc=view(2,{progress:{mode:'remaining',total:48,current:37,completed,remaining:48-completed}});
   assert.equal(doc.querySelector('.gala-count strong').textContent,completed+'/48');
   assert.equal(doc.querySelector('.gala-count progress').getAttribute('value'),String(completed));

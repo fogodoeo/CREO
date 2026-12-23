@@ -52,12 +52,15 @@
    const label='<span class="gala-idle">추첨 대기</span>';
    return slot('p'+page+'-progress',page===2?'mob-count':'mob-progress',(palace(m)?seal:'')+label,'data-count-mode="waiting"');
   }
-  const mode=draw?'data-count-mode="remaining"':'';
+  const galaPageOne=page===1&&palace(m);
+  const mode=galaPageOne?'data-count-mode="completed"':draw?'data-count-mode="remaining"':'';
   if(page===2){
    const head=`${palace(m)?seal:''}<span class="mob-state-dot" aria-hidden="true"></span><span class="mob-count-label">${draw?'남음':m.item?'진행':'대기'}</span><strong>${value}<small> / ${total}</small></strong>`;
    return slot('p2-progress','mob-count',m.material?`${skin(m)}<div class="mat-count-head">${head}</div><progress class="mat-count-track" value="${completed}" max="${total||1}" aria-label="${total}개 중 ${completed}개 완료"></progress>`:head,mode);
   }
-  return slot('p1-progress','mob-progress',`<div class="mob-progress-head"><span>${draw?'남음':'오늘의 경매'}</span><strong>${value}<small> / ${total}</small></strong></div><progress value="${completed}" max="${total||1}" aria-label="${total}개 중 ${completed}개 완료"></progress><div class="mob-progress-foot"><span>${completed}개 완료</span><span>${draw?'무작위 추첨':remaining+'개 남음'}</span></div>`,mode);
+  const title=galaPageOne?'완료':draw?'남음':'오늘의 경매';
+  const summary=galaPageOne?'패널 포함':completed+'개 완료';
+  return slot('p1-progress','mob-progress',`<div class="mob-progress-head"><span>${title}</span><strong>${galaPageOne?completed:value}<small> / ${total}</small></strong></div><progress value="${completed}" max="${total||1}" aria-label="${total}개 중 ${completed}개 완료"></progress><div class="mob-progress-foot"><span>${summary}</span><span>${draw?'무작위 추첨':remaining+'개 남음'}</span></div>`,mode);
  }
  function ticker(m,page){
   if(m.state[`page${page}TickerOn`]===false)return '';

@@ -54,7 +54,7 @@ test('the draw counts the entire scoped lineup before page filtering, even if 34
     assert.deepEqual((await f.read(2, 'national-cre-20261209')).itemProgress, {current: 2, total: 2, completed: 0, remaining: 2});
 });
 
-test('gala P2 counts specimens and both panels, while all quiz slots remain playable', async t => {
+test('gala P1 and P2 count specimens and both panels, while all quiz slots remain playable', async t => {
     const f = await round(t);
     for (let n = 1; n <= 48; ++n) await f.lot(n, 'waiting', {
         attributes: {auctionKind: n > 46 ? 'event' : 'normal'}
@@ -67,7 +67,7 @@ test('gala P2 counts specimens and both panels, while all quiz slots remain play
     assert.deepEqual(before.items.map(i => i.id), ['lot101']);
     assert.equal(before.itemProgress.total, 48);
     assert.equal(before.itemProgress.completed, 0);
-    assert.equal((await f.read(1)).itemProgress.total, 58);
+    assert.deepEqual((await f.read(1)).itemProgress, before.itemProgress);
     assert.equal((await f.read(3)).itemProgress.total, 58);
     await f.lot(101, 'sold', {attributes: {quizSlot: true}});
     await f.lot(102, 'passed', {attributes: {checklist: 'sale_mode:quiz'}});
@@ -77,8 +77,10 @@ test('gala P2 counts specimens and both panels, while all quiz slots remain play
     await f.repository.upsertRecord(id, 'broadcast', {id: 'state', activeItemId: 'lot1', mode: 'live'});
     f.restart();
     assert.deepEqual((await f.read(2)).itemProgress, {mode: 'remaining', current: 1, total: 48, completed: 2, remaining: 46});
+    assert.deepEqual((await f.read(1)).itemProgress, (await f.read(2)).itemProgress);
     await f.lot(2, 'waiting');
     assert.equal((await f.read(2)).itemProgress.completed, 1);
+    assert.equal((await f.read(1)).itemProgress.completed, 1);
 });
 
 test('a reopened lot counts again even with an old price, and a finished draw reaches zero', async t => {
