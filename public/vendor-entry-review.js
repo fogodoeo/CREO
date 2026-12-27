@@ -123,9 +123,9 @@
       const saved=await client.api('channels/'+encodeURIComponent(channelId)+'/rtb-broadcast-date',{
         method:'PUT',body:JSON.stringify({date,expectedVersion:info.version})
       });
-      info.date=saved.date;info.version=saved.version;
-      renderRtbDay();
-      error('rtb-day-status',saved.date+' 방송일을 업체 페이지에 반영했어요.');
+      // Re-read effective intake as the same save can open a new date.
+      setBusy(false);
+      if(await load())error('rtb-day-status',saved.date+' 방송일을 업체 페이지에 반영했어요.');
     }catch(e){
       error('rtb-day-error',e.message);
     }finally{setBusy(false);}
@@ -138,14 +138,18 @@
     $('round-state').textContent=!broadcastDate?'편성할 방송일을 선택해 주세요.':data?.auctionTarget?.prepared===false?broadcastDate+' 회차를 준비하면 출품을 등록할 수 있어요.':data?.auctionTarget?.writable?broadcastDate+' 방송 경매에 등록됩니다.':broadcastDate+' 방송 기록 · 조회만 가능';
     renderDates();
     if(!data){$('entry-list').innerHTML='<p class="empty">검토할 경매를 선택해 주세요</p>';$('selection-bar').hidden=true;$('batch-bar').hidden=true;updateSelection();return;}
-    $('intake-status').textContent=data.policy.open&&canReview()&&(!data.policy.closesAt||Date.now()<Date.parse(data.policy.closesAt))?'접수 중':'접수 마감';
+    const {open,endsOn,ended,closesAt}=data.policy;
+    const deadline=closesAt&&Date.parse(closesAt);
+    const taking=open&&canReview()&&!ended&&(!closesAt||Date.now()<deadline);
+    const until=endsOn&&(!closesAt||deadline>=Date.parse(endsOn+'T23:59:59.999+09:00'));
+    $('intake-status').textContent=ended?'방송 종료':taking&&until?endsOn.slice(5).replace('-','/')+' 23:59까지 접수':taking?'접수 중':'접수 마감';
     $('workflow-form').hidden=!canReview();$('deadline-field').hidden=channelId==='national-cre';
     $('entry-deadline').value=data.policy.closesAt?new Date(Date.parse(data.policy.closesAt)+9*3600000).toISOString().slice(0,16):'';
     const clab=/^(?:clab|creyon)(?:-|$)/.test(channelId);
     $('fulfillment-owner').value=data.policy.fulfillment||(clab?'organizer':'vendor');
     $('settlement-contact').value=data.policy.settlementContact??(clab?'크레용':'');
     $('toggle-intake').textContent=data.policy.open?'접수 마감':'접수 시작';
-    $('toggle-intake').hidden=!canReview();
+    $('toggle-intake').hidden=!canReview()||!!ended||!!closesAt&&Date.now()>=deadline;
     $('review-vendor').innerHTML='<option value="">전체 업체</option>'+data.groups.map(group=>`<option value="${esc(group.vendor.id)}">${esc(group.vendor.name)}</option>`).join('');
     if(!data.groups.some(group=>group.vendor.id===vendorId))vendorId='';
     $('review-vendor').value=vendorId;
@@ -332,7 +336,7 @@
   $('refresh').onclick=load;
   $('workflow-form').onsubmit=async event=>{
     event.preventDefault();if(busy||loading||!data||!canReview())return;
-    const body={open:data.policy.open,expectedRevision:data.policy.revision,fulfillment:$('fulfillment-owner').value,settlementContact:$('settlement-contact').value,closesAt:channelId==='national-cre'?'':$('entry-deadline').value?$('entry-deadline').value+':00+09:00':''};
+    const body={open:data.policy.open,keepIntake:true,expectedRevision:data.policy.revision,fulfillment:$('fulfillment-owner').value,settlementContact:$('settlement-contact').value,closesAt:channelId==='national-cre'?'':$('entry-deadline').value?$('entry-deadline').value+':00+09:00':''};
     setBusy(true);try{await client.api(`channels/${encodeURIComponent(channelId)}/entry-policy`,{method:'PUT',body:JSON.stringify(body)});setBusy(false);await load();notice('설정 저장 완료');}catch(e){error('list-message',e.message);setBusy(false);if(e.status===409)await load();}finally{setBusy(false);}
   };
   $('prepare-round').onclick=async()=>{

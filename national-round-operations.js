@@ -4,7 +4,7 @@ const {CATALOG_KEY,ACTIVE_CHANNEL_KEY}=require('./platform-repository');
 const National=require('./national-broadcast');
 const BroadcastSeries=require('./broadcast-series');
 const ROOT='national-cre';
-const programName=date=>National.SEASON4_DATES.includes(date)?'전국크레자랑 시즌4':'전국크레자랑';
+const programName=date=>National.SEASON4_ROTATION.includes(date)?'전국크레자랑 시즌4':'전국크레자랑';
 const importId=id=>'round-'+require('node:crypto').createHash('sha256').update(id).digest('hex').slice(0,32);
 const fail=(message,status=409)=>Object.assign(Error(message),{status});
 const dateOf=i=>i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';

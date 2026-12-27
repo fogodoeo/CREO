@@ -73,7 +73,7 @@ async function prepareNextAuction(api,{sourceId,targetId,name,apply=false,before
     await put('channels/'+targetId+'/broadcast-state',plan.broadcast);
     const prior=await get('channels/'+targetId+'/broadcast-config');
     await put('channels/'+targetId+'/broadcast-config',{patch:{...Object.fromEntries(Object.keys(prior.config||{}).map(k=>[k,null])),...plan.config}});
-    const setIntake=async(id,open)=>{const p=await get('channels/'+id+'/entry-policy');if(p.open!==open)await put('channels/'+id+'/entry-policy',{open,expectedRevision:p.revision})};
+    const setIntake=async(id,open)=>{const p=await get('channels/'+id+'/entry-policy');if(p.open!==open||!open&&(p.configuredOpen||p.automatic))await put('channels/'+id+'/entry-policy',{open,expectedRevision:p.revision})};
     await setIntake(targetId,true);
     // All source records stay live for checkout. Archive is an additional snapshot only.
     const title=source.channel.name+' · 경매 종료 기록';

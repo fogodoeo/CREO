@@ -1375,7 +1375,8 @@ function createPlatformApi({
     const vendorLifecycle=require('./vendor-lifecycle').createVendorLifecycle({repository,vendorDirectory,loadCatalog,booking,settlement:organizerShippingSettlement,lock:withMutationLock,touch:touchChannel,now:vendorAccessNow});
     const vendorAccess = require('./vendor-access').createVendorAccess({
         auctionOnboarding:require('./vendor-auction-onboarding').createVendorAuctionOnboarding({repository,directory:vendorDirectory,loadCatalog,lock:withMutationLock,now:vendorAccessNow}),
-        existingVendorsFor: require('./vendor-channel-access').createVendorChannelAccess({loadCatalog,vendorDirectory}),
+        existingVendorsFor: require('./vendor-channel-access').createVendorChannelAccess({loadCatalog,vendorDirectory,
+            draftIntakeOpen:async channel=>vendorEntries.entriesOpen({channel},await vendorEntries.policy(channel))}),
         repository, secret: vendorAccessSecret, origin: vendorAccessOrigin, now: vendorAccessNow,
         smsProvider: notificationService?.provider, buyerAccount, notificationService,
         channelFor: async () => (await loadCatalog()).channels.find(c => Booking.enabled(c) && ['draft','active'].includes(c.status)),
@@ -2896,8 +2897,8 @@ function createPlatformApi({
                     const candidate=catalog.channels.find(c=>c.id===member.channelId);
                     const date=candidate?.nationalRound?.date||candidate?.shippingDefaults?.deliverySchedule?.auctionDate;
                     if(date!==today||!['active','draft'].includes(candidate?.status)||candidate?.dataAdapter!=='platform'||candidate?.features?.shipping===false)continue;
-                    const policy=await vendorEntries.policy(candidate.id);
-                    if(!policy.open||(policy.closesAt&&now>=Date.parse(policy.closesAt)))continue;
+                    const policy=await vendorEntries.policy(candidate);
+                    if(!vendorEntries.entriesOpen({channel:candidate},policy))continue;
                     const vendor=await vendorDirectory.find(member.channelId,member.vendorId);
                     if(!vendor||vendor.active===false)continue;
                     candidates.splice(candidates.indexOf(member),1);candidates.unshift(member);break;
@@ -4566,7 +4567,7 @@ function createPlatformApi({
                 const body=await readJson(req),credential=await resolveVendorCheckoutCredential(body);
                 const context=await vendorCheckoutContext(credential,body.event||'');
                 if(!context)throw buyerInputError('업체 전용 링크를 다시 확인해 주세요.',401);
-                if(!['draft','active'].includes(context.channel.status)||!(await vendorEntries.policy(context.channel.id)).open)throw buyerInputError('출품 접수가 마감됐어요.',409);
+                if(!vendorEntries.entriesOpen(context,await vendorEntries.policy(context.channel)))throw buyerInputError('출품 접수가 마감됐어요.',409);
                 if(activeFeedleRequests>=2)throw buyerInputError('다른 개체를 불러오는 중이에요. 잠시 후 다시 시도해 주세요.',429);
                 activeFeedleRequests++;
                 try{
@@ -4699,7 +4700,7 @@ function createPlatformApi({
                     let context=await vendorCheckoutContext(initial.token,initial.channel.id);
                     if(!context)throw buyerInputError('업체 정보를 다시 불러와 주세요.',409);
                     if(!context.profile){
-                        if(RtbBroadcast.isRtb(context.channel)&&(context.vendor.active===false||context.vendor.deletedAt)){
+                        if(context.vendor.active===false||context.vendor.deletedAt){
                             throw buyerInputError('업체 참여 상태를 운영자에게 확인해 주세요.',403);
                         }
                         await vendorDirectory.enroll(context.channel.id,context.vendor.id);
@@ -7063,8 +7064,18 @@ function createPlatformApi({
                         panelOnlyVendorIds=ids;
                     }
                     const result={id:'entry-policy',open:body.open,...workflow,...(morphStandard?{morphStandard}:{}),revision:current.revision+1,updatedAt:new Date().toISOString()};
+                    // Editing fulfillment before setting a broadcast date must not
+                    // convert a missing schedule into an explicit manual closure.
+                    if(body.keepIntake===true){
+                        const prior=await repository.getRecord(channelId,'setting','entry-policy');
+                        if(require('./vendor-intake-window').followsSchedule(prior)){
+                            delete result.open;
+                            result.intakeMode='schedule';
+                        }else result.open=prior.open===true;
+                    }
                     if(panelOnlyVendorIds.length)result.panelOnlyVendorIds=panelOnlyVendorIds;
                     await repository.upsertRecord(channelId,'setting',result);touchCheckout(channelId);
+                    if(body.keepIntake===true){replyJson(res,200,await vendorEntries.policy(fresh));return;}
                     replyJson(res,200,RtbBroadcast.isRtb(fresh)&&!result.morphStandard?{...result,morphStandard:'rtb-v1'}:result);
                 });return true;
             }

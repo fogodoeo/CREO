@@ -36,6 +36,21 @@ test('cross-region panel assignment is visible separately, with a one-entry limi
  f.$('[data-action="panel-back"]').click();await tick();assert.equal(f.$('#sheet').open,false);assert.equal(f.requests.length,0);
  assert.ok(f.$('[data-start-registration="true"]'));
 });
+test('guest calendar at and after midnight does not offer closed panel registration',async()=>{
+ const data=payload();data.vendor.id='vendor';const d=data.dates[3];d.panelAssigned=true;d.panelLimit=1;
+ data.now='2026-10-26T14:59:59.999Z';
+ const open=await fixture(data);
+ assert.ok(open.$('[data-panel-date="2026-10-26"]'));
+ assert.ok(open.$('[data-date="2026-10-26"] .calendar-attention'));
+ d.paused=true;
+ const paused=await fixture(data);
+ assert.equal(paused.$('[data-panel-date="2026-10-26"]'),null);
+ assert.match(paused.$('.my-broadcasts').textContent,/접수 마감/);
+ d.paused=false;data.now='2026-10-26T15:00:00.000Z';
+ const past=await fixture(data);
+ assert.equal(past.$('[data-panel-date="2026-10-26"]'),null);
+ assert.equal(past.$('[data-date="2026-10-26"] .calendar-attention'),null);
+});
 function submitted(){const data=payload(),date=data.dates[2],entries=Array.from({length:4},(_,i)=>({id:'entry-'+i,version:1,status:'submitted',sex:'unknown',weight:'3',hatchDate:'2026-09-01'}));data.reservations=[{id:'reservation',date:date.date,status:'confirmed',session:date,completed:4,entryLimit:4,entryIds:entries.map(e=>e.id),entries}];data.entryState.entries=entries;return data;}
 
 function savedParentLibrary(data){

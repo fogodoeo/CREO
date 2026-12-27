@@ -14,6 +14,9 @@ const SEASON3_START='2026-11-25';
 const SEASON3_DATES=Object.freeze([SEASON3_START,'2026-11-30','2026-12-02','2026-12-07','2026-12-09']);
 // Only announced dates take bookings. The Tuesday between them belongs to RTB.
 const SEASON4_DATES=Object.freeze(['2027-01-04','2027-01-06']);
+// Region order is independent of publication. Only announced or prepared
+// rounds enter the vendor calendar, even within a known rotation.
+const SEASON4_ROTATION=Object.freeze([...SEASON4_DATES,'2027-01-11','2027-01-13','2027-01-18']);
 const EXCLUDED_REGION='참여 제외';
 const APPLICATION_DATES=Object.freeze([START,'2026-10-19','2026-10-21','2026-10-26','2026-10-28',...NOVEMBER_DATES,...SEASON3_DATES,GRAND.date,...SEASON4_DATES]);
 const entryCountFor=date=>isGrand(date)?1:ENTRY_COUNT;
@@ -55,9 +58,24 @@ function regionEntryPolicy(state,region,vendors,date=''){
  return {regionVendorCount:ids.size,vendorEntryLimit:entryCountFor(date)};
 }
 function scheduled(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&Number.isFinite(Legacy.start(date))&&Legacy.day(Legacy.start(date))===date&&date>=START&&[1,3].includes(new Date(date+'T00:00:00Z').getUTCDay());}
+function isRegionalRound(channel){
+ const date=channel?.nationalRound?.date;
+ return channel?.nationalRound?.parentId==='national-cre'&&scheduled(date)
+  &&channel.id==='national-cre-'+date.replaceAll('-','')&&channel.dataAdapter==='platform';
+}
+function applicationCalendar(channels=[]){
+ const dates=new Set(APPLICATION_DATES),blocked=new Set();
+ for(const channel of channels){
+  if(!isRegionalRound(channel))continue;
+  const date=channel.nationalRound.date;
+  if(!['active','draft'].includes(channel.status)||channel.features?.auction===false||channel.features?.shipping===false)blocked.add(date);
+  else dates.add(date);
+ }
+ return {dates,blocked};
+}
 function regionAt(date){
  if(isGrand(date)||!scheduled(date))return null;
- const announcedRegion=(date>=SEASON4_DATES[0]?SEASON4_DATES:NOVEMBER_DATES).indexOf(date);
+ const announcedRegion=(date>=SEASON4_DATES[0]?SEASON4_ROTATION:NOVEMBER_DATES).indexOf(date);
  if(announcedRegion>=0)return announcedRegion;
  const anchor=date>=SEASON3_START?SEASON3_START:START;
  const days=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(anchor+'T00:00:00Z'))/86400000);
@@ -83,7 +101,13 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
   if(isGrand(date))Object.assign(s,{allRegions:true,maxQuantity:state.sessions[date]?.maxQuantity??null});
   return {...s,closesAt:null,entriesDueAt:null,selfUntil:null,region:regionAt(date),regionName:sessionName(date)};
  }
- function dates(state,records=state.reservations){return [...new Set([...APPLICATION_DATES,...records.map(r=>r.date).filter(scheduled)])].sort();}
+ async function calendar(context){
+  const catalog=context.catalog||await repository.getCatalog();
+  return applicationCalendar(catalog.channels);
+ }
+ function dates(state,calendar,records=state.reservations){
+  return [...new Set([...calendar.dates,...records.map(r=>r.date).filter(scheduled)])].sort();
+ }
  function policySession(state,date,vendors){return {...session(state,date),...regionEntryPolicy(state,regionAt(date),vendors,date)};}
  function limitFor(state,r,vendors){return Legacy.start(r.date)<=now()?r.entryIds.length:Math.min(r.entryIds.length,entryCountFor(r.date));}
  function limitMessage(date){return isGrand(date)?'전국 크레 대자랑은 업체당 1마리만 출품할 수 있어요. 새로고침 후 확인해 주세요.':'전국크레자랑은 모든 업체가 4마리씩 출품합니다. 새로고침 후 확인해 주세요.';}
@@ -93,10 +117,11 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
   if(!p.enabled)return 0;
   return state.panels?.[date]?.[vendor.id]??(p.region===regionAt(date)?100:0);
  }
- function availability(state,date,region,vendorId,vendors){
+ function availability(state,date,region,vendorId,vendors,calendar){
   if(!scheduled(date))return {date,maxQuantityAvailable:0,reason:'방송일을 선택해 주세요.'};
   const s=policySession(state,date,vendors),block=reason=>({...s,maxQuantityAvailable:0,reason});
-  if(!APPLICATION_DATES.includes(date))return block('아직 신청을 받지 않는 방송이에요.');
+  if(calendar.blocked.has(date))return {...block('접수가 중지된 방송이에요.'),paused:true};
+  if(!calendar.dates.has(date))return {...block('아직 신청을 받지 않는 방송이에요.'),paused:true};
   if(isGrand(date)&&isPanelOnly(vendorId))return block('특별 패널은 패널개체로 등록해 주세요.');
   if(region===-1)return block('방송 참여에서 제외된 업체입니다. 운영자에게 문의해 주세요.');
   if(!s.allRegions&&!Number.isInteger(region))return block('업체 지역을 먼저 등록해 주세요.');
@@ -104,7 +129,6 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
   if(!['draft','active'].includes(state.channelStatus||'active'))return block('종료된 채널이에요.');
   if(s.paused)return block('접수가 마감됐어요.');
    if(date<Legacy.day(now()))return block('지난 방송이에요.');
-  if(date>Legacy.addDays(Legacy.day(now()),14))return block('방송 2주 전부터 신청할 수 있어요.');
   if(state.reservations.some(r=>r.vendorId===vendorId&&r.date===date&&r.status==='confirmed'))return block('이미 신청한 방송이에요.');
   const available=s.maxQuantity===null?s.vendorEntryLimit:Math.min(s.vendorEntryLimit,s.maxQuantity-reservedQuantity(state,date));
   if(available<s.vendorEntryLimit)return block('방송 정원이 찼어요.');
@@ -112,20 +136,26 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
  }
  async function view(context){
   const {state}=await read(context.channel),participation=participationFor(context.vendor,state),region=participation.enabled?participation.region:-1;
+  const plan=await calendar(context);
   const entryState=context.profile?await entries.read(context):{entries:[],parents:[],media:[],events:[]};
+  const intakeOpen=entryState.events.some(e=>e.id===context.channel.id&&e.entriesOpen);
   if(context.profile&&entries.auctionPhotos)entryState.auctionItems=(await entries.auctionPhotos(context)).map(item=>{
    const canEdit=item.canEdit&&item.date>=Legacy.day(now())&&participatesOn(context.vendor,state,item.date,{panel:item.auctionKind==='event'});
-   const canCorrect=canEdit&&['active','draft'].includes(context.channel.status)&&!state.sessions?.[item.date]?.paused;
+   const canCorrect=canEdit&&!plan.blocked.has(item.date)&&['active','draft'].includes(context.channel.status)&&!state.sessions?.[item.date]?.paused;
    return {...item,canEdit,correction:canCorrect?item.correction:undefined};
   });
   const reservations=state.reservations.filter(r=>r.vendorId===context.vendor.id).map(r=>{
    const participationBlocked=r.date>=Legacy.day(now())&&!participatesOn(context.vendor,state,r.date);
-   return {...r,linkCode:undefined,participationBlocked,session:{...policySession(state,r.date,context.vendors),...(participationBlocked?{paused:true}:{})},...entryProgress(r,entryState.entries,limitFor(state,r,context.vendors)),proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};
+   return {...r,linkCode:undefined,participationBlocked,session:{...policySession(state,r.date,context.vendors),...(participationBlocked||plan.blocked.has(r.date)?{paused:true}:{})},...entryProgress(r,entryState.entries,limitFor(state,r,context.vendors)),proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};
   });
   const place=Origin.locality(inboundData,context.vendor.address,REGIONS[region]);
-  const broadcastDates=dates(state,[...reservations,...(entryState.auctionItems||[])]).map(d=>{
+  // A guest panel has no regional reservation. Keep its existing work visible
+  // (read-only) when the operator pauses a dated broadcast.
+  const panelDates=(entryState.entries||[]).filter(e=>e.channelId===context.channel.id&&e.channelVendorId===context.vendor.id&&e.auctionKind==='event'&&e.status!=='deleted'&&e.broadcastDate).map(e=>({date:e.broadcastDate}));
+  const broadcastDates=dates(state,plan,[...reservations,...panelDates,...(entryState.auctionItems||[])]).map(d=>{
    const limit=panelLimit(state,d,context.vendor),dedicated=isGrand(d)&&isPanelOnly(context.vendor.id);
-   return {...availability({...state,channelStatus:context.channel.status},d,region,context.vendor.id,context.vendors),
+   const available=availability({...state,channelStatus:context.channel.status},d,region,context.vendor.id,context.vendors,plan);
+   return {...available,...(!intakeOpen&&available.maxQuantityAvailable?{maxQuantityAvailable:0,reason:'접수가 마감됐어요.'}:{}),
     participationBlocked:!participatesOn(context.vendor,state,d,{panel:true}),panelLimit:limit,
     panelAssigned:isGrand(d)?limit>0:(state.panels?.[d]?.[context.vendor.id]||0)>0,...(dedicated?{panelOnly:true}:{})};
   });
@@ -133,7 +163,7 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    const round=context.catalog?.channels?.find(c=>c.nationalRound?.parentId===context.channel.id&&c.nationalRound.date===d.date&&['active','draft'].includes(c.status));
    if(round)d.previewChannelId=round.id;
   }
-  return {mode:MODE,enabled:true,dodosiInboundDestination:context.channel.shippingDefaults?.deliverySchedule?.dodosiOrigin||'크레용(대구)',version:state.version,now:new Date(now()).toISOString(),channel:{id:context.channel.id,name:context.channel.name,status:context.channel.status},vendor:{id:context.vendor.id,name:context.vendor.name,region:REGIONS[region]||'',locality:place?{id:place.id,city:place.city,district:place.district,label:place.label}:null,inboundOrigins:state.inboundOrigins?.[context.vendor.id]||{}},inboundCarriers:context.channel.shippingDefaults?.enabledCarriers||['parge','dodosi'],inboundScheduleReview:(context.channel.shippingDefaults?.enabledCarriers||[]).length===1&&context.channel.shippingDefaults.enabledCarriers[0]==='dodosi',inboundDestinations:Object.fromEntries(['parge','dodosi'].map(carrier=>[carrier,Inbound.destination(inboundData,carrier)])),inboundDestinationPhones:Object.fromEntries(['parge','dodosi'].map(carrier=>[carrier,Inbound.destinationPhone(inboundData,carrier)])),regions:REGIONS,dates:broadcastDates,reservations,entryState,pendingCount:reservations.filter(r=>r.status==='confirmed'&&!r.participationBlocked&&r.session.startsAt>new Date(now()).toISOString()&&!r.registrationComplete).length};
+  return {mode:MODE,enabled:true,dodosiInboundDestination:context.channel.shippingDefaults?.deliverySchedule?.dodosiOrigin||'크레용(대구)',version:state.version,now:new Date(now()).toISOString(),channel:{id:context.channel.id,name:context.channel.name,status:context.channel.status},vendor:{id:context.vendor.id,name:context.vendor.name,region:REGIONS[region]||'',locality:place?{id:place.id,city:place.city,district:place.district,label:place.label}:null,inboundOrigins:state.inboundOrigins?.[context.vendor.id]||{}},inboundCarriers:context.channel.shippingDefaults?.enabledCarriers||['parge','dodosi'],inboundScheduleReview:(context.channel.shippingDefaults?.enabledCarriers||[]).length===1&&context.channel.shippingDefaults.enabledCarriers[0]==='dodosi',inboundDestinations:Object.fromEntries(['parge','dodosi'].map(carrier=>[carrier,Inbound.destination(inboundData,carrier)])),inboundDestinationPhones:Object.fromEntries(['parge','dodosi'].map(carrier=>[carrier,Inbound.destinationPhone(inboundData,carrier)])),regions:REGIONS,dates:broadcastDates,reservations,entryState,pendingCount:reservations.filter(r=>r.status==='confirmed'&&!r.participationBlocked&&!r.session.paused&&r.date>=Legacy.day(now())&&!r.registrationComplete).length};
  }
  async function summary(context){
   const v=await view(context),open=v.entryState.events?.some(e=>e.id===context.channel.id&&e.entriesOpen);
@@ -153,14 +183,15 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
   const clean={...input};for(const k of ['requestId','code','token','bookingCode'])delete clean[k];
   const signature=crypto.createHash('sha256').update(JSON.stringify(clean)).digest('hex'),requestKey=(operator?'operator':context.vendor.id)+':'+requestId,prior=state.requests.find(r=>r.key===requestKey);
   if(prior){if(prior.signature!==signature)throw fail('요청 내용이 변경됐어요. 다시 확인해 주세요.');return {result:prior.result,duplicate:true};}
+  const plan=await calendar(context);
   let r,result='',action='';
   if(type==='parent-photos')return entries.updateItemParents(context,input);
   // Panel entries are independent of normal reservation slots.
   // The trusted broadcast context owns the fee classification, never a client flag.
   if(['save-panels','reopen-panel','delete-panel'].includes(type)){
    const date=input.date,limit=panelLimit(state,date,context.vendor);
-   if(!context.profile||!APPLICATION_DATES.includes(date)||!limit)throw fail('업체에 배정된 방송일을 선택해 주세요.',403);
-   if(session(state,date).paused)throw fail('접수가 마감된 방송이에요.');
+   if(!context.profile||!plan.dates.has(date)||!limit)throw fail('업체에 배정된 방송일을 선택해 주세요.',403);
+   if(plan.blocked.has(date)||session(state,date).paused)throw fail('접수가 마감된 방송이에요.');
    const data=await entries.read(context);
    const owned=id=>data.entries.find(e=>e.id===id&&e.channelId===context.channel.id&&e.channelVendorId===context.vendor.id&&e.broadcastDate===date&&e.auctionKind==='event');
    if(type!=='save-panels'){
@@ -181,7 +212,7 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    r=state.reservations.find(r=>r.id===input.id&&r.vendorId===context.vendor.id&&r.status==='confirmed');
    if(!r||!context.profile)throw fail('출품할 방송을 다시 확인해 주세요.',403);
    if(!participatesOn(context.vendor,state,r.date))throw fail('현재 참여 중인 지역의 방송만 출품할 수 있어요.',403);
-   if(isGrand(r.date)&&session(state,r.date).paused)throw fail('접수가 마감된 방송이에요.');
+   if(plan.blocked.has(r.date)||session(state,r.date).paused)throw fail('접수가 마감된 방송이에요.');
    if(!Array.isArray(input.entries)||!input.entries.length||input.entries.length>r.entryIds.length||input.entries.some(row=>!row||!Number.isInteger(row.slot)||row.slot<0||row.slot>=r.entryIds.length)||new Set(input.entries.map(row=>row.slot)).size!==input.entries.length)throw fail('등록할 개체를 다시 확인해 주세요.',422);
    if(input.entries.some(row=>row.slot>=limitFor(state,r,context.vendors)))throw fail(limitMessage(r.date));
     return entries.saveMany(context,input.entries.map(row=>({broadcast:{id:r.id,date:r.date,slot:row.slot,today:Legacy.day(now())},input:{type:input.submit===true?'submit':'save',...(row.replaceSubmitted===true?{replaceSubmitted:true}:{}),entry:{...row.entry,id:r.entryIds[row.slot]},parents:row.parents,expectedVersion:row.expectedVersion}})),requestId);
@@ -190,7 +221,7 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    r=state.reservations.find(r=>r.id===input.id&&r.vendorId===context.vendor.id&&r.status==='confirmed');
    if(!r||!Number.isInteger(input.slot)||input.slot<0||input.slot>=r.entryIds.length)throw fail('출품할 방송과 개체를 확인해 주세요.',403);
    if(!participatesOn(context.vendor,state,r.date))throw fail('현재 참여 중인 지역의 방송만 출품할 수 있어요.',403);
-   if(isGrand(r.date)&&session(state,r.date).paused)throw fail('접수가 마감된 방송이에요.');
+   if(plan.blocked.has(r.date)||session(state,r.date).paused)throw fail('접수가 마감된 방송이에요.');
    if(type==='save-entry'&&input.slot>=limitFor(state,r,context.vendors))throw fail(limitMessage(r.date));
    if(!context.profile)throw fail('업체 페이지를 다시 열어 주세요.');
    const scoped={...context,nationalBroadcast:{id:r.id,date:r.date,slot:input.slot,today:Legacy.day(now())}};
@@ -201,19 +232,19 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
   if(type==='guest-assignment'){
    if(input.expectedVersion!==state.version)throw fail('설정이 변경됐어요. 새로고침 후 다시 저장해 주세요.');
    const vendor=context.vendors.find(v=>v.id===input.vendorId&&v.active!==false&&!v.deletedAt);
-   if(!vendor||!APPLICATION_DATES.includes(input.date)||input.date<Legacy.day(now())||input.quantity!==ENTRY_COUNT)throw fail('특별 참여 업체와 방송일, 출품 4마리를 확인해 주세요.',422);
+   if(!vendor||!plan.dates.has(input.date)||plan.blocked.has(input.date)||input.date<Legacy.day(now())||input.quantity!==ENTRY_COUNT)throw fail('특별 참여 업체와 방송일, 출품 4마리를 확인해 주세요.',422);
    if(!participationFor(vendor,state).enabled)throw fail('방송 참여에서 제외된 업체입니다.');
    const target=await contextForVendor(context.channel,vendor);
    if(!target.profile)throw fail('업체의 로그인 연결을 먼저 확인해 주세요.');
    if(state.reservations.some(r=>r.vendorId===vendor.id&&r.date===input.date&&r.status==='confirmed'))throw fail('이미 신청한 방송이에요.');
-   const available=availability(state,input.date,regionAt(input.date),vendor.id,context.vendors);
+   const available=availability(state,input.date,regionAt(input.date),vendor.id,context.vendors,plan);
    if(available.maxQuantityAvailable<ENTRY_COUNT)throw fail(available.reason||'신청 가능한 수량이 변경됐어요.');
    r={id:uuid(),vendorId:vendor.id,vendorName:vendor.name,region:regionAt(input.date),date:input.date,quantity:ENTRY_COUNT,status:'confirmed',version:1,guest:true,entryIds:Array.from({length:ENTRY_COUNT},uuid),pickup:false,linkCode:crypto.randomBytes(18).toString('base64url'),createdAt:new Date(now()).toISOString()};
    state.reservations.push(r);result=r.id;action='특별 참여 배정';
   }else if(type==='panel-assignment'){
    if(input.expectedVersion!==state.version)throw fail('설정이 변경됐어요. 새로고침 후 다시 저장해 주세요.');
    const vendor=context.vendors.find(v=>v.id===input.vendorId&&v.active!==false&&!v.deletedAt);
-   if(!vendor||!APPLICATION_DATES.includes(input.date)||input.date<Legacy.day(now())||!Number.isInteger(input.quantity)||input.quantity<0||input.quantity>100)throw fail('패널 업체와 방송일, 등록 수량을 확인해 주세요.',422);
+   if(!vendor||!plan.dates.has(input.date)||plan.blocked.has(input.date)||input.date<Legacy.day(now())||!Number.isInteger(input.quantity)||input.quantity<0||input.quantity>100)throw fail('패널 업체와 방송일, 등록 수량을 확인해 주세요.',422);
    if(input.quantity>0&&!(isGrand(input.date)&&isPanelOnly(vendor.id))&&!participationFor(vendor,state).enabled)throw fail('방송 참여를 켠 뒤 패널을 배정해 주세요.');
    const target=await contextForVendor(context.channel,vendor);
    if(!target.profile)throw fail('업체의 로그인 연결을 먼저 확인해 주세요.',409);
@@ -227,8 +258,9 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    state.inboundOrigins||={};state.inboundOrigins[context.vendor.id]={...state.inboundOrigins[context.vendor.id],[input.carrier]:input.originId};result='inbound-origin';
   }else if(type==='reserve'){
    if(input.quantity!==entryCountFor(input.date))throw fail(`업체당 출품 수량은 ${entryCountFor(input.date)}마리로 고정입니다.`,422);
-   const participation=participationFor(context.vendor,state),region=participation.enabled?participation.region:-1,a=availability(state,input.date,region,context.vendor.id,context.vendors);
+   const participation=participationFor(context.vendor,state),region=participation.enabled?participation.region:-1,a=availability(state,input.date,region,context.vendor.id,context.vendors,plan);
    if(a.maxQuantityAvailable<input.quantity)throw fail(a.reason||'신청 가능한 수량이 변경됐어요. 다시 불러와 주세요.');
+   if(!entries.entriesOpen(context,await entries.policy(context.channel)))throw fail('출품 접수가 마감됐어요.');
    r={id:uuid(),vendorId:context.vendor.id,vendorName:context.vendor.name,region,date:input.date,quantity:input.quantity,status:'confirmed',version:1,entryIds:Array.from({length:input.quantity},uuid),pickup:false,linkCode:crypto.randomBytes(18).toString('base64url'),createdAt:new Date(now()).toISOString()};
    state.reservations.push(r);result=r.id;action='예약 확정';
   }else if(['session','defaults','region','participation'].includes(type)){
@@ -249,7 +281,7 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    }else if(type==='defaults'){
     const d=input.defaults||{};if(!validCapacity(d.maxQuantity))throw fail('정원은 4마리 이상 입력하거나 제한 없이 설정해 주세요.',422);
     for(const k of ['closeHours','entryHours','selfHours','responseHours'])if(!Number.isInteger(d[k])||d[k]<(k==='responseHours'?1:0)||d[k]>336)throw fail('기한을 확인해 주세요.',422);
-    for(const date of dates(state))if(state.reservations.some(r=>r.date===date))state.sessions[date]=session(state,date);
+    for(const date of dates(state,plan))if(state.reservations.some(r=>r.date===date))state.sessions[date]=session(state,date);
     state.defaults={...d};
    }else{
     if(!scheduled(input.date)||input.date<Legacy.day(now()))throw fail('앞으로의 방송일을 선택해 주세요.',422);
@@ -290,13 +322,14 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    return (['reserve','region','participation','guest-assignment'].includes(type)||type==='panel-assignment'&&(input.quantity>0||isGrand(input.date)))&&withParticipation?withParticipation(context,input,commit,state):commit();
  }
  async function operatorView(channel,vendors){
-  const {state}=await read(channel);
+  const {state}=await read(channel),plan=await calendar({channel});
   const entrySets=new Map(await Promise.all(vendors.filter(v=>state.reservations.some(r=>r.vendorId===v.id)).map(async v=>{
    const context=await contextForVendor(channel,v);return [v.id,context.profile?(await entries.read(context)).entries:[]];
   })));
-  return {mode:MODE,version:state.version,now:new Date(now()).toISOString(),channel:{id:channel.id,name:channel.name},defaults:state.defaults,panels:state.panels||{},regions:REGIONS,vendors:vendors.map(v=>{const participation=participationFor(v,state);return {id:v.id,name:v.name,active:v.active!==false&&!v.deletedAt,region:participation.enabled?participation.region:-1,participation};}),sessions:dates(state).filter(d=>d>=Legacy.day(now())||state.reservations.some(r=>r.date===d)).map(date=>{
+  const intakeOpen=entries.entriesOpen({channel},await entries.policy(channel));
+  return {mode:MODE,intakeOpen,version:state.version,now:new Date(now()).toISOString(),channel:{id:channel.id,name:channel.name},defaults:state.defaults,panels:state.panels||{},regions:REGIONS,vendors:vendors.map(v=>{const participation=participationFor(v,state);return {id:v.id,name:v.name,active:v.active!==false&&!v.deletedAt,region:participation.enabled?participation.region:-1,participation};}),sessions:dates(state,plan).filter(d=>d>=Legacy.day(now())||state.reservations.some(r=>r.date===d)).map(date=>{
    const rs=state.reservations.filter(r=>r.date===date),confirmed=reservedQuantity(state,date);
-   return {...policySession(state,date,vendors),confirmedQuantity:confirmed,heldQuantity:0,shortfall:0,regions:REGIONS.map((name,i)=>({name,confirmed:isGrand(date)?rs.filter(r=>r.status==='confirmed'&&r.region===i).length:i===regionAt(date)?confirmed:0,held:0,available:availability(state,date,i,'operator-probe',vendors).maxQuantityAvailable?(session(state,date).maxQuantity===null?null:session(state,date).maxQuantity-confirmed):0})),reservations:rs.map(r=>{const {completed,registrationComplete,entryLimit,excessSubmitted}=entryProgress(r,entrySets.get(r.vendorId)||[],limitFor(state,r,vendors));return {...r,completed,registrationComplete,entryLimit,excessSubmitted,linkCode:undefined,session:session(state,date),regionName:REGIONS[r.region]||sessionName(date),vendorName:vendors.find(v=>v.id===r.vendorId)?.name||r.vendorName,proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};}),incoming:[]};
+   return {...policySession(state,date,vendors),...(plan.blocked.has(date)?{paused:true}:{}),confirmedQuantity:confirmed,heldQuantity:0,shortfall:0,regions:REGIONS.map((name,i)=>({name,confirmed:isGrand(date)?rs.filter(r=>r.status==='confirmed'&&r.region===i).length:i===regionAt(date)?confirmed:0,held:0,available:availability(state,date,i,'operator-probe',vendors,plan).maxQuantityAvailable?(session(state,date).maxQuantity===null?null:session(state,date).maxQuantity-confirmed):0})),reservations:rs.map(r=>{const {completed,registrationComplete,entryLimit,excessSubmitted}=entryProgress(r,entrySets.get(r.vendorId)||[],limitFor(state,r,vendors));return {...r,completed,registrationComplete,entryLimit,excessSubmitted,linkCode:undefined,session:session(state,date),regionName:REGIONS[r.region]||sessionName(date),vendorName:vendors.find(v=>v.id===r.vendorId)?.name||r.vendorName,proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};}),incoming:[]};
   })};
  }
  async function resolveLink(channel,code){const {state}=await read(channel),r=state.reservations.find(r=>r.linkCode===code);return r&&/^[A-Za-z0-9_-]{24}$/.test(code||'')&&now()<Legacy.start(r.date)+30*86400000?{vendorId:r.vendorId,reservationId:r.id}:null;}
@@ -309,4 +342,4 @@ function createBookingRouter(repository,options){
  for(const method of ['read','summary','vendorView','operatorView','command','resolveLink','assertNotification'])router[method]=async(first,...rest)=>(await cycle.active(first.channel||first)?cycle:old)[method](first,...rest);
  return router;
 }
-module.exports={REGIONS,START,MODE,SEASON3_START,SEASON3_DATES,SEASON4_DATES,EXCLUDED_REGION,APPLICATION_DATES,entryCountFor,isGrand,includesRegion,sessionName,regionAt,regionIndex,regionForVendor,participationFor,participatesOn,regionEntryPolicy,createNationalBroadcast,createBookingRouter};
+module.exports={REGIONS,START,MODE,SEASON3_START,SEASON3_DATES,SEASON4_DATES,SEASON4_ROTATION,EXCLUDED_REGION,APPLICATION_DATES,applicationCalendar,isRegionalRound,entryCountFor,isGrand,includesRegion,sessionName,regionAt,regionIndex,regionForVendor,participationFor,participatesOn,regionEntryPolicy,createNationalBroadcast,createBookingRouter};

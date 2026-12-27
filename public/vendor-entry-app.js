@@ -40,7 +40,7 @@
     return short ? (date.getUTCMonth()+1)+'/'+date.getUTCDate()+'('+weekday+') 방송'
       : (date.getUTCMonth()+1)+'월 '+date.getUTCDate()+'일 '+weekday+'요일 방송';
   }
-  const canDeleteEntry = entry => role === 'vendor' && entry?.version > 0 && !entry.itemId && !entry.approved && ['draft','submitted','changes_requested'].includes(entry.status) && ['draft','active'].includes(currentEvent()?.status);
+  const canDeleteEntry = entry => role === 'vendor' && !currentEvent()?.ended && entry?.version > 0 && !entry.itemId && !entry.approved && ['draft','submitted','changes_requested'].includes(entry.status) && ['draft','active'].includes(currentEvent()?.status);
   function toast(text) { clearTimeout(noticeTimer); $('notice').textContent = text; noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 3000); }
   function errorAt(id, text) { const el = $(id); if (!el) { if (text) toast(text); return; } el.textContent = text || ''; el.hidden = !text; }
   function avatar(id, fallback) { return id ? `<img class="avatar" data-media-id="${esc(id)}" alt="" loading="lazy">` : `<span class="avatar initial" aria-hidden="true">${esc(fallback)}</span>`; }
@@ -122,7 +122,7 @@
     if (role === 'buyer') list = list.filter(e => e.status === 'approved');
     list.sort((a, b) => ({ changes_requested: 0, draft: 1, submitted: 2, approved: 3 })[a.status] - ({ changes_requested: 0, draft: 1, submitted: 2, approved: 3 })[b.status]);
     const title = role === 'review' ? '출품 검토' : role === 'buyer' ? '개체 확인' : '출품 개체';
-    $('content').innerHTML = `<div class="entry-title"><div class="title-row"><h1>${title}</h1>${role === 'vendor' && !['archived','paused'].includes(currentEvent()?.status) ? '<button type="button" class="secondary" id="manage-parents">부모·혈통 관리</button>' : ''}</div>${!currentEvent()?.entriesOpen && role === 'vendor' ? '<p class="muted">출품 마감 · 낙찰·정산 내역은 계속 확인할 수 있어요</p>' : ''}</div>
+    $('content').innerHTML = `<div class="entry-title"><div class="title-row"><h1>${title}</h1>${role === 'vendor' && !['archived','paused'].includes(currentEvent()?.status) ? '<button type="button" class="secondary" id="manage-parents">부모·혈통 관리</button>' : ''}</div>${!currentEvent()?.entriesOpen && role === 'vendor' ? '<p class="muted">출품 마감 · 낙찰·정산 내역은 계속 확인할 수 있어요</p>' : role === 'vendor' && currentEvent()?.endsOn ? `<p class="muted">${esc(currentEvent().endsOn.slice(5).replace('-', '/'))} 23:59까지 출품·수정 가능</p>` : ''}</div>
       ${role === 'vendor' && currentEvent()?.entriesOpen ? `<a class="vendor-info-summary" id="vendor-info-summary" href="${pageUrl('profile')}" ${profileEventId === eventId && profile && !profileReady(profile) ? '' : 'hidden'}><span><b>업체 정보 등록</b><small>연락처·결제 설정</small></span><span class="summary-action">등록하기 <span aria-hidden="true">›</span></span></a><div class="entry-create-actions"><button class="secondary" type="button" id="open-import">피들 링크로 가져오기</button><button class="primary" type="button" id="add-entry">＋ 직접 추가</button></div>` : ''}
       ${list.length ? `<p class="entry-count">${list.length}개체</p><div class="entry-list">${list.map(e => {
         const shown = displaySource(e);
@@ -196,7 +196,7 @@
     });
     document.querySelectorAll('[data-entry]').forEach(button => button.onclick = () => {
       const entry = entries().find(e => e.id === button.dataset.entry);
-      if (role === 'vendor' && currentEvent()?.entriesOpen && ['draft', 'changes_requested'].includes(entry.status)) editEntry(entry);
+      if (role === 'vendor' && currentEvent()?.entriesOpen && !entry.changeLocked && ['draft', 'changes_requested'].includes(entry.status)) editEntry(entry);
       else detailEntry(entry);
     });
     images($('content'));
@@ -1080,6 +1080,8 @@
       $('detail-actions').innerHTML = '<button type="button" class="primary" id="approve-entry">편성 완료</button>';
       $('approve-entry').onclick = () => review('approve');
       $('request-changes').onclick = () => review('request-changes');
+    } else if (role === 'vendor' && entry.changeLocked) {
+      $('detail-actions').hidden = true;
     } else if (Store.live && role === 'vendor' && ['submitted','approved'].includes(entry.status) && currentEvent()?.entriesOpen) {
       $('detail-actions').hidden=false;
       $('detail-actions').innerHTML='<button type="button" class="secondary full" id="edit-review-entry">'+(entry.approved?'변경안 작성':'개체 수정')+'</button>';
@@ -1269,7 +1271,7 @@
       }
       if (role === 'vendor' && section !== 'profile' && recovered && currentEvent()?.entriesOpen) {
         const saved = entries().find(e => e.id === recovered.entry?.id);
-        if (!saved || ['draft', 'changes_requested'].includes(saved.status) || recovered.entry?.reviewEdit === true) {
+        if (!saved || (!saved.changeLocked && (['draft', 'changes_requested'].includes(saved.status) || recovered.entry?.reviewEdit === true))) {
           restoringRecovery = true;
           if (recovered.entry) { editEntry(recovered.entry); dirty = true; } else renderList();
           if (recovered.parent) { parentRole = recovered.parentRole; parentManage = recovered.parentManage; parentListWasEmpty = parents().length === 0; parentForm(recovered.parent); parentDirty = true; $('parent-dialog').showModal(); }

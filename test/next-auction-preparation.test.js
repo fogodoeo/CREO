@@ -41,6 +41,7 @@ test('prepare clean next event, preserve unpaid checkout rows, archive once, and
  const previous=(await f.call('GET','channels/finished/workspace')).channel;
  assert.equal(previous.status,'active');assert.equal(previous.features.shipping,true);assert.equal(previous.features.broadcast,false);
  assert.deepEqual(await f.repo.getRecord('finished','item','same-id'),oldItem);assert.deepEqual(await f.repo.getRecord('finished','shipment','old-shipment'),oldShipment);
+ assert.equal((await f.repo.getRecord('finished','setting','entry-policy')).open,false);
  assert.equal((await f.call('GET','channels/next-event/entry-policy')).open,true);assert.equal((await f.call('GET','channels/finished/entry-policy')).open,false);
  await prepareNextAuction(f.call,options);assert.equal((await f.call('GET','channels/finished/archives')).archives.length,1);
  f.restart();assert.equal((await f.call('GET','active-channel')).channelId,'next-event');

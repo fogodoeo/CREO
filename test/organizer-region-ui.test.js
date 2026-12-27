@@ -2,6 +2,27 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{parseHTML}=require('linkedom');
 const source=fs.readFileSync(require.resolve('../public/organizer-bookings.js'),'utf8');
 const functions=source.slice(source.indexOf('  async function load()'),source.indexOf('  async function save('))+source.slice(source.indexOf('  function regionsForm()'),source.indexOf('  function reservationForm('));
+test('regional operator view keeps the 8pm session current until Korean midnight, including pause controls',()=>{
+ const html=fs.readFileSync(require.resolve('../public/organizer-bookings.html'),'utf8');
+ const {document}=parseHTML(html),month=document.createElement('select');
+ month.id='broadcast-month';Object.defineProperty(month,'value',{value:'2027-01',writable:true});document.body.append(month);
+ const $=id=>document.getElementById(id);
+ Object.defineProperty($('session-filter'),'value',{value:'all',writable:true});
+ const state={now:'2027-01-04T14:59:59.999Z',sessions:[{date:'2027-01-04',startsAt:'2027-01-04T11:00:00.000Z',regionName:'서울·인천',regionVendorCount:3,maxQuantity:null,reservations:[]}]};
+ const context={state,document,$,date:String,query:new URLSearchParams(),esc:String,render(){}};
+ vm.runInNewContext(source.slice(source.indexOf('  const local='),source.indexOf('  const iso='))+source.slice(source.indexOf('  function renderCycle()'),source.indexOf('  async function load()')),context);
+ context.renderCycle();
+ assert.ok($('session-list').querySelector('[data-settings]'));
+ assert.match($('session-list').textContent,/23:59까지/);
+ state.intakeOpen=false;context.renderCycle();assert.match($('session-list').textContent,/신규 접수 마감/);
+ state.now='2027-01-04T15:00:00.000Z';context.renderCycle();
+ assert.equal($('admin-summary').textContent,'0회차');
+ $('session-filter').value='past';context.renderCycle();
+ assert.match($('session-list').textContent,/접수 종료/);
+ assert.equal($('session-list').querySelector('[data-settings]'),null);
+ state.sessions=[];context.renderCycle();assert.equal($('admin-summary').textContent,'0회차');
+});
+
 function page(search){
  const {document}=parseHTML('<html><body><div id="body"></div><p id="admin-status"></p><a id="organizer-home"></a></body></html>');
  const data={version:1,vendors:[{id:'v1',name:'가상 업체',region:3}],regions:['서울·인천','경기','전라·충청','대구·경북','부산·울산·경남']},calls=[];

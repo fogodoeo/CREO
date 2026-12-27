@@ -17,7 +17,7 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
     if(profile.deletedAt)throw fail('삭제된 업체는 방송에 배정할 수 없어요.');
     const today=new Date(now()+9*3600000).toISOString().slice(0,10),region=National.regionForVendor(vendor);
     const catalog=await repository.getCatalog(),rows=[];
-    const upcoming=catalog.channels.filter(c=>c.nationalRound?.parentId===ROOT&&['draft','active'].includes(c.status)&&c.dataAdapter==='platform'&&c.nationalRound.date>=today&&National.APPLICATION_DATES.includes(c.nationalRound.date));
+    const upcoming=catalog.channels.filter(c=>National.isRegionalRound(c)&&['draft','active'].includes(c.status)&&c.nationalRound.date>=today&&c.features?.auction!==false&&c.features?.shipping!==false);
     if(reconcile){
      const sourceItems=await repository.listRecords(ROOT,'item');
      if(sourceItems.some(i=>i.vendorId===vendor.id&&!i.auctionArchiveId&&(()=>{const d=i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';return d>=today&&!National.includesRegion(d,region);})()))throw fail('다른 예정 방송일에 등록된 개체가 있어요. 출품 접수에서 해당 개체의 방송일을 먼저 확인해 주세요.');
@@ -82,7 +82,7 @@ function createNationalVendorParticipation({repository,directory,now=Date.now,to
    const source=await repository.listRecords(ROOT,'item'),safe=require('./national-round-operations').safeUnstarted;
    for(const channel of channels){
     const date=channel.nationalRound.date;
-    if(!['draft','active'].includes(channel.status)||channel.dataAdapter!=='platform'||date<today||!National.APPLICATION_DATES.includes(date))continue;
+    if(!['draft','active'].includes(channel.status)||!National.isRegionalRound(channel)||date<today||channel.features?.auction===false||channel.features?.shipping===false)continue;
     const [items,shipments,broadcast]=await Promise.all([repository.listRecords(channel.id,'item'),repository.listRecords(channel.id,'shipment'),repository.getRecord(channel.id,'broadcast','state')]);
     if(shipments.length||items.some(i=>!safe(i))||broadcast?.mode==='live'||source.some(i=>(i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate)===date&&!safe(i)))continue;
     const member=profile.members.find(m=>m.channelId===channel.id),id=member?.vendorId||vendor.id,existing=await repository.getRecord(channel.id,'vendor',id);
