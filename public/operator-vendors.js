@@ -86,7 +86,21 @@ document.addEventListener('DOMContentLoaded',()=>{
   const n=notices.get(root.vendorId),disabled=saving||!!date;
   return `<div class="vendor-participation" data-participation="${esc(root.vendorId)}"><div class="vendor-participation-controls"><button type="button" class="vendor-participation-toggle" data-participation-toggle="${esc(root.vendorId)}" role="switch" aria-checked="${p.enabled}" aria-label="${esc(v.name+' 전크자 참여')}"${disabled?' disabled':''}><span class="vendor-switch-track" aria-hidden="true"></span>${p.enabled?'참여':'제외'}</button><label class="vendor-region-control"><span class="sr-only">${esc(v.name)} 방송 지역</span><select data-participation-region="${esc(root.vendorId)}"${disabled?' disabled':''}><option value="">지역 선택</option>${participation.regions.map((region,i)=>`<option value="${i}"${p.region===i?' selected':''}>${esc(region)}</option>`).join('')}</select></label></div><div class="vendor-save-state"${n?.error?' data-error="true"':''}><span>${esc(n?.text||'')}</span>${retries.has(root.vendorId)?`<button type="button" data-participation-retry="${esc(root.vendorId)}"${disabled?' disabled':''}>다시 저장</button>`:''}</div></div>`;
  }
- function index(){searchIndex=new Map(vendors.map(v=>[v,{text:[v.name,v.manager,v.bankHolder,v.phone,...v.members.map(m=>m.channelId==='national-cre'?(participation?.regions[currentParticipation(m.vendorId)?.region]||m.region):m.region)].join(' ').toLowerCase(),phone:phoneDigits(v.phone)}]));}
+ // Only aliases confirmed by the operator can share a display name. Historical channels keep their own labels.
+ const approvedNames=new Map([['베누스','베누스게코'],['룸메이트','하이랭크'],['끼리끼리','무늬']]);
+ const displayName=v=>approvedNames.get(v.name.trim())||v.name;
+ function index(){
+  searchIndex=new Map();
+  for(const group of displayGroups(vendors)){
+   const records=group.records||[group];
+   const names=[...new Set(records.map(v=>v.name))].join(' ');
+   for(const v of records)searchIndex.set(v,{
+    name:group.name,
+    text:[names,v.manager,v.bankHolder,v.phone,...v.members.map(m=>m.channelId==='national-cre'?(participation?.regions[currentParticipation(m.vendorId)?.region]||m.region):m.region)].join(' ').toLowerCase(),
+    phone:phoneDigits(v.phone)
+   });
+  }
+ }
  function redraw(focus){render();if(focus)(document.querySelector(`[data-participation-${focus.kind}="${focus.id}"]`)||document.querySelector(`[data-participation-toggle="${focus.id}"]`))?.focus();}
  async function mutate(vendorId,desired,kind='toggle',retry=false){
   if(saving||!participation||$('date').value)return;
@@ -126,8 +140,42 @@ document.addEventListener('DOMContentLoaded',()=>{
    return `<li><div><strong>${esc(day(b.date)+' '+(b.region||program(b.familyId)))}</strong><span>${esc(status)}</span></div><nav aria-label="${esc(v.name+' '+day(b.date)+' 작업')}">${b.rounds.map(r=>`<a href="${esc(route('main',{channel:r.channelId,...(r.archiveId?{archive:r.archiveId}:{}),view:r.itemCount&&r.status!=='draft'?'organizer':'members',...(!r.itemCount||r.status==='draft'?{vendor:r.vendorId}:{})}))}">${r.itemCount&&r.status!=='draft'?'이 회차 정산':'참여 정보'}</a>`).join('')}${b.familyId==='national-cre'&&b.date?intake(v,b,root):''}</nav></li>`;
   }).join('')||'<li class="empty-broadcast">방송일이 배정되지 않았습니다.</li>'}</ul>`;
  }
- function detailsMarkup(v,broadcasts,root,info,date){
-  return `${date?'':historyMarkup(v,broadcasts,root)}<div class="vendor-detail"><dl><dt>담당자 · 연락처</dt><dd>${esc(v.manager||'담당자 미등록')} · ${esc(v.phone||'번호 미등록')}</dd></dl><dl><dt>입금 계좌</dt><dd>${esc([v.bankName,v.bankAccount,v.bankHolder].filter(Boolean).join(' · ')||'미등록')}</dd></dl><nav class="vendor-actions">${info?`<a href="${esc(info)}">업체 정보 수정</a>`:''}${root?`<a href="${esc(route('organizer-bookings.html',{channel:'national-cre',vendor:root.vendorId,action:'region'}))}">방송 지역 배정</a>`:''}</nav></div>`;
+ // A presentation group never changes the directory memberships, login scope or settlement IDs.
+ // Require all five populated fields. A shared bank account alone is common across separate branches.
+ function displayGroups(records){
+  const norm=s=>String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+  const buckets=new Map(),result=[];
+  for(const row of records){
+   const fields=[norm(displayName(row)),phoneDigits(row.phone),norm(row.bankName),String(row.bankAccount||'').replace(/[\s-]/g,''),norm(row.bankHolder)];
+   if(fields.some(s=>!s)||!/^\d{9,15}$/.test(fields[1])||!/^\d{8,}$/.test(fields[3])){
+    result.push(row);continue;
+   }
+   const key=JSON.stringify(fields);
+   if(!buckets.has(key)){const group=[];buckets.set(key,group);result.push(group);}
+   buckets.get(key).push(row);
+  }
+  return result.flatMap(items=>{
+   if(!Array.isArray(items))return [items];
+   if(items.length<2)return items;
+   const members=items.flatMap(v=>v.members);
+   if(members.filter(m=>m.channelId==='national-cre').length>1||new Set(items.map(v=>norm(v.manager)).filter(Boolean)).size>1)return items;
+   const original=items.find(v=>v.members.some(m=>m.channelId==='national-cre'))||items.find(v=>displayName(v)===v.name)||items[0];
+   return [{...original,manager:items.find(v=>v.manager)?.manager||'',members,records:items,
+    broadcasts:items.flatMap(v=>v.broadcasts).sort((a,b)=>b.date.localeCompare(a.date))}];
+  });
+ }
+ function editLinks(v,info,family){
+  if(!v.records)return info?`<a href="${esc(info)}">업체 정보 수정</a>`:'';
+  return v.records.map(record=>{
+   const allowed=record.members.filter(m=>(!family||m.familyId===family)&&['active','draft'].includes(m.status));
+   const target=allowed.find(m=>m.channelId==='national-cre')||allowed.find(m=>m.active)||allowed[0];
+   if(!target)return '';
+   const href=route('channel-workspace.html',{channel:target.channelId,tab:'vendors',vendor:target.vendorId});
+   return `<a href="${esc(href)}">${esc(target.channelId==='national-cre'?'전국크레자랑':target.channelName||program(target.familyId))} 정보 수정</a>`;
+  }).join('');
+ }
+ function detailsMarkup(v,broadcasts,root,info,date,family){
+  return `${date?'':historyMarkup(v,broadcasts,root)}<div class="vendor-detail"><dl><dt>담당자 · 연락처</dt><dd>${esc(v.manager||'담당자 미등록')} · ${esc(v.phone||'번호 미등록')}</dd></dl><dl><dt>입금 계좌</dt><dd>${esc([v.bankName,v.bankAccount,v.bankHolder].filter(Boolean).join(' · ')||'미등록')}</dd></dl><nav class="vendor-actions">${editLinks(v,info,family)}${root?`<a href="${esc(route('organizer-bookings.html',{channel:'national-cre',vendor:root.vendorId,action:'region'}))}">방송 지역 배정</a>`:''}</nav></div>`;
  }
  function dates(){
   const current=$('date').value,family=$('family').value,values=new Map();
@@ -139,13 +187,14 @@ document.addEventListener('DOMContentLoaded',()=>{
  function render(){
   const search=$('search').value.trim().toLowerCase(),family=$('family').value,date=$('date').value;
   const phoneSearch=/^[+\d\s().-]+$/.test(search)?phoneDigits(search):'';
-  const rows=vendors.filter(v=>(!family||v.members.some(m=>m.familyId===family))&&(!date||v.broadcasts.some(b=>b.date===date&&(!family||b.familyId===family)))&&(searchIndex.get(v).text.includes(search)||(phoneSearch&&searchIndex.get(v).phone.includes(phoneSearch))));
+  const rows=displayGroups(vendors.filter(v=>(!family||v.members.some(m=>m.familyId===family))&&(!date||v.broadcasts.some(b=>b.date===date&&(!family||b.familyId===family)))&&(searchIndex.get(v).text.includes(search)||(phoneSearch&&searchIndex.get(v).phone.includes(phoneSearch)))));
   $('heading').textContent=(family?program(family)+' ':'')+'전체 업체';
   $('scope').textContent=date?day(date)+' 방송에 배정되거나 참여한 업체입니다.':'업체명이나 전화번호로 검색하세요.';
   $('status').textContent=rows.length+'개 업체';$('reset').hidden=!search&&!date;$('access').hidden=family!=='national-cre';
   $('permit-link').hidden=family!=='national-cre';
   const detailsByKey=new Map();
   $('rows').innerHTML=rows.map(v=>{
+   const name=searchIndex.get(v)?.name||v.name;
    const members=v.members.filter(m=>!family||m.familyId===family),root=members.find(m=>m.channelId==='national-cre'),primary=root||members.find(m=>['active','draft'].includes(m.status))||members[0];
    const broadcasts=v.broadcasts.filter(b=>(!family||b.familyId===family)&&(!date||b.date===date));
    const regions=[...new Set(members.map(m=>m.region).filter(Boolean))];
@@ -153,9 +202,9 @@ document.addEventListener('DOMContentLoaded',()=>{
    const info=primary&&['active','draft'].includes(primary.status)?route('channel-workspace.html',{channel:primary.channelId,tab:'vendors',vendor:primary.vendorId}):'';
    const digits=phoneDigits(v.phone),callable=digits.length>=8&&digits.length<=15;
    const contactName=v.manager|| (v.bankHolder?v.bankHolder+' · 예금주 기준':'담당자 미등록');
-   const contact=`<div class="vendor-contact"><span>${esc(contactName)}</span>${callable?`<a href="tel:${String(v.phone).trim().startsWith('+')?'+':''}${digits}" aria-label="${esc(v.name+' '+v.phone+' 전화 걸기')}">${esc(v.phone)}</a>`:`<span class="vendor-phone-missing">${esc(v.phone||'전화번호 미등록')}</span>`}</div>`;
-   const key=String(v.id);detailsByKey.set(key,()=>detailsMarkup(v,broadcasts,root,info,date));
-   return `<article class="vendor-row"><header><div class="vendor-identity"><h2>${esc(v.name)}</h2><p>${esc(title)}${members.every(m=>!m.active)?' · 사용 중지':''}</p></div>${contact}${family==='national-cre'?controls(v,root,date):''}</header>${date?historyMarkup(v,broadcasts,root):''}<details class="vendor-disclosure" data-vendor-key="${esc(key)}"${expanded.has(key)?' open':''}><summary>${date?'계좌·업체 정보':'방송 이력 '+broadcasts.length+'건 · 계좌'}<span class="sr-only"> · ${esc(v.name)}</span></summary><div class="vendor-expanded"></div></details></article>`;
+   const contact=`<div class="vendor-contact"><span>${esc(contactName)}</span>${callable?`<a href="tel:${String(v.phone).trim().startsWith('+')?'+':''}${digits}" aria-label="${esc(name+' '+v.phone+' 전화 걸기')}">${esc(v.phone)}</a>`:`<span class="vendor-phone-missing">${esc(v.phone||'전화번호 미등록')}</span>`}</div>`;
+   const key=String(v.id);detailsByKey.set(key,()=>detailsMarkup(v,broadcasts,root,info,date,family));
+   return `<article class="vendor-row"><header><div class="vendor-identity"><h2>${esc(name)}</h2><p>${esc(title)}${members.every(m=>!m.active)?' · 사용 중지':''}</p></div>${contact}${family==='national-cre'?controls(v,root,date):''}</header>${date?historyMarkup(v,broadcasts,root):''}<details class="vendor-disclosure" data-vendor-key="${esc(key)}"${expanded.has(key)?' open':''}><summary>${date?'계좌·업체 정보':'방송 이력 '+broadcasts.length+'건 · 계좌'}<span class="sr-only"> · ${esc(name)}</span></summary><div class="vendor-expanded"></div></details></article>`;
   }).join('')||'<p class="directory-empty">조건에 맞는 업체가 없습니다. 검색어나 방송일을 바꿔 주세요.</p>';
   for(const detail of $('rows').querySelectorAll('.vendor-disclosure')){
    const key=detail.dataset.vendorKey,content=detail.querySelector('.vendor-expanded');

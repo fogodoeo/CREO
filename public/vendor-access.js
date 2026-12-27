@@ -179,7 +179,7 @@
     };
     permitChecks.push({key,button,request:send,active:()=>screen==='work'&&button.isConnected});
    }
-   if(row.kind==='channel'&&(/rtb/i.test(row.channelId)||/RTB|열성가락/.test(row.name||''))){const link=document.createElement('a');link.className='help-link';link.href='/rtb-promo.html';link.textContent='RTB 홍보 원고';card.append(link);}
+   if(row.kind==='channel'&&(!row.date||row.date==='2026-12-15')&&/^(?:rtb|rtb-20261215|rtb-preview)$/i.test(row.channelId)){const link=document.createElement('a');link.className='help-link';link.href='/rtb-promo.html';link.textContent='RTB 홍보 원고';card.append(link);}
    if(row.kind==='national'){
     const link=document.createElement('a');link.className='help-link';link.href='/promo-center.html?company='+encodeURIComponent(row.companyId);link.textContent='전크자 홍보 원고';card.append(link);
     if(row.seasonResponse?.visible){

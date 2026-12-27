@@ -7049,7 +7049,21 @@ function createPlatformApi({
                     if(channelId==='national-cre'&&workflow.closesAt)throw buyerInputError('전국크레자랑 마감은 방송일별로 설정해 주세요.',422);
                     const morphStandard=Object.hasOwn(body,'morphStandard')?body.morphStandard:current.morphStandard;
                     if(morphStandard!=null&&!['','rtb-v1'].includes(morphStandard))throw buyerInputError('모프 입력 규격을 확인해 주세요.',422);
+                    // An RTB panel assignment belongs to this episode, never to the shared shop.
+                    // Existing open/close controls do not send this optional field.
+                    let panelOnlyVendorIds=current.panelOnlyVendorIds||[];
+                    if(Object.hasOwn(body,'panelOnlyVendorIds')){
+                        const ids=body.panelOnlyVendorIds;
+                        if(!RtbBroadcast.isRtb(fresh)||!Array.isArray(ids)||ids.length>100||new Set(ids).size!==ids.length||
+                            ids.some(id=>typeof id!=='string'||!id||id!==id.trim())){
+                            throw buyerInputError('RTB 패널 전용 업체를 확인해 주세요.',422);
+                        }
+                        const eligible=new Set((await vendorDirectory.list(channelId)).filter(v=>v.active!==false&&!v.deletedAt).map(v=>v.id));
+                        if(ids.some(id=>!eligible.has(id)))throw buyerInputError('이번 RTB 참여 업체 중에서 패널을 선택해 주세요.',422);
+                        panelOnlyVendorIds=ids;
+                    }
                     const result={id:'entry-policy',open:body.open,...workflow,...(morphStandard?{morphStandard}:{}),revision:current.revision+1,updatedAt:new Date().toISOString()};
+                    if(panelOnlyVendorIds.length)result.panelOnlyVendorIds=panelOnlyVendorIds;
                     await repository.upsertRecord(channelId,'setting',result);touchCheckout(channelId);
                     replyJson(res,200,RtbBroadcast.isRtb(fresh)&&!result.morphStandard?{...result,morphStandard:'rtb-v1'}:result);
                 });return true;

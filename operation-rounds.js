@@ -15,7 +15,8 @@ function displayName(channel,date,fallback=channel.name){
  const special=specials.find(s=>s.familyId===family(channel)&&s.date===date);
  if(special)return date.replaceAll('-','.')+' '+special.name;
  const national=require('./national-broadcast'),region=national.regionAt(date);
- return region===null?fallback:`${date.replaceAll('-','.')} ${national.REGIONS[region]}편`;
+ const season=national.SEASON4_DATES.includes(date)?'시즌4 ':'';
+ return region===null?fallback:`${date.replaceAll('-','.')} ${season}${national.REGIONS[region]}편`;
 }
 const scopeKey=i=>i.auctionArchiveId?'archive:'+i.auctionArchiveId:itemDate(i)?'date:'+itemDate(i):'current';
 function buyerScope(items,anchorId,phoneItems){

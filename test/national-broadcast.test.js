@@ -16,12 +16,13 @@ async function fixture(t,name='서울 테스트',region='서울'){
 test('five-region rotation has a fixed first broadcast and covers month/year boundaries',()=>{
  assert.deepEqual(REGIONS,['서울·인천','경기','전라·충청','대구·경북','부산·울산·경남']);
  assert.equal(regionAt('2026-10-12'),null);assert.equal(regionAt('2026-10-14'),0);assert.equal(regionAt('2026-10-19'),1);assert.equal(regionAt('2026-10-26'),3);assert.equal(regionAt('2026-11-02'),0);assert.equal(regionAt('2026-02-30'),null);
- assert.equal(regionAt('2027-01-04'),1);assert.equal(regionAt('9999-12-29'),2);
+ assert.equal(regionAt('2027-01-04'),0);assert.equal(regionAt('9999-12-29'),2);
 });
 const firstCycle=['2026-10-14','2026-10-19','2026-10-21','2026-10-26','2026-10-28'];
 const novemberCycle=['2026-11-09','2026-11-11','2026-11-16','2026-11-18','2026-11-23'];
 const season3Cycle=['2026-11-25','2026-11-30','2026-12-02','2026-12-07','2026-12-09'];
-const announcedDates=[...firstCycle,...novemberCycle,...season3Cycle,'2026-12-23'];
+const season4Dates=['2027-01-04','2027-01-06'];
+const announcedDates=[...firstCycle,...novemberCycle,...season3Cycle,'2026-12-23',...season4Dates];
 
 const grandDate='2026-12-23';
 async function grandFixture(t,region='경기'){
@@ -176,6 +177,42 @@ test('season 3 restarts in Seoul on November 25 without changing earlier seasons
  assert.deepEqual(novemberCycle.map(regionAt),[0,1,2,3,4]);
  assert.deepEqual(season3Cycle.map(regionAt),[0,1,2,3,4]);
  assert.equal(regionAt('2026-12-14'),0);
+});
+test('season 4 opens only the announced regional dates, skips RTB and isolates the gala and later weeks',async t=>{
+ const National=require('../national-broadcast'),Tasks=require('../public/vendor-task-state'),Rounds=require('../operation-rounds');
+ assert.deepEqual(season4Dates.map(National.sessionName),['서울·인천','경기']);
+ assert.equal(regionAt('2027-01-05'),null);
+ assert.equal(National.entryCountFor(grandDate),1);
+ for(const [i,region] of ['인천','경기'].entries()){
+  const f=await fixture(t,'시즌4 '+region,region),date=season4Dates[i],id='national-cre-'+date.replaceAll('-','');
+  f.advance(Date.parse('2026-12-27T19:00:00+09:00')-Date.parse(f.view.now));
+  const client=await f.login('01000000001'),token=(await f.post(client,'select',{id:f.vendorId})).json().token;
+  const get=async()=>(await f.call(client,'GET','/api/platform/vendor-bookings?'+new URLSearchParams({token,event:'national-cre'}))).json();
+  const reserve=(day,requestId=randomUUID())=>f.call(client,'POST','/api/platform/vendor-bookings',{type:'reserve',date:day,quantity:4,requestId,token,event:'national-cre'});
+  const view=await get(),future=view.dates.filter(d=>d.date>grandDate);
+  assert.deepEqual(future.map(d=>d.date),season4Dates);
+  assert.deepEqual(future.filter(d=>d.maxQuantityAvailable===4).map(d=>d.date),[date]);
+  assert.deepEqual(Tasks.vendorBroadcasts(view).filter(d=>!d.past).map(d=>d.date),[date]);
+  for(const blocked of [season4Dates[1-i],'2027-01-05','2027-01-11'])assert.equal((await reserve(blocked)).status,409);
+  const before=await f.repository.getActiveChannel(),prepare=()=>f.call(client,'POST','/api/platform/national-rounds',{action:'prepare',date},f.admin);
+  assert.equal((await prepare()).status,200);
+  const requestId=randomUUID();
+  const first=await reserve(date,requestId);assert.equal(first.status,200,first.body);
+  f.restart();
+  assert.equal((await reserve(date,requestId)).json().duplicate,true);
+  const saved=(await get()).reservations.filter(r=>r.date===date);
+  assert.equal(saved.length,1);assert.equal(saved[0].entryIds.length,4);
+  assert.equal((await prepare()).status,200);
+  assert.equal(await f.repository.getActiveChannel(),before);
+  const channels=(await f.repository.getCatalog()).channels.filter(c=>c.id===id);
+  assert.equal(channels.length,1);const [channel]=channels;
+  assert.equal(channel.status,'draft');
+  assert.equal(channel.name,`전국크레자랑 시즌4 · ${date.slice(5).replace('-','/')} ${REGIONS[i]}`);
+  assert.equal(Rounds.displayName(channel,date),`${date.replaceAll('-','.')} 시즌4 ${REGIONS[i]}편`);
+  const onAir=await f.repository.getRecord(id,'broadcast','state');
+  assert.equal(onAir.mode,'standby');assert.equal(onAir.notice,`전국크레자랑 시즌4 · ${REGIONS[i]} 편`);
+  assert.equal((await f.repository.getRecord(id,'vendor',f.vendorId)).name,'시즌4 '+region);
+ }
 });
 test('national region directory retains inactive vendor with explicit status',async t=>{
  const f=await fixture(t);
@@ -339,7 +376,7 @@ test('announced dates include both cycles, and each region can still reserve its
   const f=await fixture(t,'첫 순회 테스트',region);f.advance(12*86400000);
   const view=(await f.get()).json();
   assert.deepEqual(view.dates.map(d=>d.date),announcedDates);
-  assert.deepEqual(view.dates.map(d=>d.regionName),[...REGIONS,...REGIONS,...REGIONS,'전국 크레 대자랑']);
+  assert.deepEqual(view.dates.map(d=>d.regionName),[...REGIONS,...REGIONS,...REGIONS,'전국 크레 대자랑','서울·인천','경기']);
   const own=view.dates[index];assert.equal(own.maxQuantityAvailable,4);
   const body={type:'reserve',date:own.date,quantity:4,requestId:randomUUID()};
   const reserved=await f.command(body);assert.equal(reserved.status,200,reserved.body);

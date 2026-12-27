@@ -115,6 +115,57 @@ test('implicit RTB standard reaches vendor forms and submission validation; unco
     assert.equal((await repo.getRecord(event, 'setting', 'entry-policy')).morphStandard, undefined);
 });
 
+test('RTB panel exclusivity is local to one member in one show and applies to drafts, imports and submissions', async t => {
+    const { f, repo, call } = await fixture(t);
+    const event='rtb-20270108', policy='channels/'+event+'/entry-policy';
+    const directory=createVendorDirectory(repo);
+    async function slot(id) {
+        await repo.upsertRecord(event,'vendor',{id,name:'예시 '+id,active:true,phone:'0100000000'+(id==='panel'?1:2),
+            bankName:'테스트',bankAccount:'00000000',bankHolder:'예시'});
+        await directory.enroll(event,id);
+        const {code}=(await call('POST','channels/'+event+'/vendor-checkout-link',{vendorId:id})).json();
+        assert.ok(code);
+        return {
+            read:async()=>(await call('GET','vendor-entries?'+new URLSearchParams({code,event}),undefined,{})).json().state,
+            send:(type,entry,expectedVersion=0,requestId=randomUUID())=>call('POST','vendor-entries',{code,event,type,requestId,entry,expectedVersion},{})
+        };
+    }
+    const a=await slot('panel'),b=await slot('regular');
+    const change=(body,route=policy)=>call('PUT',route,{open:true,expectedRevision:0,...body});
+    for(const value of ['panel',['unknown'],['panel','panel'],[null]])
+        assert.equal((await change({panelOnlyVendorIds:value})).status,422);
+    const root='channels/national-cre/entry-policy',rootPolicy=(await call('GET',root)).json();
+    assert.equal((await change({panelOnlyVendorIds:['panel'],expectedRevision:rootPolicy.revision},root)).status,422);
+    const put=await change({panelOnlyVendorIds:['panel']});
+    assert.equal(put.status,200,put.body);
+    assert.deepEqual(put.json().panelOnlyVendorIds,['panel']);
+    assert.equal((await change({panelOnlyVendorIds:[]})).status,409);
+    await change({open:false,expectedRevision:1});
+    const reopened=await change({open:true,expectedRevision:2});
+    assert.deepEqual(reopened.json().panelOnlyVendorIds,['panel']);
+    f.restart();
+    assert.equal((await a.read()).entryRules.panelOnly,true);
+    assert.deepEqual((await b.read()).entryRules,{morphStandard:'rtb-v1'});
+    assert.equal((await call('GET','channels/rtb-20261215/entry-policy')).json().panelOnlyVendorIds,undefined);
+    const entry={id:randomUUID(),morph:'세이블',morphSelection:{version:1,combos:['세이블'],traits:{아잔틱:'',초초:''}},
+        sex:'female',weight:'28',hatchDate:'2026-01-10',photoIds:[]};
+    for(const type of ['save','submit','import']){
+        const blocked=await a.send(type,{...entry,sourceId:randomUUID()});
+        assert.equal(blocked.status,403,blocked.body);
+        assert.match(blocked.json().error,/패널/);
+    }
+    assert.equal((await a.read()).entries.length,0);
+    assert.equal((await b.send('save',{...entry,id:randomUUID()})).status,200);
+    const special={...entry,auctionKind:'event'},id=randomUUID();
+    const accepted=await a.send('submit',special,0,id);
+    assert.equal(accepted.status,200,accepted.body);
+    assert.equal(accepted.json().state.entries[0].submission.auctionKind,'event');
+    assert.equal((await a.send('submit',special,0,id)).status,200);
+    const imported=await a.send('import',{...special,id:randomUUID(),sourceId:randomUUID()});
+    assert.equal(imported.status,200,imported.body);
+    assert.deepEqual((await a.read()).entries.map(x=>x.auctionKind),['event','event']);
+});
+
 test('one channel date covers existing members including vendors without entries; existing links, entries and policy survive restart', async t => {
     const { f, repo, call, review, save, version, stored } = await fixture(t);
     const directory = createVendorDirectory(repo);

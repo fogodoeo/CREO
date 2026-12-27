@@ -244,7 +244,11 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         const value=await repository.getRecord(channelId,'setting','entry-policy');
         const standard=value?.morphStandard===Morph.STANDARD || (value?.morphStandard==null && isRtb(channel));
         // Existing live auctions are closed until the operator opens intake.
-        return {open:value?.open===true,revision:Number(value?.revision)||0,...(standard?{morphStandard:Morph.STANDARD}:{}),...(value?.closesAt?{closesAt:value.closesAt}:{}),...(value?.fulfillment?{fulfillment:value.fulfillment}:{}),...(value?.settlementContact!==undefined?{settlementContact:value.settlementContact}:{})};
+        const panelOnlyVendorIds=Array.isArray(value?.panelOnlyVendorIds)?value.panelOnlyVendorIds:[];
+        return {open:value?.open===true,revision:Number(value?.revision)||0,...(panelOnlyVendorIds.length?{panelOnlyVendorIds}:{}),...(standard?{morphStandard:Morph.STANDARD}:{}),...(value?.closesAt?{closesAt:value.closesAt}:{}),...(value?.fulfillment?{fulfillment:value.fulfillment}:{}),...(value?.settlementContact!==undefined?{settlementContact:value.settlementContact}:{})};
+    }
+    function panelOnly(context,settings) {
+        return isRtb(context.channel)&&settings?.panelOnlyVendorIds?.includes(context.vendor.id)===true;
     }
     async function summary(context) {
         const currentPolicy = await policy(context.channel);
@@ -277,7 +281,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             ...(entry.submission?{submission:await resolveFacts(withSelectedMorph(entry.submission))}:{})
         })));
         const currentPolicy=await policy(context.channel);
-        return {...visible,...(currentPolicy.morphStandard?{entryRules:{morphStandard:currentPolicy.morphStandard}}:{}),events:events.filter(Boolean),channelId:context.channel.id,vendor:{id:context.vendor.id,name:context.vendor.name},homeSection:(context.items||[]).some(item=>item.vendorId===context.vendor.id&&item.status==='sold')?'settlement':'entries'};
+        const entryRules={};
+        if(currentPolicy.morphStandard)entryRules.morphStandard=currentPolicy.morphStandard;
+        if(panelOnly(context,currentPolicy))entryRules.panelOnly=true;
+        return {...visible,...(Object.keys(entryRules).length?{entryRules}:{}),events:events.filter(Boolean),channelId:context.channel.id,vendor:{id:context.vendor.id,name:context.vendor.name},homeSection:(context.items||[]).some(item=>item.vendorId===context.vendor.id&&item.status==='sold')?'settlement':'entries'};
     }
     // Pure preparation shared by web approval and the sheet's atomic transaction.
     function prepareApproval(context, state, entry, input, { items, ownerId, now }) {
@@ -323,7 +330,14 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const existingSubmission=type==='submit'&&input.replaceSubmitted===true&&context.channel.id==='national-cre'&&
                 context.nationalBroadcast?.date&&context.assignment?.date===context.nationalBroadcast.date&&
                 !context.assignment.schedule.sessions?.[context.nationalBroadcast.date]?.paused;
-            if(type!=='parent'&&!(operator||type==='delete'||existingSubmission?['draft','active'].includes(context.channel.status):entriesOpen(context,await policy(context.channel))))throw fail('출품 접수가 마감됐어요. 운영자에게 문의해 주세요.');
+            const needsOpen=type!=='parent'&&!operator&&type!=='delete'&&!existingSubmission;
+            const settings=needsOpen||type==='submit'?await policy(context.channel):null;
+            if(type!=='parent'&&!(needsOpen?entriesOpen(context,settings):['draft','active'].includes(context.channel.status)))throw fail('출품 접수가 마감됐어요. 운영자에게 문의해 주세요.');
+            if(panelOnly(context,settings)&&['import','save','submit'].includes(type)){
+                const current=state.entries.find(entry=>entry.id===input.entry?.id);
+                if(input.entry?.auctionKind!=='event'||(current&&current.auctionKind!=='event'))
+                    throw fail('이번 RTB에는 패널개체만 등록할 수 있어요.',403);
+            }
             if(type==='parent'&&!['active','draft'].includes(context.channel.status))throw fail('진행 중인 경매의 업체 페이지에서 부모 정보를 수정해 주세요.');
             const now=new Date().toISOString();let result,item=null;
             const target=auctionChannel||context.channel,auctionContext={...context,channel:target};
@@ -393,7 +407,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 }
                 normalized.note=validateEntryNote(input.entry,current);
                 applyReferenceDetails(state,normalized,input.entry.referenceDetails);
-                if(type==='submit'&&(await policy(context.channel)).morphStandard===Morph.STANDARD){
+                if(type==='submit'&&settings.morphStandard===Morph.STANDARD){
                     const message=Morph.submissionError(normalized);
                     if(message)throw fail(message,422);
                 }

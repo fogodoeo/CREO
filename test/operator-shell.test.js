@@ -5,6 +5,9 @@ const channels=[{id:'national-cre',name:'전크자',status:'active',dataAdapter:
 const rounds=channels.map(c=>({channelId:c.id,name:c.name,status:c.status,familyId:Home.family(c),date:c.nationalRound?.date||''})).concat({channelId:'national-cre',archiveId:'old',familyId:'national-cre',name:'지난 회차'});
 const state=query=>Home.selection({channels},rounds,'national-cre',query);
 test('promo menu and direct links use the selected RTB program without changing national promotions',()=>{
+ const next={id:'rtb-20270105',name:'RTB · 1월 5일',status:'active',dataAdapter:'platform'};
+ const january=Home.selection({channels:[...channels,next]},[...rounds,{channelId:next.id,familyId:'rtb',date:'2027-01-05'}],'national-cre','?channel='+next.id);
+ assert.ok(!Shell.entry(january,'promo'));
  for(const id of ['rtb','rtb-20261215','rtb-preview']){
   const channel={id,name:'RTB',status:'active',dataAdapter:'platform'};
   const s=Home.selection({channels:[...channels,channel]},[...rounds,{channelId:id,familyId:Home.family(channel)}],'national-cre','?channel='+id+'&view=promo');

@@ -12,8 +12,10 @@ const START='2026-10-14',MODE='regional-cycle-v1',ENTRY_COUNT=4,KEY=channelKey('
 const NOVEMBER_DATES=Object.freeze(['2026-11-09','2026-11-11','2026-11-16','2026-11-18','2026-11-23']);
 const SEASON3_START='2026-11-25';
 const SEASON3_DATES=Object.freeze([SEASON3_START,'2026-11-30','2026-12-02','2026-12-07','2026-12-09']);
+// Only announced dates take bookings. The Tuesday between them belongs to RTB.
+const SEASON4_DATES=Object.freeze(['2027-01-04','2027-01-06']);
 const EXCLUDED_REGION='참여 제외';
-const APPLICATION_DATES=Object.freeze([START,'2026-10-19','2026-10-21','2026-10-26','2026-10-28',...NOVEMBER_DATES,...SEASON3_DATES,GRAND.date]);
+const APPLICATION_DATES=Object.freeze([START,'2026-10-19','2026-10-21','2026-10-26','2026-10-28',...NOVEMBER_DATES,...SEASON3_DATES,GRAND.date,...SEASON4_DATES]);
 const entryCountFor=date=>isGrand(date)?1:ENTRY_COUNT;
 const includesRegion=(date,region)=>region!==-1&&(isGrand(date)||(Number.isInteger(region)&&regionAt(date)===region));
 const sessionName=date=>isGrand(date)?GRAND.name:REGIONS[regionAt(date)]||'';
@@ -55,7 +57,7 @@ function regionEntryPolicy(state,region,vendors,date=''){
 function scheduled(date){return /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&Number.isFinite(Legacy.start(date))&&Legacy.day(Legacy.start(date))===date&&date>=START&&[1,3].includes(new Date(date+'T00:00:00Z').getUTCDay());}
 function regionAt(date){
  if(isGrand(date)||!scheduled(date))return null;
- const announcedRegion=NOVEMBER_DATES.indexOf(date);
+ const announcedRegion=(date>=SEASON4_DATES[0]?SEASON4_DATES:NOVEMBER_DATES).indexOf(date);
  if(announcedRegion>=0)return announcedRegion;
  const anchor=date>=SEASON3_START?SEASON3_START:START;
  const days=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(anchor+'T00:00:00Z'))/86400000);
@@ -307,4 +309,4 @@ function createBookingRouter(repository,options){
  for(const method of ['read','summary','vendorView','operatorView','command','resolveLink','assertNotification'])router[method]=async(first,...rest)=>(await cycle.active(first.channel||first)?cycle:old)[method](first,...rest);
  return router;
 }
-module.exports={REGIONS,START,MODE,SEASON3_START,SEASON3_DATES,EXCLUDED_REGION,APPLICATION_DATES,entryCountFor,isGrand,includesRegion,sessionName,regionAt,regionIndex,regionForVendor,participationFor,participatesOn,regionEntryPolicy,createNationalBroadcast,createBookingRouter};
+module.exports={REGIONS,START,MODE,SEASON3_START,SEASON3_DATES,SEASON4_DATES,EXCLUDED_REGION,APPLICATION_DATES,entryCountFor,isGrand,includesRegion,sessionName,regionAt,regionIndex,regionForVendor,participationFor,participatesOn,regionEntryPolicy,createNationalBroadcast,createBookingRouter};

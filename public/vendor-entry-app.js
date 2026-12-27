@@ -63,7 +63,7 @@
       button.onclick = () => openPhotos(JSON.parse(button.dataset.photo), button.dataset.photoTitle || '개체 사진');
     });
   }
-  function blankEntry() { return { id: uuid(), name: '', code: '', morph: '', sex: 'unknown', weight: '', size: '', hatchDate: '', note: '', sireId: '', damId: '', siblingId: '', hatchlingId: '', photoIds: [], version: 0, status: 'draft' }; }
+  function blankEntry() { return { id: uuid(), ...(panelOnly()?{auctionKind:'event'}:{}), name: '', code: '', morph: '', sex: 'unknown', weight: '', size: '', hatchDate: '', note: '', sireId: '', damId: '', siblingId: '', hatchlingId: '', photoIds: [], version: 0, status: 'draft' }; }
   async function send(command) {
     const result = await Store.send({ channelId: eventId, ...command, requestId: command.requestId || uuid() });
     state = result.state; updates?.postMessage({ version: state.version }); return result.result;
@@ -140,7 +140,8 @@
       const title=$('content').querySelector('.entry-title');
       const tools=document.createElement('div');
       tools.className='rtb-list-tools';
-      tools.innerHTML='<a href="/rtb-promo.html" target="_blank" rel="noopener" aria-label="RTB 홍보 자료 새 창에서 열기">홍보 자료 <span aria-hidden="true">↗</span></a>';
+      if(!currentEvent()?.date||currentEvent().date==='2026-12-15')
+        tools.innerHTML='<a href="/rtb-promo.html" target="_blank" rel="noopener" aria-label="RTB 홍보 자료 새 창에서 열기">홍보 자료 <span aria-hidden="true">↗</span></a>';
       if($('manage-parents')) tools.prepend($('manage-parents'));
       title.querySelector('.title-row').append(tools);
       if($('add-entry')){
@@ -171,7 +172,11 @@
         else count.textContent='등록 개체 '+list.length;
       }
     }
-    if ($('add-entry')) {
+    if ($('add-entry') && panelOnly()) {
+      $('add-entry').textContent='＋ 패널개체 등록';
+      $('open-import').textContent='패널개체 가져오기';
+      $('open-import').setAttribute('aria-label','피들에서 패널개체 가져오기');
+    } else if ($('add-entry')) {
       $('content').querySelector('.entry-create-actions').insertAdjacentHTML('afterend','<section class="entry-section panel-entry-bar"><div><h2>패널개체</h2><p class="muted">선정된 방송 패널 전용</p></div><button class="secondary" type="button" id="add-panel-entry">패널개체 등록</button></section>');
       $('add-panel-entry').onclick = async () => {
         if (await window.CreoEntryReview.confirmPanel()) editEntry({...blankEntry(), auctionKind:'event'});
@@ -180,7 +185,9 @@
     document.querySelectorAll('[data-entry]').forEach(button => {
       if (entries().find(e=>e.id===button.dataset.entry)?.auctionKind==='event') button.querySelector('.row-info').insertAdjacentHTML('beforeend','<small>패널 · 수수료 면제</small>');
     });
-    $('add-entry')?.addEventListener('click', () => editEntry(blankEntry()));
+    $('add-entry')?.addEventListener('click', async () => {
+      if (!panelOnly() || await window.CreoEntryReview.confirmPanel()) editEntry(blankEntry());
+    });
     $('open-import')?.addEventListener('click', openImport);
     $('manage-parents')?.addEventListener('click', () => {
       parentManage = true; parentRole = 'sire'; parentDirty = false; parentListWasEmpty = parents().length === 0;
@@ -585,6 +592,7 @@
     resetImportedNote();
     errorAt('import-error', ''); $('import-progress').textContent = ''; $('import-dialog').showModal();
   }
+  function panelOnly() { return state?.entryRules?.panelOnly === true; }
   function resetImportedNote() {
     for (const review of [$('import-note-review'),$('import-sire-review'),$('import-dam-review')]) {
       if (review && review.dataset.source !== $('feedle-url').value.trim()) { review.remove(); $('import-submit').textContent = '가져오기'; errorAt('import-error', ''); }
@@ -640,7 +648,7 @@
       if (pending) {
         const note = importedNote(pending.entry?.note, url); if (note === null) return;
         if (!reviewImportedNames(pending.parents,url)) return;
-        const id = await send({ ...pending, entry: { ...pending.entry, note, photoIds:(pending.entry.photoIds||[]).slice(0,1) } });
+        const id = await send({ ...pending, entry: { ...pending.entry, ...(panelOnly()?{auctionKind:'event'}:{}), note, photoIds:(pending.entry.photoIds||[]).slice(0,1) } });
         dirty = false; $('import-dialog').close(); editEntry(entries().find(e => e.id === id)); toast('피들 정보를 가져왔어요'); return;
       }
       let info;
@@ -675,7 +683,7 @@
         const existingParent = parents().find(x => x.sourceId === p.sourceId);
         mappedParents[slot] = existingParent || { ...p, id: uuid(), name: p.name || (slot === 'sire' ? '피들 부 개체' : '피들 모 개체'), photoId: p.imageUrl ? await loadPhoto(p.imageUrl) : '', version: 0 };
       }
-      const id = await send({ type: 'import', entry: { ...blankEntry(), ...info, photoIds }, parents: mappedParents, media });
+      const id = await send({ type: 'import', entry: { ...blankEntry(), ...info, ...(panelOnly()?{auctionKind:'event'}:{}), photoIds }, parents: mappedParents, media });
       dirty = false; $('import-dialog').close(); editEntry(entries().find(e => e.id === id));
       if (warnings.length) errorAt('photo-error', warnings[0]);
       toast('피들 정보를 가져왔어요');

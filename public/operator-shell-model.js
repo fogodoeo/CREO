@@ -12,6 +12,9 @@
  const origin='https://operator.invalid';
  const rtbPromo={label:'RTB 홍보 원고',scope:'program',href:'/rtb-promo.html'};
  const usesRtbPromo=state=>Home.family(state.channel)==='rtb'||state.channel.id==='rtb-preview';
+ // The launch poster advertises December-only prizes and shipping support.
+ const hasLaunchCopy=state=>/^(?:rtb|rtb-20261215|rtb-preview)$/.test(state.channel.id)&&
+   (!state.round?.date||state.round.date==='2026-12-15');
  function routes(state){const links=Home.links(state),q=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{})});return {...links,
   vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:usesRtbPromo(state)?rtbPromo.href:'/promo-center.html?admin=1',
   captureSetup:'/capture-setup.html',monitor:'/band-members.html',drive:'/operator-drive.html',desktopApp:'/monitor-download.html',
@@ -20,7 +23,7 @@
   numberLabels:state.channel.dataAdapter==='platform'&&state.channel.features?.auction!==false?'/number-labels.html?'+new URLSearchParams({channel:state.channel.id,...(state.round?.date?{date:state.round.date}:{}),...(state.archiveId?{archive:state.archiveId}:{})}):'',
   changes:links.shipping?'/checkout-changes.html?'+q:''};}
  function menu(state){const links=routes(state);return groups.map(([id,label,entries])=>({id,label,entries:entries.map(([key,label,scope='round'])=>{
-   if(key==='promo'&&usesRtbPromo(state))return {key,group:id,...rtbPromo};
+   if(key==='promo'&&usesRtbPromo(state))return {key,group:id,...rtbPromo,href:hasLaunchCopy(state)?rtbPromo.href:''};
    if(state.finished&&key==='items')label='출품 내역 확인';
    if(state.finished&&key==='parge')label='기존 파르게 접수 내역';
    return {key,label,scope,href:links[key]||'',group:id};

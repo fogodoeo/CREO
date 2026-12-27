@@ -4,6 +4,7 @@ const {CATALOG_KEY,ACTIVE_CHANNEL_KEY}=require('./platform-repository');
 const National=require('./national-broadcast');
 const BroadcastSeries=require('./broadcast-series');
 const ROOT='national-cre';
+const programName=date=>National.SEASON4_DATES.includes(date)?'전국크레자랑 시즌4':'전국크레자랑';
 const importId=id=>'round-'+require('node:crypto').createHash('sha256').update(id).digest('hex').slice(0,32);
 const fail=(message,status=409)=>Object.assign(Error(message),{status});
 const dateOf=i=>i.attributes?.broadcastDate||i.attributes?.vendor_entry?.broadcastDate||'';
@@ -15,7 +16,7 @@ function presentationState(source,date,region,previous){
  const state={...content,...BroadcastSeries.visualState(source),...BroadcastSeries.visualState(previous)};
  // A prior show's delivery announcement must not promise a date for the next show.
  for(const key of ['page1Ticker','page2Ticker'])if(typeof state[key]==='string')state[key]=state[key].replace(/[월화수목금토일]요일 방송 직후 파르게 배송이 시작됩니다\.?/g,'배송 일정은 배송·결제 페이지에서 확인해 주세요.');
- return {...state,notice:National.isGrand(date)?region:`전국크레자랑 · ${region} 편`,noticeDetail:`${Number(date.slice(5,7))}월 ${Number(date.slice(8))}일 ${'일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()]}요일 밤 8시`,page3Title:National.isGrand(date)?`${region} 방송 결과`:`${region} 편 방송 결과`};
+ return {...state,notice:National.isGrand(date)?region:`${programName(date)} · ${region} 편`,noticeDetail:`${Number(date.slice(5,7))}월 ${Number(date.slice(8))}일 ${'일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()]}요일 밤 8시`,page3Title:National.isGrand(date)?`${region} 방송 결과`:`${region} 편 방송 결과`};
 }
 function assertDate(channel,item,current=null){
  if(current?.attributes?.roundTargetChannelId)item={...item,attributes:{...item.attributes,roundTargetChannelId:current.attributes.roundTargetChannelId,broadcastDate:dateOf(current)}};
@@ -87,7 +88,7 @@ function createNationalRoundOperations({repository,directory,lock,touch,now=Date
     const existingDates=new Set(sourceItems.filter(i=>i.auctionArchiveId||i.status==='sold').map(dateOf));
     if(existingDates.has(date))throw fail('이 날짜는 기존 회차에 낙찰·보관 기록이 있습니다. 해당 회차를 열어 주세요.');
     if(!target){
-     target=normalizeChannel({...source,id:targetId,name:grand?`${title} · ${date.slice(5).replace('-','/')}`:`전국크레자랑 · ${date.slice(5).replace('-','/')} ${title}`,shortName:`${date.slice(5)} ${title}`,status:'draft',nationalRound:{parentId:ROOT,date},shippingSupport:{enabled:false,broadcastDate:date,maxAmount:0},settlementDiscount:{enabled:false},shippingDefaults:{...source.shippingDefaults,deliverySchedule:source.shippingDefaults?.deliverySchedule?{...source.shippingDefaults.deliverySchedule,auctionDate:date,pargeDispatchDate:'',dodosiDispatchDate:''}:{enabled:true,auctionDate:date,pargeOrigin:'크레오 대구본점',dodosiOrigin:'크레용(대구)',pargeDispatchDate:'',dodosiDispatchDate:''}},pages:{},legacy:{items:false},broadcastDefaults:{...source.broadcastDefaults,page3Title:grand?title:`${title}편`}});
+     target=normalizeChannel({...source,id:targetId,name:grand?`${title} · ${date.slice(5).replace('-','/')}`:`${programName(date)} · ${date.slice(5).replace('-','/')} ${title}`,shortName:`${date.slice(5)} ${title}`,status:'draft',nationalRound:{parentId:ROOT,date},shippingSupport:{enabled:false,broadcastDate:date,maxAmount:0},settlementDiscount:{enabled:false},shippingDefaults:{...source.shippingDefaults,deliverySchedule:source.shippingDefaults?.deliverySchedule?{...source.shippingDefaults.deliverySchedule,auctionDate:date,pargeDispatchDate:'',dodosiDispatchDate:''}:{enabled:true,auctionDate:date,pargeOrigin:'크레오 대구본점',dodosiOrigin:'크레용(대구)',pargeDispatchDate:'',dodosiDispatchDate:''}},pages:{},legacy:{items:false},broadcastDefaults:{...source.broadcastDefaults,page3Title:grand?title:`${title}편`}});
      const plan=BroadcastSeries.seriesPlan({id:targetId,nationalRound:target.nationalRound,broadcastProfile:target.broadcastProfile},catalog.channels);
      if(plan){
       target.broadcastTheme=plan.broadcastTheme;

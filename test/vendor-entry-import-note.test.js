@@ -80,6 +80,16 @@ test('RTB Feedle review keeps every character until the author fits the note int
  assert.equal(f.calls[0].media.length,2);assert.equal(f.info.note,original);
 });
 
+test('RTB panel imports keep the event type when loading a new link or resuming an import',async()=>{
+ for(const pending of [null,{type:'import',entry:{id:'retry',note:'예시',auctionKind:'regular'},media:[]}]){
+  const f=setup({rtb:true,pending});
+  f.ctx.state.entryRules.panelOnly=true;
+  const read=f.ctx.Store.read;
+  f.ctx.Store.read=async()=>{const data=await read();data.entryRules.panelOnly=true;return data};
+  await f.run();
+  assert.equal(f.calls[0].entry.auctionKind,'event');
+ }
+});
 test('RTB Feedle limits cover retries and direct imports without changing other channels',async()=>{
  const pending={type:'import',entry:{id:'retry',note:'가'.repeat(31)},media:[{id:'kept'}]};
  const retry=setup({rtb:true,pending});await retry.run();
