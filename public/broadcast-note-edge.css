@@ -1,0 +1,27 @@
+/* Shared by the P2 browser source and the entry review. Keep the program's
+   own fonts, surface, cut corners, scale and animations. */
+body[data-page="2"] #stage :is(.item-copy .note,.broadcast-item-note,.native-note,.sig-note,.mob-note,.th-note),
+body[data-page="2"] #stage :is(.broadcast-item-note,.native-note,.sig-note,.mob-note,.th-note)>span{
+  text-align:right!important;
+  text-align-last:right;
+}
+body[data-page="2"] #stage :is(.mob-info,.item-copy) :is(.mob-note,.broadcast-item-note){
+  align-self:flex-end;
+  margin-inline-start:auto;
+}
+body[data-page="2"] #stage .mob-info .mat-note-static{align-items:flex-end}
+body[data-page="2"] #stage .item-copy .note,
+body[data-page="2"] #stage .item-copy .broadcast-item-note>span{
+  box-sizing:border-box;
+  max-width:100%;
+  white-space:pre-line;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+body[data-page="2"][data-broadcast-theme="national-stage"] #stage .national-item-detail .broadcast-item-note>span{
+  width:fit-content;min-width:0;max-width:100%;white-space:pre-line;
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+body[data-page="2"][data-broadcast-theme="national-stage"] #stage .national-item-detail .broadcast-item-note{
+  max-width:min(100%,15em);margin-left:auto;
+}

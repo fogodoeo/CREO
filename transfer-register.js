@@ -8,7 +8,7 @@ const conflict=()=>Object.assign(new Error('낙찰 내역이나 신고 정보가
 // A checkout register is a projection of the same sale parties used for PDF
 // issuance. No second buyer database, PDF reads, signature images or polling.
 function createRegister({readMany,digest,seal,now,lock,fail,party,assert,request,itemInfo,profileKey,shareKey,
- publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget}){
+ publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget,normalizeSignature}){
  function validate(contexts){
   if(!contexts.length)throw fail('이 회차에 신고 정보를 확인할 수 있는 낙찰 건이 없어요.',404);
   const first=contexts[0],ids=new Set();
@@ -53,6 +53,7 @@ function createRegister({readMany,digest,seal,now,lock,fail,party,assert,request
    const scope=entries.map(({c,buyer,vendor})=>[c.identity,sharing(c).version,buyer?.id,vendor?.id]).sort();
    Object.assign(summary,{profile,revision,sharingVersion:digest(JSON.stringify([notice,revision,scope])),
     remember:same(profile,personal?.party),reusableUntil:expiry(personalKey,personal),
+    hasSignature:!!(same(profile,personal?.party)&&personal?.signature)||!!entries.length&&entries.every(e=>!!e.buyer?.ink&&same(profile,e.buyer.party)),
     ...(personal?.party&&!same(profile,personal.party)?{reusableProfile:personal.party}:{})});
   }
   return {summary,entries,personal,old:values.get(receipt)};
@@ -70,11 +71,12 @@ function createRegister({readMany,digest,seal,now,lock,fail,party,assert,request
     !['all','missing'].includes(body.target))throw fail('정보를 제공할 업체와 개체를 확인해 주세요.',422);
   const value=party(body.profile);
   await require('./transfer-pdf').validateParty(value,'buyer');
+  const ink=body.signature===undefined?undefined:await normalizeSignature(body.signature);
   return async contexts=>{
    const first=validate(contexts);
    if(first.role!=='buyer')throw fail('낙찰자 정보를 확인해 주세요.',403);
    const key=profileKey(first.buyerSubject),receipt=ROOT+'receipt::'+digest(first.buyerSubject+':register:'+id);
-   const signature=digest(JSON.stringify([first.channelId,body.sharingVersion,body.expectedRevision,body.target,body.remember,value]));
+   const signature=digest(JSON.stringify([first.channelId,body.sharingVersion,body.expectedRevision,body.target,body.remember,value,...(ink===undefined?[]:[digest(ink)])]));
    return lock(key,async()=>{
     const {summary,entries,personal,old}=await snapshot(contexts,receipt);
     const scope=digest(JSON.stringify(entries.map(({c})=>[frozenContext(c).identity,sharing(c).version]).sort()));
@@ -89,13 +91,15 @@ function createRegister({readMany,digest,seal,now,lock,fail,party,assert,request
     // A one-off registration must not replace an existing default or sign
     // anything. A previously saved signature never follows a different name.
     const next=body.remember?{revision,party:value,updatedAt:at,lastUsedAt:at,
-     ...(personal?.party?.name===value.name&&personal.signature?{signature:personal.signature}:{})}:{...personal,revision};
+     ...(ink!==undefined?{signature:ink}:same(value,personal?.party)&&personal?.signature?{signature:personal.signature}:{})}:{...personal,revision};
     const rows=[seal(key,next),seal(receipt,{signature,scope,createdAt:at})],updated=new Map();
+    const inkKey=ink?ROOT+'ink::'+digest(JSON.stringify([first.buyerSubject,ink])):'';
+    if(inkKey)rows.push(seal(inkKey,{signature:ink,lastUsedAt:at}));
     for(const entry of selected){
      const {c,buyer,vendor,confirmed}=entry,frozen=frozenContext(c);
      const share={id:digest(receipt+':'+frozen.identity),party:value,remember:body.remember,confirmedAt:at,
       notice,scopeVersion:body.sharingVersion,
-      ...(same(value,buyer?.party)&&buyer.ink?{ink:buyer.ink}:{})};
+      ...(inkKey?{ink:inkKey}:ink===undefined&&same(value,buyer?.party)&&buyer.ink?{ink:buyer.ink}:{})};
      // Preserve the approved seller at the moment of exchange. Subsequent
      // edits to the defaults cannot rewrite this transaction or any PDF.
      rows.push(...saleRows(c,entry,'buyer'),seal(shareKey(frozen,'buyer'),share));
@@ -113,7 +117,17 @@ function createRegister({readMany,digest,seal,now,lock,fail,party,assert,request
    });
   };
  }
- return {view:async contexts=>(await snapshot(contexts)).summary,prepare};
+ // Only the completion bit is needed on the home screen. Do not transmit
+ // counterparties, addresses or saved signatures to paint a notification dot.
+ async function status(contexts){
+  if(validate(contexts).role!=='buyer')throw fail('낙찰자만 확인할 수 있어요.',403);
+  for(let i=0;i<contexts.length;i+=80){
+   const rows=await readMany(contexts.slice(i,i+80).map(c=>shareKey(c,'buyer')));
+   if(rows.some(row=>!row?.party))return {registered:false};
+  }
+  return {registered:true};
+ }
+ return {view:async contexts=>(await snapshot(contexts)).summary,prepare,status};
 }
 
 module.exports={createRegister};

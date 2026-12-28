@@ -1,0 +1,8 @@
+.od-small-title,.od-request-list h2{font-size:17px;letter-spacing:-.025em;line-height:1.45;margin:24px 0 8px;color:#243245}
+.od-badge{font-size:14px;font-weight:650;white-space:nowrap;color:#c91c43}
+.od-suggestions{padding:0;max-height:min(32svh,300px);overscroll-behavior:contain;overflow:auto}
+.od-suggestions:empty{display:none}
+.od-suggestions button.result{margin:0;background:#fff;text-align:left;display:flex;width:100%;border-bottom:1px solid #e6ebf2;padding:12px;min-height:52px;align-items:center}
+.od-suggestions .result strong,.od-suggestions .result small{display:block;overflow-wrap:anywhere}
+.od-suggestions .result strong{font-size:17px;font-weight:675}
+[data-opening][hidden],[data-slot-title][hidden]{display:none!important}

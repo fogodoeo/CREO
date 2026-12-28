@@ -82,3 +82,14 @@ test('reload shows pending setup, rejection result, then the original company af
  assert.deepEqual(await landing({requestResults:[{kind:'owner-setup',status:'rejected'}]}),['request-result']);
  assert.deepEqual(await landing({companies:[{id:'company-a',setupRequired:true}],ownerSetups:[]}),['profile']);
 });
+
+test('switching to a different business only changes the profile after authorization succeeds',async()=>{
+ const open=source.slice(source.indexOf(' async function loadProfile()'),source.indexOf(' async function chooseCompany('));
+ const pages=[],removed=[],context={sessionStorage:{removeItem:key=>removed.push(key)},company:'first',profile:{id:'first'},go:v=>pages.push(v),
+   request:async(route,{companyId})=>{assert.equal(route,'profile');if(companyId==='unavailable')throw Error('no access');return {id:companyId}}};
+ vm.runInNewContext(open,context);
+ await assert.rejects(context.openProfileFor('unavailable'),/no access/);
+ assert.equal(context.company,'first');assert.equal(context.profile.id,'first');assert.deepEqual(pages,[]);assert.deepEqual(removed,[]);
+ await context.openProfileFor('next');assert.equal(context.company,'next');assert.equal(context.profile.id,'next');assert.deepEqual(removed,['vendor-setup-company']);
+ await context.loadProfile();assert.equal(context.profile.id,'next');assert.deepEqual(pages,['profile','profile']);
+});

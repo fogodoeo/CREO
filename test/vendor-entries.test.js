@@ -2,12 +2,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {createVendorEntries}=require('../vendor-entries');
 
-function fixture(){
+function fixture(panel=false){
     const rows=new Map();
     const repository={rows,async getRowsByKeys(keys){return keys.map(key=>rows.get(key)).filter(Boolean).map(row=>({...row}))},async upsertRows(values){for(const row of values)rows.set(row.key,{...row})},async getRecord(channel,type,id){const row=rows.get(`creo_v2::${channel}::${type}::${id}`);return row?JSON.parse(row.value):null},async listRecords(channel,type){return [...rows].filter(([key])=>key.startsWith(`creo_v2::${channel}::${type}::`)).map(([,row])=>JSON.parse(row.value))}};
     const channel={id:'alpha',name:'가상 경매',status:'active'},vendor={id:'v1',name:'가상 업체',phone:'01012345678',bankName:'은행',bankAccount:'12345',bankHolder:'가상 예금주'};
     const context={channel,vendor,profile:{id:randomUUID(),members:[{channelId:'alpha',vendorId:'v1'},{channelId:'beta',vendorId:'v2'}]},catalog:{channels:[channel,{id:'beta',name:'다음 경매',status:'active'}]}};
-    rows.set('creo_v2::alpha::setting::entry-policy',{key:'creo_v2::alpha::setting::entry-policy',value:JSON.stringify({open:true})});
+    rows.set('creo_v2::alpha::setting::entry-policy',{key:'creo_v2::alpha::setting::entry-policy',value:JSON.stringify({open:true,...(panel?{panelVendorIds:[vendor.id]}:{})})});
     rows.set('creo_v2::beta::setting::entry-policy',{key:'creo_v2::beta::setting::entry-policy',value:JSON.stringify({open:true})});
     return {repository,context,service:createVendorEntries(repository)};
 }
@@ -198,7 +198,7 @@ test('legacy long notes survive another-field edit and approval; new note change
 });
 
 test('non-national vendor panel registration preserves exemption through draft, submit, review and restart',async()=>{
- const {repository,context,service}=fixture(),entry={...draft(),auctionKind:'event'};
+ const {repository,context,service}=fixture(true),entry={...draft(),auctionKind:'event'};
  await service.command(context,command('save',{entry}));
  await service.command(context,command('submit',{entry:{...entry,auctionKind:'regular'},expectedVersion:1}));
  assert.equal((await service.read(context)).entries[0].submission.auctionKind,'event');

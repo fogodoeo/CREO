@@ -14,7 +14,10 @@
     function broadcast(){return ''}
     function mount(doc){
         doc.querySelectorAll('[data-ongdong-brand]').forEach(node=>{
-            node.classList.add('ongdong-brand');node.innerHTML=header();
+            node.classList.add('ongdong-brand');
+            node.innerHTML=doc.documentElement?.hasAttribute?.('data-ong-route')
+                ? '<span class="ongdong-symbol"><img width="34" height="36" src="/ong/media/mark.webp" alt=""></span><span class="ongdong-name">옹동2</span>'
+                : header();
         });
     }
     return {image,header,broadcast,mount};

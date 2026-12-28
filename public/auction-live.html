@@ -167,7 +167,7 @@
     <link rel="stylesheet" href="broadcast-summary.css?v=20261116-sibling-order">
     <link rel="stylesheet" href="broadcast-themes.css?v=20261201-materials-v2">
     <link rel="stylesheet" href="broadcast-scenes.css?v=20260915-reveal-tv">
-    <link rel="stylesheet" href="broadcast-item-notes.css?v=20261029-right-fit">
+    <link rel="stylesheet" href="broadcast-item-notes.css?v=20261228-note-edge">
     <link rel="stylesheet" href="broadcast-bidders.css?v=20261001-bid-flow">
     <link rel="stylesheet" href="broadcast-national.css?v=20261123-readable-labels">
     <link rel="stylesheet" href="broadcast-recessive.css?v=20261015-recessive">
@@ -182,7 +182,7 @@
     <script src="broadcast-bidders.js?v=20261001-bid-flow"></script>
     <script src="broadcast-vendor-order.js?v=20261116"></script>
     <link rel="stylesheet" href="broadcast-vendor-order.css?v=20261116">
-    <script src="broadcast-item-notes.js?v=20261212-entry-review"></script>
+    <script src="broadcast-item-notes.js?v=20261228-note-edge"></script>
     <link rel="stylesheet" href="broadcast-boxing.css?v=20261126-metal-corners">
     <script src="broadcast-boxing-layout.js?v=20261126-1"></script>
     <link rel="stylesheet" href="broadcast-atelier.css?v=20261130-atelier">
@@ -218,6 +218,7 @@
     <link rel="stylesheet" href="broadcast-rtb-signature.css?v=20261215-compact-info">
     <script src="broadcast-grand-palace.js?v=20261223-gala-p2-r2" defer></script>
     <link rel="stylesheet" href="broadcast-grand-palace.css?v=20261223-gala-bid-size-r1">
+    <link rel="stylesheet" href="broadcast-note-edge.css?v=20261228-note-edge">
     <script src="broadcast-throne.js?v=20261223-gala"></script>
     <script src="broadcast-material-content.js?v=20261223-gala-bid-size-r1"></script>
     <script src="broadcast-material-parents.js?v=20261223-gala-p2-r2"></script>
@@ -239,7 +240,7 @@ if(entryPreviewRequested){
   if(window.parent===window||event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='creo-entry-preview')return;
   const data=event.data.payload;if(!data||data.channel?.id!==channelId||!Array.isArray(data.items)||data.items.length!==1)return;
   latestData=data;render(data);error.hidden=true;
-  const ready=()=>{const info=stage.querySelector('[data-layout-slot="p2-info"]'),rects=info?[info,...info.querySelectorAll('*')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()):[];const bounds=rects.length?{x:Math.min(...rects.map(r=>r.left)),y:Math.min(...rects.map(r=>r.top)),width:Math.max(...rects.map(r=>r.right))-Math.min(...rects.map(r=>r.left)),height:Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))}:null;window.parent.postMessage({type:'creo-entry-preview-ready',bounds},location.origin);};
+  const ready=()=>{const info=stage.querySelector('[data-layout-slot="p2-info"]'),rects=info?[info,...info.querySelectorAll('*')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect()):[];const bounds=rects.length?{x:Math.min(...rects.map(r=>r.left)),y:Math.min(...rects.map(r=>r.top)),width:Math.max(...rects.map(r=>r.right))-Math.min(...rects.map(r=>r.left)),height:Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))}:null;window.parent.postMessage({type:'creo-entry-preview-ready',bounds,channelId,reviewId:event.data.reviewId},location.origin);};
   requestAnimationFrame(ready);document.fonts?.ready.then(ready);
  });
 }
@@ -333,7 +334,7 @@ function pageTwoProgress(s,progress){
 }
 function pageTwoInfoTraits(item){const checklist=CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||''),gender={M:'수컷',F:'암컷',U:'미구분'},yn={O:'O',X:'X'},rows=[];const add=(text,accent=false)=>{const value=String(text||'').trim();if(value&&!['none','null','undefined'].includes(value.toLowerCase())&&!rows.some(row=>row.text===value))rows.push({text:value,accent})};if(checklist.gender)add(gender[checklist.gender]||checklist.gender,true);if(checklist.weight)add(`${checklist.weight}g`,true);if(checklist.birth)add(checklist.birth);if(checklist.spot)add(`점:${yn[checklist.spot]||checklist.spot}`);if(checklist.pin)add(`풀핀:${yn[checklist.pin]||checklist.pin}`);if(checklist.size)add(`도살:${checklist.size}`);if(checklist.wall)add(`월높이:${checklist.wall}`);if(checklist.color)add(`색감:${checklist.color}`);if(checklist.activity)add(`활동성:${checklist.activity}`);if(checklist.feed)add(`먹이:${checklist.feed}`);if(checklist.structure)add(`체형:${checklist.structure}`);return rows}
 function pageTwoInlineInfo(item,vendorTag,showNote=true,national=false,lower=false,pricing={},pricingByBidders=false){
-    const traits=pageTwoInfoTraits(item),checklist=CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||''),description=pricingByBidders?CreoBroadcastItemNotes.itemText(item,checklist):CreoBroadcastItemNotes.text(checklist.memo,item?.note),note=showNote?CreoBroadcastItemNotes.markup(description,...(pricingByBidders?[]:CreoBroadcastItemNotes.pricingTerms(item,pricing))):'',traitMarkup=traits.length?`<div class="item-inline-traits">${traits.map(row=>`<span class="item-inline-pill${row.accent?' is-accent':''}">${esc(row.text)}</span>`).join('')}</div>`:'';
+    const traits=pageTwoInfoTraits(item),checklist=CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||''),description=pricingByBidders?CreoBroadcastItemNotes.itemText(item,checklist,{preserveLines:true}):CreoBroadcastItemNotes.display(checklist.memo,item?.note),note=showNote?CreoBroadcastItemNotes.markup(description,...(pricingByBidders?[]:CreoBroadcastItemNotes.pricingTerms(item,pricing))):'',traitMarkup=traits.length?`<div class="item-inline-traits">${traits.map(row=>`<span class="item-inline-pill${row.accent?' is-accent':''}">${esc(row.text)}</span>`).join('')}</div>`:'';
     const identity=national?`<div class="item-inline-identity"><h1>${esc(item.name)}</h1>${vendorTag}</div>`:`<div class="item-inline-identity">${vendorTag}<h1>${esc(item.name)}</h1></div>`;
     const main=national?`${identity}<div class="national-item-detail">${traitMarkup}${note}</div>`:`${identity}${traits.length?'<span class="item-inline-sep"></span>'+traitMarkup:''}`;
     return`<div class="item-copy is-inline-info${note?' has-item-note':''}${national&&lower?' is-lower-caption':''}"><div class="item-inline-main">${main}</div>${national?'':note}</div>`;
@@ -344,7 +345,7 @@ function pageTwo(c,s,items,assets,progress,pricing={}){
     if(!item)return`<section class="layer">${pageTwoProgress(s,progress)}${CreoBroadcastStandby.markup()}${banner(showBanner(c,s.page2BannerOn),s.page2BannerUrl,assets,2)}${s.page2TickerOn!==false?pageTicker(c,s,2):''}</section>`;
     const sold=s.mode==='sold',profile=CreoBroadcastProfiles.resolve(c),vendorTag=s.page2VendorTagOn!==false&&item.vendorName?`<span class="vendor-tag">[${esc(item.vendorName)}]</span>`:'',price=`<div class="price"><span>${sold?'낙찰가':'시작가'}</span><b>${money(sold?item.soldPrice:item.startPrice)}<small>원</small></b></div>`;
     const basicCopy=`<div class="lot">LOT ${String(item.lotNumber).padStart(3,'0')}</div><h1>${vendorTag}${esc(item.name)}</h1>${s.page2VendorTagOn!==false?`<div class="vendor"><span>[${esc(item.vendorName||'')}]</span></div>`:''}`;
-    const inlineInfo=profile.settings?.page2InfoLayout==='inline-traits',note=c.broadcastTheme==='national-stage'?CreoBroadcastItemNotes.itemText(item,CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||'')):CreoBroadcastItemNotes.text(item.note,...CreoBroadcastItemNotes.pricingTerms(item,pricing)),info=s.page2InfoOn!==false?(inlineInfo?pageTwoInlineInfo(item,vendorTag,s.page2NoteOn!==false,CreoBroadcastTextLayout.separatedInfo(c.broadcastTheme),Number(s.layoutPlacements?.['p2-info']?.y)>=50,pricing,c.broadcastTheme==='national-stage'):`<div class="item-copy">${basicCopy}${s.page2NoteOn!==false&&note?`<div class="note">${esc(note)}</div>`:''}</div>`):'';
+    const inlineInfo=profile.settings?.page2InfoLayout==='inline-traits',note=c.broadcastTheme==='national-stage'?CreoBroadcastItemNotes.itemText(item,CreoAuctionContract.parseChecklist(item?.attributes?.checklist||item?.checklist||''),{preserveLines:true}):CreoBroadcastItemNotes.display(item.note,...CreoBroadcastItemNotes.pricingTerms(item,pricing)),info=s.page2InfoOn!==false?(inlineInfo?pageTwoInlineInfo(item,vendorTag,s.page2NoteOn!==false,CreoBroadcastTextLayout.separatedInfo(c.broadcastTheme),Number(s.layoutPlacements?.['p2-info']?.y)>=50,pricing,c.broadcastTheme==='national-stage'):`<div class="item-copy">${basicCopy}${s.page2NoteOn!==false&&note?`<div class="note">${esc(note)}</div>`:''}</div>`):'';
     const separatePrice=profile.settings?.page2Price!==false&&s.page2PriceOn!==false?`<div class="price-card glass">${price}</div>`:'',photo=s.page2PhotoOn!==false&&item.photoUrl?`<div class="item-photo glass"><img src="${esc(item.photoUrl)}" alt=""></div>`:'',soldNotice=sold&&profile.settings?.soldEffectPage!==3&&s.page2SoldOn!==false?`<div class="sold-notice sold-flash"><small>${c.broadcastTheme==='national-stage'?'낙찰!':'SOLD'}</small><strong>${esc(item.name)}</strong><span>${money(item.soldPrice)}원 · ${esc(item.vendorName||'')}</span></div>`:'';
     return`<section class="layer enter">${pageTwoProgress(s,progress)}${info}${CreoBroadcastVendorMark.slot(item,assets,s)}${pageTwoBidders(item,s,c.broadcastTheme==='national-stage'?CreoBroadcastItemNotes.pricingMarkup(item,pricing):'')}${photo}${pageTwoParents(item,s)}${separatePrice}${soldNotice}${banner(showBanner(c,s.page2BannerOn),s.page2BannerUrl,assets,2)}${s.page2TickerOn!==false?pageTicker(c,s,2):''}</section>`
 }

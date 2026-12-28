@@ -37,7 +37,7 @@ test('closing or changing the preview aborts preparation and cannot replace a ne
  const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8'),calls=[],revoked=[];
  const nodes=Object.fromEntries(['save-images','mobile-image-status','prepare-images','mobile-post-help','detail'].map(id=>[id,{hidden:true,open:true,textContent:'',setAttribute(){},removeAttribute(name){delete this[name]},focus(){}}]));
  const ctx=vm.createContext({copying:false,partnerReady:true,partnerSequence:1,template:{},partnerImages:[],$:id=>nodes[id],AbortController,TypeError,URL:{createObjectURL:()=> 'blob:ready',revokeObjectURL:url=>revoked.push(url)},syncCopyButtons(){},postBlocks:()=>[{type:'image',src:'/photo.png',alt:'사진'}],imageURL:v=>v,plainBody:()=> '본문',setTimeout:()=>1,clearTimeout(){},window:{CreoPromoImageBundle:{prepare:(_images,options)=>new Promise((resolve,reject)=>calls.push({options,resolve,reject}))}}});
- vm.runInContext(source.slice(source.indexOf(' let imageBundleController='),source.indexOf('\n function openForm(')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' let imageBundleController='),source.indexOf('\n async function start(')),ctx);
  const old=ctx.prepareImages();ctx.clearImageBundle();ctx.partnerSequence++;assert.equal(calls[0].options.signal.aborted,true);
  const newer=ctx.prepareImages();calls[0].resolve({blob:{},count:4});await old;assert.equal(nodes['save-images'].hidden,true);
  calls[1].resolve({blob:{},count:5});await newer;assert.equal(nodes['save-images'].hidden,false);assert.equal(nodes['save-images'].textContent,'전체 5장 저장');

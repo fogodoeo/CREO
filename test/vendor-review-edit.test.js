@@ -6,7 +6,7 @@ async function setup(t,initial={}){
  const channel=normalizeChannel({id:'clab-review-test',name:'씨랩 격리 검증',status:'active',dataAdapter:'platform'}),vendorId='test-vendor';
  await f.repository.saveCatalog([...(await f.repository.getCatalog()).channels,channel]);
  await f.repository.upsertRecord(channel.id,'vendor',{id:vendorId,name:'가상 업체',phone:'01000000001',bankName:'가상은행',bankAccount:'00000',bankHolder:'가상 업체'});
- await f.repository.upsertRecord(channel.id,'setting',{id:'entry-policy',open:true,revision:1});
+ await f.repository.upsertRecord(channel.id,'setting',{id:'entry-policy',open:true,revision:1,...(initial.auctionKind==='event'?{panelVendorIds:[vendorId]}:{})});
  const directory=createVendorDirectory(f.repository);await directory.enroll(channel.id,vendorId);
  const profile=await directory.profileFor(channel.id,vendorId),key='vendor_entries_v1::'+profile.id;
  const admin=(method,path,body)=>f.call(f.client(),method,'/api/platform'+path,body,{'x-creo-admin':f.secret});

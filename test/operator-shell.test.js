@@ -4,7 +4,7 @@ const Home=require('../public/operator-home-model'),Shell=require('../public/ope
 const channels=[{id:'national-cre',name:'전크자',status:'active',dataAdapter:'platform'},{id:'national-cre-20261021',name:'전라·충청',status:'draft',dataAdapter:'platform',nationalRound:{parentId:'national-cre',date:'2026-10-21'}},{id:'clab-1015',name:'씨랩',status:'active',dataAdapter:'platform'}];
 const rounds=channels.map(c=>({channelId:c.id,name:c.name,status:c.status,familyId:Home.family(c),date:c.nationalRound?.date||''})).concat({channelId:'national-cre',archiveId:'old',familyId:'national-cre',name:'지난 회차'});
 const state=query=>Home.selection({channels},rounds,'national-cre',query);
-test('promo menu and direct links use the selected RTB program without changing national promotions',()=>{
+test('only the RTB launch keeps its dated copy. Retired posting routes are excluded',()=>{
  const next={id:'rtb-20270105',name:'RTB · 1월 5일',status:'active',dataAdapter:'platform'};
  const january=Home.selection({channels:[...channels,next]},[...rounds,{channelId:next.id,familyId:'rtb',date:'2027-01-05'}],'national-cre','?channel='+next.id);
  assert.ok(!Shell.entry(january,'promo'));
@@ -15,13 +15,13 @@ test('promo menu and direct links use the selected RTB program without changing 
   assert.equal(Shell.home(s,'promo'),'/main?channel='+id+'&view=promo');
   assert.equal(Shell.frame(s,'promo'),'/rtb-promo.html?embedded=1&adminShell=1');
   assert.equal(Shell.resolve('/rtb-promo.html',s).key,'promo');
-  assert.equal(Shell.resolve('/promo-center.html?admin=1',s).url.searchParams.get('channel'),'national-cre');
+  assert.equal(Shell.resolve('/promo-center.html?admin=1',s),null);
  }
  for(const id of ['national-cre','national-cre-20261021','clab-1015']){
   const s=state('?channel='+id);
-  assert.equal(Shell.entry(s,'promo').label,'전크자 홍보 일정·원고');
-  assert.equal(Shell.entry(s,'promo').scope,'global');
-  assert.equal(Shell.frame(s,'promo'),'/promo-center.html?admin=1&embedded=1&adminShell=1');
+  assert.ok(!Shell.entry(s,'promo'));
+  assert.equal(Shell.resolve('/promo-center.html?admin=1',s),null);
+  assert.ok(!Shell.menu(s).some(g=>g.entries.some(e=>e.href?.includes('/promo-center.html'))));
  }
 });
 test('operator drive is global and resolves inside the administration shell',()=>{
@@ -61,7 +61,7 @@ test('shell routes keep the explicit round and archived scope; global vendor rou
  for(const id of channels.map(c=>c.id)){
   const s=state('?channel='+id);for(const key of ['items','members','broadcast','pinball','print']){const u=new URL(Shell.frame(s,key),'https://test');assert.equal(u.searchParams.get('channel'),id,key);assert.equal(u.searchParams.get('embedded'),'1');}
   const global=new URL(Shell.frame(s,'vendors'),'https://test');assert.equal(global.searchParams.has('channel'),false);assert.equal(global.searchParams.get('program'),Home.family(s.channel));assert.equal(Shell.entry(s,'vendors').scope,'program');
-  assert.equal(Shell.entry(s,'promo').scope,'global');assert.equal(new URL(Shell.frame(s,'promo'),'https://test').searchParams.get('admin'),'1');
+  assert.equal(Shell.entry(s,'drive').scope,'global');assert.ok(!Shell.entry(s,'promo'));
   assert.equal(new URL(Shell.frame(s,'intake'),'https://test').searchParams.get('channel'),Home.national(s.channel)?'national-cre':id);
  }
  const s=state('?channel=national-cre&archive=old');for(const key of ['shipping','shippingStatus','organizer','print','report','changes'])assert.equal(new URL(Shell.frame(s,key),'https://test').searchParams.get('archive'),'old');
@@ -104,7 +104,7 @@ test('embedded page links preserve the shell while standalone tools cannot silen
  const frame={frameElement:{id:'operator-frame'},parent:{location:{pathname:'/main'},postMessage:(data,origin)=>messages.push({data,origin})}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../public/operator-embed.js'),'utf8'),{document,window:frame,location:{origin:'https://test',href:'https://test/channel-workspace.html',pathname:'/channel-workspace.html'},URL,URLSearchParams,MutationObserver:window.MutationObserver});
  for(const id of ['known','receipt','setup','tool','live']){const e=new window.Event('click',{bubbles:true,cancelable:true});e.button=0;document.getElementById(id).dispatchEvent(e);}
- assert.deepEqual(messages.map(m=>m.data.href),['/promo-center.html?admin=1','/organizer-shipping.html?channel=national-cre&archive=old','/capture-setup.html']);assert.equal(messages[0].origin,'https://test');for(const id of ['tool','live'])assert.equal(document.getElementById(id).target,'_blank');assert(document.documentElement.classList.contains('operator-embedded'));
+ assert.deepEqual(messages.map(m=>m.data.href),['/organizer-shipping.html?channel=national-cre&archive=old','/capture-setup.html']);assert.equal(messages[0].origin,'https://test');for(const id of ['tool','live'])assert.equal(document.getElementById(id).target,'_blank');assert(document.documentElement.classList.contains('operator-embedded'));
 });
 
 test('one toolbar keeps the round visible and the selector collapsed on work pages at every width',async()=>{
@@ -137,7 +137,7 @@ test('one toolbar keeps the round visible and the selector collapsed on work pag
  nav('?channel=national-cre&view=vendors');assert.equal(toggle.textContent,'프로그램 변경');assert.equal($('round-field').hidden,true);assert.equal($('operator-breadcrumb').textContent,'전국크레자랑');
  toggle.click();assert(!panel.classList.contains('compact-closed'));
  nav('?channel=national-cre&view=shipping');assert.equal(toggle.getAttribute('aria-expanded'),'false');assert.equal($('round-field').hidden,false);
- nav('?channel=national-cre&view=promo');assert.equal(toggle.hidden,true);assert.equal(panel.hidden,true);assert.equal($('operator-breadcrumb').textContent,'전체 운영');
+ nav('?channel=national-cre&view=drive');assert.equal(toggle.hidden,true);assert.equal(panel.hidden,true);assert.equal($('operator-breadcrumb').textContent,'전체 운영');
  nav('?channel=national-cre');assert.equal(toggle.hidden,true);assert.equal(panel.hidden,false);assert(!panel.classList.contains('compact-closed'));
  assert.equal(document.querySelectorAll('.operator-content-head').length,0);assert.equal($('operator-page-title').closest('header').classList.contains('operator-toolbar'),true);
  assert.equal($('operator-reload').hidden,true);assert.equal($('refresh-home').hidden,false);

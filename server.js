@@ -532,7 +532,7 @@ notificationWorker.unref?.();
 const notificationStartup = setTimeout(flushCheckoutNotifications, 2_000);
 notificationStartup.unref?.();
 const buyerAuthMaintenance = require('./buyer-auth-maintenance').createBuyerAuthMaintenance({cleanup:async()=>{
-    const results=await Promise.allSettled([platformApi.cleanupBuyerAuth(),platformApi.cleanupVendorAuth(),platformApi.cleanupTransferDrafts()]);
+    const results=await Promise.allSettled([platformApi.cleanupBuyerAuth(),platformApi.cleanupVendorAuth(),platformApi.cleanupTransferDrafts(),platformApi.cleanupTalk()]);
     const failed=results.find(result=>result.status==='rejected');if(failed)throw failed.reason;
 }});
 buyerAuthMaintenance.start();

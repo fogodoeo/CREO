@@ -4,7 +4,7 @@ body[data-page="2"] #stage .item-copy.is-inline-info[data-layout-custom="1"]{max
 body[data-page="2"] #stage .item-inline-main{display:flex;align-items:center;gap:inherit;min-width:0;max-width:100%}
 body[data-page="2"] #stage .item-inline-main .item-inline-identity{max-width:none;height:auto}
 body[data-page="2"] #stage .item-inline-main .item-inline-traits{flex:0 1 auto;min-width:0;max-width:none;margin-left:0;flex-wrap:nowrap}
-.broadcast-item-note{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;color:var(--theme-ink,#fff);font-size:calc(var(--broadcast-body-size,48px) * var(--layout-font-scale,1));font-weight:650;line-height:1.25;text-align:left}
+.broadcast-item-note{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;color:var(--theme-ink,#fff);font-size:calc(var(--broadcast-body-size,48px) * var(--layout-font-scale,1));font-weight:650;line-height:1.25;text-align:right}
 .broadcast-item-note>span{display:block;width:max-content;min-width:100%;white-space:nowrap}
 .broadcast-item-note[data-overflow="1"]>span{animation:broadcast-note-pan var(--note-duration,12s) linear infinite alternate}
 @keyframes broadcast-note-pan{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(var(--note-travel,0px))}}

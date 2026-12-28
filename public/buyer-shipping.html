@@ -1,22 +1,22 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-ong-route="buyer-shipping" class="ong-page" data-ong-boot>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
-    <title>옹동2 · 배송·결제</title>
+    <title>옹동2 · 배송·결제</title><link rel="preload" href="/ong/mobile.css?v=20261229.14" as="fetch" crossorigin><link rel="preload" href="/ong/ui.css?v=20261229.14" as="fetch" crossorigin>
     <link rel="stylesheet" href="/buyer-delivery-notice.css?v=20261117">
     <link rel="stylesheet" href="/delivery-schedule.css?v=20261113-care">
     <link rel="stylesheet" href="/checkout-ui.css?v=20260902-checkout-shell-v1">
     <link rel="stylesheet" href="/checkout-navigation.css?v=20261113-craft">
     <link rel="stylesheet" href="/checkout-inquiry.css?v=20261113-craft">
     <link rel="stylesheet" href="/buyer-destination.css?v=20261113-craft">
-    <link rel="stylesheet" href="/buyer-payment-report.css?v=20261113-craft">
+    <link rel="stylesheet" href="/buyer-payment-report.css?v=20261229.13">
     <link rel="stylesheet" href="/checkout-layout.css?v=20260908-mobile-focus">
-    <link rel="stylesheet" href="/ongdong-brand.css?v=20260908-logo">
+    <link rel="stylesheet" href="/ongdong-brand.css?v=20261229.13">
     <link rel="stylesheet" href="/checkout-pages.css?v=20261113-craft">
-    <link rel="stylesheet" href="/checkout-round-picker.css?v=20261113-craft">
-<link rel="stylesheet" href="/buyer-item-list.css?v=20261212-details"><script src="/buyer-item-list.js?v=20261213-share" defer></script></head>
+    <link rel="stylesheet" href="/checkout-round-picker.css?v=20261229.13">
+<link rel="stylesheet" href="/buyer-item-list.css?v=20261212-details"><script src="/buyer-item-list.js?v=20261213-share" defer></script><link rel="stylesheet" href="/ong/base.css?v=20261229.15"><link rel="stylesheet" href="/ong/pages.css?v=20261229.13"><script defer src="/ong/pages.js?v=20261229.13"></script></head>
 <body class="buyer-page"><div class="shell">
     <div class="loading checkout-skeleton" id="loading" role="status" aria-live="polite"><b class="sr-only">불러오는 중…</b><div class="skeleton-top" aria-hidden="true"><div class="skeleton-brand"><span class="skeleton-mark"></span><span class="skeleton-word"></span></div><span class="skeleton-line skeleton-kicker"></span><span class="skeleton-line skeleton-title"></span></div><div class="skeleton-body" aria-hidden="true"><div class="skeleton-card"><span class="skeleton-thumb"></span><div class="skeleton-meta"><span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line price"></span></div></div><div class="skeleton-card"><span class="skeleton-thumb"></span><div class="skeleton-meta"><span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line price"></span></div></div></div></div>
     <div class="error" id="error" hidden><b data-ongdong-brand>옹동2</b><h1>페이지를 열 수 없어요</h1><span id="error-message" role="alert"></span><p id="error-link-help" hidden>링크 재발급은 운영자에게 요청해 주세요.</p><div class="error-actions"><a id="error-round-recovery" class="btn checkout-round-recovery" hidden>낙찰 내역 다시 열기</a><button id="retry" type="button">다시 시도</button><a id="error-library" href="/buyer-library.html" hidden>내 보관함</a></div></div>
@@ -51,16 +51,17 @@
 <link rel="stylesheet" href="/quiz-parcel.css?v=20261223-1">
 <script src="/quiz-parcel.js?v=20261223-1"></script>
 <script src="/contact-number.js?v=20261213-1"></script><script src="/checkout-client.js?v=20261213-reuse"></script>
-<script src="/checkout-item-view.js?v=20261212-reference"></script>
+<script src="/checkout-item-view.js?v=20261229.13"></script>
 <script src="/checkout-inquiry.js?v=20261213-share"></script>
-<link rel="stylesheet" href="/transfer-address.css?v=20261220-1"><script src="/transfer-address.js?v=20261220-1"></script><link rel="stylesheet" href="/transfer-register.css?v=20261220-1"><script src="/transfer-register.js?v=20261222-permit1"></script><script src="/buyer-navigation.js?v=20261213-share"></script>
+<link rel="stylesheet" href="/transfer-address.css?v=20261220-1"><script src="/transfer-address.js?v=20261220-1"></script><link rel="stylesheet" href="/transfer-register.css?v=20261229.13"><link rel="stylesheet" href="/ong-signature.css?v=20261229.13"><script src="/ong-signature.js?v=20261229.13"></script><script src="/transfer-register.js?v=20261229.15"></script><script src="/buyer-navigation.js?v=20261213-share"></script>
 <script src="/buyer-library-link.js" defer></script>
-<script src="/buyer-payment-report.js?v=20261119-vendor-version"></script>
+<script src="/buyer-payment-report.js?v=20261229.13"></script>
 <script src="/carrier-search.js"></script>
 <script src="/buyer-carrier-access.js"></script>
-<script src="/checkout-actions.js?v=20260912-checkout-outbox"></script>
-<script src="/ongdong-brand.js?v=20260908-logo"></script>
-<script src="/checkout-round-picker.js?v=20261020-recovery"></script>
+<script src="/checkout-actions.js?v=20261229.13"></script>
+<script src="/ongdong-brand.js?v=20261229.13"></script>
+<script src="/checkout-round-picker.js?v=20261229.13"></script>
+<script src="/ong/symbols.js?v=20261229.13"></script><script src="/ong/app.js?v=20261229.15"></script><script src="/ong/guide.js?v=20261229.15"></script><script src="/ong/talk.js?v=20261229.13"></script><script src="/ong/trade.js?v=20261229.15"></script><script src="/ong/buyer.js?v=20261229.15"></script>
 <script>
 (()=>{'use strict';
  const Checkout=window.CreoCheckoutClient,Rules=window.CreoCheckoutRules,params=new URLSearchParams(location.search),client=Checkout.createClient({location,endpoint:'/api/platform/buyer-shipping',shortPrefix:'s',apiOrigin:params.get('apiOrigin')||''});
@@ -231,10 +232,17 @@ function renderPaymentSummary(){
  $('payable-note').textContent=state.dirty||!data.submittedAt?'저장 후 결제금액 확정':(due&&waiting?'업체 확인 중인 금액 '+money(waiting):waiting?'업체가 입금·결제를 확인하고 있어요':paid?'모든 업체의 결제가 확인됐어요':needsShippingSave()?'추가 낙찰 내역을 저장하면 결제금액이 확정돼요.':'업체별로 결제해 주세요')+(later?' · 추가 낙찰 예상 '+money(later)+'은 기존 결제 확인 후 안내돼요.':'');
  if(needsPaymentSave()&&!state.dirty&&!needsShippingSave())$('payable-note').textContent='결제 방법을 저장하면 입금·결제 안내가 표시돼요';
 }
+function mobileCheckout(data){
+ const readonly=data.readOnly,ready=!readonly&&destinationReady();
+ window.OngTrades?.update({data,client,roundPicker,redraw:render,state,load,ready,editing:!readonly&&editingDestination,
+   saved:readonly||Boolean(data.submittedAt)&&!state.dirty&&!needsShippingSave()&&!needsPaymentSave(),
+   pending:!readonly&&changePending(),chosen:!readonly?destination():null,amount:v=>vendorDue(v,globalShipping())});
+}
 function render(){
+ window.OngMobile?.putBack();
  const data=state.data;
  if(window.CreoQuizParcel?.mount($('prize-desk'),data,api,next=>hydrate(next,true))){
-  $('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;
+  window.OngTrades?.reset();  $('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;
   return;
  }
  window.CreoTransferRegister?.mount($('transfer-register'),{role:'buyer',data,client});$('channel-name').textContent=data.channel.name;
@@ -242,7 +250,7 @@ function render(){
  $('buyer-name').textContent=data.buyer.name;
  $('item-count').textContent=`${data.items.length}개체 · ${data.vendors.length}업체`;
  $('items').innerHTML=data.items.map(item=>`<div class="item"><small>${esc(CreoCheckoutItemView.lotLabel(item))}</small><b>${esc(item.vendorName)} · ${esc(item.name)}</b><strong>${money(item.soldAmount)}</strong></div>`).join('');
- if(data.readOnly){experience.update(data);$('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;return;}
+ if(data.readOnly){experience.update(data);$('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;mobileCheckout(data);return;}
  const [label,tone]=paymentStatus(data.payment.status);
  $('status-label').textContent=label;$('status-detail').textContent='';$('status').dataset.tone=tone;$('saved').hidden=!state.saved;
  renderSavedDestination();renderDestinations();renderParge();renderVendors();
@@ -255,18 +263,18 @@ function render(){
  $('submit').disabled=state.saving||!valid;
  $('submit').textContent=state.saving?'저장 중…':data.submittedAt?'변경 내용 저장':'선택 완료';
  renderFlow();renderSaveFeedback();experience.update(data,{dirty:state.dirty,editing:editingDestination,additional:needsShippingSave()});
- $('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;
+ $('loading').hidden=true;$('error').hidden=true;$('app').hidden=false;mobileCheckout(data);
 }
 function hydrate(data,preserveDraft=false){roundPicker.update(data);const draft=preserveDraft&&state.dirty?{destinationId:state.destinationId,pargeRegion:state.pargeRegion,pargeShop:state.pargeShop,query:state.query,region:state.region,payments:{...state.payments}}:null;if(!draft){editingDestination=false;destinationBeforeEdit=null;state.saveError=null;state.searchLimit=40}state.data=data;state.destinationId=draft?.destinationId??data.selection?.destinationId??'';state.pargeRegion=draft?.pargeRegion??data.selection?.pargeRegion??'';state.pargeShop=draft?.pargeShop??data.selection?.pargeShop??'';state.query=draft?.query??(state.pargeShop?`${state.pargeRegion} ${state.pargeShop}`:'');state.region=draft?.region||'전체';state.payments=Object.fromEntries(data.vendors.map(v=>[v.key,draft?.payments[v.key]||v.payment.method||(v.paymentMethods.includes('bank_transfer')?'bank_transfer':'')]));state.dirty=Boolean(draft);render();deliveryNotice.update(data)}
-async function load(silent=false,preserveDraft=false){const seq=++loadSequence;if(!client.valid)return showError('배송 링크 주소가 올바르지 않습니다.');if(!silent){$('loading').hidden=false;$('app').hidden=true}try{const next=await api();if(seq!==loadSequence)return false;hydrate(next,preserveDraft);return true}catch(error){if(seq!==loadSequence)return false;if(!silent)showError(error.message||'배송 정보를 불러오지 못했습니다.',error.status);return false}}function showError(message,status=0){$('loading').hidden=true;$('app').hidden=true;$('error').hidden=false;$('error-message').textContent=message;$('error-link-help').hidden=![401,403].includes(status);CreoCheckoutRounds.showRecovery($('error-round-recovery'),status)}
+async function load(silent=false,preserveDraft=false){const seq=++loadSequence;if(!client.valid)return showError('배송 링크 주소가 올바르지 않습니다.');if(!silent){$('loading').hidden=false;$('app').hidden=true}try{const next=await api();if(seq!==loadSequence)return false;hydrate(next,preserveDraft);return true}catch(error){if(seq!==loadSequence)return false;if(!silent)showError(error.message||'배송 정보를 불러오지 못했습니다.',error.status);return false}}function showError(message,status=0){window.OngTrades?.reset();$('loading').hidden=true;$('app').hidden=true;$('error').hidden=false;$('error-message').textContent=message;$('error-link-help').hidden=![401,403].includes(status);CreoCheckoutRounds.showRecovery($('error-round-recovery'),status)}
 async function save(){if(state.saving||$('submit').disabled)return;state.saving=true;state.saveError=null;render();try{const signature=JSON.stringify([state.data.editVersion,state.destinationId,state.pargeRegion,state.pargeShop,state.payments]);if(state.saveSignature!==signature){state.saveSignature=signature;state.saveRequestId=uuid()}const data=await api('',{requestId:state.saveRequestId,expectedVersion:state.data.editVersion,destinationId:state.destinationId,pargeRegion:state.pargeRegion,pargeShop:state.pargeShop,payments:state.data.vendors.map(v=>({vendorKey:v.key,method:state.payments[v.key]}))});state.saveRequestId=null;state.dirty=false;state.saved=true;hydrate(data);state.saved=true;render();revisionSync.publish('방금 반영','live');$('flow-title').focus();$('flow-title').scrollIntoView({block:'center'})}catch(error){state.saveError={message:error.message||'연결을 확인한 뒤 다시 저장해 주세요.',conflict:error.status===409}}finally{state.saving=false;render();if(state.saveError){$('save-feedback').focus();$('save-feedback').scrollIntoView({block:'center'})}}}
 const paymentReport=CreoBuyerPaymentReport.create({document,getCheckout:()=>state.data,
  canReport:v=>!state.saving&&!state.data.readOnly&&vendorSaved(v)&&!pendingConfirmation(v)&&v.payment.status!=='paid'&&!changePending(),
  getAmount:v=>vendorDue(v,globalShipping()).due,request:body=>api('/report-payment',body),requestId:uuid,
  setBusy:value=>{state.saving=value;render()},apply:data=>hydrate(data,true),refresh:()=>load(true,true),
- onFinish:(data,vendorKey)=>{const feedback=CreoCheckoutActions.paymentReportFeedback(data.notification);state.reportNotice={vendorKey,version:data.editVersion,channelId:data.channel.id,roundKey:data.round?.key||'',text:feedback.text.replace('결제 신고 저장','결제 확인을 요청했어요'),warning:feedback.warning};render();revisionSync.publish('방금 반영','live');$('payment-report-feedback')?.focus();}
+ onFinish:(data,vendorKey)=>{const feedback=CreoCheckoutActions.paymentReportFeedback(data.notification);state.reportNotice={vendorKey,version:data.editVersion,channelId:data.channel.id,roundKey:data.round?.key||'',text:feedback.text.replace('결제 신고 저장','결제 확인을 요청했어요'),warning:feedback.warning,hint:feedback.hint};render();revisionSync.publish('방금 반영','live');$('payment-report-feedback')?.focus();}
 });
 function report(vendorKey,button){paymentReport.open(vendorKey,button)}
-const revisionSync=Checkout.createRevisionSync({document,fetchRevision:()=>client.revision(state.data.channel.id),currentRevision:()=>state.data?.revision,isReady:()=>!!state.data&&!state.data.readOnly,isBusy:()=>state.saving||paymentReport.isOpen(),hasDraft:()=>state.dirty||experience.isOpen(),refresh:()=>load(true,true),onStatus:(text,stateName)=>{if($('sync')){$('sync').textContent=text;$('sync').dataset.state=stateName}}});
+const revisionSync=Checkout.createRevisionSync({document,fetchRevision:()=>client.revision(state.data.channel.id),currentRevision:()=>state.data?.revision,isReady:()=>!!state.data&&!state.data.readOnly,isBusy:()=>state.saving||paymentReport.isOpen(),hasDraft:()=>state.dirty||experience.isOpen()||window.OngTrades?.busy(),refresh:()=>load(true,true),onStatus:(text,stateName)=>{if($('sync')){$('sync').textContent=text;$('sync').dataset.state=stateName}}});
 const poller=Checkout.createAdaptivePoller(async()=>{await revisionSync.poll();if(!document.hidden)await carrierAccess.refresh(true)},{document,window,onSuspend:()=>revisionSync.stop()});$('parge-search').oninput=event=>{state.query=event.target.value;state.searchLimit=40;if(norm(state.query)!==norm(`${state.pargeRegion} ${state.pargeShop}`)){state.pargeRegion='';state.pargeShop=''}state.saved=false;state.dirty=true;render()};$('change-destination').onclick=beginDestinationEdit;$('cancel-destination').onclick=cancelDestinationEdit;$('reload-checkout').onclick=async()=>{if(state.saving||!confirm('선택 중인 내용을 버리고 최신 정보를 불러올까요?'))return;if(await load(false)){editingDestination=false;destinationBeforeEdit=null;state.saveError=null;render();$('flow-title').focus()}};$('submit').onclick=save;$('retry').onclick=()=>load();load().finally(()=>poller.start(300));
 })();</script></body></html>

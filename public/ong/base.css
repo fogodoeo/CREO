@@ -1,0 +1,372 @@
+@font-face{font-family:Compact;src:url(media/compact.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:CompactExtra;src:url(media/pretendard.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7AF}
+/* This app scrolls inside the pane. The portal's reserved page scrollbar
+   otherwise shifts every tab and its bottom navigation to the left. */
+html:root:is([data-ong-boot],[data-ong-ui]){scrollbar-gutter:auto}
+[data-ong-ui] body{overflow:hidden!important;margin:0!important}
+[data-ong-ui] body> :not(ong-mobile,dialog,script,style,link,noscript,[popover],[data-ong-keep]):not(:has(dialog[open])){display:none!important}
+[data-ong-ui] body>ong-mobile{display:block!important;position:fixed;inset:0;z-index:50;min-width:0}
+ong-mobile[hidden]{display:none!important}
+[data-ong-ui] :is(dialog,.transfer-dialog){font-family:Compact,CompactExtra,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.025em;color:#191f28}
+[data-ong-ui] dialog[open]:not([data-fullscreen]){border:0;border-radius:24px;max-width:min(414px,calc(100vw - 24px));box-shadow:0 14px 64px #0f1c3430}
+[data-ong-ui] dialog::backdrop{background:rgb(27 35 51 / .38)}
+[data-ong-ui] dialog :is(.primary,button.primary){background:#1b2330;border-radius:16px;color:white}
+[data-ong-ui] dialog :is(input,textarea,select){font-family:inherit;font-size:16px;border-radius:12px}
+[data-ong-ui] dialog :focus-visible{outline:3px solid var(--od-focus,#263b5b);outline-offset:1px}
+[data-ong-ui] :is(.permit-dialog,.vendor-permit-dialog,.transfer-profile-dialog){max-height:90dvh;overflow:auto}
+@media print{[data-ong-ui] body>ong-mobile{display:none!important}}
+ong-mobile>.ong-native{margin:0!important;padding:0!important;width:100%;max-width:none;min-height:auto;font:500 16px/1.45 Compact,CompactExtra,-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;color:#191f28;letter-spacing:-.02em;overflow-wrap:anywhere}
+ong-mobile>.ong-native :is(.intro,.actions){margin:8px 0}
+ong-mobile>.ong-native :is(input:not([type=checkbox],[type=radio],[type=file]),textarea,select){font-size:16px;border:1px solid #dfe5ee;border-radius:14px;background:white;min-height:50px}
+ong-mobile>.ong-native :is(button.primary,.primary:not(a)){min-height:52px;color:white;background:#1b212d;font-size:17px;font-weight:700;border-radius:16px}
+ong-mobile>.ong-native :is(.choice,.secondary,.result){background:white;color:#283042;border:0;border-radius:16px}
+ong-mobile>.ong-native :is(.result,.choice)+:is(.result,.choice){margin-top:6px}
+ong-mobile>.ong-native :is(.panel,.settings-group,.profile-section,.work-card,.setup-company){background:white;border:none;border-radius:20px;padding:16px}
+ong-mobile>.ong-native .field{font-size:16px}
+ong-mobile>.ong-native :is(.intro h1[hidden],.intro:empty){display:none!important}
+[data-ong-ui] body.entry-page ong-mobile #content.ong-native{min-height:0!important;padding:0!important;max-width:none;width:100%;display:block;background:none}
+[data-ong-ui] ong-mobile .ong-native #profile-form{display:grid;gap:12px}
+[data-ong-ui] ong-mobile .ong-native .entry-title:has(+ #profile-form){display:none}
+[data-ong-ui] ong-mobile .ong-native :is(#entry-form,#profile-form,.personal-info) .form-actions{display:flex;position:static;inset:auto;margin:0;max-width:100%;padding:12px 0;border:0;background:none}
+[data-ong-ui] ong-mobile .ong-native .form-actions :is(button,input){min-height:52px;font-size:17px}
+[data-ong-ui] ong-mobile .ong-native .form-actions .primary{background:#c9233f}
+[data-ong-ui] ong-mobile .ong-native #entry-form{padding:0 0 12px;display:grid;gap:12px}
+[data-ong-ui] ong-mobile .ong-native :is(.entry-section,.entry-morph-section,.vendor-contact-settings,.profile-logo-section,.vtp-entry){margin:0;padding:16px;border-radius:20px;background:white;border:0;box-shadow:0 2px 9px #3d55730a}
+[data-ong-ui] ong-mobile .ong-native :is(.entry-section,.entry-morph-section,.vendor-contact-settings) :is(h2,legend){font-size:18px;font-weight:710;letter-spacing:-.03em}
+[data-ong-ui] ong-mobile .ong-native :is(.field,.muted,.optional,small){line-height:1.5;letter-spacing:-.02em}
+[data-ong-ui] ong-mobile .ong-native .field{font-size:16px}
+[data-ong-ui] ong-mobile .ong-native #entry-form :not(.od-body) > .entry-photo-fields :is(input:not([type=radio],[type=checkbox],[type=file]),textarea,select){background:#fff;font:500 16px/1.4 Compact,CompactExtra,sans-serif;border-radius:14px;min-width:0}
+[data-ong-ui] ong-mobile .ong-native :is(.entry-form-compact,.form-actions) .secondary{background:#fff;color:#344057}
+[data-ong-ui] ong-mobile .ong-native #entry-form button{min-height:44px}
+[data-ong-ui] ong-mobile .ong-native .title-row{margin-top:0}
+[data-ong-ui] ong-mobile .ong-native #profile-form>.entry-section{padding:16px}
+[data-ong-ui] ong-mobile .ong-native #profile-form :is(.profile-card-choice,.field){margin-block:9px}
+[data-ong-ui] ong-mobile .ong-native button[data-transfer-preferences]{display:flex;align-items:center;padding:14px 16px;min-height:58px;font:670 17px/1.4 Compact,CompactExtra,sans-serif;border:0;border-radius:18px;background:#fff;color:#212937}
+[data-ong-ui] dialog.vendor-transfer-profile{background:linear-gradient(145deg,#fbe5eb,#e2edff 90%) top/100% 148px no-repeat,#f7f9fc;border:0;max-height:90dvh}
+[data-ong-ui] .vendor-transfer-profile :is(.vtp-body,.vtp-head,.vtp-foot){background:transparent}
+[data-ong-ui] .vendor-transfer-profile .vtp-choice label{background:#fff;border:1px solid #dbe1eb;color:#212935;min-height:52px;border-radius:15px;font-size:16px}
+[data-ong-ui] .vendor-transfer-profile .vtp-choice label:has(input:checked){border:2px solid #ca2443;background:#fff4f6;color:#ae1530}
+[data-ong-ui] .vendor-transfer-profile :is(input,button){font-family:inherit;accent-color:#c72542}
+[data-ong-ui] .vendor-transfer-profile .vtp-head h2{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.04em}
+[data-ong-ui] .vendor-transfer-profile .vtp-head button{padding:0 8px;border-radius:12px;color:#303b4c}
+[data-ong-ui] .vendor-transfer-profile .vtp-choice legend{font-size:17px}
+[data-ong-ui] .vendor-transfer-profile .vtp-head h2:before{content:"";width:26px;height:26px;background:url(media/mark.webp) center/contain no-repeat}
+[data-ong-ui] .vendor-transfer-profile button[data-close]:focus-visible{outline-offset:0}
+[data-ong-ui] .vendor-transfer-profile .vtp-body input:focus-visible{outline-color:#1b334c}
+dialog[open][data-onboard][data-fullscreen],html[data-ong-ui] dialog[open][data-onboard][data-fullscreen]{
+  position:fixed;inset:0;width:min(100%,480px);height:100dvh;max-width:100%;max-height:100dvh;margin:0 auto;padding:0;border:0;border-radius:0;background:#e9eff7;box-shadow:none;overflow:hidden;display:block
+}
+dialog[open][data-onboard][data-fullscreen]>:not([data-ong-guide]){display:none!important}
+dialog[data-onboard] [data-ong-guide]{overflow:hidden;display:block;width:100%;height:100%}
+dialog[data-onboard]::backdrop{background:#e9eff7}
+html[data-ong-ui] dialog.tf-address-dialog[open]{width:min(100%,460px);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;padding:12px 16px max(env(safe-area-inset-bottom),12px);border:0;background:radial-gradient(ellipse at top left,#ffe2e7,transparent 70%),linear-gradient(160deg,#d7e7fd,#e9eff7) top/100% 220px no-repeat,#e9eff7}
+html[data-ong-ui] dialog.tf-address-dialog button{border:0;background:transparent;font-size:16px;font-weight:650;min-height:44px;color:#4e5b70}
+html[data-ong-ui] dialog.tf-address-dialog iframe{background:white;border-radius:20px;min-height:0}
+/* Native elements in slots and native dialogs inherit the same tokens as the demo. */
+html[data-ong-ui],html.ong-page{
+ --od-air:#e9eff7;--od-ink:#191e28;--od-text:#424e61;--od-mute:#555f70;--od-fill:#eff3f8;
+ --od-rule:#e5eaf1;--od-paper:#fff;--od-key:#ce2341;--od-key-ink:#b91d39;--od-key-pressed:#aa1634;--od-focus:#263b5b;
+ --od-action:54px;--od-hit:44px;--od-side:12px;--od-field:50px;--od-control:14px;--od-panel:20px;--od-label:16px;
+ --od-panel-shadow:0 1px 2px #233d6606,0 3px 8px #233d6606;
+ --od-easing:cubic-bezier(.2,.76,.28,1);
+ --od-haze:radial-gradient(86% 222px at 5% 0%,#ffdee3,transparent 96%),radial-gradient(72% 256px at 97% -15px,#cfe3fc,transparent),linear-gradient(to bottom,#efeef8 0,#eaf0f8 280px,#e9eff7 480px);
+ --od-family:Compact,CompactExtra,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif
+}
+html[data-ong-ui] body{background:var(--od-air)}
+html[data-ong-ui] body :is(dialog:not([data-onboard]),ong-mobile>.ong-native){font-family:var(--od-family);color:var(--od-ink);--soft:var(--od-fill);--line:var(--od-rule);--primary:var(--od-key);--brand:var(--od-key);--accent:var(--od-key);--ink:var(--od-ink);--blue:var(--od-key-ink);--muted:var(--od-mute);--text:var(--od-ink);--border:var(--od-rule)}
+html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) :is(button,input,textarea,select,summary){font-family:var(--od-family);letter-spacing:-.025em;accent-color:var(--od-key)}
+html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) :focus-visible{outline-color:var(--od-focus);outline-offset:0}
+html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) :is(button.primary,button.tfr-primary,button[type=submit]:not(.secondary)){color:#fff;background:var(--od-key-ink);border:0;border-radius:var(--od-control);min-height:var(--od-action);font-size:18px;line-height:1.4;font-weight:720;box-shadow:none}
+html[data-ong-ui] body dialog:not([data-onboard]) :is(button.secondary,button.cancel){background:var(--od-fill);color:var(--od-text);border:0;border-radius:14px;font-size:16px;font-weight:660;min-height:50px}
+html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) :is(button,input,select,textarea):disabled{cursor:default}
+html[data-ong-ui] dialog[open]:not([data-fullscreen]){box-shadow:0 18px 72px #19213826;letter-spacing:-.023em}
+html[data-ong-ui] dialog[open]::backdrop{background:#19213859}
+html[data-ong-ui] body dialog.checkout-photo-viewer[open]{
+  box-sizing:border-box;width:min(100%,560px);max-width:100%;max-height:94dvh;
+  margin:auto;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
+}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage{flex:none}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-lots{display:flex;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;gap:6px;flex:1;min-width:0;scrollbar-width:none}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-lots button{flex:none;padding:6px 14px;max-width:14ch;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:var(--od-fill);color:var(--od-text);font-size:16px;font-weight:690;border-radius:14px}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-lots [aria-pressed=true]{background:var(--od-ink);color:white}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-facts{flex:none;font-size:16px;line-height:1.45;margin:0;padding:0 24px 10px;font-weight:625;overflow-wrap:anywhere}
+html[data-ong-ui] .checkout-photo-viewer .checkout-parent-info:has(>div:only-child){display:block;min-width:0;padding:0 24px 10px}
+html[data-ong-ui] .checkout-photo-viewer .checkout-parent-info>div:only-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 9px}
+html[data-ong-ui] .checkout-photo-viewer .checkout-parent-info>div:only-child :is(small,b,span){font-size:15px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+html[data-ong-ui] .checkout-photo-viewer:has(:is(.checkout-photo-lots,footer):not([hidden])){height:min(86dvh,760px);scrollbar-width:none}
+html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-lots[hidden]):has(.checkout-photo-groups[hidden]):has(footer:not([hidden])){height:min(80dvh,calc(82vw + 184px),706px)}
+html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-lots:not([hidden])):has(.checkout-photo-stage[hidden]){height:auto}
+html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-stage[hidden]){padding-bottom:max(14px,env(safe-area-inset-bottom))}
+html[data-ong-ui] .checkout-photo-viewer:has(:is(.checkout-photo-lots,footer):not([hidden])) .checkout-photo-stage{background:var(--od-fill);flex:1 1 0;min-height:clamp(120px,25dvh,190px);grid-template-rows:minmax(0,1fr)}
+html[data-ong-ui] .checkout-photo-viewer:has(:is(.checkout-photo-lots,footer):not([hidden])) .checkout-photo-stage img{width:100%;height:100%;max-height:100%;object-fit:contain}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage:has(img[hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--od-fill)}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage p{color:var(--od-text);font-size:16px;padding:14px;margin:0}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage img{max-height:min(55dvh,560px)}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-meta:has(+footer[hidden]){padding-bottom:max(10px,env(safe-area-inset-bottom))}
+html[data-ong-ui] .checkout-photo-viewer [data-photo-original]{color:var(--od-key-ink);font-size:15px;text-decoration:none}
+@media(max-width:560px){
+  html[data-ong-ui] body dialog.checkout-photo-viewer[open]{margin:auto auto 0;border-radius:24px 24px 0 0}
+}
+@media(max-height:660px){
+  html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-lots:not([hidden])):has(.checkout-photo-stage:not([hidden])){height:94dvh}
+  html[data-ong-ui] dialog.checkout-photo-viewer :is(.checkout-photo-lots,.checkout-photo-groups){gap:5px}
+  html[data-ong-ui] dialog.checkout-photo-viewer .checkout-photo-groups{padding-bottom:6px}
+  html[data-ong-ui] dialog.checkout-photo-viewer footer{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+
+  html[data-ong-ui] .checkout-photo-viewer header{position:sticky;top:0;background:white;z-index:1}
+}
+html[data-ong-ui] body :is(dialog,.ong-native) input:focus-visible{outline:2px solid var(--od-focus);box-shadow:none}
+html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) button{text-wrap:pretty}
+html[data-ong-ui] #parge.ong-native{display:flex;min-width:0;min-height:0;overflow:hidden;flex-direction:column;gap:8px;isolation:isolate;position:relative;inset:auto;background:white;border:0;border-radius:var(--od-panel);box-shadow:none}
+html[data-ong-ui] #parge[hidden]{display:none}
+html[data-ong-ui] #parge>label{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+html[data-ong-ui] #parge-search{width:100%;margin:2px;max-width:calc(100% - 4px);background:var(--od-fill);border:0;padding:12px 14px;color:var(--od-ink);font:520 16px/1.4 var(--od-family);box-shadow:none}
+html[data-ong-ui] #parge-search::placeholder{color:var(--od-mute)}
+html[data-ong-ui] #parge-tabs{position:static;display:flex;overflow:auto;flex-wrap:nowrap;scrollbar-width:none;gap:6px;padding:2px;margin:0;border:0;background:white}
+html[data-ong-ui] #parge-tabs button{flex:none;background:var(--od-fill);color:var(--od-text);min-height:44px;border-radius:24px;font-size:15px;padding:6px 14px;border:0}
+html[data-ong-ui] #parge-tabs button.active{background:var(--od-ink);color:white}
+html[data-ong-ui] #parge .search-summary{display:flex;align-items:center;min-height:28px;justify-content:space-between;margin:0 2px}
+html[data-ong-ui] #parge .search-summary p,html[data-ong-ui] #parge .note{font-size:14px;line-height:1.5;color:var(--od-mute);margin:0}
+html[data-ong-ui] #parge :is(#parge-reset,#parge-more){border:0;color:var(--od-key-ink);border-radius:14px;background:transparent;font-size:15px;font-weight:630;min-height:44px}
+html[data-ong-ui] #parge-results{width:100%;min-height:0;max-height:min(40dvh,400px);margin:0;display:block;overflow:auto;background:#fff;overscroll-behavior:contain}
+html[data-ong-ui] #parge-results .result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;width:100%;text-align:left;min-height:68px;margin:0;padding:12px 2px;background:white;color:var(--od-ink);box-shadow:none;border:0;border-radius:0;border-top:1px solid var(--od-rule)}
+html[data-ong-ui] #parge-results .result>strong{grid-area:1/2/3/3;font-size:17px;color:var(--od-ink);font-weight:720}
+html[data-ong-ui] #parge-results .result>b{font-size:17px;line-height:1.4;font-weight:670}
+html[data-ong-ui] #parge-results .result small{font-size:14px;color:var(--od-mute)}
+html[data-ong-ui] #parge-results .result:is(:active,.selected){background:#fff4f6}
+html[data-ong-ui] #parge-results .result:focus-visible{outline-offset:-2px}
+html[data-ong-ui] #parge-search:focus-visible{outline-color:var(--od-focus)}
+@media(max-height:545px){html[data-ong-ui] #parge-results{max-height:38dvh}html[data-ong-ui] #parge.ong-native{gap:4px}html[data-ong-ui] #parge-note{display:none}}
+/* Preserve ownership and native upload/OTP handlers when a detail opens. */
+html[data-ong-ui] [data-ong-scope=portal]:not([data-ong-part=setup])>:is(.profile-title,.profile-rows,.actions,.setup-note),
+html[data-ong-ui] [data-ong-scope=portal]:not([data-ong-part=staff])>.profile-more,
+html[data-ong-ui] [data-ong-scope=portal]:not([data-ong-part=more], [data-ong-part=setup])>:is(.account-actions,.deletion-section),
+html[data-ong-ui] [data-ong-scope=portal][data-ong-part=logo]>.profile-rows>.profile-row:not(:has(#logo-file)),
+html[data-ong-ui] [data-ong-part=setup]>.intro,
+html[data-ong-ui] [data-ong-scope=event] #profile-form>[data-transfer-preferences],
+html[data-ong-ui] [data-ong-scope=event]:not([data-ong-part=logo]) #profile-form>.profile-logo-section,
+html[data-ong-ui] [data-ong-scope=event]:not([data-ong-part=contact],[data-ong-part=settings]) #profile-form>.vendor-contact-settings,
+html[data-ong-ui] [data-ong-scope=event]:is([data-ong-part=contact],[data-ong-part=logo]) #profile-form>.entry-section:not(.profile-logo-section),
+html[data-ong-ui] [data-ong-scope=event][data-ong-part=logo] #profile-form>.form-actions,
+html[data-ong-ui] [data-ong-scope=event][data-ong-part=card] #profile-form>.entry-section>:not(.profile-card-choice),
+html[data-ong-ui] [data-ong-scope=event][data-ong-part=bank] #profile-form>.entry-section>:is(.profile-card-choice,h2,.profile-payment-heading){display:none}
+html[data-ong-ui] [data-ong-scope=portal][data-ong-part=logo]>.profile-rows{display:block}
+html[data-ong-ui] body [data-ong-scope] :is(.profile-rows,.account-actions,.profile-more,.deletion-section,#setup-bank-form){border:0;border-radius:20px;box-shadow:var(--od-panel-shadow);background:#fff;margin:0 0 12px;padding:16px}
+html[data-ong-ui] [data-ong-scope=portal] :is(.account-actions,.deletion-section,.profile-more){display:flex;gap:6px;flex-direction:column}
+html[data-ong-ui] [data-ong-scope] :is(.account-actions,.deletion-section,.profile-rows,.profile-more) :is(button,summary){font-size:16px;min-height:44px;color:var(--od-text);border:0}
+html[data-ong-ui] body [data-ong-scope] .setup-company{display:grid;gap:5px;color:var(--od-ink);margin-bottom:12px}
+html[data-ong-ui] body [data-ong-scope] #profile-form .entry-section:has(.profile-card-choice){padding-block:12px}
+html[data-ong-ui] body ong-mobile [data-ong-scope] :is(.profile-card-choice,.contact-separate){padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;background:var(--od-fill);border-radius:14px;color:var(--od-ink);font-size:16px}
+html[data-ong-ui] body ong-mobile [data-ong-scope] :is(.profile-card-choice,.contact-separate) input{flex:none;width:48px;height:28px;background-color:#ccd5e3}
+html[data-ong-ui] body ong-mobile [data-ong-scope] :is(.profile-card-choice,.contact-separate) input:checked{background:var(--od-key)}
+html[data-ong-ui] body #profile-form .field>span:first-child{font-weight:640;font-size:16px}
+html[data-ong-ui] body #profile-form :is(.muted,.optional,.field-error,.contact-separate small){font-size:14px;line-height:1.5}
+html[data-ong-ui] body #profile-form input:not([type=file],[type=checkbox],[type=radio]){margin:4px 0 0;padding:11px 14px;border:0;background:var(--od-fill);box-shadow:none;border-radius:14px;color:var(--od-ink);font-size:17px;line-height:1.4}
+html[data-ong-ui] body #profile-form input[aria-invalid=true]{outline:2px solid var(--od-key-ink)}
+html[data-ong-ui] [data-ong-scope] #profile-form :is(.secondary,.profile-logo-upload){color:var(--od-key-ink);border:0;display:inline-flex;align-items:center;justify-content:center;min-height:46px;background:var(--od-fill);padding:10px 16px;border-radius:14px}
+html[data-ong-ui] #profile-form #profile-save{width:100%}
+html[data-ong-ui] body dialog:is(.transfer-register-dialog,#profile-dialog,#parent-dialog,#detail-dialog,#editor,#import-dialog,#entry-review-dialog,#sheet)[open]:not([data-fullscreen]){width:min(100%,460px);max-width:100%;max-height:94dvh;inset:auto 0 0;position:fixed;margin:0 auto;background:var(--od-haze);border-radius:24px 24px 0 0;border:0;overflow:auto;overscroll-behavior:contain;color:var(--od-ink);box-shadow:0 -6px 36px #2d375329}
+html[data-ong-ui] body dialog:is(.transfer-register-dialog,#editor,#profile-dialog)[open]:not([data-fullscreen]){padding:12px 12px max(18px,env(safe-area-inset-bottom))}
+html[data-ong-ui] body dialog[open] :is(.tfr-bar,.tfr-list-title,.tfr-head,.sheet-head,.sheet-actions){border:0;background:transparent;box-shadow:none;color:var(--od-ink)}
+html[data-ong-ui] body dialog[open] :is(.tfr-bar,.sheet-head)>h2{font-size:22px;font-weight:730;line-height:1.35;letter-spacing:-.04em}
+html[data-ong-ui] body dialog.transfer-register-dialog[open] :is(button,details>summary){min-height:44px;background:transparent;box-shadow:none;border:0;color:var(--od-text);font-size:16px;line-height:1.4;font-weight:620;border-radius:14px}
+html[data-ong-ui] body dialog.transfer-register-dialog [data-close]{padding:0 8px}
+html[data-ong-ui] body dialog.transfer-register-dialog [data-pane] .tfr-summary{padding:12px 16px;background:white;border-radius:20px;margin:6px 0 12px;box-shadow:var(--od-panel-shadow)}
+html[data-ong-ui] body dialog.transfer-register-dialog [data-pane] [data-lots]{background:white;padding:0 16px;box-shadow:var(--od-panel-shadow);border-radius:20px;margin:10px 0}
+html[data-ong-ui] body dialog.transfer-register-dialog [data-pane] [data-lots] details{padding:0;margin:0;border:0;background:transparent;box-shadow:none}
+html[data-ong-ui] body dialog.transfer-register-dialog [data-lots] details+details{border-top:1px solid var(--od-rule)}
+html[data-ong-ui] body dialog.transfer-register-dialog details>summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-height:60px;padding:12px 0;color:var(--od-ink)}
+html[data-ong-ui] body dialog.transfer-register-dialog [data-pane] :is([data-edit],[data-config],[data-excel],[data-pdf]){color:var(--od-key-ink);background:var(--od-fill);padding:8px 12px}
+html[data-ong-ui] body dialog.transfer-register-dialog :is(.tfr-manage,.tfr-muted){border:0;color:var(--od-mute);font-size:15px;padding-inline:6px;line-height:1.5}
+html[data-ong-ui] body dialog.transfer-register-dialog .tfr-filters{padding:0;display:flex;flex-wrap:wrap;gap:6px}
+html[data-ong-ui] body dialog.transfer-register-dialog .tfr-filters button{flex:auto;border-radius:24px;padding:9px 12px;background:#fff;color:var(--od-text);font-size:15px}
+html[data-ong-ui] body dialog.transfer-register-dialog .tfr-filters button[aria-pressed=true]{background:var(--od-ink);color:#fff}
+html[data-ong-ui] dialog#editor .actions{padding:0;margin:14px 0 0}
+html[data-ong-ui] dialog#editor #editor-content form{padding:16px;border-radius:20px;background:#fff;box-shadow:var(--od-panel-shadow)}
+html[data-ong-ui] dialog#editor input:not([type=checkbox],[type=radio]){font-size:17px;background:var(--od-fill);border:0;border-radius:14px;padding:11px 12px;min-height:50px}
+html[data-ong-ui] dialog#editor .field>label,html[data-ong-ui] dialog#editor .field>span{font-size:16px;font-weight:625}
+html[data-ong-ui] body dialog#sheet[open]{padding-block:12px 0;overflow:hidden;max-height:100dvh;height:100dvh;border-radius:0}
+html[data-ong-ui] body dialog#sheet>header{padding:4px 16px 12px;background:transparent}
+html[data-ong-ui] body dialog#sheet :is(.bulk-actions,.step-actions,.sheet-actions){background:var(--od-air);box-shadow:none}
+html[data-ong-ui] body dialog#sheet button[data-action="panel-delete"]{color:var(--od-key-ink);min-height:var(--od-hit);padding:8px 12px;font-weight:600}
+html[data-ong-ui] body dialog#sheet button[data-action="panel-delete"]:active{background:var(--od-fill);border-radius:var(--od-control)}
+html[data-ong-ui] body dialog#sheet .od-compact select:focus{outline:2px solid var(--od-focus);box-shadow:none}
+@media(min-width:550px){html[data-ong-ui] body dialog#sheet[open]{max-height:min(94dvh,900px);border-radius:24px 24px 0 0}}
+/* These confirmations are native top-layer dialogs. Never inherit the legacy checkout accent. */
+html[data-ong-ui] body dialog#entry-review-dialog[open]{transform:none;translate:none;overflow:hidden;max-height:min(94dvh,850px);width:min(100%,500px);padding:0;box-sizing:border-box}
+html[data-ong-ui] #entry-review-dialog .entry-review-body{max-height:calc(94dvh - 170px);overflow:auto;overscroll-behavior:contain}
+html[data-ong-ui] #entry-review-dialog :is(.entry-review-head,.entry-review-actions){background:transparent;border:0}
+html[data-ong-ui] #entry-review-dialog .entry-review-switch{background:#ffffffb3;padding:4px;border-radius:16px}
+html[data-ong-ui] #entry-review-dialog .entry-review-switch button{border:0;border-radius:13px;font-weight:650;font-size:15px;color:var(--od-text);background:none;min-height:44px}
+html[data-ong-ui] #entry-review-dialog .entry-review-switch [aria-pressed=true]{background:var(--od-ink);color:#fff}
+html[data-ong-ui] body dialog:is(.buyer-payment-report,.vendor-payment-work,.vendor-shipping-dialog)[open]{
+  color:var(--od-ink);inset:auto 0 0;margin:0 auto;position:fixed;transform:none;width:min(100vw,460px);max-width:100%;
+  max-height:94dvh;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;border:0;border-radius:24px 24px 0 0
+}
+html[data-ong-ui] body .buyer-payment-report[open]{padding:12px 20px max(22px,env(safe-area-inset-bottom));background:var(--od-paper)}
+html[data-ong-ui] .buyer-payment-report h2{font-size:22px;font-weight:735;letter-spacing:-.035em}
+html[data-ong-ui] .buyer-payment-report .report-actions{grid-template-columns:1fr 1.5fr;gap:8px}
+html[data-ong-ui] body dialog :is(.report-actions,.entry-review-actions,.shipping-editor-actions,.vendor-payment-work footer) button{
+  min-height:var(--od-action);border:0;border-radius:16px;font-weight:700;font-size:17px;letter-spacing:-.03em;color:var(--od-text);background:var(--od-fill)
+}
+html[data-ong-ui] body dialog :is(.report-actions [data-confirm],.entry-review-actions .primary,.shipping-editor-save,footer [data-submit]):not(:disabled){
+  color:var(--od-paper);background:var(--od-key-ink);border:0;box-shadow:none
+}
+html[data-ong-ui] body dialog :is(.report-actions [data-confirm],.entry-review-actions .primary,.shipping-editor-save,footer [data-submit]):active:not(:disabled){background:var(--od-key-pressed)}
+html[data-ong-ui] body dialog:is(.vendor-payment-work,.vendor-shipping-dialog) form{max-height:94dvh}
+html[data-ong-ui] body dialog:is(.vendor-payment-work,.vendor-shipping-dialog) :is(input,select,textarea){border-color:var(--od-rule);accent-color:var(--od-key);font-size:16px}
+html[data-ong-ui] body dialog .vendor-payment-modes label:has(input:checked){background:#fff3f5;color:var(--od-key-ink);border-color:#ef90a1}
+html[data-ong-ui] body dialog .shipping-editor-hit strong{color:var(--od-ink)}
+html[data-ong-ui] body dialog .shipping-editor-hit{border-radius:14px;min-height:52px}
+html[data-ong-ui] body dialog :is(a,button,summary):not([disabled]){touch-action:manipulation;-webkit-tap-highlight-color:#ce234110;transition:scale .14s var(--od-easing),background-color .15s var(--od-easing)}
+html[data-ong-ui] body dialog :is(a,button,summary):not([disabled]):active{scale:.975;filter:brightness(.96)}
+@media(prefers-reduced-motion:reduce){html[data-ong-ui] body dialog :is(a,button,summary):not([disabled]):active{scale:none;transition:none}}
+html[data-ong-ui] body dialog#sheet.entry-sheet[open]{display:flex;flex-direction:column;overflow:hidden;max-height:100dvh;height:100dvh;background:var(--od-haze);inset:0;margin:auto}
+html[data-ong-ui] body dialog#sheet.entry-sheet [data-ong-dock]{display:block;flex:none;width:100%;min-width:0}
+html[data-ong-ui] body dialog#sheet.entry-sheet .entry-steps [aria-current=step]{background:var(--od-ink);border-color:var(--od-ink);color:white}
+html[data-ong-ui] body dialog#sheet.entry-sheet .entry-steps [aria-current=step] *{color:inherit}
+html[data-ong-ui] body dialog#sheet.entry-sheet :is(.entry-steps,.entry-progress) :is(small,span):not(.step-dot){color:var(--od-text)}
+html[data-ong-ui] body dialog#sheet.entry-sheet :is(.entry-steps,.entry-progress) [aria-current=step] :is(small,span){color:#fff}
+html[data-ong-ui] body :is(dialog#sheet,dialog#entry-review-dialog,#content) :is(.step-footer,.entry-review-actions,.form-actions,.bulk-actions) button.primary:not(:disabled){background:var(--od-key-ink);color:#fff}
+@media(min-width:550px){html[data-ong-ui] body dialog#sheet.entry-sheet[open]{height:min(94dvh,900px);border-radius:24px}}
+@media(max-height:480px){html[data-ong-ui] body dialog#sheet.entry-sheet:has(:is(textarea,input):focus) [data-ong-dock]{display:none}}
+
+/* Same primary action as the approved mobile flow, in the native sheet too. */
+html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) :is(button.primary,button.tfr-primary,button[type=submit]:not(.secondary),.report-actions [data-confirm],.shipping-editor-save):not(:disabled){
+  border:none;background:var(--od-key);color:#fff;min-height:var(--od-action);border-radius:16px;font-size:17px;box-shadow:none
+}
+html[data-ong-ui] body dialog#profile-dialog[open]{width:min(100%,480px);max-width:100%;max-height:min(93dvh,870px);border:0;border-radius:26px 26px 0 0;margin:auto auto 0}
+html[data-ong-ui] #profile-dialog .sheet-head{gap:4px;padding:12px 16px 6px}
+html[data-ong-ui] #profile-dialog-title{display:flex;align-items:center;gap:6px;flex:1;font-size:clamp(18px,5vw,22px);letter-spacing:-.044em}
+.od-setup-icon{display:block;flex:none;width:62px;aspect-ratio:220/184;margin-left:auto}
+html[data-ong-ui] #profile-dialog-content{padding:4px 14px;overflow:auto;overscroll-behavior:contain;min-height:0}
+html[data-ong-ui] #profile-dialog [data-transfer-preferences]:is([data-permit-status=held],[data-permit-status=none]){display:none}
+html[data-ong-ui] #profile-dialog #profile-form{display:grid;gap:10px}
+html[data-ong-ui] #profile-dialog #profile-form :is(.od-verified-contact,.entry-section,.od-instagram){
+ background:white;border:none;box-shadow:var(--od-panel-shadow);border-radius:var(--od-panel);margin:0;padding:13px 15px
+}
+html[data-ong-ui] #profile-dialog #profile-form .entry-section{display:grid;gap:10px}
+html[data-ong-ui] #profile-dialog #profile-form .field:not(.od-instagram){margin:0}
+html[data-ong-ui] #profile-dialog #profile-form .field input:not([type=checkbox]){padding:10px 13px;min-height:46px;margin-top:5px}
+html[data-ong-ui] #profile-dialog #profile-form .od-verified-contact{padding-block:5px}
+.od-verified-contact summary{display:flex;align-items:center;gap:10px;min-height:46px;list-style:none;font-size:15px;cursor:pointer}
+.od-verified-contact summary::-webkit-details-marker{display:none}
+.od-verified-contact summary:after{content:'';border:solid #657187;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);width:7px;height:7px;margin:0 3px 4px}
+.od-verified-contact[open] summary:after{transform:rotate(225deg);margin-top:7px}
+.od-verified-contact summary span{margin-left:auto;color:#424e61;font-weight:590}
+.od-verified-contact .contact-separate{min-height:44px}
+html[data-ong-ui] #profile-dialog .sheet-actions{padding:10px 15px max(10px,env(safe-area-inset-bottom));flex-direction:row;gap:8px}
+html[data-ong-ui] #profile-dialog .sheet-actions #profile-dialog-save{flex:1}
+html[data-ong-ui] #profile-dialog .sheet-actions #profile-later{order:-1;min-height:52px;background:#fff;color:var(--od-text);border:0;border-radius:16px;font-weight:635}
+html[data-ong-ui] body .od-instagram{display:grid;gap:4px}
+html[data-ong-ui] body .od-instagram small{font-size:14px;color:var(--od-mute);font-weight:520}
+html[data-ong-ui] body .od-instagram input{text-transform:none;min-width:0;width:100%;box-sizing:border-box}
+@media(max-width:345px){.od-setup-icon{width:44px}.od-verified-contact summary{gap:5px}}
+@media(max-height:520px){.od-setup-icon{width:35px}html[data-ong-ui] #profile-dialog .sheet-head{padding-block:0}}
+
+/* Event links and the Kakao portal share the same payment setup steps. */
+html[data-ong-ui] :is(#profile-dialog,#setup-bank-form)[data-pay-step] [hidden]{display:none!important}
+html[data-ong-ui] body dialog#profile-dialog[data-pay-step][open]{
+ position:fixed;inset:0;margin:auto;width:min(100%,510px);height:100dvh;max-height:100dvh;max-width:100%;
+ box-sizing:border-box;padding:0;border-radius:0;background:var(--od-haze,#edf2fa);overflow:hidden;
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;
+}
+html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-head{border:none;padding:calc(8px + env(safe-area-inset-top)) 15px 8px 18px;background:none}
+html[data-ong-ui] #profile-dialog[data-pay-step] #profile-dialog-title{font-size:17px;min-width:0;line-height:1.4;overflow-wrap:anywhere}
+html[data-ong-ui] #profile-dialog[data-pay-step] #profile-dialog-content{padding:0 13px 18px;max-height:none;scroll-padding-block:8px 26px}
+html[data-ong-ui] #profile-dialog[data-pay-step] #profile-form{gap:13px;margin:0}
+html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-actions{background:transparent;border:0;padding:10px 14px max(18px,env(safe-area-inset-bottom));display:flex;gap:10px}
+html[data-ong-ui] #profile-dialog[data-pay-step] :is(#profile-dialog-save,#profile-later,.od-pay-back),
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions button{min-height:54px;padding:10px 16px;margin:0;border:0;border-radius:16px;font-size:17px;line-height:1.38;white-space:normal;word-break:keep-all}
+html[data-ong-ui] body :is(#profile-dialog,#setup-bank-form)[data-pay-step] .primary{background:var(--od-key-ink,#c31c3e);color:white;box-shadow:none;flex:1}
+html[data-ong-ui] body :is(#profile-dialog,#setup-bank-form)[data-pay-step] :is(.od-pay-back,#profile-later){order:-1;flex:none;color:#3c4a62;background:white;font-weight:630;min-width:76px}
+html[data-ong-ui] .od-pay-stage{outline:none;min-width:0;display:block}
+html[data-ong-ui] body [data-pay-step] .od-setup-logo{
+ display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0;
+ border-radius:var(--od-panel);background:white;box-shadow:var(--od-panel-shadow);
+ padding:10px 13px;color:var(--od-ink)
+}
+html[data-ong-ui] body [data-pay-step] .od-pick-logo{
+ display:flex;align-items:center;flex:1;gap:10px;min-width:0;min-height:54px;
+ margin:0;padding:0;position:relative;font-size:16px;line-height:1.35;font-weight:635;
+ cursor:pointer;border-radius:12px;letter-spacing:-.035em
+}
+html[data-ong-ui] body [data-pay-step] .od-pick-logo input[type=file]{
+ position:absolute;inset:0;display:block;opacity:0;width:100%;height:100%;min-height:0;
+ padding:0;margin:0;cursor:pointer;border:0;font-size:16px
+}
+html[data-ong-ui] .od-pick-logo:focus-within{outline:2px solid var(--od-key-ink);outline-offset:2px}
+html[data-ong-ui] .od-pick-logo .od-logo-sample{
+ flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:14px;
+ background:#f2f5fa;color:var(--od-mute);overflow:hidden
+}
+html[data-ong-ui] .od-logo-sample :is(img,svg){grid-area:1/1}
+html[data-ong-ui] .od-logo-sample img{display:block;width:54px;height:54px;object-fit:contain;background:white}
+html[data-ong-ui] .od-pick-logo strong{margin-left:auto;color:var(--od-key-ink);font-size:15px;font-weight:660;white-space:nowrap}
+html[data-ong-ui] body .od-setup-logo button{display:grid;place-items:center;color:var(--od-mute);width:44px;min-height:44px;padding:0;margin:0;background:none;box-shadow:none;border:0}
+html[data-ong-ui] body .od-setup-logo p{flex-basis:100%;padding-top:5px;margin:0;color:var(--od-key-ink);font-size:15px}
+@media(max-width:359px){
+ html[data-ong-ui] body [data-pay-step] .od-pick-logo{gap:7px}
+}
+html[data-ong-ui] .od-pay-recap{background:transparent;color:#45546a;border:0;border-radius:14px;display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left;font:inherit;min-height:48px;padding:8px 13px;width:100%}
+html[data-ong-ui] .od-pay-recap strong{overflow-wrap:anywhere;letter-spacing:-.025em;font-size:15px;font-weight:590}
+html[data-ong-ui] .od-pay-recap span{font-weight:615;flex:none;font-size:15px;color:var(--od-key-ink,#b91d39)}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form .field input:not([type=checkbox]),
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .field input{margin:0;background:#f6f8fc;box-sizing:border-box;width:100%;min-height:49px;font:inherit;font-size:17px;color:#182333;border-radius:14px;padding:11px 12px;border:1px solid #c7d1df}
+html[data-ong-ui] :is(#profile-dialog,#setup-bank-form)[data-pay-step] input[aria-invalid=true]{outline:2px solid #c51d40}
+html[data-ong-ui] body .od-pay-problem{font-size:15px;margin:0 6px 4px;font-weight:615;color:var(--od-key-ink,#b91d39)}
+html[data-ong-ui] body #setup-bank-form[data-pay-step]{box-shadow:none;background:none;padding:0;display:grid;gap:13px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step][hidden]{display:none}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions{display:flex;align-items:center;gap:10px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] :is(.od-bank-group,.od-instagram){
+ display:grid;gap:15px;background:#fff;padding:16px;border-radius:var(--od-panel);box-shadow:var(--od-panel-shadow)
+}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] label.field{color:var(--od-ink);font-size:16px;font-weight:635;line-height:1.35;margin:0;display:grid;gap:6px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .od-bank-group label.field{padding:0}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions{margin:0}
+html[data-ong-ui] body #main[data-ong-part=setup] .account-actions{display:flex;flex-flow:row wrap;gap:6px;margin:6px 0;padding:0;background:none;box-shadow:none}
+html[data-ong-ui] body [data-ong-part=setup] .account-actions button{flex:1;white-space:nowrap;padding-inline:4px;font-size:15px;color:#53647a}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile{
+ display:flex;align-items:center;gap:8px;padding:12px;min-height:56px;border:0;border-radius:18px;
+ background:#fff;color:var(--od-ink);font-weight:620;font-size:16px;text-align:left;word-break:keep-all;line-height:1.42;width:100%
+}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile[hidden]{display:none}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:not([hidden]){
+ display:grid;grid-template-columns:35px minmax(0,1fr) 10px;gap:0 11px;padding:13px 15px;margin:0 0 17px;min-height:66px
+}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile small{
+ grid-area:2/2;font-size:14px;line-height:1.45;font-weight:500;color:var(--od-mute,#53647a)
+}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:before{grid-area:1/1/3/2}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:after{grid-area:1/3/3/4}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:before{content:"";flex:none;width:35px;height:32px;background:center/contain no-repeat url("media/3d/certificate.webp")}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:is([data-permit-status="pending"],[data-permit-status="retry"]):after{
+ content:"";flex:none;border-radius:50%;width:8px;height:8px;background:var(--od-key);margin-left:auto
+}
+html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] :is(.vendor-contact-settings,.od-instagram,#profile-dialog-save){display:none}
+html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] #profile-later{width:100%}
+html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] input:placeholder-shown{border-color:var(--od-key-ink)}
+html[data-ong-ui] body [data-ong-part=setup]:has(#setup-bank-form[data-pay-step]) .setup-company{display:none}
+/* The optional step keeps the current task in view. Back still shows account actions. */
+html[data-ong-ui] body #setup-bank-form:is([data-pay-step=logo],[data-pay-step=instagram]){
+  --od-promo-top:clamp(8px,calc(30vh - 224px),44px);
+  --od-promo-art:clamp(64px,calc(100vh - 662px),166px)
+}
+html[data-ong-ui] body #setup-bank-form:is([data-pay-step=logo],[data-pay-step=instagram]) ~ .privacy-links{margin-top:0;justify-content:center}
+html[data-ong-ui] body [data-ong-part=setup] #setup-bank-form:is([data-pay-step=logo],[data-pay-step=instagram])
+  ~ :is(#edit-transfer-profile:is([data-permit-status=held],[data-permit-status=none]),.account-actions){display:none}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section{gap:15px;padding:16px}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section>.field{display:grid;gap:6px}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form :is(.entry-section>.field,.od-instagram)>span:first-child{margin:0;padding:0;line-height:1.35}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form .od-instagram small{margin-left:5px}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form){display:grid;gap:22px;margin-top:10px}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form) :is(.field,.actions,.field-note){margin-block:0}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form) .field{font-size:16px;color:var(--od-ink);font-weight:640}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form) input{margin-top:9px;min-height:54px;border-radius:16px}
+@media(max-height:500px){html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form){gap:12px;margin-top:0}}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.od-instagram{padding:18px 16px}
+html[data-ong-ui] [data-pay-step] input:focus-visible{outline:2px solid var(--od-key-ink,#b91d39);outline-offset:1px}
+@media(max-height:640px){
+ html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section{padding:12px;gap:9px}
+ html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-actions{padding-block:6px max(8px,env(safe-area-inset-bottom))}
+}

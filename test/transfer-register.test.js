@@ -198,3 +198,40 @@ test('a replaced sale, cross-site call or stale second device cannot receive the
  assert.equal(after.rows.filter(r=>r.buyer).length,2);
  assert.equal((await send(submission(confirmed,{target:'all'}))).status,409);
 });
+
+const mark=async(color='#384763')=>'data:image/png;base64,'+(await require('sharp')({create:{width:340,height:130,channels:4,background:color}}).png().toBuffer()).toString('base64');
+test('buyer signs from profile once, with only an eligibility bit on home and no signature in register summaries',async t=>{
+ const f=await fixture();t.after(f.close);
+ const send=body=>f.request('POST',b+register,{action:'read',code:f.code,...body},false);
+ assert.deepEqual(ok(await send({action:'status'})),{registered:false});
+ const form=ok(await send()),png=await mark(),payload=submission(form,{signature:png,remember:false});
+ assert.ok((await send({...payload,signature:'broken'})).status>=400);
+ assert.deepEqual(ok(await send({action:'status'})),{registered:false});
+ const saved=ok(await send(payload));
+ assert.equal(saved.hasSignature,true);
+ assert.doesNotMatch(JSON.stringify(saved),/data:image|ink::/);
+ assert.equal(ok(await send(payload)).duplicate,true);
+ assert.equal((await send({...payload,signature:await mark('#000000')})).status,409);
+ assert.deepEqual(ok(await send({action:'status'})),{registered:true});
+ const read=id=>f.request('GET',b+'/transfer?'+new URLSearchParams({code:f.code,itemId:id}),null,false).then(ok);
+ assert.ok((await read('a01')).signature);
+ assert.equal((await read('a02')).signature,(await read('a01')).signature);
+ await f.repository.upsertRecord('national-cre','item',item('a04'));
+ assert.deepEqual(ok(await send({action:'status'})),{registered:false});
+ assert.equal((await read('a04')).signature,'');
+});
+test('representative signature remains private through registration, read, sale and restart',async t=>{
+ const f=await registeredFixture();t.after(f.close);await f.settings();
+ const before=await f.ownerPost('transfer-profile');assert.equal(before.canSign,true);
+ const payload=publish(before,{signature:await mark()});
+ const result=await f.ownerPost('transfer-profile',payload);
+ assert.equal(result.hasSignature,true);assert.doesNotMatch(JSON.stringify(result),/data:image|ink::/);
+ assert.equal((await f.ownerPost('transfer-profile',payload)).duplicate,true);
+ const link=await f.launch(),sale=await f.sell(link);
+ const offered=ok(await f.request('POST',b+register,{code:sale.buyerCode,action:'read'}));
+ assert.deepEqual(offered.rows[0].vendor,seller);assert.doesNotMatch(JSON.stringify(offered),/data:image|ink::/);
+ f.restart();
+ const fresh=await f.ownerPost('transfer-profile');assert.equal(fresh.hasSignature,true);
+ const changed=await f.ownerPost('transfer-profile',publish(fresh,{preferences:{...seller,name:'새 대표'}}));
+ assert.equal(changed.hasSignature,false);
+});

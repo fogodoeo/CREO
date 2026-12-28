@@ -23,6 +23,32 @@ test('onboarding is owner-only, persists completion, flags logo independently an
  assert.equal((await f.post(staff,'profile',body)).status,403);
  assert.equal((await f.post(staff,'deletion',{companyId:f.id,action:'request',requestId:randomUUID()})).status,403);
 });
+test('saved logo and social profile leave the owner work list without gating the auction',async t=>{
+ const f=await fixture(t,{vendorLogoStorage:{put:async()=>({url:'/api/broadcast-assets/vendor-logos/test.webp'})}});
+ const account={companyId:f.id,action:'bank',revision:(await f.profile()).revision,bankName:'체험은행',bankAccount:'000000',bankHolder:'체험회원'};
+ assert.equal((await f.post(f.owner,'profile',account)).status,200);
+ async function remaining(logoUrl=''){
+   const res=await f.call(f.owner,'GET','/api/platform/vendor-access/work');
+   assert.equal(res.status,200);
+   const shop=res.json().rows.find(row=>row.companyId===f.id);
+   assert.equal(shop.setupRequired,false);
+   assert.equal(shop.bankAccount,undefined);
+   assert.equal(shop.instagramId,undefined);
+   assert.equal(shop.logoUrl,logoUrl);
+   return shop.promotionMissing;
+ }
+ assert.deepEqual(await remaining(),['logo','instagram']);
+ const png=await require('sharp')({create:{width:40,height:40,channels:3,background:'#975535'}}).png().toBuffer();
+ const logo={companyId:f.id,revision:(await f.profile()).revision,data:'data:image/png;base64,'+png.toString('base64')};
+ assert.equal((await f.post(f.owner,'logo',logo)).status,200);
+ assert.deepEqual(await remaining('/api/broadcast-assets/vendor-logos/test.webp'),['instagram']);
+ const social={companyId:f.id,action:'instagram',instagramId:'@shop.one',revision:(await f.profile()).revision};
+ assert.equal((await f.post(f.owner,'profile',social)).status,200);
+ f.restart();assert.deepEqual(await remaining('/api/broadcast-assets/vendor-logos/test.webp'),[]);
+ assert.equal((await f.post(f.owner,'logo',{companyId:f.id,revision:(await f.profile()).revision,remove:true})).status,200);
+ assert.deepEqual(await remaining(),['logo']);
+ assert.equal((await f.profile()).bankAccount,account.bankAccount);
+});
 test('logo is validated, reencoded, owner-only, revision protected and durable',async t=>{
  const uploaded=[],f=await fixture(t,{vendorLogoStorage:{put:async(...args)=>{uploaded.push(args);return {url:'/api/broadcast-assets/vendor-logos/test.webp'};}}});
  const p=await f.profile(),sharp=require('sharp'),bytes=await sharp({create:{width:600,height:400,channels:3,background:'#6688ff'}}).png().toBuffer();
