@@ -23,8 +23,29 @@
   const national=row.kind==='national',params=new URLSearchParams({event:target?.channelId||row.channelId||'national-cre',token});
   if(national)params.set('portal',row.companyId);
   if(target?.round)params.set('round',target.round);
+  if(national&&section==='booking'&&target?.date&&row.broadcasts?.some(d=>d.date===target.date&&!d.past&&d.listed!==false))params.set('date',target.date);
   if(section==='profile'||section==='entries')params.set('section',section);
   return (section==='settlement'?'/vendor-checkout.html':national&&section==='booking'?'/vendor-broadcast.html':'/vendor-entries.html')+'?'+params;
  }
- return {state,ordered,destination,isHistory,primarySection};
+ // A regional account can cover more than one upcoming day. Keep its
+ // original selection index: a visible date never grants another account.
+ function upcoming(rows,calendar=false){
+  const seen=new Set(),out=[];
+  for(const row of rows){
+   if(row.unavailable||row.finished||row.setupRequired||row.canClaim)continue;
+   const national=row.kind==='national',dates=national?(calendar?row.agenda||row.broadcasts:row.broadcasts)||[]:
+     (row.entriesOpen||calendar&&row.opensOn)?[row]:[];
+   for(const d of dates){
+    if(!calendar&&(d.opensOn||d.waitForDate)||d.past||d.listed===false||d.paused||d.participationBlocked||!/^\d{4}-\d{2}-\d{2}$/.test(d.date||''))continue;
+    if(national&&!calendar&&Array.isArray(row.agenda)&&!row.agenda.some(a=>a.date===d.date&&!a.opensOn))continue;
+    const key=JSON.stringify([national?'national-cre':row.channelId,row.companyId||row.vendorId,d.date]);
+    if(seen.has(key))continue;
+    seen.add(key);
+    const name=national?['전국크레자랑',d.season?'시즌'+d.season:'',d.region&&/대자랑/.test(d.region)?'':d.region?d.region+'편':''].filter(Boolean).join(' '):row.name;
+    out.push({...row,date:d.date,name,opensOn:d.opensOn,season:d.season,region:national?d.region:row.region,panelOnly:!!d.panelOnly,entryCount:national?d.count:row.entryCount});
+   }
+  }
+  return out.sort((a,b)=>a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name),'ko'));
+ }
+ return {state,ordered,destination,isHistory,primarySection,upcoming};
 });

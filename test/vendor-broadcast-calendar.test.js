@@ -76,7 +76,7 @@ test('blank parent slots offer only the profile library, keep privacy and recove
  assert.equal(menu.media.length,3);assert.equal(menu.trigger,f.$(sire));
  await menu.onPick(menu.parents[0]);
  const row=f.recovery().nationalDrafts['entry-0'];
- assert.deepEqual({...row.parents.sire},{name:'은하',photoId:'a',photoId2:'b'});
+ assert.deepEqual({...row.parents.sire},{selectedParentId:'dad',selectedParentVersion:0,name:'은하',photoId:'a',photoId2:'b'});
  assert.deepEqual([...row.winnerOnlyPhotos],['sire']);
  assert.equal(f.$(scope+'.entry-photo-count').textContent,'2 / 2');
  f.$(sire+'[data-photo-index="1"]').click();f.$(scope+'[data-bulk-photo="sibling"]').click();
@@ -98,7 +98,7 @@ test('panel dam reuses a photo, native upload bypasses the library and closed fo
  picker.calls[0].onUpload();assert.equal(nativeClicks,2);assert.equal(picker.calls.length,1);
  dam.click();const menu=picker.calls[1];assert.equal(menu.role,'dam');
  await menu.onPick(menu.parents[1]);
- assert.deepEqual({...f.recovery().nationalDrafts['panel-1'].parents.dam},{name:'별',photoId:'c'});
+ assert.deepEqual({...f.recovery().nationalDrafts['panel-1'].parents.dam},{selectedParentId:'mom',selectedParentVersion:0,name:'별',photoId:'c'});
  f.$('[data-bulk-photo="dam"]').click();assert.equal(picker.calls.length,2);
  f.$('[data-bulk-photo="sire"]').click();const stale=picker.calls[2];
  f.$('#sheet').close();await stale.onPick(stale.parents[0]);stale.onUpload();
@@ -223,7 +223,7 @@ test('removed panel assignment keeps existing panel readable without add, delete
 });
 
 test('canceling the panel warning never creates a draft or switches the current registration',async()=>{
- const f=await fixture(submitted());let warnings=0;
+ const data=submitted();Object.assign(data.dates[2],{panelAssigned:true,panelLimit:1});const f=await fixture(data);let warnings=0;
  f.review.confirmPanel=async()=>{warnings++;return false};
  f.$('[data-panel-date]').click();await tick();
  assert.equal(warnings,1);assert.equal(f.requests.length,0);assert.equal(f.$('.bulk-row'),null);
@@ -246,10 +246,10 @@ test('all five photo groups start open, and returning from P2 keeps the national
  assert.equal(preview.entries.length,1);assert.equal(preview.entries[0].winnerOnlyPhotos.join(','),'dam');
 });
 test('panel editor shows a separate count and preserves stable rows and the normal four-entry route',async()=>{
- const data=submitted();data.vendor.id='vendor';
+ const data=submitted();data.vendor.id='vendor';Object.assign(data.dates[2],{panelAssigned:true,panelLimit:2});
  const panels=[2,1].map(i=>({id:'panel-'+i,entryNumber:i,channelId:'national-cre',channelVendorId:'vendor',broadcastDate:data.dates[2].date,auctionKind:'event',status:'draft',version:1,sex:'unknown',weight:String(i+10),hatchDate:'2025-01-01'}));data.entryState.entries.push(...panels);
  const f=await fixture(data);f.$('[data-panel-date]').click();await tick();
- assert.match(f.$('.entry-progress').textContent,/패널개체/);assert.equal(f.document.querySelectorAll('.bulk-row').length,2);
+ assert.match(f.$('.entry-progress').textContent,/패널 개체/);assert.equal(f.document.querySelectorAll('.bulk-row').length,2);
  assert.equal(f.$('[name="weight-0"]').value,'11');assert.equal(f.$('[name="weight-1"]').value,'12');
  assert.match(f.$('#bulk-entry-form').textContent,/개체등록비 1만 원 면제/);
  assert.equal(f.$('[data-action="pickup"]'),null);
@@ -282,19 +282,30 @@ test('the parent shortcut opens editable fields without withdrawing and today st
  const f=await fixture(data);f.$('.parent-task').click();assert.equal(f.$('[data-bulk-row="0"] details').open,true);
  assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),false);assert.ok(f.$('[data-bulk-photo="sire"]'));assert.equal(f.requests.length,0);
 });
-test('an approved row and a submitted row can be edited from one round without duplicate inputs',async()=>{
+test('the assigned inventory wins over the old partly submitted worksheet',async()=>{
  const data=submitted(),entry=data.reservations[0].entries[0];
  Object.assign(entry,{status:'approved',itemId:'lot-1'});
  data.entryState.auctionItems=[{id:'lot-1',channelId:'national-cre',date:data.reservations[0].date,auctionKind:'regular',displayNumber:'A01',status:'waiting',traits:{weight:'3'},canEdit:true,correction:{entryId:entry.id,version:2,note:'<script>문구</script>'}}];
  const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();await tick();
  assert.ok(f.$('[data-action="correct-assigned"]'));assert.equal(f.$('[data-bulk-row="0"]'),null);
- assert.equal(f.$('.auction-correction script'),null);assert.match(f.$('.auction-correction p').textContent,/문구/);
- f.$('[data-action="bulk-reopen"][data-index="1"]').click();await tick();
- const weight=f.$('[name="weight-1"]');weight.value='8';weight.dispatchEvent(f.event('input'));
- for(const input of f.document.querySelectorAll('input,select'))input.checkValidity=()=>true;
- f.$('#bulk-entry-form').dispatchEvent(f.event('submit'));await tick();await tick();
- assert.equal(f.requests.length,1);assert.deepEqual(f.requests[0].entries.map(row=>row.slot),[1]);
- assert.equal(f.requests[0].entries[0].entry.weight,'8');assert.ok(f.$('[data-action="correct-assigned"]'));
+ assert.equal(f.$('.auction-correction script'),null);assert.match(f.$('.auction-correction .lot-name').textContent,/문구/);
+ assert.equal(f.document.querySelectorAll('.auction-photo-row').length,1);
+ assert.equal(f.$('[data-action="bulk-reopen"]'),null);assert.equal(f.$('#bulk-entry-form'),null);
+ assert.equal(f.requests.length,0);assert.equal(data.reservations[0].entries.length,4);
+});
+test('large assigned inventory sorts codes, searches parents and matches digits only on the code',async()=>{
+ const data=submitted(),date=data.reservations[0].date;
+ const list=Array.from({length:43},(_,i)=>({id:'lot-'+i,channelId:'national-cre',date,auctionKind:'regular',displayNumber:'A'+String(i+1).padStart(2,'0'),status:'waiting',traits:{weight:'43',morph:i===3?'릴리 화이트':'노멀'},parents:[{role:'sire',name:i===29?'큰 별':'달'}],canEdit:true,correction:{version:1,note:'43'}}));
+ data.entryState.auctionItems=[...list.reverse(),{...list[0],id:'panel',auctionKind:'event',displayNumber:'E01'}];
+ const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();await tick();
+ const search=f.$('[data-lot-query]'),visible=()=>[...f.document.querySelectorAll('.auction-photo-row')].filter(row=>!row.hidden).map(row=>row.getAttribute('aria-label'));
+ assert.equal(visible().length,43);assert.deepEqual([visible()[0],visible().at(-1)],['A01','A43']);
+ assert.equal(f.document.querySelectorAll('.lot-line').length,43);
+ for(const [q,expected] of [['43',['A43']],['a 04',['A04']],['큰별',['A30']],['릴리화이트',['A04']],['A44',[]]]){
+  search.value=q;search.dispatchEvent(f.event('input'));assert.deepEqual(visible(),expected);
+ }
+ assert.match(f.$('.lot-find [role=status]').textContent,/없어요/);
+ f.$('[data-reset-search]').click();assert.equal(visible().length,43);assert.equal(search.value,'');assert.equal(f.requests.length,0);
 });
 test('after new intake closes, a submitted entry is editable until a manual pause',async()=>{
  const data=submitted();data.entryState.events[0]={id:'national-cre',entriesOpen:false,status:'active'};
@@ -324,4 +335,40 @@ test('existing later records remain reachable and refreshing a removed month ret
  f.$('[data-month="-1"]').click();assert.equal(f.$('.calendar-head h2').textContent,'2026년 10월');
  f.$('[data-month="1"]').click();f.set(payload());await f.$('#refresh').onclick();
  assert.equal(f.$('.calendar-head h2').textContent,'2026년 10월');assert.equal(f.$('[data-month="1"]').disabled,true);
+});
+
+test('typing a saved parent replaces both previous slots and retains the broadcast switch for that role',async()=>{
+ const data=submitted(),picker=savedParentLibrary(data);
+ data.entryState.parents.push({id:'new',vendorId:'vendor-profile',sex:'male',name:'리치',morph:'릴리',version:4,photoId:'c'});
+ Object.assign(data.entryState.entries[0],{status:'draft',sireId:'dad',winnerOnlyPhotos:['sire']});
+ const bindings=[];
+ picker.bindName=o=>bindings.push(o);
+ const f=await fixture(data,{},picker);f.$('.vendor-round-card [data-date]').click();await tick();
+ const name=bindings.find(b=>b.input.name==='sire-name-0');
+ assert.equal(name.isCurrent(),true);assert.equal(name.source().ownerId,'vendor-profile');
+ assert.equal(bindings.some(b=>b.role==='hatchling'||b.role==='sibling'),false);
+ await name.onPick(name.source().parents.find(p=>p.id==='new'));
+ const draft=f.recovery().nationalDrafts['entry-0'];
+ assert.equal(draft.parents.sire.photoId2,'');
+ assert.equal(draft.parents.sire.selectedParentId,'new');assert.equal(draft.parents.sire.selectedParentVersion,4);
+ assert.deepEqual([...draft.winnerOnlyPhotos],['sire']);
+ assert.equal(f.$('[name="sire-name-0"]').value,'리치');assert.equal(f.$('.entry-parent-info').textContent,'릴리');
+ assert.equal(f.$('.photo-access p'),null);assert.equal(f.requests.length,0);
+ assert.ok(!name.isCurrent());
+});
+
+test('entry editor keeps transport and separate panel creation on the round list only',async()=>{
+ const data=submitted();
+ Object.assign(data.dates[2],{panelAssigned:true,panelLimit:1});
+ const f=await fixture(data);
+ assert.ok(f.$('[data-panel-date]'));
+ f.$('.vendor-round-card [data-date]').click();await tick();
+ const clean=()=>{
+  const sheet=f.$('#sheet-body');
+  assert.doesNotMatch(sheet.textContent,/출품 배송|도도시 도착지|수거 상태|수거 완료|수거 전으로|패널 개체 등록/);
+  assert.equal(sheet.querySelector('[data-panel-date],[data-action="panel-add"]'),null);
+ };
+ clean();
+ f.$('[data-action="bulk-reopen"]').click();await tick();
+ clean();
 });

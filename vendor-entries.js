@@ -191,6 +191,14 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         if(!value||!(role==='sire'?value.sex==='male':role==='dam'?value.sex==='female':['sibling','hatchling'].includes(role)&&['male','female','unknown'].includes(value.sex)))throw fail('부·모 정보를 다시 선택해 주세요.',422);
         return value;
     }
+    function selectedParent(state,role,patch) {
+        if(!Object.hasOwn(patch,'selectedParentId'))return null;
+        if(!['sire','dam'].includes(role)||!patch.selectedParentId)throw fail('부·모 정보를 다시 선택해 주세요.',422);
+        const chosen=parent(state,patch.selectedParentId,role);
+        if(chosen.vendorId!==state.ownerId||patch.selectedParentVersion!==(chosen.version||0))
+            throw fail('부모개체 정보가 바뀌었어요. 다시 선택해 주세요.',409);
+        return chosen;
+    }
     function parentPhotos(state, source) {
         return ['sire','dam','sibling','hatchling'].map(role=>{
             const value=parent(state,source[role+'Id'],role);
@@ -257,10 +265,15 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             (await repository.getRecord(channelId,'setting','national-cycle-config'))?.mode===require('./national-broadcast').MODE;
         const window=Intake.windowFor(channel,value,now(),regional);
         const panelOnlyVendorIds=Array.isArray(value?.panelOnlyVendorIds)?value.panelOnlyVendorIds:[];
-        return {...window,revision:Number(value?.revision)||0,...(panelOnlyVendorIds.length?{panelOnlyVendorIds}:{}),...(standard?{morphStandard:Morph.STANDARD}:{}),...(value?.closesAt?{closesAt:value.closesAt}:{}),...(value?.fulfillment?{fulfillment:value.fulfillment}:{}),...(value?.settlementContact!==undefined?{settlementContact:value.settlementContact}:{})};
+        const panelVendorIds=Array.isArray(value?.panelVendorIds)?value.panelVendorIds:[];
+        return {...window,...(panelVendorIds.length?{panelVendorIds}:{}),revision:Number(value?.revision)||0,...(panelOnlyVendorIds.length?{panelOnlyVendorIds}:{}),...(standard?{morphStandard:Morph.STANDARD}:{}),...(value?.closesAt?{closesAt:value.closesAt}:{}),...(value?.fulfillment?{fulfillment:value.fulfillment}:{}),...(value?.settlementContact!==undefined?{settlementContact:value.settlementContact}:{})};
     }
     function panelOnly(context,settings) {
         return isRtb(context.channel)&&settings?.panelOnlyVendorIds?.includes(context.vendor.id)===true;
+    }
+    function panelAssigned(context,settings) {
+        return context.channel.id!=='national-cre'&&!context.channel.nationalRound&&
+            settings?.panelVendorIds?.includes(context.vendor.id)===true;
     }
     async function summary(context) {
         const currentPolicy = await policy(context.channel);
@@ -289,7 +302,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return {id:channel.id,name:channel.name,status:channel.status,...(opensOn?{opensOn}:{}),
                 ...(settings.ended?{ended:true}:{}),
                 ...(settings.endsOn&&!settings.closesAt?{endsOn:settings.endsOn}:{}),
-                ...(isRtb(channel)?{date:channel.shippingDefaults?.deliverySchedule?.auctionDate||''}:{}),
+                ...(isRtb(channel)||settings.endsOn?{date:settings.endsOn||channel.shippingDefaults?.deliverySchedule?.auctionDate||''}:{}),
                 entriesOpen:entriesOpen({channel,vendor},settings)};
         }));
         const visible=view(state,context);
@@ -309,6 +322,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         const entryRules={};
         if(currentPolicy.morphStandard)entryRules.morphStandard=currentPolicy.morphStandard;
         if(panelOnly(context,currentPolicy))entryRules.panelOnly=true;
+        else if(panelAssigned(context,currentPolicy))entryRules.panelAssigned=true;
         return {...visible,...(Object.keys(entryRules).length?{entryRules}:{}),events:events.filter(Boolean),channelId:context.channel.id,vendor:{id:context.vendor.id,name:context.vendor.name},homeSection:(context.items||[]).some(item=>item.vendorId===context.vendor.id&&item.status==='sold')?'settlement':'entries'};
     }
     // Pure preparation shared by web approval and the sheet's atomic transaction.
@@ -339,6 +353,24 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         entry.approved={...copy(facts),approvedAt:now};entry.itemId=itemId;entry.lot=lot;entry.status='approved';
         return item;
     }
+    // The operator can photograph a lot without an entry. Check the same scoped
+    // inventory used by the vendor viewer, never an owner's unrelated memberships.
+    async function hasBroadcastLots(context,date,panel=false) {
+        if(context.channel.id!=='national-cre'||!date)return false;
+        const mine=(item,vendorId)=>item.vendorId===vendorId&&item.attributes?.broadcastDate===date&&
+            !item.attributes.roundTargetChannelId&&!AuctionRounds.isArchived(item)&&
+            (item.attributes.auctionKind==='event')===panel;
+        if((await repository.listRecords(context.channel.id,'item')).some(i=>mine(i,context.vendor.id)))return true;
+        for(const c of context.catalog?.channels||[]){
+            if(c.nationalRound?.parentId!==context.channel.id||c.nationalRound.date!==date)continue;
+            const member=context.profile?.members?.find(m=>m.channelId===c.id);
+            if(!member)continue;
+            const vendor=await repository.getRecord(c.id,'vendor',member.vendorId);
+            if(vendor&&vendor.active!==false&&!vendor.deletedAt&&
+                (await repository.listRecords(c.id,'item')).some(i=>mine(i,member.vendorId)))return true;
+        }
+        return false;
+    }
     async function command(context, input, { operator=false, auctionChannel=null }={}) {
         if(!operator&&inactiveVendor(context))throw fail('참여가 중지된 업체입니다. 운영자에게 문의해 주세요.',403);
         const ownerId=owner(context),type=String(input.type||'');
@@ -354,6 +386,9 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             // Check after replay so a retry of a committed submission still succeeds after midnight.
             const broadcastDate=context.nationalBroadcast?.date||Intake.scheduledDate(context.channel);
             if(!operator&&type!=='parent'&&broadcastDate&&broadcastDate<(context.nationalBroadcast?.today||intakeDay()))throw fail('방송이 종료되어 출품 내역만 확인할 수 있어요.');
+            if(!operator&&context.nationalBroadcast&&['save','submit','withdraw','delete','revise'].includes(type)&&
+                await hasBroadcastLots(context,broadcastDate,context.nationalBroadcast.panel===true))
+                throw fail('방송에 등록됐어요. 방송 목록에서 해당 개체를 선택해 주세요.');
             const existingSubmission=type==='submit'&&input.replaceSubmitted===true&&context.channel.id==='national-cre'&&
                 context.nationalBroadcast?.date&&context.assignment?.date===context.nationalBroadcast.date&&
                 !context.assignment.schedule.sessions?.[context.nationalBroadcast.date]?.paused;
@@ -364,6 +399,12 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 const current=state.entries.find(entry=>entry.id===input.entry?.id);
                 if(input.entry?.auctionKind!=='event'||(current&&current.auctionKind!=='event'))
                     throw fail('이번 RTB에는 패널개체만 등록할 수 있어요.',403);
+            }else if(!operator&&!context.nationalBroadcast&&['import','save','submit'].includes(type)&&!panelAssigned(context,settings)){
+                // A draft cannot create a new fee-exempt slot after the assignment is removed.
+                // A previously submitted lot keeps its classification for review edits.
+                const current=type==='import'?null:state.entries.find(entry=>entry.id===cleanText(input.entry?.id,80));
+                const isNewPanel=current?current.auctionKind==='event'&&!['submitted','approved'].includes(current.status):input.entry?.auctionKind==='event';
+                if(isNewPanel)throw fail('이번 방송에 배정된 패널만 패널 개체를 등록할 수 있어요.',403);
             }
             if(type==='parent'&&!['active','draft'].includes(context.channel.status))throw fail('진행 중인 경매의 업체 페이지에서 부모 정보를 수정해 주세요.');
             const now=new Date().toISOString();let result,item=null;
@@ -452,7 +493,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                         const digest=crypto.createHash('sha256').update(id+':'+role).digest('hex');
                         const parentId=digest.slice(0,8)+'-'+digest.slice(8,12)+'-4'+digest.slice(13,16)+'-a'+digest.slice(17,20)+'-'+digest.slice(20,32);
                         const old=state.parents.find(p=>p.id===parentId);
-                        const previous=state.parents.find(p=>p.id===current?.[role+'Id']),patch=input.parents?.[role]||{};
+                        const patch=input.parents?.[role]||{},chosen=selectedParent(state,role,patch);
+                        const previous=chosen||state.parents.find(p=>p.id===current?.[role+'Id']);
                         const name=Object.hasOwn(patch,'name')?referenceName(patch.name,previous?.name):previous?.name||'';
                         const fields=parentPhotoFields(state,role,patch,previous);
                         if(!fields.photoId&&!name)continue;
@@ -460,11 +502,11 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                             // Other channels may already use this slot's original parent. Keep it intact on edit.
                             const sex=role==='sire'?'male':'female';
                             const match=matchingParent(state,sex,name,fields,previous);
-                            if(match){
+                            if(match&&(!chosen||match===chosen)){
                                 normalized[role+'Id']=match.id;
                                 continue;
                             }
-                            if(old){
+                            if(old||chosen){
                                 normalized[role+'Id']=addReference(state,sex,name,previous?.morph||'',fields);
                                 continue;
                             }
@@ -570,11 +612,15 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const key=context.channel.id+':save-many:'+requestId,signature=hash(rows.map(row=>({...row,broadcast:{id:row.broadcast.id,date:row.broadcast.date,slot:row.broadcast.slot,...(row.broadcast.panel?{panel:true}:{})}}))),initial=await readOwner(owner(context));
             const prior=initial.requests.find(row=>row.key===key);
             if(prior){if(prior.signature!==signature)throw fail('같은 요청으로 다른 내용을 저장할 수 없습니다. 다시 시도해 주세요.');return {result:prior.result,duplicate:true};}
-            const staged=new Map();
+            const staged=new Map(),inventory=new Map();
             const stage={
                 getRowsByKeys:async keys=>{const stored=await repository.getRowsByKeys(keys);return keys.map(key=>staged.get(key)||stored.find(row=>row.key===key)).filter(Boolean);},
                 getRecord:repository.getRecord.bind(repository),
-                listRecords:repository.listRecords.bind(repository),
+                listRecords:(channel,kind,...args)=>{
+                    if(kind!=='item'||args.length)return repository.listRecords(channel,kind,...args);
+                    if(!inventory.has(channel))inventory.set(channel,repository.listRecords(channel,kind));
+                    return inventory.get(channel);
+                },
                 upsertRows:async values=>{for(const row of values)staged.set(row.key,{...row});}
             };
             const service=createVendorEntries(stage,{resolveMediaUrl,maxMediaBytes,now}),results=[],guards=[];
@@ -734,6 +780,27 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         if(!entry.auctionChannelId&&original?.channelId===entry.channelId&&original.itemId===entry.itemId)return entry;
         return null;
     }
+    // A lot photographed on site belongs to the live sheet. Do not create a
+    // synthetic submission in storage, or recover a broken entry by guessing.
+    const lotStamp=item=>item.updatedAt||'snapshot-'+hash(item);
+    function correctionTarget(context,state,item,broadcast){
+        const a=item?.attributes,date=a?.broadcastDate,channel=context.channel;
+        if(!a||!date)return null;
+        if(Object.hasOwn(a,'vendor_entry'))return editableAssignment(context,state,item,broadcast);
+        if(item.vendorId!==context.vendor.id||context.vendor.active===false||context.vendor.deletedAt||a.roundTargetChannelId||
+            !['draft','active'].includes(channel.status)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||
+            date<new Date(now()+9*3600000).toISOString().slice(0,10)||
+            (channel.id!=='national-cre'&&(channel.nationalRound?.parentId!=='national-cre'||date!==channel.nationalRound.date))||
+            !canChangeLot(item,broadcast))return null;
+        const root=context.profile.members.find(m=>m.channelId==='national-cre');
+        if(!root||context.intake&&root.vendorId!==context.intake.vendor.id)return null;
+        if(state.entries.some(e=>e.itemId&&(
+            e.itemId===item.id&&(e.auctionChannelId||e.channelId)===channel.id||
+            a.roundSource?.channelId===e.channelId&&a.roundSource.itemId===e.itemId)))return null;
+        const kind=a.auctionKind==='event'?'event':'regular';
+        return {onSite:true,id:'sheet-'+hash([state.ownerId,channel.id,root.vendorId,item.vendorId,date,kind,item.id]),
+            version:0,broadcastDate:date,auctionKind:kind};
+    }
     const Facts=require('./public/workspace-item-facts');
     const correctionLabels={sex:'성별',weight:'체중',hatchDate:'출생년월일',note:'비고',photoId:'개체 사진'};
     function assignedFields(item) {
@@ -743,7 +810,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     }
     function correctionVersions(item) {
         const ref=item.attributes.vendor_entry,fields=assignedFields(item);
-        return Object.fromEntries(Object.entries(fields).map(([key,value])=>[key,hash([ref.entryId,item.id,key,value])]));
+        return Object.fromEntries(Object.entries(fields).map(([key,value])=>[key,hash([ref?.entryId??null,item.id,key,value])]));
     }
     function correctionConflict(key,current,mine) {
         if(key==='photoId')return fail('개체 사진이 바뀌었어요. 최신 사진을 확인해 주세요.');
@@ -753,7 +820,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     }
     function referenceVersions(item,parents,side){
         const ref=item.attributes.vendor_entry,parent=parents.find(p=>p.role===side);
-        const revision=(key,value)=>hash([item.id,ref.entryId,side,key,value]);
+        const revision=(key,value)=>hash([item.id,ref?.entryId??null,side,key,value]);
         return {
             name:revision('name',parent?.name||''),
             photos:revision('photos',(parent?.media||[]).map(p=>p.url)),
@@ -762,6 +829,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     }
     function checkCorrectionVersion(item,entry,input){
         if(input.entryId!==entry.id)throw fail('개체 연결이 변경됐어요. 최신 내역을 불러와 주세요.');
+        if(entry.onSite){
+            if(input.expectedVersion!==0||lotStamp(item)!==input.expectedUpdatedAt)throw fail('방송 목록이 변경됐어요. 해당 개체를 다시 열어 주세요.');
+            return;
+        }
         if(entry.version===input.expectedVersion&&item.updatedAt===input.expectedUpdatedAt)return;
         if(!input.revisions||input.entryId!==entry.id||!Number.isSafeInteger(input.expectedVersion)||
            input.expectedVersion>entry.version||!input.expectedUpdatedAt)throw fail('다른 화면에서 수정했어요. 최신 내역을 불러와 주세요.');
@@ -789,12 +860,13 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         if(media){
             if(Facts.photos(item,'child').length>1)throw fail('기존 개체 사진이 여러 장이에요. 운영자에게 변경을 요청해 주세요.');
             const hidden=new Set(photoPrivacy(item.attributes?.winnerOnlyPhotos));
-            const parents=mergedParents(item,parentPhotos(state,entry.approved));
+            const parents=entry.onSite?(item.attributes.parents||[]):mergedParents(item,parentPhotos(state,entry.approved));
             if(media.some(m=>parents.some(p=>hidden.has(p.role)&&p.media?.some(pm=>pm.url===m.url))))
                 throw fail('낙찰자 전용 사진은 출품 사진으로 쓸 수 없어요.',422);
             updates.photoIds=patch.photoId?[patch.photoId]:[];
             saved=Facts.withPhotos(saved,'child',media);
         }
+        if(entry.onSite)return saved;
         for(const snapshot of [entry.submission,entry.approved])Object.assign(snapshot,updates,media?{media}:{});
         delete entry.assignedFromVersion;
         Object.assign(entry,updates,{version:entry.version+1,updatedAt:stamp,vendorCorrectedAt:stamp});
@@ -882,15 +954,63 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         }
         return {...item,attributes};
     }
+    // Both the parent-only controls and the single lot editor patch the same
+    // item overrides. Never rewrite the reusable family of another lot.
+    function applyReferenceChange(state,item,parents,side,input){
+        const hasPhoto=Object.hasOwn(input,'photoId'),hasPhoto2=Object.hasOwn(input,'photoId2');
+        const hasName=Object.hasOwn(input,'name'),hasInfo=Object.hasOwn(input,'info'),hasPrivacy=Object.hasOwn(input,'winnerOnly');
+        const existing=parents.find(p=>p.role===side)||{role:side,name:'',morph:''};
+        const {photoId,photoId2}=input;
+        if(hasInfo&&(typeof input.info!=='string'||input.info.length>60||/[\r\n]/.test(input.info)))
+            throw fail('참고 정보는 한 줄에 60자까지 입력해 주세요.',422);
+        const media=[...(existing.media||[])];
+        if(hasPhoto)media[0]=photos(state,[photoId])[0];
+        if(hasPhoto2)media[1]=photos(state,[photoId2])[0];
+        if((hasPhoto||hasPhoto2)&&media[1]&&media[0]?.url===media[1].url)throw fail('서로 다른 부개체 사진을 선택해 주세요.',422);
+        const replacement={...existing,...(hasInfo?{morph:cleanText(input.info,60)}:{}),...(hasName?{name:referenceName(input.name,existing.name)}:{}),media:media.filter(Boolean)};
+        if(hasPhoto||hasPhoto2||hasName)rememberAssignedParent(state,side,existing,replacement);
+        const restricted=new Set(photoPrivacy(item.attributes?.winnerOnlyPhotos));
+        if(hasPrivacy){if(input.winnerOnly)restricted.add(side);else restricted.delete(side);}
+        return {...item,updatedAt:nextItemTimestamp(item),attributes:{...item.attributes,
+            ...(hasPrivacy?{winnerOnlyPhotos:[...restricted]}:{}),
+            ...(hasPhoto||hasPhoto2||hasName||hasInfo?{
+            parents:parents.filter(p=>p.role!==side).concat(replacement),
+            parentPhotoOverrides:[...new Set([...(Array.isArray(item.attributes?.parentPhotoOverrides)?item.attributes.parentPhotoOverrides:[]),side])]
+            }:{})
+        }};
+    }
+    function patchFamily(state,entry,item,changes){
+        if(!changes||!Object.keys(changes).length)return item;
+        let current=item;
+        const library=entry.onSite?null:parentPhotos(state,entry.approved);
+        for(const [side,patch] of Object.entries(changes)){
+            if(!['sire','dam','sibling','hatchling'].includes(side)||!patch||typeof patch!=='object'||Array.isArray(patch)||
+                !Object.keys(patch).length||Object.keys(patch).some(k=>!['name','info','photoId','photoId2','winnerOnly'].includes(k))||
+                Object.hasOwn(patch,'photoId2')&&side!=='sire'||
+                Object.hasOwn(patch,'winnerOnly')&&(!['sire','dam'].includes(side)||typeof patch.winnerOnly!=='boolean'))
+                throw fail('참고 개체 정보를 다시 확인해 주세요.',422);
+            validatePhotoSlots(patch,side);
+            const parents=library?mergedParents(current,library):current.attributes.parents||[];
+            current=applyReferenceChange(state,current,parents,side,patch);
+        }
+        const parents=library?mergedParents(current,library):current.attributes.parents||[];
+        const hidden=new Set(photoPrivacy(current.attributes.winnerOnlyPhotos));
+        const restricted=new Set(parents.filter(p=>hidden.has(p.role)).flatMap(p=>(p.media||[]).map(m=>m.url)));
+        if([...Facts.photos(current,'child'),...parents.filter(p=>!hidden.has(p.role)).flatMap(p=>p.media||[])].some(m=>restricted.has(m.url)))
+            throw fail('낙찰자 전용 사진을 공개 사진으로 함께 쓸 수 없어요.',422);
+        return current;
+    }
     async function correctAssigned(context,input) {
         const ownerId=owner(context),channelId=context.channel.id,id=input.itemId;
+        const family=input.parentChanges;
+        if(family!==undefined&&(!family||typeof family!=='object'||Array.isArray(family)))throw fail('참고 개체 정보를 다시 확인해 주세요.',422);
         const patch=input.changes,requestId=input.requestId,allowed=['sex','weight','hatchDate','note','photoId'];
         if(typeof id!=='string'||!id||id.length>64||typeof requestId!=='string'||!/^[-a-zA-Z0-9_]{8,80}$/.test(requestId)||
-            !patch||typeof patch!=='object'||Array.isArray(patch)||!Object.keys(patch).length||
+            !patch||typeof patch!=='object'||Array.isArray(patch)||(!Object.keys(patch).length&&!Object.keys(family||{}).length)||
             Object.keys(patch).some(k=>!allowed.includes(k)||typeof patch[k]!=='string')){
             throw fail('수정할 항목을 다시 확인해 주세요.',422);
         }
-        const signature=hash({id,changes:patch,entryId:input.entryId,revisions:input.revisions,expectedUpdatedAt:input.expectedUpdatedAt,expectedVersion:input.expectedVersion});
+        const signature=hash({id,changes:patch,parentChanges:family,entryId:input.entryId,revisions:input.revisions,expectedUpdatedAt:input.expectedUpdatedAt,expectedVersion:input.expectedVersion});
         return locked(ownerId,async()=>{
             const state=await readOwner(ownerId),key=channelId+':correct-assigned:'+requestId;
             const prior=state.requests.find(r=>r.key===key);
@@ -902,15 +1022,23 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const [rows,broadcast]=await Promise.all([repository.getRowsByKeys([itemKey]),repository.getRecord(channelId,'broadcast','state')]);
             const raw=rows.find(r=>r.key===itemKey)?.value,item=raw?JSON.parse(raw):null;
             if(!item||item.id!==id||item.vendorId!==context.vendor.id)throw fail('이 업체의 개체만 수정할 수 있어요.',403);
-            const entry=editableAssignment(context,state,item,broadcast);
+            const entry=correctionTarget(context,state,item,broadcast);
             if(!entry)throw fail('입찰이 시작됐거나 편성이 바뀌었어요. 최신 내역을 확인해 주세요.');
             checkCorrectionVersion(item,entry,input);
             const {participatesOn}=require('./national-broadcast');
             if(!participatesOn(context.intake.vendor,context.intake.schedule,entry.broadcastDate,{panel:entry.auctionKind==='event'}))
                 throw fail('현재 참여 중인 방송의 출품만 수정할 수 있어요.',403);
-            if(context.intake.reservationId&&entry.broadcastReservationId!==context.intake.reservationId)throw fail('이 예약의 개체만 수정할 수 있어요.',403);
+            if(context.intake.reservationId){
+                const own=entry.onSite?entry.auctionKind!=='event'&&context.intake.schedule.reservations.some(r=>
+                    r.status==='confirmed'&&r.vendorId===context.intake.vendor.id&&r.date===entry.broadcastDate&&r.id===context.intake.reservationId):
+                    entry.broadcastReservationId===context.intake.reservationId;
+                if(!own)throw fail('이 예약의 개체만 수정할 수 있어요.',403);
+            }
             if(context.intake.schedule.sessions?.[entry.broadcastDate]?.paused)throw fail('운영자가 이 방송의 접수를 중지했어요.');
-            const saved=applyCorrection(state,entry,item,patch);
+            if(family&&Object.keys(family).length&&input.expectedUpdatedAt!==lotStamp(item))
+                throw fail('편성이나 사진이 변경됐어요. 해당 개체를 다시 열어 주세요.');
+            const corrected=Object.keys(patch).length?applyCorrection(state,entry,item,patch):item;
+            const saved=patchFamily(state,entry,corrected,family);
             state.version++;
             state.requests.push({key,signature,result:id});state.requests=state.requests.slice(-500);
             if(!repository.compareAndSwapRows||!await repository.compareAndSwapRows(itemKey,raw,[
@@ -935,10 +1063,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     async function auctionPhotosFor(context,state) {
         const items = (await repository.listRecords(context.channel.id,'item')).filter(item => item.vendorId === context.vendor.id && item.attributes?.broadcastDate && !item.attributes?.roundTargetChannelId);
         const hydrated = await hydrateItems(context.channel.id,items);
-        const broadcast=items.some(item=>item.status==='waiting'&&item.attributes?.vendor_entry)?await repository.getRecord(context.channel.id,'broadcast','state'):null;
+        const broadcast=items.some(item=>item.status==='waiting')?await repository.getRecord(context.channel.id,'broadcast','state'):null;
         return hydrated.sort((a,b)=>a.lotNumber-b.lotNumber).map(item => {
             const raw = items.find(row=>row.id===item.id);
-            const assigned = editableAssignment(context,state,raw,broadcast);
+            const assigned = correctionTarget(context,state,raw,broadcast);
             const entry = state.entries.find(e=>e.itemId===item.id && (e.auctionChannelId||e.channelId)===context.channel.id && e.channelVendorId===context.vendor.id && e.approved);
             let parents = raw.attributes?.parents || [];
             if(entry)try{parents=mergedParents(raw,parentPhotos(state,entry.approved))}catch{}
@@ -950,7 +1078,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             if(second)parentPhotoIds.sire2=state.media.find(m=>m.url===second.url)?.id||'';
             return {
                 ...require('./checkout-item-data').checkoutItem(item), channelId:context.channel.id, date:item.attributes.broadcastDate,
-                status:item.status, updatedAt:item.updatedAt, auctionKind:item.attributes?.auctionKind==='event'?'event':'regular',
+                status:item.status, updatedAt:lotStamp(raw), ...(AuctionRounds.isArchived(item)?{archived:true}:{}), auctionKind:item.attributes?.auctionKind==='event'?'event':'regular',
                 winnerOnlyPhotos:photoPrivacy(item.attributes?.winnerOnlyPhotos),
                 canEdit:item.attributes.broadcastDate>=new Date(now()+9*3600000).toISOString().slice(0,10)&&!AuctionRounds.isArchived(item)&&['draft','active'].includes(context.channel.status)&&context.vendor.active!==false&&['waiting','live','passed'].includes(item.status),
                 ...(assigned?{correction:{entryId:assigned.id,version:assigned.version,revisions:correctionVersions(raw),note:String(raw.note??''),
@@ -982,7 +1110,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         validatePhotoSlots(input,side);
         return locked(ownerId,async()=>{
             const state=await readOwner(ownerId),key=context.channel.id+':item-parents:'+requestId;
-            const signature=hash({id,side,...(hasPhoto?{photoId}:{}),...(hasPhoto2?{photoId2}:{}),...(hasName?{name}:{}),...(hasPrivacy?{winnerOnly:input.winnerOnly}:{}),expectedUpdatedAt:input.expectedUpdatedAt}),prior=state.requests.find(r=>r.key===key);
+            const signature=hash({id,side,...(Object.hasOwn(input,'selectedParentId')?{selectedParentId:input.selectedParentId,selectedParentVersion:input.selectedParentVersion}:{}),...(hasPhoto?{photoId}:{}),...(hasPhoto2?{photoId2}:{}),...(hasName?{name}:{}),...(hasPrivacy?{winnerOnly:input.winnerOnly}:{}),expectedUpdatedAt:input.expectedUpdatedAt}),prior=state.requests.find(r=>r.key===key);
             if(prior){if(prior.signature!==signature)throw fail('요청 내용이 변경됐어요. 다시 열어 주세요.');return {duplicate:true,itemId:id};}
             const item=await repository.getRecord(context.channel.id,'item',id);
             AuctionRounds.assertCurrent(item);
@@ -990,7 +1118,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             if(item.attributes?.roundTargetChannelId)throw fail('회차로 이동한 개체입니다. 해당 방송일에서 수정해 주세요.');
             if(item.attributes?.broadcastDate&&item.attributes.broadcastDate<new Date(now()+9*3600000).toISOString().slice(0,10))throw fail('방송이 종료되어 출품 내역만 확인할 수 있어요.');
             if(!['waiting','live','passed'].includes(item.status))throw fail('낙찰·종료된 개체는 운영자에게 문의해 주세요.');
-            const stale=!input.expectedUpdatedAt||input.expectedUpdatedAt!==item.updatedAt;
+            const stale=!input.expectedUpdatedAt||input.expectedUpdatedAt!==lotStamp(item);
+            const chosen=selectedParent(state,side,input);
+            if(chosen&&(stale||name!==(chosen.name||'')||photoId!==(chosen.photoId||'')||photoId2!==(chosen.photoId2||'')))
+                throw fail('개체가 변경됐어요. 최신 자료를 불러와 주세요.',409);
             if(stale&&!input.referenceVersion)throw fail('개체가 변경됐어요. 최신 자료를 불러와 주세요.');
             const entry=state.entries.find(e=>e.itemId===id&&(e.auctionChannelId||e.channelId)===context.channel.id&&e.channelVendorId===context.vendor.id&&e.approved);
             let parents=item.attributes?.parents||[];
@@ -998,7 +1129,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             const existing=parents.find(p=>p.role===side)||{role:side,name:'',morph:''};
             if(input.referenceVersion){
                 const broadcast=await repository.getRecord(context.channel.id,'broadcast','state');
-                if(!input.expectedUpdatedAt||!editableAssignment(context,state,item,broadcast))
+                if(!input.expectedUpdatedAt||!correctionTarget(context,state,item,broadcast))
                     throw fail('경매 상태가 바뀌었어요. 최신 자료를 확인해 주세요.');
                 const version=referenceVersions(item,parents,side);
                 if(hasName&&input.referenceVersion.name!==version.name&&existing.name!==input.name)
@@ -1008,21 +1139,11 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
                 if(hasPrivacy&&input.referenceVersion.privacy!==version.privacy)
                     throw fail('사진 공개 범위가 바뀌었어요. 최신 설정을 확인해 주세요.');
             }
-            const media=[...(existing.media||[])];
-            if(hasPhoto)media[0]=photos(state,[photoId])[0];
-            if(hasPhoto2)media[1]=photos(state,[photoId2])[0];
-            if((hasPhoto||hasPhoto2)&&media[1]&&media[0]?.url===media[1].url)throw fail('서로 다른 부개체 사진을 선택해 주세요.',422);
-            const replacement={...existing,...(hasName?{name:referenceName(input.name,existing.name)}:{}),media:media.filter(Boolean)};
-            if(hasPhoto||hasPhoto2||hasName)rememberAssignedParent(state,side,existing,replacement);
-            const restricted=new Set(photoPrivacy(item.attributes?.winnerOnlyPhotos));
-            if(hasPrivacy){if(input.winnerOnly)restricted.add(side);else restricted.delete(side);}
-            const saved={...item,updatedAt:nextItemTimestamp(item),attributes:{...item.attributes,
-                ...(hasPrivacy?{winnerOnlyPhotos:[...restricted]}:{}),
-                ...(hasPhoto||hasPhoto2||hasName?{
-                parents:parents.filter(p=>p.role!==side).concat(replacement),
-                parentPhotoOverrides:[...new Set([...(Array.isArray(item.attributes?.parentPhotoOverrides)?item.attributes.parentPhotoOverrides:[]),side])]
-                }:{})
-            }};
+            const saved=applyReferenceChange(state,item,parents,side,{
+                ...(hasPhoto?{photoId}:{}),...(hasPhoto2?{photoId2}:{}),...(hasName?{name:input.name}:{}),
+                ...(chosen?{info:chosen.morph||''}:{}),
+                ...(hasPrivacy?{winnerOnly:input.winnerOnly}:{})
+            });
             state.version++;state.requests.push({key,signature,result:id});state.requests=state.requests.slice(-500);
             await repository.upsertRows([{key:KEY+ownerId,value:JSON.stringify(state)},{key:channelKey(context.channel.id,'item',id),value:JSON.stringify(saved)}]);
             return {duplicate:false,itemId:id};
@@ -1095,7 +1216,7 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             return resolveFacts(item);
         }));
     }
-    return {read,command,saveMany,batch,addMedia,auctionPhotos,updateItemParents,correctAssigned,hydrateItems,hydrateCollectionRecords,policy,entriesOpen,summary,reviewCounts,withOwnerLock:locked,
+    return {read,command,saveMany,batch,addMedia,auctionPhotos,hasBroadcastLots,updateItemParents,correctAssigned,hydrateItems,hydrateCollectionRecords,policy,entriesOpen,summary,reviewCounts,withOwnerLock:locked,
         sheetAccess:{readOwner,normalize:normalizeEntry,snapshot,approve:prepareApproval,facts:async(state,entry)=>resolveFacts(snapshot(state,entry))}};
 }
 

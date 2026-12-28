@@ -62,3 +62,43 @@ test('Kakao uses the currently verified phone, not the account old phone, and mi
  verifiedPhone='';await call('POST','kakao',{});v=await call('GET','session');assert.equal(v.data.phoneVerificationRequired,true);assert.deepEqual(v.data.participations,[]);assert.equal((await call('POST','select',{channelId:'new-round',vendorId:'owner'})).status,403);
  assert.equal(phone('+82 10-0000-0001'),'01000000001');assert.equal(phone('0100000000'),'');
 });
+
+test('a channel representative can edit only their own business number without changing bank or contact settings',async t=>{
+ const f=await fixture(t),owner=await f.login('01000000001'),event='new-round';
+ const token=(await f.post(owner,'select',{channelId:event,vendorId:'owner'})).json().token;
+ const read=async()=> (await f.call(owner,'GET','/api/platform/vendor-checkout?event='+event+'&token='+token)).json().vendor;
+ const p=await read();
+ assert.equal(p.businessRegistrationNumber,'');
+ const save=(value,snapshot=p)=>f.call(owner,'POST','/api/platform/vendor-checkout/settings',{
+  token,event,action:'business-registration',directoryRevision:snapshot.directoryRevision,
+  businessRegistrationNumber:value,previousBusinessRegistrationNumber:snapshot.businessRegistrationNumber,
+  bankAccount:'123456',phone:'01000000004',instagramId:'other'});
+ assert.equal((await save('123')).status,422);
+ assert.equal((await save('123-45-67890',{...p,businessRegistrationNumber:'different'})).status,409);
+ const ok=await save('123-45-67890');assert.equal(ok.status,200,ok.body);
+ const after=ok.json().vendor;assert.equal(after.businessRegistrationNumber,'1234567890');
+ assert.equal(after.bankAccount,p.bankAccount);assert.equal(after.phone,p.phone);assert.equal(after.instagramId,p.instagramId);
+ assert.equal((await save('0012345678')).status,409);
+ f.restart();assert.equal((await read()).businessRegistrationNumber,'1234567890');
+ assert.equal((await save('',after)).status,200);
+ await f.post(owner,'logout',{});assert.equal((await save('1111111111',after)).status,401);
+});
+
+test('an ordinary channel checkout link cannot read or replace the owner business number',async t=>{
+ const f=await fixture(t),event='new-round',vendorId='owner',guest=f.client();
+ const vendor=await f.repository.getRecord(event,'vendor',vendorId);
+ await f.repository.upsertRecord(event,'vendor',{...vendor,businessRegistrationNumber:'0123456789'});
+ const response=await f.call(f.client(),'POST','/api/platform/channels/'+event+'/vendor-checkout-link',{vendorId},{'x-creo-admin':f.secret});
+ assert.equal(response.status,200,response.body);
+ const {code}=response.json();assert.ok(code);
+ const view=await f.call(guest,'GET','/api/platform/vendor-checkout?event='+event+'&code='+code);
+ assert.equal(view.status,200,view.body);
+ const snapshot=view.json().vendor;
+ assert.ok(!Object.hasOwn(snapshot,'businessRegistrationNumber'));
+ const attempt=await f.call(guest,'POST','/api/platform/vendor-checkout/settings',{
+  code,event,action:'business-registration',directoryRevision:snapshot.directoryRevision,
+  businessRegistrationNumber:'3334455555',previousBusinessRegistrationNumber:'0123456789'});
+ assert.equal(attempt.status,403);
+ const actual=await f.repository.getRecord(event,'vendor',vendorId);
+ assert.equal(actual.businessRegistrationNumber,'0123456789');
+});

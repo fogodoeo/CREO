@@ -53,8 +53,8 @@ async function registeredFixture({auctionId='sample-auction',...options}={}) {
             const {code} = await admin('POST','/channels/'+event+'/vendor-checkout-link',{vendorId});
             return {vendorId,code};
         }
-        async function sell({vendorId,code}) {
-            const entry = {id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'28',photoIds:[]};
+        async function sell({vendorId,code},entryFields={}) {
+            const entry = {id:randomUUID(),morph:'릴리화이트',sex:'female',weight:'28',photoIds:[],...entryFields};
             const submit = {code,event,type:'submit',entry,requestId:randomUUID()};
             ok(await api('POST','/vendor-entries',submit));
             const base = '/channels/'+event;

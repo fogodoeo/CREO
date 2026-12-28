@@ -66,20 +66,20 @@
   function editForm(data,missing) {
     const reuse=data.reusableProfile?'<button type="button" data-reuse>저장한 정보 불러오기</button>':'';
     return '<form class="tfr-form"><fieldset>'+
-      '<div class="tfr-bar"><h3>내 양수 정보</h3>'+reuse+'</div>'+
+      '<div class="tfr-bar"><h3>양수인 정보</h3>'+reuse+'</div>'+
       '<div class="tfr-identity"><label>본인 실명<input name="name" autocomplete="name" maxlength="30" required placeholder="실명 입력"></label>'+
       '<label>신고용 연락처<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" required></label></div>'+
       '<div class="tfr-bar"><label for="tfr-address">신고용 주소</label><button type="button" data-address>주소 검색</button></div>'+
       '<textarea id="tfr-address" name="address" autocomplete="street-address" maxlength="100" required rows="2" placeholder="도로명과 건물 번호, 동·호수" aria-describedby="tfr-hint"></textarea>'+
-      '<p class="tfr-muted" id="tfr-hint">정거샵·직수령 장소와 구분해 주세요.</p>'+
       '<label class="tfr-check"><input name="remember" type="checkbox">다음 거래에 자동 입력 (선택)</label>'+
       '<p class="tfr-muted">마지막 사용 후 1년간 보관해요.'+(data.reusableUntil?' 선택을 해제하면 기존 자동 입력 정보는 그대로 남아요.':'')+'</p>'+
       '<div class="tfr-agree"><h3>정보를 받을 업체</h3>'+
       (missing.length && missing.length<data.rows.length?'<label class="tfr-check"><input name="all" type="checkbox">이미 등록한 건도 함께 수정</label>':'')+
       '<ul data-recipients></ul><p class="tfr-muted">등록하면 위 업체에 신고용 <strong>실명, 연락처, 주소</strong>가 바로 제공돼요. 업체는 신고 후 파기해야 해요. 법정 보관 기간은 예외예요. 동의를 거부할 수 있어요. 이 경우 신고 정보를 등록할 수 없어요.</p></div>'+
+      (window.OngSign?.markup('buyer')||'')+
       '<button type="submit" class="tfr-primary"></button></fieldset></form>';
   }
-  function open(opener,{role,data,client},afterSave) {
+  function open(opener,{role,data,client,start},afterSave) {
     if (document.querySelector('dialog.transfer-register-dialog'))return;
     const buyer=role==='buyer';
     const scope={event:data.channel.id,round:data.round?.key||client.getRound()||''};
@@ -87,11 +87,11 @@
     const dialog=document.createElement('dialog');
     dialog.className='transfer-register-dialog';
     dialog.setAttribute('aria-labelledby','tfr-title');
-    dialog.innerHTML='<div class="tfr-bar tfr-head"><h2 id="tfr-title">'+(buyer?'양수 정보 · 신고서':'양도·양수 신고 내역')+'</h2><button type="button" data-close>닫기</button></div>'+
+    dialog.innerHTML='<div class="tfr-bar tfr-head"><h2 id="tfr-title">'+(buyer?'양수인 정보':'양도·양수 신고 내역')+'</h2><button type="button" data-close>닫기</button></div>'+
       '<p role="status" tabindex="-1"></p><div role="alert" tabindex="-1" hidden></div><div data-pane></div>';
     document.body.append(dialog);
     const el=selector=>dialog.querySelector(selector),content=el('[data-pane]'),status=el('[role=status]'),problem=el('[role=alert]');
-    let model,busy='',editing=false,pending,copyTimer,filter='all';
+    let ink,model,busy='',editing=false,pending,copyTimer,filter='all';
     function busyWith(action) {
       busy=action;
       el('[data-close]').disabled=busy==='save'||busy==='forget';
@@ -103,7 +103,7 @@
       problem.hidden=false;
       status.textContent='';
       const retry=!!e.status&&[401,403,404,409].includes(e.status);
-      if([401,403,404].includes(e.status)){content.replaceChildren();model=pending=null;}
+      if([401,403,404].includes(e.status)){window.OngGuide?.release(dialog);content.replaceChildren();model=pending=null;}
       problem.textContent=!e.status && (e.name==='TypeError'||e.name==='TimeoutError')?'연결하지 못했어요. 다시 시도해 주세요.':e.message;
       if(!buyer&&e.status===403&&e.filingLogin){
         const login=document.createElement('button');
@@ -134,6 +134,7 @@
         '<p class="tfr-muted">조건에 맞는 개체가 없어요.</p>';
     }
     function render() {
+      window.OngGuide?.release(dialog);
       const rows=model.rows,unfilled=missing(),complete=rows.filter(r=>r.buyer&&r.vendor).length;
       const total=rows.length;
       const overview=buyer?'양수 정보 '+(total-unfilled.length)+' / '+total+'건':'양수인 등록 '+(total-unfilled.length)+'건 · 미등록 '+unfilled.length+'건';
@@ -148,11 +149,14 @@
         '<div data-lots></div>'+
         (buyer&&model.reusableUntil?'<details class="tfr-manage"><summary>자동 입력 관리</summary><p class="tfr-muted">다음 거래에 쓸 정보와 서명만 지워요. 이미 제공한 거래 정보와 발급한 PDF는 유지돼요.</p><button type="button" data-forget>자동 입력 정보 삭제</button></details>':'');
       renderLots();
+      ink=null;
       if(!editing)return;
       const form=el('form');
       fill(model.profile);
       const f=form.elements;
-      f.namedItem('remember').checked=model.remember;
+      f.namedItem('remember').checked=model.remember||(!model.reusableUntil&&unfilled.length===rows.length);
+      ink=window.OngSign?.mount(form,model,{revision:model.revision,saved:model.hasSignature,
+       valid:()=>dialog.open&&editing&&!busy&&form.isConnected});
       f.namedItem('phone').oninput=e=>e.target.setCustomValidity('');
       function recipientsChanged() {
         const all=!unfilled.length||f.namedItem('all')?.checked===true;
@@ -172,17 +176,21 @@
           input.reportValidity();
           return;
         }
-        perform('save',{target:form.dataset.scope,profile,remember:f.namedItem('remember').checked,
+        let signature;
+        try{signature=ink?.png()}catch(e){problem.textContent=e.message;problem.hidden=false;problem.focus();return}
+        perform('save',{...(signature?{signature}:{}),target:form.dataset.scope,profile,remember:f.namedItem('remember').checked,
            expectedRevision:model.revision,shareConfirmed:true,sharingVersion:model.sharingVersion});
       };
+      window.OngGuide?.mount(dialog,{model,form,auto:start!=='edit',registerInk:pad=>{ink=pad},isBusy:()=>!!busy,
+        complete:!unfilled.length,saveButton:el('[type=submit]'),problem});
     }
     function fieldsChanged() {
       const form=el('form');
-      return !!form && (fields.some(([key])=>{
+      return !!form && (ink?.changed||fields.some(([key])=>{
         const input=form.elements.namedItem(key);
         const value=key==='phone'?phone(model.profile[key]):model.profile[key]||'';
         return input.value!==value;
-      }) || form.elements.namedItem('remember').checked!==model.remember);
+      }) || form.elements.namedItem('remember').checked!==(model.remember||(!model.reusableUntil&&missing().length===model.rows.length)));
     }
     function discard() {
       return !fieldsChanged() || confirm('저장하지 않은 양수 정보가 있어요. 입력한 내용을 지울까요?');
@@ -215,11 +223,13 @@
         if(!dialog.open)return;
         pending=null;
         model=result;
-        editing=buyer&&missing().length>0;
+        const closeGuide=buyer&&action==='save'&&dialog.hasAttribute('data-onboard');
+        editing=buyer&&action==='read'&&(start==='edit'||start!=='documents'&&missing().length>0);
         filter='all';
         render();
         status.textContent=action==='save'?'양수 정보를 저장했어요.':action==='forget'?'자동 입력 정보를 삭제했어요.':'';
-        if(action==='save')afterSave();
+        if(buyer)afterSave(!missing().length);
+        if(closeGuide){dialog.close();window.OngMobile?.notify('양수인 정보를 저장했어요.');return}
         dialog.scrollTop=0;
         if(action!=='read')status.focus();
       }catch(e){error(e);}
@@ -266,6 +276,7 @@
       if('address' in a)window.CreoTransferAddress.open(el('#tfr-address'));
       if('reuse' in a)fill(model.reusableProfile);
       if('edit' in a&&discard()){
+        ink?.discard();
         editing=!editing;
         render();
         if(editing)el('form').elements.namedItem('name').focus();
@@ -285,6 +296,8 @@
       if('copy' in a)copy(button);
     };
     const release=()=>{
+      window.OngGuide?.release(dialog);
+      ink?.discard();
       dialog.onclose=null;
       clearTimeout(copyTimer);
       model=pending=null;
@@ -298,22 +311,39 @@
     dialog.showModal();
     perform('read');
   }
+  const statusRequests=new WeakMap();
   function mount(container,options) {
     if(!container)return;
     const {role,data,client}=options,buyer=role==='buyer';
     const eligible=buyer?data.items?.some(row=>!row.transferUnavailable):!data.vendor?.transferRestricted;
     const key=JSON.stringify([data.channel?.id,data.round?.key,data.vendor?.id,(data.items||[]).map(i=>i.id)]);
-    if(!eligible||!data.channel?.id){container.hidden=true;container.replaceChildren();delete container.dataset.scope;return;}
+    if(!eligible||!data.channel?.id){delete container.dataset.registered;statusRequests.delete(container);container.hidden=true;container.replaceChildren();delete container.dataset.scope;return;}
     if(container.dataset.scope!==key){
       container.dataset.scope=key;
+      delete container.dataset.registered;statusRequests.delete(container);
       container.className='transfer-register-launch';
       container.innerHTML='<button type="button" data-open-register aria-haspopup="dialog"><span>'+
-        (buyer?'양수 정보 등록':'양도·양수 신고 내역')+'</span><small>'+(buyer?'업체 정보 · PDF · 엑셀':'낙찰자별 조회 · PDF · 엑셀')+'</small></button>';
+        (buyer?'양수인 정보':'양도·양수 신고 내역')+'</span><small>'+(buyer?'업체 정보 · PDF · 엑셀':'낙찰자별 조회 · PDF · 엑셀')+'</small></button>';
     }
     container.hidden=false;
     const button=container.querySelector('[data-open-register]');
     const usable=buyer||data.buyers?.some(b=>b.items?.length);
-    const saved=()=>{button.querySelector('span').textContent='양수 정보 확인·수정';};
+    const saved=registered=>{
+      if(!buyer||container.dataset.scope!==key||!button.isConnected)return;
+      statusRequests.delete(container);
+      const value=registered?'yes':'no';
+      if(container.dataset.registered===value)return;
+      container.dataset.registered=value;
+      button.querySelector('span').textContent=registered?'양수 정보 확인·수정':'양수인 정보';
+      window.OngTrades?.filingUpdated?.(data);
+    };
+    if(buyer&&window.OngTrades&&!data.readOnly&&!container.dataset.registered&&!statusRequests.has(container)&&
+       data.vendors?.length&&data.vendors.every(v=>v.payment?.status==='paid')){
+      const checking={};statusRequests.set(container,checking);
+      client.request('/transfer-register',{action:'status',event:data.channel.id,round:data.round?.key||client.getRound()||''})
+       .then(result=>{if(statusRequests.get(container)===checking&&typeof result.registered==='boolean')saved(result.registered)})
+       .catch(()=>{}).finally(()=>{if(statusRequests.get(container)===checking)statusRequests.delete(container)});
+    }
     if(!usable){
       button.querySelector('span').textContent='양도 정보 설정';
       button.querySelector('small').textContent='신고용 연락처와 주소';
@@ -321,7 +351,7 @@
       button.querySelector('span').textContent='양도·양수 신고 내역';
       button.querySelector('small').textContent='낙찰자별 조회 · PDF · 엑셀';
     }
-    button.onclick=()=>usable?open(button,options,saved):
+    button.onclick=()=>usable?open(button,{...options,start:button.dataset.start},saved):
       window.CreoVendorTransferProfile.open({opener:button,request:body=>client.request('/transfer-profile',{event:data.channel.id,...body})});
     if(!buyer&&location.hash==='#transfer'){
       history.replaceState(null,'',location.pathname+location.search);

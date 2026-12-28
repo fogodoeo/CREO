@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./operator-home-model'):root.CreoOperatorHome);if(typeof module==='object'&&module.exports)module.exports=api;else root.CreoOperatorShell=api;})(typeof window!=='undefined'?window:globalThis,function(Home){
  'use strict';
  const groups=[
-  ['schedule','일정·홍보',[['rounds','회차 준비·방송 전환'],['bookings','업체 방송 신청'],['promo','전크자 홍보 일정·원고','global']]],
+  ['schedule','일정·홍보',[['rounds','회차 준비·방송 전환'],['bookings','업체 방송 신청'],['promo','RTB 홍보 원고','global']]],
   ['auction','출품·경매 준비',[['intake','출품 접수·검토'],['items','개체·경매 순서'],['members','참여 업체']]],
   ['broadcast','방송 도구',[['broadcast','방송 제어·화면 배치'],['drive','공용 파일함','global'],['pinball','핀볼 추첨'],['captures','캡처 자료'],['captureSetup','캡처 본체 설정','global']]],
   ['finance','낙찰·배송·정산',[['shipping','낙찰자 입금·배송 관리'],['dodosi','도도시 배송 입력'],['organizer','업체 정산·입금 확인'],['shippingStatus','배송 현황'],['changes','배송·결제 변경 요청'],['parge','파르게 운송 접수'],['report','회차 총정산표·엑셀']]],
@@ -16,7 +16,7 @@
  const hasLaunchCopy=state=>/^(?:rtb|rtb-20261215|rtb-preview)$/.test(state.channel.id)&&
    (!state.round?.date||state.round.date==='2026-12-15');
  function routes(state){const links=Home.links(state),q=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{})});return {...links,
-  vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:usesRtbPromo(state)?rtbPromo.href:'/promo-center.html?admin=1',
+  vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:hasLaunchCopy(state)?rtbPromo.href:'',
   captureSetup:'/capture-setup.html',monitor:'/band-members.html',drive:'/operator-drive.html',desktopApp:'/monitor-download.html',
   intake:links.intake||(links.workspace&&state.channel.dataAdapter==='platform'?'/vendor-entry-review.html?'+new URLSearchParams({channel:state.channel.id}):''),
   items:links.workspace?links.workspace+'&tab=items':'',members:links.workspace?links.workspace+'&tab=vendors':'',
@@ -52,7 +52,6 @@
   if(url.pathname==='/band-monitor.html')return{key:'monitor',url};
   for(const e of menu(state).flatMap(g=>g.entries)){const target=new URL(e.href,origin);if(target.pathname!==url.pathname)continue;if(['items','members'].includes(e.key)&&e.key!==(url.searchParams.get('tab')==='items'?'items':'members'))continue;if(['bookings','regions'].includes(e.key)&&e.key!==(url.searchParams.get('action')==='region'?'regions':'bookings'))continue;
    return{key:e.key,url};}
-  if(url.pathname==='/promo-center.html'&&url.searchParams.get('admin')==='1')return{key:'promo',url:new URL('/main?channel=national-cre&view=promo',origin)};
   if(url.pathname==='/dodosi-dispatch.html')return{key:'dodosi',url};
   const cross={'/organizer-bookings.html':url.searchParams.get('action')==='region'?'regions':'bookings','/vendor-entry-review.html':'intake','/channel-workspace.html':url.searchParams.get('tab')==='items'?'items':'members','/number-labels.html':'numberLabels','/broadcast-studio.html':'broadcast','/roulette/':'pinball','/capture-gallery.html':'captures','/parge-dispatch.html':'parge','/channel-archives.html':'archives','/national-rounds.html':'rounds','/channel-manager.html':'settings','/operator-vendors.html':'vendors','/national-vendors.html':'access','/shipping-rates.html':'rates','/operator-drive.html':'drive','/monitor-download.html':'desktopApp','/capture-setup.html':'captureSetup','/band-members.html':'monitor'};
   return cross[url.pathname]?{key:cross[url.pathname],url}:null;}
