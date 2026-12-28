@@ -23,10 +23,10 @@
   if(!r){
     const note=agenda.length?'방송 8일 전부터 출품할 수 있어요.':'아직 배정된 방송이 없어요.';
     const old=rounds.length?'<section class="surface">'+row('dates','list','지난 출품 보기')+'</section>':'';
-    u.page({role:'shop',name:owner.name,logo:owner.logoUrl,zone:'list',key:'idle:'+owner.id,
-      body:'<div class="wrap listings">'+u.frameLead('출품할 방송','calendar')+
-        u.empty(note)+u.scheduleLink()+old+'<section class="surface">'+row('work','store','내 방송 전체')+'</section></div>',
-      action:cmd=>cmd==='calendar'?u.openSchedule(agenda,'',today):action(cmd==='dates'?'dock:dates':cmd)});
+    entries.show({scope:owner.id,name:owner.name,logo:owner.logoUrl,items:[],event:{id:'national-cre',date:'',entriesOpen:false},
+      filingKey:api.filingKey,resumeFiling:api.resumeFiling,agenda,today,
+      idle:u.empty(note)+u.scheduleLink()+old+'<section class="surface">'+row('work','store','내 방송 전체')+'</section>',
+      action:cmd=>action(cmd==='dates'?'dock:dates':cmd)});
     return;
   }
   const date=dateInView=r.date,session=state.dates.find(d=>d.date===date);
@@ -87,6 +87,7 @@
    }
   }
   entries.show({scope:owner.id,name:owner.name,logo:owner.logoUrl,items,event:{name:nameOf(r),id:'national-cre',date,ended:r.past},
+    filingKey:api.filingKey,resumeFiling:api.resumeFiling,
     agenda,today,panel,booked:assigned.length>0,add:canAdd,action,controls:controls?'<section class="surface">'+controls+'</section>':''});
  }
  function formatForm(sheet){

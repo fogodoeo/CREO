@@ -103,8 +103,34 @@
  }
  function desk(o){
    const model=window.CreoVendorWork,list=model.ordered(o.workRows);
-   const auth=list.find(r=>r.setupRequired||r.canClaim);
    const brand=list.find(r=>r.kind==='national'&&r.companyId===o.company)||list[0]||{};
+   const auth=[brand,...list].find(r=>r.setupRequired||r.canClaim);
+   const transfer=window.CreoVendorTransferProfile;
+   // The lounge can list several businesses. Reflect the exact button the
+   // initial check opened, including when it belongs to a later card.
+   const checks=o.permitChecks||[];
+   const selected=o.company&&checks.find(c=>c.key==='company:'+o.company);
+   const watched=selected?[selected]:checks;
+   function needPermit(){
+     let first;
+     for(const permit of watched){
+       const business=list.find(r=>r.index===permit.index);
+       if(!business||business.unavailable||business.canClaim)continue;
+       const state=transfer?.progress?.(permit.key);
+       if(state?.businessComplete!==false&&!state?.retry)continue;
+       const hint={...state,index:permit.index,vendorName:business.vendorName};
+       if(state.step)return hint;
+       first||=hint;
+     }
+     return first;
+   }
+   function guideRow(state){
+     const cue=window.OngGuide?.cue(state.step||'permit');
+     const heading=state.retry?'양도인 정보 다시 확인':state.step?'양도인 정보 이어서 입력':'양도인 정보 등록';
+     const label=multiple?state.vendorName:state.step?cue?.title:'';
+     return '<section class="surface personal-file">'+btn('resume-filing',u.spot('license')+
+      cell(heading,e(label))+u.dot()+chevron,'row od-row next-step','aria-haspopup="dialog"')+'</section>';
+   }
    const regular=model.upcoming(list),agenda=model.upcoming(list,true);
    const multiple=new Set(list.map(r=>r.vendorName)).size>1;
    // Only the selected business. Historical cards and employees do not get
@@ -128,6 +154,11 @@
    const act=async cmd=>{
      const [what,key,num]=cmd.split(':');
      if(what==='calendar')return u.openSchedule(agenda,'',brand.today);
+     if(what==='resume-filing'){
+       const permit=watched.find(c=>c.index===needPermit()?.index);
+       if(permit?.active())return permit.button.click();
+       return;
+     }
      if(what==='pick'){
        const r=key==='list'?regular[Number(num)]:list.find(r=>r.index===Number(num));
        if(!r)return;
@@ -147,15 +178,26 @@
    };
    function show(){
      const home=zone==='jobs',chat=zone==='chat',entries=zone==='list';
-     const title=home?(auth?'업체 정보를 입력해 주세요':count?'확인할 거래가 '+count+'건 있어요':schedule.length?'출품할 방송':intro?'업체 홍보':'지금은 할 일이 없어요'):
+     const pending=needPermit(),focus=pending&&(home||entries);
+     const title=home?(pending||auth?'업체정보 등록':count?'확인할 거래가 '+count+'건 있어요':schedule.length?'출품할 방송':intro?'업체 홍보':'지금은 할 일이 없어요'):
        chat?'대화':entries?'출품할 방송':'판매내역';
-     const art=home?(auth?'shop':count?'bank':schedule.length?'camera':intro?'announce':'review'):chat?'talk':entries?'camera':'bank';
-     const actions=home?(auth?lines([auth],'me'):'')+lines(waiting.filter(r=>r!==auth),'sales')+lines(schedule.filter(r=>r!==auth),'list')+intro:
-       lines(entries?regular:sales,zone);
+     const art=home?(pending?window.OngGuide?.cue(pending.step||'permit')?.art:auth?'shop':count?'bank':schedule.length?'camera':intro?'announce':'review'):chat?'talk':entries?'camera':'bank';
+     const actions=(focus?guideRow(pending):'')+(home?(!pending&&auth?lines([auth],'me'):'')+
+       lines(waiting.filter(r=>r!==auth),'sales')+lines(schedule.filter(r=>r!==auth),'list')+(pending?'':intro):
+       lines(entries?regular:sales,zone));
      const fallback=entries?'출품할 방송이 없어요':chat?'아직 대화가 없어요':'아직 판매내역이 없어요';
      const body='<div class="wrap frame-work home-work">'+frameLead(title,art)+(actions||(home?'':u.empty(fallback)))+((home||entries)&&agenda.length?u.scheduleLink():'')+'</div>';
-     page({role:'shop',name:brand.vendorName,logo:brand.logoUrl,switchShop:true,zone,profile:!!auth,todo:count+Number(!!auth),body,action:act,
-       tools:home?icon('reload','refresh','새로고침'):''});
+     const stops=[];
+     const signature=JSON.stringify(pending);
+     page({role:'shop',name:brand.vendorName,logo:brand.logoUrl,switchShop:true,zone,profile:!!(pending||auth),todo:count+Number(!!(pending||auth)),body,action:act,
+       guideExpired:key=>{if(watched.some(r=>r.key===key)&&signature!==JSON.stringify(needPermit()))show()},
+       dispose:()=>stops.forEach(stop=>stop()),tools:home?icon('reload','refresh','새로고침'):''});
+     for(const permit of watched){
+       const stop=transfer?.watch?.(permit.key,()=>{
+         if(permit.button.isConnected&&JSON.stringify(needPermit())!==signature)show();
+       });
+       if(stop)stops.push(stop);
+     }
    }
    show();
  }

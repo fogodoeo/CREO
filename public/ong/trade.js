@@ -240,9 +240,11 @@
      const d=o.data,v=d.vendor||d.buyer,model=ctx(),view=currentView(),count=current.filter(r=>r.stage===(shop?'action':'open')).length;
      const inbox=zone==='chat'&&scope.OngTalk;
      const screen=inbox?scope.OngTalk.page(model):zone==='sales'||zone==='pets'||!shop&&zone==='list'?{body:feed()}:view.page(model);
+     const incomplete=!!view.incomplete?.(model);
      const name=v.name||v.manager||'내 정보';
-     if(!page({role:shop?'shop':'buyer',zone,name,logo:v.logoUrl,todo:count,profile:view.incomplete?.(model),
+     if(!page({role:shop?'shop':'buyer',zone,name,logo:v.logoUrl,todo:count+Number(!shop&&incomplete),profile:incomplete,
        messages:scope.OngTalk?.unread?.()||0,date:zone==='me'?'':day(model.date)||'방송 선택',body:screen.body,bottom:screen.bottom,
+       guideExpired:()=>{if(incomplete&&!shop&&['jobs','me'].includes(zone))draw()},
        action,input,persist:true,key:selectedId+':'+zone+':'+(screen.key||''),onDismiss:()=>view.dismiss?.()}))return;
      screen.ready?.();
      if(!inbox)scope.OngTalk?.background?.(model);

@@ -79,7 +79,7 @@
       (window.OngSign?.markup('buyer')||'')+
       '<button type="submit" class="tfr-primary"></button></fieldset></form>';
   }
-  function open(opener,{role,data,client,start},afterSave) {
+  function open(opener,{role,data,client,start,scopeKey,refreshHint},afterSave) {
     if (document.querySelector('dialog.transfer-register-dialog'))return;
     const buyer=role==='buyer';
     const scope={event:data.channel.id,round:data.round?.key||client.getRound()||''};
@@ -181,7 +181,7 @@
         perform('save',{...(signature?{signature}:{}),target:form.dataset.scope,profile,remember:f.namedItem('remember').checked,
            expectedRevision:model.revision,shareConfirmed:true,sharingVersion:model.sharingVersion});
       };
-      window.OngGuide?.mount(dialog,{model,form,auto:start!=='edit',registerInk:pad=>{ink=pad},isBusy:()=>!!busy,
+      window.OngGuide?.mount(dialog,{model,form,scopeKey,auto:start!=='edit',registerInk:pad=>{ink=pad},isBusy:()=>!!busy,
         complete:!unfilled.length,saveButton:el('[type=submit]'),problem});
     }
     function fieldsChanged() {
@@ -266,8 +266,16 @@
       setTimeout(()=>{button.textContent=original;},1400);
     }
     const close=()=>{dialog.close();release();};
-    el('[data-close]').onclick=()=>{if(!el('[data-close]').disabled&&discard())close();};
-    dialog.oncancel=e=>{e.preventDefault();if(!el('[data-close]').disabled&&discard())close();};
+    function leaveForm(){
+      if(el('[data-close]').disabled)return;
+      if(buyer&&editing&&problem.hidden&&window.OngGuide?.pause?.(dialog)){
+        if(ink?.changed)window.OngMobile?.notify('다시 열면 서명은 새로 해 주세요.');
+        close();
+        refreshHint();
+      }else if(discard())close();
+    }
+    el('[data-close]').onclick=leaveForm;
+    dialog.oncancel=e=>{e.preventDefault();leaveForm();};
     content.onclick=event=>{
       if(busy){event.preventDefault();return;}
       const button=event.target.closest('button');
@@ -312,12 +320,21 @@
     perform('read');
   }
   const statusRequests=new WeakMap();
+  // A quiet refresh replaces the model even when it is the same transaction.
+  // Complete a pending check against the latest mounted view only.
+  const currentView=new WeakMap();
   function mount(container,options) {
     if(!container)return;
     const {role,data,client}=options,buyer=role==='buyer';
     const eligible=buyer?data.items?.some(row=>!row.transferUnavailable):!data.vendor?.transferRestricted;
-    const key=JSON.stringify([data.channel?.id,data.round?.key,data.vendor?.id,(data.items||[]).map(i=>i.id)]);
-    if(!eligible||!data.channel?.id){delete container.dataset.registered;statusRequests.delete(container);container.hidden=true;container.replaceChildren();delete container.dataset.scope;return;}
+    const round=data.round?.key||client.getRound?.()||'';
+    const paid=!!(buyer&&!data.readOnly&&data.vendors?.length&&data.vendors.every(v=>v.payment?.status==='paid'));
+    const ids=(data.items||[]).filter(i=>!buyer||!i.transferUnavailable).map(i=>i.id).sort();
+    const key=JSON.stringify([role,data.channel?.id,round,data.vendor?.id,!!data.readOnly,paid,ids]);
+    const scopeKey='buyer:'+key;
+    if(buyer&&container.dataset.scope&&(!eligible||container.dataset.scope!==key))
+      window.OngGuide?.clearPause?.('buyer:'+container.dataset.scope);
+    if(!eligible||!data.channel?.id){delete container.dataset.registered;statusRequests.delete(container);currentView.delete(container);container.hidden=true;container.replaceChildren();delete container.dataset.scope;return;}
     if(container.dataset.scope!==key){
       container.dataset.scope=key;
       delete container.dataset.registered;statusRequests.delete(container);
@@ -328,21 +345,32 @@
     container.hidden=false;
     const button=container.querySelector('[data-open-register]');
     const usable=buyer||data.buyers?.some(b=>b.items?.length);
+    currentView.set(container,data);
+    const refreshHint=()=>{
+      if(buyer&&container.dataset.scope===key&&button.isConnected)window.OngTrades?.filingUpdated?.(currentView.get(container));
+    };
     const saved=registered=>{
       if(!buyer||container.dataset.scope!==key||!button.isConnected)return;
       statusRequests.delete(container);
+      if(registered)window.OngGuide?.clearPause?.(scopeKey);
       const value=registered?'yes':'no';
       if(container.dataset.registered===value)return;
       container.dataset.registered=value;
       button.querySelector('span').textContent=registered?'양수 정보 확인·수정':'양수인 정보';
-      window.OngTrades?.filingUpdated?.(data);
+      refreshHint();
     };
-    if(buyer&&window.OngTrades&&!data.readOnly&&!container.dataset.registered&&!statusRequests.has(container)&&
-       data.vendors?.length&&data.vendors.every(v=>v.payment?.status==='paid')){
+    if(paid&&window.OngTrades&&!container.dataset.registered&&!statusRequests.has(container)){
       const checking={};statusRequests.set(container,checking);
-      client.request('/transfer-register',{action:'status',event:data.channel.id,round:data.round?.key||client.getRound()||''})
-       .then(result=>{if(statusRequests.get(container)===checking&&typeof result.registered==='boolean')saved(result.registered)})
-       .catch(()=>{}).finally(()=>{if(statusRequests.get(container)===checking)statusRequests.delete(container)});
+      const failed=()=>{
+        if(statusRequests.get(container)!==checking||container.dataset.scope!==key||!button.isConnected)return;
+        container.dataset.registered='retry';
+        refreshHint();
+      };
+      client.request('/transfer-register',{action:'status',event:data.channel.id,round})
+       .then(result=>{
+         if(statusRequests.get(container)!==checking)return;
+         if(typeof result?.registered==='boolean')saved(result.registered);else failed();
+       }).catch(failed).finally(()=>{if(statusRequests.get(container)===checking)statusRequests.delete(container)});
     }
     if(!usable){
       button.querySelector('span').textContent='양도 정보 설정';
@@ -351,7 +379,7 @@
       button.querySelector('span').textContent='양도·양수 신고 내역';
       button.querySelector('small').textContent='낙찰자별 조회 · PDF · 엑셀';
     }
-    button.onclick=()=>usable?open(button,{...options,start:button.dataset.start},saved):
+    button.onclick=()=>usable?open(button,{...options,scopeKey,refreshHint,start:button.dataset.start},saved):
       window.CreoVendorTransferProfile.open({opener:button,request:body=>client.request('/transfer-profile',{event:data.channel.id,...body})});
     if(!buyer&&location.hash==='#transfer'){
       history.replaceState(null,'',location.pathname+location.search);

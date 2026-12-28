@@ -251,7 +251,8 @@
       selection ||= request('select',{channelId:row.channelId,vendorId:row.vendorId}).catch(e=>{selection=null;throw e;});
       return window.CreoVendorTransferProfile.channelRequest({token:(await selection).token,event:row.channelId},body);
     };
-    permitChecks.push({key,button,request:send,active:()=>screen==='work'&&button.isConnected});
+    permitChecks.push({key,button,index:Number(card.querySelector('[data-work]').dataset.work),request:send,
+      active:()=>screen==='work'&&button.isConnected&&!['sales','chat'].includes(window.OngMobile?.state()?.zone)});
    }
    if(row.kind==='national'){
     if(row.seasonResponse?.visible){
@@ -275,7 +276,8 @@
    }
   }
   if(screen==='work'){
-   window.CreoVendorTransferProfile?.ensureFirst(permitChecks);
+   const current=company&&permitChecks.find(item=>item.key==='company:'+company);
+   window.CreoVendorTransferProfile?.ensureFirst(current?[current]:permitChecks);
    const next=workRows.find(r=>r.kind==='national'&&r.seasonResponse?.visible&&r.seasonResponse.open&&r.seasonResponse.canRespond&&r.seasonResponse.status==='pending'&&!r.seasonResponse.seenAt);
    if(next)window.CreoVendorShell?.showSeason(next.companyId,next);
   }
@@ -381,7 +383,7 @@
       if(u.page({role:'shop',zone:'me',name:c?.name,logo:profile?.logoUrl,body:'<div class="wrap personal-file">'+u.frameLead('업체정보','shop')+'<slot name="native"></slot></div>',tools,action}))u.slot($('main'));
     };
     window.OngAccess({screen,state,opening,knownName,eventHint,openWork,openAuctions,openDirectory,run,request,choose:chooseResult,joinAuctions,selectAuction,
-        company,workRows,openWorkRow,profilePage,special:q.get('section')==='hatch-lab'});
+        company,workRows,permitChecks,openWorkRow,profilePage,special:q.get('section')==='hatch-lab'});
   }
  }
  function needsContactVerification(phone){return phone!==state.phone&&registration.verifiedPhone!==phone;}
@@ -464,6 +466,7 @@
    transfer.setAttribute('aria-haspopup','dialog');
    const companyId=company;
    window.CreoVendorTransferProfile?.ensure({key:'company:'+companyId,button:transfer,
+    following:profile.setupRequired?window.OngProfile?.paymentCount(profile):0,
     onInquiry:(update,expected)=>{
       if(screen==='profile'&&company===companyId&&profile.revision===expected)
        Object.assign(profile,{revision:update.directoryRevision,inquiryPhoneMode:update.inquiryPhoneMode,inquiryPhone:update.inquiryPhone});

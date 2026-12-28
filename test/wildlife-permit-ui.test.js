@@ -146,6 +146,62 @@ test('a late status from a former work view cannot read another company or show 
  assert.equal(button.dataset.permitStatus,'held');
 });
 
+test('leaving a vendor guide keeps the task but only an explicit resume reopens the same business',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());await f.settings();
+ const {ui,one,button,select,set,save}=screen(),calls=[],seen=[];
+ const key='company:paused',request=b=>{calls.push(b.action);return f.ownerPost('transfer-profile',b)};
+ const stop=ui.watch(key,state=>seen.push(state));
+ const first=ui.ensure({key,request,button});
+ await ready(()=>one('dialog form')?.hidden===false);
+ one('[data-close]').onclick();assert.equal(await first,false);
+ assert.equal(ui.progress(key).businessComplete,false);
+ await ui.ensure({key,request,button});assert.equal(one('dialog'),null);
+ const again=ui.ensure({key,request,button,resume:true});
+ await ready(()=>one('dialog form')?.hidden===false);
+ await ui.ensure({key,request,button,resume:true});
+ assert.deepEqual(calls,['status','read','read']);
+ select('none');set('address','가상시 가상구 새길 6');save();
+ await ready(()=>one('dialog')===null);
+ assert.equal(await again,true);
+ assert.equal(ui.progress(key).continued,true);
+ assert.equal(ui.progress(key).businessComplete,true);
+ assert.equal(seen.at(-1).businessComplete,true);
+ assert.doesNotMatch(JSON.stringify(seen),/가상시|name|registeredProfile|signature|phone/);
+ stop();const total=seen.length;
+ assert.equal(await ui.ensure({key,request,button,resume:true}),true);
+ assert.equal(one('dialog'),null);assert.equal(seen.length,total);
+});
+test('a failed probe can be retried without opening a private form over an editor',async()=>{
+ const {ui,one,button}=screen(),calls=[],key='event:retry';
+ const request=async b=>{
+   calls.push(b.action);assert.equal(b.action,'status');
+   if(calls.length===1)throw new TypeError('offline');
+   return {businessComplete:false,permitStatus:''};
+ };
+ await ui.ensure({key,request,button});
+ assert.equal(ui.progress(key).retry,true);assert.equal(button.dataset.permitStatus,'retry');
+ const editor=button.ownerDocument.createElement('dialog');button.after(editor);editor.showModal();
+ await ui.ensure({key,button,request,resume:true});
+ assert.deepEqual(calls,['status','status']);assert.equal(ui.progress(key).businessComplete,false);
+ assert.equal(one('dialog.vendor-transfer-profile'),null);
+ editor.remove();await ui.ensure({key,request,button,resume:true,active:()=>false});
+ assert.deepEqual(calls,['status','status']);assert.equal(one('dialog'),null);
+});
+test('a slow incomplete status cannot undo a more recent manual registration',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());await f.settings();
+ const {ui,one,button,select,set,save}=screen();
+ let finish;
+ const key='owner:slow',request=b=>b.action==='status'?new Promise(r=>{finish=r}):f.ownerPost('transfer-profile',b);
+ const check=ui.ensure({key,request,button});
+ button.onclick();await ready(()=>one('dialog form')?.hidden===false);
+ select('none');set('address','가상동 나무로 2');save();
+ await ready(()=>button.dataset.permitStatus==='none');
+ one('[data-close]').onclick();
+ finish({businessComplete:false,permitStatus:''});await check;
+ assert.equal(ui.progress(key).businessComplete,true);
+ assert.equal(button.dataset.permitStatus,'none');
+ assert.equal(one('dialog'),null);
+});
 test('initially empty permit fields automatically clear the mirrored report errors before submitting the mobile guide',async()=>{
  const {ui,one,button,select,set}=screen();
  const data={businessComplete:false,permitStatus:'',profileOverrides:[],registeredProfile:{},profile:{},canSign:false};

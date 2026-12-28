@@ -46,7 +46,7 @@
     '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p></div>'+
     '<div class="vtp-actions"><button type="button" data-refresh hidden>다시 불러오기</button>'+
     '<button type="submit" data-save aria-describedby="vtp-terms" hidden>동의하고 저장</button></div>';
-  function open({opener,request,onSaved,onInquiry,onClosed,onStatus,auto=false}) {
+  function open({opener,scopeKey,following,request,onSaved,onInquiry,onClosed,onStatus,auto=false}) {
     if (typeof request !== 'function' || document.querySelector('dialog.vendor-transfer-profile')) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'vendor-transfer-profile';
@@ -213,7 +213,7 @@
       form.hidden=false;
       problem.hidden=reload.hidden=true;
       onStatus?.({businessComplete:data.businessComplete,permitStatus:data.permitStatus});
-      window.OngGuide?.mount(dialog,{model:data,shop:true,auto,registerInk:pad=>{ink=pad},edit:onEdit,
+      window.OngGuide?.mount(dialog,{model:data,shop:true,scopeKey,following,auto,registerInk:pad=>{ink=pad},edit:onEdit,
         isBusy:()=>!!busy,form,complete:data.businessComplete,saveButton:submit,problem});
     }
     function onEdit() {
@@ -352,8 +352,12 @@
     el('[data-manage]').ontoggle = e => {
       if (e.target.open) el('[data-forget]').scrollIntoView({block:'nearest'});
     };
-    cancel.onclick = () => {if (!cancel.disabled) dialog.close();};
-    dialog.oncancel = e => {if (cancel.disabled) e.preventDefault();};
+    function pause(){
+      if(!loaded||busy||updated||!reload.hidden||!scopeKey)return;
+      if(window.OngGuide?.pause?.(dialog)&&ink?.changed)window.OngMobile?.notify('다시 열면 서명은 새로 해 주세요.');
+    }
+    cancel.onclick = () => {if (!cancel.disabled){pause();dialog.close();}};
+    dialog.oncancel = e => {if (cancel.disabled)e.preventDefault();else pause();};
     const dismiss = () => {if (dialog.open) dialog.close();};
     window.addEventListener('pagehide',dismiss,{once:true});
     dialog.onclose = () => {
@@ -373,6 +377,28 @@
   // A once-per-view probe returns flags only. Unanswered is distinct from
   // "none". Never auto-open over an editor, a different company, or a sale.
   const checks=new Map();
+  // Subscribe to flags, never to the private form. A list can be replaced
+  // while its probe is pending, or while a separate editor is in use.
+  const watchers=new Map();
+  function progress(key){
+    const row=checks.get(key);
+    if(!row)return;
+    if(row.auth)return {unavailable:true};
+    if(row.failed)return {retry:true};
+    if(!row.state)return;
+    return {...row.state,continued:!!row.continued,deferred:!!row.deferred,step:row.state.businessComplete?'':window.OngGuide?.paused?.(key)||''};
+  }
+  function watch(key,listener){
+    if(!key)return;
+    if(!watchers.has(key))watchers.set(key,new Set());
+    const set=watchers.get(key);
+    set.add(listener);
+    return ()=>{set.delete(listener);if(!set.size)watchers.delete(key)};
+  }
+  function announce(key){
+    const state=progress(key);
+    for(const listener of [...(watchers.get(key)||[])])listener(state);
+  }
   const bindings=new WeakMap();
   const contacts=new WeakMap();
   async function contact(button){
@@ -386,8 +412,11 @@
   function describe(button,state){
     if(!button)return;
     const held=state?.permitStatus==='held',ready=state?.businessComplete;
-    const message=ready?(held?' · 보유 · 등록 완료':' 해당사항 없음 · 취득 후 등록'):' · 보유 여부 확인';
-    button.dataset.permitStatus=ready?state.permitStatus:'pending';
+    const message=ready?(held?' · 보유 · 등록 완료':' 해당사항 없음 · 취득 후 등록'):state?.retry?' · 다시 확인':' · 보유 여부 확인';
+    button.dataset.permitStatus=ready?state.permitStatus:state?.retry?'retry':'pending';
+    button.dataset.permitStep=state?.step||'';
+    button.dataset.permitFollowup=ready&&state.continued?'yes':'no';
+    button.dataset.permitDeferred=state?.deferred&&!ready?'yes':'no';
     const summary=button.closest?.('.profile-row')?.querySelector('[data-permit-summary]');
     if(summary){
       summary.textContent=ready?(held?'보유 · 등록 완료':'허가 해당사항 없음'):'보유 여부 확인';
@@ -396,38 +425,65 @@
     button.setAttribute('aria-label','야생동물 영업허가'+message+' · 양도·양수 신고 정보 '+(summary&&ready?'수정':'설정'));
     button.setAttribute('aria-haspopup','dialog');
   }
-  function ensure({key,request,button,onInquiry,active=()=>true,restricted=false,automatic=true}){
+  function ensure({key,request,button,onInquiry,following=0,active=()=>true,restricted=false,automatic=true,resume=false}){
     if(restricted||typeof request!=='function'||!key)return Promise.resolve();
     const row=checks.get(key)||{};
     checks.set(key,row);
+    const valid=()=>active()&&(!button||button.isConnected&&bindings.get(button)===key);
+    function reflect(){
+      if(button&&valid())describe(button,progress(key));
+      announce(key);
+    }
     function update(s){
+      // A user may finish the form before the initial status call returns.
+      // Its older, flags-only response must not reopen a finished task.
+      row.task=Promise.resolve();
+      if(!s.businessComplete)row.continued=false;
+      else if(row.state?.businessComplete===false)row.continued=true;
+      row.failed=row.auth=false;
       row.state={businessComplete:s.businessComplete,permitStatus:s.permitStatus};
-      if(button&&bindings.get(button)===key)describe(button,row.state);
+      if(s.businessComplete){row.deferred=false;window.OngGuide?.clearPause?.(key)}
+      reflect();
+    }
+    function launch(auto){
+      if(!valid()||row.auth||document.querySelector('dialog.vendor-transfer-profile'))return;
+      row.prompted=true;
+      return new Promise(resolve=>open({opener:button||document.activeElement,scopeKey:key,following,request,onInquiry,onStatus:update,auto,
+        onClosed:()=>{
+          row.deferred=row.state?.businessComplete===false;
+          reflect();resolve(current===key&&valid()&&row.state?.businessComplete===true)
+        }}));
     }
     if(button){
       bindings.set(button,key);
       contacts.set(button,()=>active()?request({action:'contact'}):null);
-      describe(button,row.state);
-      button.onclick=()=>{if(active())open({opener:button,request,onInquiry,onStatus:update});};
+      describe(button,progress(key));
+      button.onclick=()=>launch(false);
     }
     if(automatic)current=key;
-    if(!row.task)row.task=request({action:'status'}).then(s=>{
-      row.auth=false;
-      row.state={businessComplete:s.businessComplete,permitStatus:s.permitStatus};
-    }).catch(err=>{
-      row.auth=err.status===403||err.status===401;
-      row.task=null;
-    });
-    const check=row.task.then(()=>{
-      if(!active()||button&&(!button.isConnected||bindings.get(button)!==key))return;
-      if(row.state)describe(button,row.state);
-      if(!automatic||current!==key||row.auth)return;
+    if(!row.task){
+      const probe=request({action:'status'}).then(s=>{
+        if(probe!==row.task)return;
+        if(typeof s?.businessComplete!=='boolean')throw Error('status');
+        row.failed=row.auth=false;
+        row.state={businessComplete:s.businessComplete,permitStatus:s.permitStatus};
+        if(s.businessComplete)window.OngGuide?.clearPause?.(key);
+      }).catch(err=>{
+        if(probe!==row.task)return;
+        row.auth=err.status===403||err.status===401;
+        row.failed=true;row.state=undefined;row.task=null;
+      });
+      row.task=probe;
+    }
+    const checking=row.task;
+    const check=checking.then(()=>{
+      if(checking!==row.task&&row.task!==null)return;
+      if(!valid())return;
+      reflect();
+      if(!automatic||current!==key||row.auth||row.failed)return;
       if(row.state?.businessComplete)return true;
-      if(row.prompted)return;
-      if(document.querySelector('dialog[open]'))return;
-      row.prompted=true;
-      return new Promise(resolve=>open({opener:button||document.activeElement,request,onInquiry,onStatus:update,
-        onClosed:()=>resolve(current===key&&active()&&row.state?.businessComplete===true),auto:true}));
+      if(row.prompted&&!resume||document.querySelector('dialog[open]'))return;
+      return launch(true);
     });
     if(automatic)pendingCheck=check;
     return check;
@@ -480,5 +536,5 @@
   // A staff member can maintain a business profile without access to sale documents.
   const restricted = vendor => vendor?.transferProfileEditable===false ||
     (vendor?.transferRestricted===true && vendor.transferProfileEditable!==true);
-  window.CreoVendorTransferProfile = {open,contact,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
+  window.CreoVendorTransferProfile = {open,contact,progress,watch,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
 })();

@@ -32,7 +32,17 @@
  }
  // Keep a single actionable prompt above the list. The real form validates
  // permissions, field values and whether this broadcast is still editable.
- function profilePrompt(profile){
+ function profilePrompt(profile,filing,payKey){
+   const guide=globalThis.OngGuide;
+   if(filing?.retry)return u.stageArt('inspect','entry-setup')+cell('양도인 정보 다시 확인','연결이 끊겼어요');
+   const permit=filing?.businessComplete===false;
+   const paused=permit?filing.step:guide?.paused?.(payKey);
+   if(paused){
+     const cue=guide.cue(paused);
+     return u.stageArt(cue.art,'entry-setup')+cell(permit?'양도인 정보 이어서 입력':'업체정보 이어서 입력',cue.title);
+   }
+   if(permit)return u.stageArt(filing.permitStatus?'identity':'shop','entry-setup')+
+     cell('양도인 정보 등록',filing.permitStatus?'변경된 정보 확인':'영업허가 여부부터 확인해요');
    const phone=!!String(profile?.phone||'').trim();
    const bank=!!(profile?.bankName&&profile?.bankAccount&&profile?.bankHolder);
    return u.stageArt(phone?'bank':'identity','entry-setup')+
@@ -127,14 +137,49 @@
    }
    function input(node){if(node.dataset.search==='listings'){term=node.value;limit=entryLimit;update()}}
    const controls=o.controls||'';
-   const info='<section id="profile-hint" class="surface personal-file"'+(profileDue?'':' hidden')+'>'+
-    btn('setup','<span class="setup-body">'+profilePrompt(profile)+'</span>'+dot()+chevron,'row od-row next-step')+'</section>'+
-    focusEntry(items,event,booked);
+   const transfer=window.CreoVendorTransferProfile;
+   let failed=false,filing,watchKey,unwatch,currentProfile=profile,needsProfile=profileDue;
+   const info='<section id="profile-hint" class="surface personal-file" hidden>'+
+     btn('setup','<span class="setup-body"></span>'+dot()+chevron,'row od-row next-step','aria-haspopup="dialog"')+'</section>'+
+     focusEntry(items,event,booked);
+   function hintFailure(){
+     const hint=el('#profile-hint');if(!hint||!viewing)return;
+     failed=true;
+     hint.dataset.task='retry';
+     hint.querySelector('.setup-body').innerHTML=u.stageArt('inspect','entry-setup')+cell('업체정보 다시 확인','정보를 불러오지 못했어요');
+     hint.hidden=false;
+     const promotion=el('#promotion-hint');if(promotion)promotion.innerHTML='';
+   }
+   function updateHint(next=currentProfile,required=needsProfile){
+     const hint=el('#profile-hint');if(!hint||!viewing)return;
+     failed=false;currentProfile=next;needsProfile=required;
+     const key=o.filingKey?.(next);
+     filing=key?transfer?.progress?.(key):null;
+     if(key!==watchKey){
+       unwatch?.();watchKey=key;
+       unwatch=key?transfer?.watch?.(key,()=>updateHint()):null;
+     }
+     const missing=filing?.businessComplete===false||filing?.retry;
+     const checking=key&&!filing;
+     const due=!!(missing||required&&!checking);
+     if(due){
+       const step=filing?.step||window.OngGuide?.paused?.(o.payKey?.(next));
+       hint.dataset.task=missing?'filing':'payment';
+       hint.dataset.step=step||'';
+       hint.querySelector('.setup-body').innerHTML=profilePrompt(next,filing,o.payKey?.(next));
+     }
+     hint.hidden=!due;
+     const promotion=el('#promotion-hint');
+     if(promotion)promotion.innerHTML=brandPrompt(next,due||checking);
+     u.profileStatus(due);
+     const image=el('.frame-user .logo');
+     if(image&&next?.logoUrl&&!image.querySelector('img'))image.outerHTML=u.logo({name:next.name,logo:next.logoUrl});
+   }
    const surface='<section class="section surface merchandise"><div class="sec"><h3>'+title+' <span>'+items.length+'마리</span></h3></div>'+
      find+'<div id="listing-results">'+results()+'</div>'+next+'</section>';
-   const body=viewing?'<div class="wrap listings '+(items.length>=8?'many':'few')+'">'+roundIntro(event,'camera')+
+   const body=o.idle?'<div class="wrap listings">'+frameLead('출품할 방송','calendar')+info+o.idle+'</div>':viewing?'<div class="wrap listings '+(items.length>=8?'many':'few')+'">'+roundIntro(event,'camera')+
      (event.date&&window.EntryPreviewStore?.live?roundActions():'')+(o.agenda?u.scheduleLink():'')+info+
-     (o.before||'')+surface+'<div id="promotion-hint">'+brandPrompt(profile,profileDue)+'</div>'+controls+'</div>':
+     (o.before||'')+surface+'<div id="promotion-hint"></div>'+controls+'</div>':
      '<div class="wrap '+(edit?'edit-area':'personal-file')+'">'+(!edit?frameLead('업체정보','profile'):'')+'<slot name="native"></slot></div>';
    const handle=async(cmd,control)=>{
      if(cmd==='calendar'&&viewing)return u.openSchedule(o.agenda,event.date,o.today);
@@ -145,7 +190,10 @@
        return u.openPromo([{date:event.date,event:event.id,name:event.name,
          auth:()=>store.code?{code:store.code}:{token:store.token}}]);
      }
-     if(cmd==='setup')return o.setup?o.setup():action('dock:me',control);
+     if(cmd==='setup'&&viewing){
+       if((failed||filing?.retry||filing?.businessComplete===false)&&o.resumeFiling)return o.resumeFiling();
+       return o.setup?o.setup():action('dock:me',control);
+     }
      if(cmd==='more'){limit+=entryLimit;update();return}
      if(cmd==='clear'){
        const box=el('[data-search="listings"]');box.value='';box.focus();input(box);return;
@@ -154,9 +202,9 @@
      return action(cmd,control);
    };
    const screenKey=key+':'+zone+':'+(edit?'edit':'read');
-   if(!u.page({role,zone,name,logo,messages:o.messages,todo:profileDue?1:0,profile:profileDue,date:viewing?(day(event.date)||'방송'):'',
-    body,action:handle,input,key:screenKey,persist:viewing}))return;
-   if(viewing){pickupSession(event);if(savedTop&&el('.inside').scrollTop===0)el('.inside').scrollTop=savedTop}
+   if(!u.page({role,zone,name,logo,messages:o.messages,todo:profileDue?1:0,profile:profileDue,date:viewing&&!o.idle?(day(event.date)||'방송'):'',
+    body,action:handle,updateHint,hintFailure,guideExpired:()=>{if(!failed)updateHint()},dispose:()=>unwatch?.(),input,key:screenKey,persist:viewing}))return;
+   if(viewing){updateHint();pickupSession(event);if(savedTop&&el('.inside').scrollTop===0)el('.inside').scrollTop=savedTop}
    else if(o.node)u.slot(o.node);
  }
  function regular(o){
@@ -180,9 +228,9 @@
          const other=events.map((r,i)=>row('broadcast:'+i,'cal',u.roundName(r.name||r.title,r.date)||'방송',day(r.date),r.id===event.id?ic('tick',20):chevron)).join('');
          return u.sheet('출품할 방송',other+row('work','store','내 방송 전체'));
        }
-       if(k==='list'){if(edit)return $('entry-back')?.click();if(zone!=='list')jump(pageUrl('entries'));return}
+       if(k==='list'){if(edit)return $('entry-back')?.click();if(zone!=='list'&&!o.continueTab?.('entries'))jump(pageUrl('entries'));return}
        if(k==='jobs')return jump('/vendor-access.html');
-       if(k==='me'){if(zone!=='me')jump(pageUrl('profile'));return}
+       if(k==='me'){if(zone!=='me'&&!o.continueTab?.('profile'))jump(pageUrl('profile'));return}
        if(k==='sales'||k==='chat')return jump(pageUrl('settlement')+(k==='chat'?'#chat':''));
      }
      if(type==='work')return jump('/vendor-access.html');
@@ -194,7 +242,7 @@
      const trigger={parents:'manage-parents',add:'add-entry',panel:'add-panel-entry',import:'open-import'}[cmd];
      if(trigger)$(trigger)?.click();
    }
-   if(zone==='me'&&!edit&&profile&&window.OngProfile?.index({p:profile,saveInstagram:o.saveInstagram,saveBusiness:o.saveBusiness,id:event.id,node:$('content'),name,action,back:()=>leave(o.resetProfile,true)}))return;
+   if(zone==='me'&&!edit&&profile&&window.OngProfile?.index({p:profile,continueTab:o.continueTab,payKey:o.payKey?.(profile),saveInstagram:o.saveInstagram,saveBusiness:o.saveBusiness,id:event.id,node:$('content'),name,action,back:()=>leave(o.resetProfile,true)}))return;
    const list=items.map(entry=>{
      const x=o.display(entry),code=entry.lot||entry.code||'';
      const image=x.photoIds?.length?o.photoUrl(x.photoIds[0]):'';
@@ -203,20 +251,13 @@
        extra:[x.sireId,x.damId,x.siblingId,x.hatchlingId].map(id=>state.parents?.find(p=>p.id===id)?.name).filter(Boolean).join(' ')};
    });
    show({agenda:agenda.length?agenda:null,event:{...event,name:title},items:list,panel,name,logo,zone,edit,profile,profileDue,ready,scope:name,setup:o.setup,
+     filingKey:o.filingKey,resumeFiling:o.resumeFiling,payKey:o.payKey,
      controls:controls?'<section class="surface">'+controls+'</section>':'',add:!!$('add-entry'),action,node:$('content')});
  }
  // Profile responses may arrive between pointerdown and click. Keep focus,
  // search results, scroll and the original button targets intact.
  function updateProfile(profile,required){
-   const hint=el('#profile-hint');if(!hint)return;
-   const inner=hint.querySelector('.setup-body');
-   if(required&&inner)inner.innerHTML=profilePrompt(profile);
-   hint.hidden=!required;
-   const promotion=el('#promotion-hint');
-   if(promotion)promotion.innerHTML=brandPrompt(profile,required);
-   u.profileStatus(required);
-   const logo=el('.frame-user .logo');
-   if(logo&&profile?.logoUrl&&!logo.querySelector('img'))logo.outerHTML=u.logo({name:profile.name,logo:profile.logoUrl});
+   u.state()?.updateHint?.(profile,required);
  }
  window.OngEntries={show,regular,updateProfile};
 })();

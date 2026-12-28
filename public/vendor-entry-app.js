@@ -9,11 +9,15 @@
   const previewCode = Store.live ? Store.code : new URLSearchParams(location.search).get('code') || 'preview-bank';
   let section = new URLSearchParams(location.search).get('section') || 'home', profile = null, profileDirty = false;
   let profileEventId = '', profileSequence = 0;
-  let profilePromptShown = false, profilePopupForSubmit = false, profileReturnFocus = null, leaveProfileOnly = false;
-  const profilePromptKey = () => 'ongdong-entry-profile-prompt-v2:' + Store.VENDOR + ':' + previewCode;
+  let profilePopupForSubmit = false, profileReturnFocus = null, leaveProfileOnly = false;
   const profileReady = p => portal || !window.CreoVendorNavigation.profileRequired(p);
-  function profilePromptSeen() { try { return profilePromptShown || localStorage.getItem(profilePromptKey()) === 'seen'; } catch { return profilePromptShown; } }
-  function markProfilePromptSeen() { profilePromptShown = true; try { localStorage.setItem(profilePromptKey(), 'seen'); } catch {} }
+  // A prompt is not an acknowledgement. Limit interruptions to once per
+  // open document; use only the server response to decide what's missing.
+  const prompted=new Set();
+  const payKey=p=>p?.id?'payment:'+JSON.stringify([eventId,p.id,p.role]):'';
+  const filingKey=p=>p&&Store.live&&Store.transferProfile&&window.CreoVendorTransferProfile&&
+    !window.CreoVendorTransferProfile.restricted(p)?'event:'+JSON.stringify([eventId,p.id||Store.VENDOR]):'';
+  const profilePromptSeen=()=>prompted.has(payKey(profile));
   function editorNavigation(editing) { $('navigation').hidden = role !== 'vendor' || editing; document.body.classList.toggle('entry-editing', editing); }
   function pageUrl(target, selectedEvent = eventId) {
     if (Store.live) return Store.pageUrl(target, selectedEvent);
@@ -112,11 +116,28 @@
     });
     window.CreoVendorNavigation.updateStatus({entriesRequired:currentEvent()?.entriesOpen === true && entries().length === 0});
   }
+  // Entries and the event profile share an authenticated page. During an
+  // interrupted setup, switch these two tabs without unloading its controls.
+  function continueTab(target,resume=false){
+    if(portal||draft||!profile||profileEventId!==eventId||!['profile','entries'].includes(target))return false;
+    const g=window.OngGuide;
+    if(!g?.paused?.(filingKey(profile))&&!g?.paused?.(payKey(profile)))return false;
+    const url=new URL(location.href);
+    const dest=new URL(pageUrl(target),url);
+    if(dest.origin!==url.origin||dest.pathname!==url.pathname)return false;
+    leave(()=>{
+      url.searchParams.set('section',target);
+      history.replaceState(history.state,'',url);
+      if(target==='profile')renderProfile();else renderList(resume);
+    },section==='profile');
+    return true;
+  }
   function mobileEntries(items=[],zone='list',edit=false){
     if(!Store.live||role!=='vendor'||!window.OngEntries)return;
     const known=profile&&profileEventId===eventId?profile:null;
     window.OngEntries.regular({current:currentEvent(),state,resetProfile:renderProfile,leave,items,profile:known,panel:panelOnly(),pageUrl,zone,edit,
       setup:()=>{if(profile&&profileEventId===eventId&&!profileReady(profile))openProfilePopup();else renderProfile()},
+      filingKey,payKey,continueTab,resumeFiling:()=>loadProfileSummary(true),
       saveInstagram:(instagramId,previousInstagramId)=>profileApi({action:'instagram',instagramId,previousInstagramId,directoryRevision:known.directoryRevision}),
       saveBusiness:(businessRegistrationNumber,previousBusinessRegistrationNumber)=>profileApi({action:'business-registration',businessRegistrationNumber,previousBusinessRegistrationNumber,directoryRevision:known.directoryRevision}),
       ready:!!known,profileDue:!!known&&!profileReady(known),display:displaySource,photoUrl,sex:sexName,open:entry=>{
@@ -128,7 +149,7 @@
         detailEntry(entry);
       }});
   }
-  function renderList() {
+  function renderList(resume=false) {
     window.OngMobile?.putBack();
     draft = null; dirty = false; profileDirty = false; section = 'entries'; eventControls();
     editorNavigation(false);
@@ -218,7 +239,7 @@
     });
     images($('content'));
     mobileEntries(list);
-    if (role === 'vendor') loadProfileSummary();
+    if (role === 'vendor') loadProfileSummary(resume===true);
   }
   async function profileApi(body) {
     if (Store.live) return Store.profile(body);
@@ -227,29 +248,32 @@
     const payload = await response.json(); if (!response.ok) throw new Error(payload.error || '업체 정보를 불러오지 못했어요. 다시 시도해 주세요.');
     return payload.vendor;
   }
-  async function loadProfileSummary() {
+  async function loadProfileSummary(resume=false) {
     const event = eventId, sequence = ++profileSequence;
     try {
       const loaded = await profileApi(); if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       profile = loaded; profileEventId = event;
       updateProfileStatus();
       if(!draft)window.OngEntries?.updateProfile(profile,!profileReady(profile));
-      let transferReady=false;
-      if (Store.live && Store.transferProfile && !window.CreoVendorTransferProfile?.restricted(profile)) {
-        transferReady=await window.CreoVendorTransferProfile?.ensure({key:'event:'+event,
+      let transferReady=!filingKey(loaded);
+      if (filingKey(loaded)) {
+        transferReady=await window.CreoVendorTransferProfile.ensure({key:filingKey(loaded),resume,
+          following:!portal&&currentEvent()?.entriesOpen&&!profileReady(loaded)?window.OngProfile?.paymentCount(loaded):0,
           onInquiry:(data,expected)=>{if(profile===loaded&&event===eventId&&profile.directoryRevision===expected)Object.assign(profile,data)},
-          request:body=>Store.transferProfile(body),active:()=>event===eventId&&section==='entries'&&!dirty&&!uploading});
+          request:body=>Store.transferProfile(body),
+          active:()=>sequence===profileSequence&&event===eventId&&section==='entries'&&!draft&&!dirty&&!uploading});
         if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       }
       const open=!!currentEvent()?.entriesOpen,occupied=!!document.querySelector('dialog[open]');
       const auto=window.OngMobile?.active()?window.OngProfile?.autoPayment(profile,{
-        ready:transferReady,open,portal,seen:profilePromptSeen(),occupied,
+        ready:transferReady,open,portal,seen:!resume&&profilePromptSeen(),occupied,
         editing:!!(draft||dirty||profileDirty),busy:busy||uploading
       }):open&&!profilePromptSeen()&&!occupied&&!busy&&!uploading;
       if(auto&&!profileReady(profile))openProfilePopup();
     } catch {
       if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       // A failed refresh must not replace a known completed/incomplete state.
+      if(!draft&&(resume||!profile||profileEventId!==eventId))window.OngMobile?.state()?.hintFailure?.();
       if (profileEventId !== eventId && $('vendor-info-summary')) { $('vendor-info-summary').hidden = false; $('vendor-info-summary').querySelector('.summary-action').textContent = '다시 확인 ›'; }
     }
   }
@@ -285,7 +309,7 @@
     window.OngInstagram?.bind($('profile-instagram'));
     if (Store.live && Store.transferProfile) {
       window.CreoVendorTransferProfile?.mount($('profile-form'),
-        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true','event:'+eventId,(data,expected)=>{
+        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true',filingKey(profile),(data,expected)=>{
           if(profile?.directoryRevision!==expected||profileEventId!==eventId||!$('profile-form')?.isConnected)return;
           Object.assign(profile,data);
           const other=$('profile-separate');
@@ -316,11 +340,23 @@
     $('profile-dialog-title').textContent = forSubmit ? '업체정보를 입력해 주세요' : '업체 정보 등록';
     $('profile-dialog-save').textContent = forSubmit ? '저장하고 미리보기' : '저장하고 시작';
     $('profile-dialog-save').disabled = false;
-    bindProfileForm(true); if(window.OngMobile?.active())window.OngProfile?.firstPayment($('profile-form'),$('profile-dialog-title'),profile); $('profile-dialog').showModal(); markProfilePromptSeen();
+    bindProfileForm(true);
+    if(window.OngMobile?.active())window.OngProfile?.firstPayment($('profile-form'),$('profile-dialog-title'),profile,payKey(profile),
+      window.CreoVendorTransferProfile?.progress?.(filingKey(profile))?.continued);
+    $('profile-dialog').showModal();
+    prompted.add(payKey(profile));
     $('profile-dialog-title').setAttribute('tabindex', '-1'); $('profile-dialog-title').focus();
   }
   function closeProfilePopupNow() { profileDirty = false; profilePopupForSubmit = false; $('profile-dialog').close(); delete $('profile-dialog').dataset.payStep; $('profile-later').hidden=false; $('profile-dialog-content').replaceChildren(); }
-  function closeProfilePopup() { if (busy) return; if (profileDirty) leave(closeProfilePopupNow, true); else closeProfilePopupNow(); }
+  function closeProfilePopup() {
+    if(busy)return;
+    const form=$('profile-form');
+    if(form?.pausePayment?.()){
+      closeProfilePopupNow();
+      if(!draft)window.OngEntries?.updateProfile(profile,!profileReady(profile));
+    }else if(profileDirty)leave(closeProfilePopupNow,true);
+    else closeProfilePopupNow();
+  }
   async function renderProfile() {
     window.OngMobile?.putBack();
     section = 'profile'; draft = null; dirty = profileDirty = false; eventControls(); editorNavigation(false);
@@ -359,6 +395,7 @@
       const selectedEvent=eventId,expected=profile.id;
       const saved=await profileApi(data);
       if(eventId!==selectedEvent||saved.id!==expected)throw Error('업체정보를 새로 열어 주세요.');
+      window.OngGuide?.clearPause?.(payKey(profile));
       profile=saved;profileEventId=eventId;profileDirty=false;
       let notice='업체 정보를 저장했어요';
       if(picture){
@@ -1403,7 +1440,7 @@
     try {
       state = (await Store.send({ type: 'reset' })).state;
       await fetch('/preview-reset', { method: 'POST' });
-      profilePromptShown = false; try { localStorage.removeItem(profilePromptKey()); } catch {}
+      prompted.clear();window.OngGuide?.clearPause?.();
       dirty = profileDirty = parentDirty = false; renderList(); toast('출품 예시를 초기화했어요');
     }
     catch (e) { toast(e.message); }

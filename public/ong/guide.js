@@ -6,11 +6,53 @@
  if(!u)return;
  const {e,ic,btn,icon,cta,cell,map,chevron,stageArt,frameNav,logo}=u;
  const openGuides=new WeakMap();
+ // A paused editor lives only in this document. Returning must first re-read
+ // the authorized model. Never persist fields, ink or disclosure decisions.
+ let suspended,expiry;
+ const lifetime=15*60*1000;
+ function clearPause(key){
+   if(!suspended||key&&suspended.key!==key)return;
+   clearTimeout(expiry);
+   suspended=undefined;
+ }
+ function hold(key,version,step,restore){
+   clearPause();
+   if(!key||!version)return;
+   suspended={key,version,step,restore,until:Date.now()+lifetime};
+   expiry=setTimeout(()=>{
+     if(suspended?.key!==key)return;
+     clearPause(key);
+     u.state?.()?.guideExpired?.(key);
+   },lifetime);
+ }
+ function paused(key){
+   if(suspended&&Date.now()>=suspended.until)clearPause();
+   return key&&suspended?.key===key?suspended.step:'';
+ }
+ function take(key,version){
+   const resume=paused(key)&&suspended.version===version?suspended.restore:null;
+   clearPause();
+   return resume;
+ }
+ scope.addEventListener?.('pagehide',()=>clearPause());
+ const cues={permit:['영업허가 여부','shop'],identity:['양도인 정보','identity'],street:['신고 주소','street'],
+   review:['입력 내용 확인','review'],report:['양도인 정보 수정','identity'],contact:['업체 연락처','identity'],
+   bank:['입금 계좌','bank'],bankReview:['입금 계좌 확인','inspect'],instagram:['홍보 정보','instagram'],logo:['업체 로고','album']};
+ function cue(step,shop=true){
+   const [title,art]=cues[step]||cues.identity;
+   return {title:shop?title:title.replace('양도인','양수인'),art};
+ }
  const phoneView=value=>scope.CreoContactNumber.format(value)||value||'';
  const fullAddress=d=>[d.address.trim(),d.detail.trim()].filter(Boolean).join(' ');
  const roleName=(shop)=>shop?'양도인 정보':'양수인 정보';
  function release(dialog){openGuides.get(dialog)?.stop()}
- function mount(dialog,{model,shop=false,auto=false,registerInk,edit=()=>{},isBusy,form,complete,saveButton,problem}){
+ function meter(at,total,label='정보 입력 단계'){
+   if(total<2)return '';
+   const dots=Array.from({length:total},(_,i)=>'<i class="'+(i<at?'filled':'')+'"></i>').join('');
+   return '<div class="guide-meter" role="progressbar" aria-label="'+e(label)+'" aria-valuenow="'+at+'" aria-valuemin="0" aria-valuemax="'+total+
+     '" aria-valuetext="'+total+'단계 중 '+at+'단계">'+dots+'</div>';
+ }
+ function mount(dialog,{model,scopeKey,following=0,shop=false,auto=false,registerInk,edit=()=>{},isBusy,form,complete,saveButton,problem}){
    if(!form||!dialog.open||!u.state())return;
    release(dialog);
    const panel=document.createElement('div');
@@ -33,6 +75,14 @@
    const g={side,data:d,steps:[...(shop?['permit']:[]),'identity','street','review'],index:0,
      savedPhone:contact.phone,street:contact.address,editing:!auto,withNav:!!u.el('.frame-nav'),busy:false,
      quick:!!complete&&!!d.name&&!!d.phone&&!!d.address&&(!shop||!!d.status)};
+   const version=model.revision==null?'':JSON.stringify([model.revision,shop?model.registrationVersion:model.sharingVersion,
+     model.inquirySettings?.directoryRevision,!!model.canSign,!!model.clabPreset,!!complete]);
+   const canPause=!!(scopeKey&&version&&!complete);
+   const resume=canPause?take(scopeKey,version):null;
+   let pausedHere=false;
+   // Earlier approvals can still have a changed address or telephone.
+   // Review the saved permit choice, don't ask for it a second time.
+   if(!complete&&shop&&d.status)g.index=g.steps.indexOf('identity');
    if(g.quick){g.index=g.steps.length-1;g.quickReview=true}
    let active=true,syncing=false,manual=false;
    const cleanup=()=>{
@@ -42,7 +92,7 @@
      openGuides.delete(dialog);
    };
    const observer=new MutationObserver(()=>reflect());
-   openGuides.set(dialog,{stop:cleanup});
+   openGuides.set(dialog,{stop:cleanup,pause});
    dialog.addEventListener('close',cleanup,{once:true,...options});
    panel.hidden=true;dialog.append(panel);
    app.className='ong-root soft-ui ong-body';app.lang='ko';app.innerHTML='<main id="journey"></main>';
@@ -111,6 +161,35 @@
      if(previous===v)return;
      d.name=value('name');d.phone=value('phone');d.address=value('address');d.detail='';
      if(previous&&v==='yes'){g.beforeEdit=false;g.quickReview=false}
+   }
+   function pause(){
+     if(!active||!dialog.open||isBusy()||!canPause||pausedHere)return false;
+     // Keep the unfinished text in the live editing session only. A new
+     // document resumes from confirmed server data, never a device-wide flag.
+     const step=current();
+     if(step==='permit'&&!d.status)return false;
+     const {all,remember,...text}=d;
+     const reporting=shop&&d.status==='yes'?['partyName','partyPhone','partyAddress'].map(k=>[k,value(k)]):[];
+     const choice=value('inquiryChoice'),custom=choice==='custom'?value('customInquiry'):'';
+     const context={index:g.index,beforeEdit:g.beforeEdit,reportEdit:g.reportEdit,manual};
+     hold(scopeKey,version,step,apply=>apply(text,reporting,choice,custom,context));
+     pausedHere=true;
+     return true;
+   }
+   function continueEditing(){
+     if(!canPause||!resume)return;
+     resume((text,reporting,choice,custom,context)=>{
+       if(shop&&text.status)setMode(text.status);
+       Object.assign(d,text);
+       sync();
+       for(const [key,v] of reporting)write(key,v);
+       const select=n('inquiryChoice');
+       if(choice&&model.inquirySettings&&select&&Array.from(select.options).some(o=>o.value===choice)){
+         select.value=choice;select.dispatchEvent(new Event('change',{bubbles:true}));
+         if(choice==='custom')write('customInquiry',custom);
+       }
+       g.index=context.index;g.beforeEdit=context.beforeEdit;g.reportEdit=context.reportEdit;manual=context.manual;
+     });
    }
    function validate(step){
      if(step==='permit'&&!d.status)return ['허가 여부를 선택해 주세요.'];
@@ -250,17 +329,15 @@
    const {img,heading,body,action}=guideBody(s,g,step);
    const previous=!!g.beforeEdit||g.index>0&&!g.quickReview;
    const back=previous?icon('guide:back','back','이전 단계'):'';
-   const skip=btn('guide:skip',g.editing||g.quickReview?'닫기':shop?'둘러보기':'나중에','guide-later');
+   const skip=btn('guide:skip',canPause?'나중에':'닫기','guide-later');
    const label=shop?logo({name,logo:u.state()?.logo})+e(name):'양수인 정보';
-   const at=g.index+1,total=g.steps.length;
-   const meter=g.quickReview?'':`<div class="guide-meter" role="progressbar" aria-label="정보 입력 단계" aria-valuenow="${at}" aria-valuemin="0" aria-valuemax="${total}" aria-valuetext="${total}단계 중 ${at}단계">
-     ${map(g.steps,(_,i)=>'<i class="'+(i<at?'filled':'')+'"></i>')}</div>`;
-   const labelAction=review?action:g.beforeEdit?'확인':g.steps[g.index+1]==='review'?'입력 내용 확인':'다음';
+   const progress=g.quickReview?'':meter(g.index+1,g.steps.length+(shop&&!complete?following:0));
+   const labelAction=review||step==='report'?action:g.beforeEdit?'확인':g.steps[g.index+1]==='review'?'입력 내용 확인':'다음';
    const terms=review&&shop&&g.data.status==='yes'?prior('#vtp-terms').textContent:'';
    const notice=terms?'<p id="guide-public" class="guide-public">'+e(terms).replace('. ','.<br>')+'</p>':'';
    const foot=action?`<footer>${notice}${cta('guide:next',labelAction,g.busy)}</footer>`:'';
    return `<div class="workspace ${g.side}${g.withNav?' frame-sample':''}"><section class="pane guide-pane guide-${step}" data-step="${step}" aria-labelledby="setup-title">
-      <div class="guide-bar">${back}<span>${label}</span>${skip}</div>${meter}
+      <div class="guide-bar">${back}<span>${label}</span>${skip}</div>${progress}
       <div tabindex="0" class="inside guide-scroll" data-scroll="guide">
        <div class="guide-content">
         <div class="guide-intro">${stageArt(img)}<div>${heading}</div></div>
@@ -365,12 +442,15 @@
      ev.preventDefault();
      const fields=Array.from(root.querySelectorAll('.guide-field input'));
      const nextInput=fields[fields.indexOf(ev.target)+1];
-     if(nextInput)nextInput.focus();else act('guide:next');
+     if(nextInput)nextInput.focus();
+     else if(current()==='review')ev.target.blur();
+     else act('guide:next');
    });
    ready.then(()=>{
      if(!active||!dialog.open||!form.isConnected)return cleanup();
      size();scope.addEventListener('resize',size,options);
      scope.visualViewport?.addEventListener('resize',size,options);
+     continueEditing();
      dialog.dataset.fullscreen='';dialog.dataset.onboard='';panel.hidden=false;
      observer.observe(problem,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
      observer.observe(saveButton,{childList:true,attributes:true,attributeFilter:['disabled']});
@@ -395,5 +475,5 @@
      <details><summary>다른 허가 기준 보기${ic('down',16)}</summary>${detail}</details>
    </aside>`;
  }
- scope.OngGuide={mount,release,permitNotice};
+ scope.OngGuide={mount,release,meter,permitNotice,hold,take,paused,clearPause,cue,pause:dialog=>!!openGuides.get(dialog)?.pause()};
 })(window);

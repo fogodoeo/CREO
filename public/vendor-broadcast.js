@@ -341,6 +341,16 @@
   window.OngMobile?.dock(sheet,close);
   if(!sheet.open){lastTrigger=document.activeElement;sheet.showModal()}
  }
+ function permitKey(v){
+  const permit=window.CreoVendorTransferProfile;
+  return v&&Store.live&&Store.transferProfile&&permit&&!permit.restricted(v.vendor)?
+   'event:'+JSON.stringify([v.channel.id,v.vendor.id]):'';
+ }
+ function checkFiling(v,button,resume=false){
+  const key=permitKey(v);if(!key||v!==state)return;
+  return window.CreoVendorTransferProfile.ensure({key,button,resume,request:body=>Store.transferProfile(body),
+   active:()=>v===state&&(!button||button.isConnected)&&!sheet.open});
+ }
  function panelHome(){
   return state.dates.find(d=>d.panelOnly&&d.panelAssigned&&d.date>=koreanDay(state.now));
  }
@@ -364,15 +374,12 @@
    </article>
   </section>`;
   const permit=$('#panel-permit');
-  if(Store.live&&Store.transferProfile&&window.CreoVendorTransferProfile&&!window.CreoVendorTransferProfile.restricted(state.vendor)){
-   window.CreoVendorTransferProfile.ensure({
-    key:'event:'+state.channel.id+':'+state.vendor.id,button:permit,request:body=>Store.transferProfile(body),
-    active:()=>permit.isConnected&&!sheet.open
-   });
-  }else permit.closest('.panel-permit').remove();
+  if(permitKey(state))checkFiling(state,permit);
+  else permit.closest('.panel-permit').remove();
  }
  function showEntries(){
   window.OngNational?.show({state,photo,recovery,auctionItems,panelEntries,startRegistration,entryLimit,registrationOpen,intakeOpen,panelAvailable,canAddPanel,
+   filingKey:()=>permitKey(state),resumeFiling:()=>checkFiling(state,panelHome()?$('#panel-permit'):null,true),
    current:()=>selected,openDate,openPanels,
    openAssigned(date,item){
     selected=date;panelMode=item.auctionKind==='event';openAuctionList();
@@ -441,10 +448,7 @@
    await Store.read({state:{...next.entryState,bookingSummary:{enabled:true,mode:next.mode}}});recovery=Store.recovery.read()?.nationalDrafts||{};state=next;
    if(!month)month=(state.dates.find(d=>d.date>=koreanDay(state.now)&&(mineDate(d)||d.panelAssigned))||state.dates[0]).date.slice(0,7);
    $('#company-name').textContent=state.vendor.name;
-   if(!panelHome()&&Store.live&&Store.transferProfile)window.CreoVendorTransferProfile?.ensure({
-    key:'event:'+next.channel.id,request:body=>Store.transferProfile(body),
-    active:()=>state?.channel?.id===next.channel.id&&!sheet.open,restricted:window.CreoVendorTransferProfile.restricted(next.vendor)
-   });
+   if(!panelHome())checkFiling(next);
    $('#nav-broadcast').href=location.pathname+location.search;$('#nav-settlement').href=Store.pageUrl('settlement');$('#nav-profile').href=Store.pageUrl('profile');window.CreoVendorShell.mount($('.channel-vendor-nav'),{active:'booking',companyName:state.vendor.name});$('.channel-vendor-nav').hidden=false;
    $('#channel-picker').href='/vendor-access.html?'+new URLSearchParams({section:'channels',...(q.get('portal')?{company:q.get('portal')}:{})});
    renderCalendar();

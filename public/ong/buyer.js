@@ -8,7 +8,16 @@
  const methodButtons=v=>[...document.querySelectorAll('#vendors [data-payment-vendor]')].filter(b=>b.dataset.paymentVendor===v.key);
  const receiptButton=v=>[...document.querySelectorAll('#vendors [data-report]')].find(b=>b.dataset.report===v.key);
  const canRegister=()=>!!document.querySelector('#transfer-register:not([hidden]) [data-open-register]');
- const incomplete=c=>canRegister()&&c.current.length&&c.current.every(r=>c.paid(r.v))&&$('transfer-register').dataset.registered==='no';
+ const filingState=()=>$('transfer-register')?.dataset.registered;
+ const filingPaused=()=>filingState()==='no'&&scope.OngGuide?.paused?.('buyer:'+$('transfer-register')?.dataset.scope);
+ const incomplete=c=>canRegister()&&!c.data.readOnly&&!!c.current.length&&c.current.every(r=>c.paid(r.v))&&['no','retry'].includes(filingState());
+ function filingNext(){
+   const retry=filingState()==='retry',step=filingPaused();
+   const cue=scope.OngGuide?.cue?.(step,false);
+   const label=retry?'양수인 정보 다시 확인':step?'양수인 정보 이어서 입력':'양수인 정보 입력';
+   return '<section class="surface personal-file">'+btn('filing','<span class="next-illust">'+stageArt(retry?'inspect':cue?.art||'identity','handoff')+
+    '</span>'+cell(label,step&&step!=='identity'?cue?.title:'')+dot(retry?'확인 필요':'입력 필요')+chevron,'row od-row next-step')+'</section>';
+ }
  const amount=(c,r)=>c.data.readOnly?{total:r.total,shippingAmount:r.v.totals.shippingAmount,due:0}:c.amount(r.v);
  let paused=false;
   const radio=on=>`<span class="radio ${on?'checked':''}">${on?ic('tick',14,3):''}</span>`;
@@ -159,7 +168,7 @@
    const bills=list?done&&others.length>1?'<details class="surface bill-group bill-closed" open><summary>'+cell('총 결제 금액')+
      '<strong>'+won(a.reduce((sum,r)=>sum+r.total,0))+'</strong>'+ic('down',18)+'</summary>'+list+'</details>':
      '<section class="surface bill-group" aria-label="업체별 결제 내역">'+list+'</section>':'';
-   const hint=incomplete(c)?'<section class="surface personal-file">'+btn('filing','<span class="next-illust">'+stageArt('identity','handoff')+'</span>'+cell('양수인 정보 입력')+dot()+chevron,'row od-row next-step')+'</section>':'';
+   const hint=incomplete(c)?filingNext():'';
    const alert=!d.readOnly&&!$('change-banner').hidden?'<p class="pay-guide">'+e($('change-banner').textContent)+'</p>':'';
    const deliveryInfo=d.selection?'<section class="section surface final-place"><div class="sec"><h3>수령지</h3></div>'+locationRow(c,true)+
       (!d.readOnly?'<slot name="schedule"></slot>':'')+'</section>':'';
@@ -183,7 +192,7 @@
    const name=c.data.buyer.phoneLast4?'010-****-'+e(c.data.buyer.phoneLast4):'';
    const location='<section class="surface final-place"><div class="sec"><h3>수령지</h3><span class="sub">'+day(c.date)+'</span></div>'+locationRow(c,true)+'</section>';
    const documents=canRegister()?'<section class="surface personal-file">'+row('filing','note','양수인 정보','',
-     '<span class="personal-state'+(saved?' ready':'')+'">'+(saved?'저장 완료':incomplete(c)?'입력하기':'확인')+'</span>'+chevron)+row('documents','receipt','신고 자료','PDF · 엑셀')+'</section>':'';
+     '<span class="personal-state'+(saved?' ready':'')+'">'+(saved?'저장 완료':filingPaused()?'이어서 입력':filingState()==='retry'?'다시 확인':incomplete(c)?'입력하기':'확인')+'</span>'+chevron)+row('documents','receipt','신고 자료','PDF · 엑셀')+'</section>':'';
    const library='<section data-od-library class="surface personal-file"'+(libraryLink()?'':' hidden')+'>'+row('library','photo','내 보관함','지난 방송 사진')+'</section>';
    return {body:'<div class="wrap frame-personal">'+frameLead('내 정보','profile',name)+location+documents+library+'</div>'};
  }

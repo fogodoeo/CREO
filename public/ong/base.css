@@ -316,6 +316,7 @@ html[data-ong-ui] body #setup-bank-form[data-pay-step] .field input{margin:0;bac
 html[data-ong-ui] :is(#profile-dialog,#setup-bank-form)[data-pay-step] input[aria-invalid=true]{outline:2px solid #c51d40}
 html[data-ong-ui] body .od-pay-problem{font-size:15px;margin:0 6px 4px;font-weight:615;color:var(--od-key-ink,#b91d39)}
 html[data-ong-ui] body #setup-bank-form[data-pay-step]{box-shadow:none;background:none;padding:0;display:grid;gap:13px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step][hidden]{display:none}
 html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions{display:flex;align-items:center;gap:10px}
 html[data-ong-ui] body #setup-bank-form[data-pay-step] :is(.od-bank-group,.od-instagram){
  display:grid;gap:15px;background:#fff;padding:16px;border-radius:var(--od-panel);box-shadow:var(--od-panel-shadow)
@@ -329,8 +330,17 @@ html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile{
  display:flex;align-items:center;gap:8px;padding:12px;min-height:56px;border:0;border-radius:18px;
  background:#fff;color:var(--od-ink);font-weight:620;font-size:16px;text-align:left;word-break:keep-all;line-height:1.42;width:100%
 }
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile[hidden]{display:none}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:not([hidden]){
+ display:grid;grid-template-columns:35px minmax(0,1fr) 10px;gap:0 11px;padding:13px 15px;margin:0 0 17px;min-height:66px
+}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile small{
+ grid-area:2/2;font-size:14px;line-height:1.45;font-weight:500;color:var(--od-mute,#53647a)
+}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:before{grid-area:1/1/3/2}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:after{grid-area:1/3/3/4}
 html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:before{content:"";flex:none;width:35px;height:32px;background:center/contain no-repeat url("media/3d/certificate.webp")}
-html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile[data-permit-status="pending"]:after{
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:is([data-permit-status="pending"],[data-permit-status="retry"]):after{
  content:"";flex:none;border-radius:50%;width:8px;height:8px;background:var(--od-key);margin-left:auto
 }
 html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] :is(.vendor-contact-settings,.od-instagram,#profile-dialog-save){display:none}
