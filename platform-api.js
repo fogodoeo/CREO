@@ -1408,7 +1408,8 @@ function createPlatformApi({
             const intake=await vendorEntries.summary(context);
             const finance=await require('./vendor-work-summary').summarize(context,{resolve:vendorCheckoutContext,bundles:vendorBuyerBundles,settlement:organizerShippingSettlement,publicBuyer:vendorBuyerPublicPayload,pendingChange:pendingCheckoutChange,canReport:totals=>Boolean(totals.bank?.bankAccount&&normalizePhone(totals.bank.notificationPhone))});
             const workflow=require('./auction-workflow').fromPolicy(await vendorEntries.policy(p.channelId),context.channel);
-            return {...intake,...finance,workflow,date:context.channel.nationalRound?.date||context.channel.shippingDefaults?.deliverySchedule?.auctionDate||context.round.date||'',defaultSection:finance.settlementAttention||finance.hasSales?'settlement':'entries'};
+            return {...intake,...finance,workflow,logoUrl:context.vendor.logoUrl||'',promotionMissing:Instagram.promotionMissing(context.vendor),
+                date:context.channel.nationalRound?.date||context.channel.shippingDefaults?.deliverySchedule?.auctionDate||context.round.date||'',defaultSection:finance.settlementAttention||finance.hasSales?'settlement':'entries'};
         },
         taskSummary:async id=>{
             const catalog=await loadCatalog(),channel=catalog.channels.find(c=>c.id===Booking.CHANNEL_ID),vendor=await vendorDirectory.find(Booking.CHANNEL_ID,id),profile=await vendorDirectory.profileFor(Booking.CHANNEL_ID,id);
@@ -1418,7 +1419,8 @@ function createPlatformApi({
             const context=await vendorCheckoutContext({channelId:channel.id,vendorKey:id});
             const finance=context?await require('./vendor-work-summary').summarize(context,{resolve:vendorCheckoutContext,bundles:vendorBuyerBundles,settlement:organizerShippingSettlement,publicBuyer:vendorBuyerPublicPayload,pendingChange:pendingCheckoutChange,canReport:totals=>Boolean(totals.bank?.bankAccount&&normalizePhone(totals.bank.notificationPhone))}):{settlementAttention:false,settlementCount:0,hasSales:false};
             const bookingCount=Math.max(0,Number(summary?.attentionCount??summary?.pendingCount)||0);
-            const tasks={...finance,workflow:require('./auction-workflow').fromPolicy(await vendorEntries.policy(channel.id),channel),agenda:summary?.agenda||[],broadcasts:summary?.broadcasts||[],bookingCount,bookingAttention:bookingCount>0,defaultSection:finance.settlementAttention||!bookingCount&&(finance.hasSales||summary?.hasPastBroadcast)?'settlement':'booking'};
+            const tasks={...finance,logoUrl:vendor?.logoUrl||'',promotionMissing:Instagram.promotionMissing(vendor),
+                workflow:require('./auction-workflow').fromPolicy(await vendorEntries.policy(channel.id),channel),agenda:summary?.agenda||[],broadcasts:summary?.broadcasts||[],bookingCount,bookingAttention:bookingCount>0,defaultSection:finance.settlementAttention||!bookingCount&&(finance.hasSales||summary?.hasPastBroadcast)?'settlement':'booking'};
             return tasks;
         },
         profileFor: async id => { await vendorDirectory.enroll(Booking.CHANNEL_ID,id); return vendorDirectory.find(Booking.CHANNEL_ID,id); },

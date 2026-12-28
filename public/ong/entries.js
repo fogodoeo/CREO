@@ -38,6 +38,10 @@
    return u.stageArt(phone?'bank':'identity','entry-setup')+
      cell(phone?'입금 계좌 등록':bank?'업체 연락처 등록':'연락처와 입금 계좌 등록');
  }
+ function brandPrompt(profile,required){
+   if(!profile||required||!window.EntryPreviewStore?.live||new URLSearchParams(location.search).has('portal'))return '';
+   return window.OngProfile?.promotionHint(window.OngInstagram?.promotionMissing(profile),'setup')||'';
+ }
  function focusEntry(items,event,booked){
    if(booked||event.ended||event.entriesOpen===false)return '';
    const index=items.findIndex(item=>item.status==='changes_requested'&&!item.locked);
@@ -130,7 +134,7 @@
      find+'<div id="listing-results">'+results()+'</div>'+next+'</section>';
    const body=viewing?'<div class="wrap listings '+(items.length>=8?'many':'few')+'">'+roundIntro(event,'camera')+
      (event.date&&window.EntryPreviewStore?.live?roundActions():'')+(o.agenda?u.scheduleLink():'')+info+
-     (o.before||'')+surface+controls+'</div>':
+     (o.before||'')+surface+'<div id="promotion-hint">'+brandPrompt(profile,profileDue)+'</div>'+controls+'</div>':
      '<div class="wrap '+(edit?'edit-area':'personal-file')+'">'+(!edit?frameLead('업체정보','profile'):'')+'<slot name="native"></slot></div>';
    const handle=async(cmd,control)=>{
      if(cmd==='calendar'&&viewing)return u.openSchedule(o.agenda,event.date,o.today);
@@ -208,6 +212,8 @@
    const inner=hint.querySelector('.setup-body');
    if(required&&inner)inner.innerHTML=profilePrompt(profile);
    hint.hidden=!required;
+   const promotion=el('#promotion-hint');
+   if(promotion)promotion.innerHTML=brandPrompt(profile,required);
    u.profileStatus(required);
    const logo=el('.frame-user .logo');
    if(logo&&profile?.logoUrl&&!logo.querySelector('img'))logo.outerHTML=u.logo({name:profile.name,logo:profile.logoUrl});

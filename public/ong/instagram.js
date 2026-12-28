@@ -24,7 +24,7 @@
  }
  function field(value=''){
    const handle=normalize(value);
-   return '<label class="field od-instagram" for="profile-instagram"><span>홍보용 인스타그램 아이디 <small>선택</small></span>'+
+   return '<label class="field od-instagram" for="profile-instagram"><span>인스타그램 아이디 <small>선택</small></span>'+
     '<input id="profile-instagram" type="text" value="'+(handle?'@'+handle:'')+'" placeholder="@아이디 또는 프로필 링크" maxlength="2048" autocorrect="off" autocapitalize="none" autocomplete="off" enterkeyhint="done" spellcheck="false" aria-describedby="profile-instagram-error">'+
     '<span class="field-error" id="profile-instagram-error" role="alert" hidden></span></label>';
  }
@@ -53,5 +53,14 @@
      try{const value=normalize(input.value);input.value=value?'@'+value:''}catch{}
    });
  }
- return {normalize,field,read,bind,message};
+ // Optional promotion material is independent of required contact and bank details.
+ // Missing keys drive the prompt without sending an Instagram ID to the work list.
+ function promotionMissing(profile){
+   if(!profile||profile.role==='staff'||profile.canClaim)return [];
+   const missing=[];
+   if(!String(profile.logoUrl||'').trim())missing.push('logo');
+   if(!String(profile.instagramId||'').trim())missing.push('instagram');
+   return missing;
+ }
+ return {normalize,field,read,bind,message,promotionMissing};
 });

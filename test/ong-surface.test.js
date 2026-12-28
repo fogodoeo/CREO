@@ -166,18 +166,64 @@ test('only missing setup steps follow the transfer guide, never for another comp
  const p={phone:'010-0000-0000'},active={open:true,ready:true};
  assert.deepEqual([...steps(p)],['bank','instagram']);
  assert.deepEqual([...steps({})],['contact','bank','instagram']);
- assert.deepEqual([...steps({...p,instagramId:'myshop'})],['bank']);
+ assert.deepEqual([...steps({...p,instagramId:'myshop'})],['bank','logo']);
+ assert.deepEqual([...steps({...p,logoUrl:'/logo.webp'})],['bank','instagram']);
+ assert.deepEqual([...steps({...p,instagramId:'myshop',logoUrl:'/logo.webp'})],['bank']);
  assert.deepEqual([...steps({...p,bankRegistered:true})],[]);
  assert.deepEqual([...steps({...p,bankRegistered:true,bankName:'이미 등록',bankAccount:'',bankHolder:''})],['bankReview']);
  assert.deepEqual([...steps({...p,bankRegistered:true,bankName:'은행',bankAccount:'000000',bankHolder:'상호'})],[]);
  assert.deepEqual([...steps({...p,role:'staff',bankRegistered:true,bankName:'은행',bankAccount:'',bankHolder:''})],[]);
  assert.deepEqual([...steps({...p,bankName:'은행',bankAccount:'000000',bankHolder:'상호'})],[]);
  assert.deepEqual([...steps({...p,role:'staff'})],[]);
- assert.deepEqual([...steps({bankRegistered:true,instagramId:'shop'})],['contact']);
+ assert.deepEqual([...steps({bankRegistered:true,instagramId:'shop'})],['contact','logo']);
  assert.equal(mayStart(p,active),true);
  for(const key of ['occupied','seen','editing','busy','portal'])assert.equal(mayStart(p,{...active,[key]:true}),false,key);
  for(const key of ['open','ready'])assert.equal(mayStart(p,{...active,[key]:false}),false,key);
  assert.equal(mayStart({...p,role:'staff'},active),false);
+});
+test('the optional promotion guide stays separate from required setup and follows only missing fields',()=>{
+ const {promotionMissing}=require('../public/ong/instagram');
+ const owner={role:'owner',id:'a',phone:'01000000000',bankRegistered:true};
+ const {mayStart}=snippet(read('ong/profile.js'),'function setupSteps(','function firstPayment(','{mayStart:autoPayment}');
+ assert.equal(mayStart(owner,{ready:true,open:true}),false);
+ assert.deepEqual(promotionMissing(owner),['logo','instagram']);
+ assert.deepEqual(promotionMissing({...owner,instagramId:'abc'}),['logo']);
+ assert.deepEqual(promotionMissing({...owner,logoUrl:'/image'}),['instagram']);
+ assert.deepEqual(promotionMissing({...owner,logoUrl:'/image',instagramId:'abc'}),[]);
+ for(const v of [null,{...owner,role:'staff'},{...owner,canClaim:true}])assert.deepEqual(promotionMissing(v),[]);
+});
+test('logo upload uses the saved business revision, never a stale bank form or another vendor',async()=>{
+ const save=snippet(read('ong/profile.js'),'async function attachLogo(','function setupSteps(','attachLogo');
+ const calls=[],upload=(...args)=>calls.push(args);
+ const saved={id:'a',directoryRevision:21};
+ await save('','a',saved,upload);
+ for(const v of [{...saved,id:'b'},{...saved,role:'staff'},{...saved,logoUrl:'/already-saved'},{id:'a'},null]){
+   await assert.rejects(save('draft','a',v,upload));
+ }
+ assert.deepEqual(calls,[]);
+ await save('logo','a',saved,upload);
+ await save('other','b',{id:'b',revision:31},upload);
+ assert.deepEqual(calls,[['logo',21],['other',31]]);
+});
+test('only the last selected logo can finish decoding, and removing a pending choice cancels it',()=>{
+ const reads=[],images=[],form={};
+ const nodes={input:{focus(){}},img:{removeAttribute(k){delete this[k]}},p:{},strong:{},button:{}};
+ const block={isConnected:true,querySelector:key=>nodes[key]};
+ class FileReader{ readAsDataURL(file){this.result=file.name;reads.push(this)} }
+ class Image{ constructor(){images.push(this)} }
+ const {pick,value}=snippet(read('ong/profile.js'),'const drafts=new WeakMap','async function attachLogo(',
+   '{pick:logoPicker,value:selectedLogo}',{document:{createElement:()=>block},ic:()=>'',FileReader,Image});
+ pick(form,()=>{});
+ const choose=(name,size=2048)=>{nodes.input.files=[{type:'image/png',name,size}];nodes.input.onchange()};
+ choose('first');reads[0].onload();
+ assert.throws(()=>value(form),/사진을 읽고/);
+ choose('second');reads[1].onload();images[1].onload();
+ images[0].onload();reads[0].onerror();
+ assert.equal(value(form),'second');assert.equal(nodes.img.src,'second');assert.equal(value({}),'');
+ choose('third');nodes.button.onclick();reads[2].onload();
+ assert.equal(value(form),'');assert.equal(nodes.img.hidden,true);assert.equal(images.length,2);
+ choose('large',5*1024*1024+1);assert.equal(reads.length,3);assert.match(nodes.p.textContent,/5MB/);
+ choose('invalid');reads[3].onload();images[2].onerror();assert.equal(value(form),'');assert.match(nodes.p.textContent,/다른 사진/);
 });
 test('a real login is separate from the public mock carousel and the persistence preference precedes both buttons',()=>{
  const access=read('ong/access.js');

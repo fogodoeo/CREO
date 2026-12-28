@@ -473,7 +473,31 @@
   window.CreoVendorShell?.showSeason(company,profile);
   bind('profile-next',()=>profile.setupRequired?openEditor(profile.required.includes('contact')?'contact':'bank'):navigate('home'));
   window.OngInstagram?.bind($('profile-instagram'));
-  form('setup-bank-form',async()=>{await request('profile',{companyId:company,action:'bank',...window.OngInstagram?.read($('profile-instagram')),revision:profile.revision,bankName:$('setup-bank-name').value.trim(),bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});await loadProfile();if(!profile.setupRequired)await navigate('home');});
+  form('setup-bank-form',async()=>{
+    const companyId=company,setup=$('setup-bank-form');
+    const picture=window.OngProfile?.selectedLogo(setup);
+    await request('profile',{companyId,action:'bank',...window.OngInstagram?.read($('profile-instagram')),
+      revision:profile.revision,bankName:$('setup-bank-name').value.trim(),
+      bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});
+    const active=()=>screen==='profile'&&company===companyId&&setup.isConnected;
+    if(!active())return;
+    if(picture){
+      try{
+        const saved=await request('profile',{companyId});
+        if(!active())return;
+        await window.OngProfile.attachLogo(picture,companyId,saved,
+          (data,revision)=>request('logo',{companyId,revision,data}));
+      }catch(err){
+        if(!active())return;
+        await loadProfile();
+        error('계좌는 저장했어요. '+(err.status===409?'등록된 로고를 확인해 주세요.':'로고를 다시 선택해 주세요.'));
+        return;
+      }
+    }
+    if(!active())return;
+    await loadProfile();
+    if(company===companyId&&!profile.setupRequired)await navigate('home',companyId);
+  });
   $('profile-logout').onclick=()=>$('account').click();
   for(const button of document.querySelectorAll('[data-remove-member]'))button.onclick=()=>{if(busy)return;const m=profile.members.find(m=>m.id===button.dataset.removeMember);if(!m)return;$('editor-error').hidden=true;$('editor-title').textContent='직원 연결을 해제할까요?';$('editor-content').innerHTML=`<p class="privacy-note">${esc(m.name)} 님은 이 업체에 더 이상 접속할 수 없어요.</p><div class="actions"><button id="confirm-remove-member" type="button" class="primary danger">연결 해제</button></div>`;$('editor').showModal();bind('confirm-remove-member',async()=>{await request('remove-member',{companyId:company,memberId:m.id});$('editor').close();await loadProfile();});};
   if($('logo-file'))$('logo-file').onchange=e=>{const file=e.target.files[0];if(!file)return;run(async()=>{if(file.size>5*1024*1024)throw Error('5MB 이하의 사진을 선택해 주세요.');const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('사진을 읽지 못했어요. 다시 선택해 주세요.'));reader.readAsDataURL(file);});await request('logo',{companyId:company,revision:profile.revision,data});await loadProfile();});};

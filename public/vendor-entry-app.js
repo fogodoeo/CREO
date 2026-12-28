@@ -343,7 +343,11 @@
   async function saveProfile(refresh = true) {
     if (busy) return false;
     const data = { ...window.CreoVendorContactForm.read($('profile-form').querySelector('.vendor-contact-settings')), bankName: $('profile-bank').value.trim(), bankAccount: $('profile-account').value.trim(), bankHolder: $('profile-holder').value.trim(), cardEnabled: $('profile-card')?.checked ?? profileCardEnabled(profile) };
-    try{Object.assign(data,window.OngInstagram?.read($('profile-instagram')))}catch{return false}
+    let picture;
+    try{
+      Object.assign(data,window.OngInstagram?.read($('profile-instagram')));
+      picture=window.OngProfile?.selectedLogo($('profile-form'));
+    }catch(e){if(!$('profile-instagram')?.matches('[aria-invalid=true]'))errorAt('profile-error',e.message);return false}
     if (Store.live) data.directoryRevision = profile.directoryRevision;
     const checks = [['phone', /^0\d{8,10}$/.test(data.phone), '휴대폰 번호를 확인해 주세요.'], ['bank', !!data.bankName, '은행을 입력해 주세요.'], ['account', /^[0-9 -]{5,40}$/.test(data.bankAccount), '계좌번호를 확인해 주세요.'], ['holder', !!data.bankHolder, '예금주를 입력해 주세요.']];
     if($('profile-inquiry'))checks.push(['inquiry',!data.inquiryPhone||/^0\d{8,10}$/.test(data.inquiryPhone),'고객 문의 전화번호를 확인해 주세요.']);
@@ -352,8 +356,22 @@
     if (first) { const details=first.closest('details'); if(details)details.open=true; first.focus(); return false; }
     busy = true; ++profileSequence; const saveButton = $('profile-save') || $('profile-dialog-save'); saveButton.disabled = true; errorAt('profile-error', '');
     try {
-      profile = await profileApi(data); profileEventId = eventId; profileDirty = false;
-      if (refresh) await renderProfile(); toast('업체 정보를 저장했어요'); return true;
+      const selectedEvent=eventId,expected=profile.id;
+      const saved=await profileApi(data);
+      if(eventId!==selectedEvent||saved.id!==expected)throw Error('업체정보를 새로 열어 주세요.');
+      profile=saved;profileEventId=eventId;profileDirty=false;
+      let notice='업체 정보를 저장했어요';
+      if(picture){
+        try{
+          const logo=await window.OngProfile.attachLogo(picture,expected,saved,
+            (data,directoryRevision)=>Store.logo({data,directoryRevision}));
+          if(eventId===selectedEvent&&profile===saved)Object.assign(profile,logo);
+        }catch{
+          notice='업체 정보는 저장했어요. 로고는 업체정보에서 다시 선택해 주세요.';
+        }
+      }
+      if(refresh)await renderProfile();
+      toast(notice);return true;
     } catch (e) { errorAt('profile-error', e.message); return false; }
     finally { busy = false; saveButton.disabled = false; }
   }
@@ -368,15 +386,19 @@
   }
   async function saveProfileLogo(file) {
     if (busy || uploading) return;
+    const direct=$('profile-form').closest?.('[data-ong-part="index"]');
+    const showLogoStatus=message=>{if(direct)toast(message)};
     errorAt('profile-logo-error', '');
     if (file && (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)) {
       errorAt('profile-logo-error', '5MB 이하의 JPG·PNG·WebP 사진을 선택해 주세요.');
+      showLogoStatus('5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.');
       $('profile-logo-file').value = ''; return;
     }
     busy = true; eventControls();
     $('profile-save').disabled = true; $('profile-logo-file').disabled = true;
     if ($('profile-logo-remove')) $('profile-logo-remove').disabled = true;
     $('profile-logo-status').textContent = file ? '로고 저장 중…' : '로고 삭제 중…';
+    showLogoStatus($('profile-logo-status').textContent);
     try {
       const data = file ? await new Promise((resolve,reject) => {
         const reader = new FileReader(); reader.onload = () => resolve(reader.result);
@@ -385,12 +407,14 @@
       const body = {data, remove:!file, directoryRevision:profile.directoryRevision};
       const saved = await Store.logo(body);
       // Keep unsaved contact/payment inputs; logo saves only update these two fields.
-      profile = {...profile, logoUrl:saved.logoUrl, directoryRevision:saved.directoryRevision};
+      Object.assign(profile,{logoUrl:saved.logoUrl, directoryRevision:saved.directoryRevision});
       $('profile-logo-content').innerHTML = profileLogoMarkup(profile); bindProfileLogo();
-      $('profile-logo-file').focus();
+      if(!direct)$('profile-logo-file').focus();
       $('profile-logo-status').textContent = file ? '로고를 저장했어요' : '로고를 삭제했어요';
+      showLogoStatus($('profile-logo-status').textContent);
     } catch (e) {
       errorAt('profile-logo-error', e.message); $('profile-logo-status').textContent = '';
+      showLogoStatus(e.message);
     } finally {
       busy = false; eventControls(); $('profile-save').disabled = false;
       $('profile-logo-file').disabled = false; $('profile-logo-file').value = '';

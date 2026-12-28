@@ -26,6 +26,19 @@
    return phoneView(result.phone);
  }
  const phoneView=s=>scope.CreoContactNumber?.format(s)||s;
+ function promotionLabel(fields){
+   const both=fields.includes('logo')&&fields.includes('instagram');
+   return both?'로고와 인스타그램':fields.includes('logo')?'업체 로고':'인스타그램';
+ }
+ function promotionArt(fields){
+   return fields.includes('instagram')?'instagram':'album';
+ }
+ function promotionHint(fields,command,shop=''){
+   if(!fields?.length)return '';
+   const label=promotionLabel(fields);
+   return btn(command,u.stageArt(promotionArt(fields),'row')+
+     cell(e(label)+' 등록',shop?e(shop):'옹동2 홍보에 활용돼요')+chevron,'od-promotion-hint');
+ }
  function index(o){
    const {node,portal=false,action,p,tools}=o;
    if(!node||!p)return false;
@@ -33,7 +46,7 @@
    if(!form)return false;
    const name=p.name||o.name,owner=portal?p.role==='owner':true;
    const permit=form.querySelector('[data-transfer-preferences],#edit-transfer-profile');
-   const canLogo=!!form.querySelector('#logo-file,#profile-logo-file');
+   const canLogo=owner&&!!form.querySelector('#logo-file,#profile-logo-file');
    const social=scope.OngInstagram,canSocial=!!(owner&&social&&o.saveInstagram);
    const canBusiness=!portal&&owner&&Object.hasOwn(p,'businessRegistrationNumber')&&!!o.saveBusiness;
    const contact=p.phone||$('profile-phone')?.value;
@@ -52,13 +65,18 @@
      const control=enabled?btn('business:'+part,body+chevron,'row profile-option'):'<div class="row profile-option">'+body+'</div>';
      return '<div class="profile-line'+(missing?' profile-missing':'')+'">'+control+'</div>';
    }
+   function promoFields(){
+     if(!owner||setup||!contact||!account)return [];
+     return (social?.promotionMissing?.({role:p.role,instagramId:p.instagramId,logoUrl:picture()})||[]).filter(k=>k==='logo'?canLogo:canSocial);
+   }
    function brand(){
      const photo=picture(),ig=!!(canSocial||p.instagramId);
-     const button=(cmd,content,write)=>write?btn('business:'+cmd,content,'profile-badge'):
+     const suggested=promoFields();
+     const button=(cmd,content,write)=>write?btn('business:'+cmd,content,'profile-badge'+(suggested.includes(cmd)?' can-add':'')):
        '<div class="profile-badge">'+content+'</div>';
-     return '<div class="shop-brand">'+button('logo',logo({name,logo:photo},'business-logo')+
-       cell('업체 로고',photo?(canLogo?'변경':'등록됨'):canLogo?'등록':'미등록'),canLogo)+
-       (ig?button('instagram',u.spot('instagram')+cell('인스타그램',p.instagramId?'@'+e(p.instagramId):'추가'),canSocial):'')+'</div>';
+     return '<div class="shop-brand">'+button('logo',(!photo&&canLogo?u.spot('photo'):logo({name,logo:photo},'business-logo'))+
+       cell('업체 로고',photo?(canLogo?'변경':'등록됨'):canLogo?'사진 선택':'미등록'),canLogo)+
+       (ig?button('instagram',u.spot('instagram')+cell('인스타그램',p.instagramId?'@'+e(p.instagramId) :'아이디 입력'),canSocial):'')+'</div>';
    }
    function identity(){
      if(!permit)return '';
@@ -77,10 +95,15 @@
        (pending?'<span class="pending-staff">직원 승인 '+pending+'건</span>':'')+ic('down',18)+
        '</summary><section class="surface profile-sheet">'+details+'</section></details>';
    }
+   function profileHeading(){
+     const fields=promoFields();
+     if(!fields.length)return frameLead('업체정보',!account&&owner?'bank':!contact&&owner?'identity':'shop');
+     return frameLead('업체정보',promotionArt(fields),promotionLabel(fields)+(fields.includes('instagram')?'을':'를')+' 등록할까요?','','od-promo-title');
+   }
    function body(){
      const isNew=required.includes('contact');
      const primary=setup?frameLead(isNew?'연락처를 등록해 주세요':'입금 계좌를 등록해 주세요',isNew?'identity':'bank'):
-        frameLead('업체정보',!account&&owner?'bank':!contact&&owner?'identity':'shop');
+        profileHeading();
      if(setup)return '<div class="wrap business profile-setup">'+(isNew?primary:'')+'<slot name="native"></slot></div>';
      if(which)return '<div class="wrap business profile-detail">'+frameLead(title[which],scene[which]||'profile')+
        '<slot name="native"></slot></div>';
@@ -207,7 +230,7 @@
        card.dispatchEvent(new Event('input',{bubbles:true}));return;
      }
      if(portal&&portalActions[k])return $(portalActions[k])?.click();
-     if(k==='logo'&&portal&&!picture())return $('logo-file')?.click();
+     if(k==='logo'&&!picture()&&canLogo)return form.querySelector('#logo-file,#profile-logo-file')?.click();
      if(!Object.hasOwn(title,k)&&k!=='back')return;
      if(k==='back'&&o.back)return o.back(()=>{which='';draw()});
      which=k==='back'?'':k;draw();
@@ -236,6 +259,10 @@
            const temp=document.createElement('template');temp.innerHTML=body();
            const fresh=temp.content.querySelector('.profile-sheet');
            if(fresh&&old.innerHTML!==fresh.innerHTML)old.replaceWith(fresh);
+           const hero=el('.business>.frame-lead'),next=temp.content.querySelector('.business>.frame-lead');
+           if(hero&&next&&hero.textContent!==next.textContent)hero.replaceWith(next);
+           const avatar=el('.frame-user .logo'),url=picture();
+           if(avatar&&url&&!avatar.querySelector('img'))avatar.outerHTML=logo({name,logo:url});
          }
        });
        if(permit)reader.observe(permit,{attributes:true,attributeFilter:['data-permit-status']});
@@ -256,6 +283,68 @@
    }
    return draw();
  }
+ // A logo stays in this form until the user confirms. Drafts are never placed
+ // in local storage or carried across companies, dialogs or work sessions.
+ const drafts=new WeakMap();
+ function logoPicker(form,refresh){
+   const block=document.createElement('div');
+   block.className='od-setup-logo';
+   block.innerHTML='<label class="od-pick-logo"><input type="file" id="setup-logo-file" accept="image/jpeg,image/png,image/webp" aria-describedby="setup-logo-status">'+
+     '<span class="od-logo-sample">'+ic('photo',23)+'<img alt="" hidden></span>'+
+     '<span class="od-logo-name">업체 로고</span><strong>사진 선택</strong></label>'+
+     '<button type="button" aria-label="선택한 로고 지우기" hidden>'+ic('x',19)+'</button>'+
+     '<p id="setup-logo-status" role="status" hidden></p>';
+   const input=block.querySelector('input'),preview=block.querySelector('img');
+   const remove=block.querySelector('button'),status=block.querySelector('p'),label=block.querySelector('strong');
+   let version=0;
+   function reset(message=''){
+     version++;
+     drafts.delete(form);input.value='';
+     preview.hidden=remove.hidden=true;preview.removeAttribute('src');
+     label.textContent='사진 선택';status.hidden=!message;status.textContent=message;
+     refresh();
+   }
+   remove.onclick=()=>{reset();input.focus()};
+   input.onchange=()=>{
+     const file=input.files?.[0];
+     if(!file)return;
+     reset();
+     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)
+       return reset('5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.');
+     const id=version,reader=new FileReader();
+     const fail=()=>{if(version===id)reset('사진을 열 수 없어요. 다른 사진을 선택해 주세요.')};
+     drafts.set(form,{pending:true});label.textContent='읽는 중';remove.hidden=false;refresh();
+     reader.onerror=reader.onabort=fail;
+     reader.onload=()=>{
+       if(id!==version||!block.isConnected)return;
+       const image=new Image();
+       image.onerror=fail;
+       image.onload=()=>{
+         if(id!==version||!block.isConnected)return;
+         drafts.set(form,{data:reader.result});preview.src=reader.result;
+         preview.hidden=false;label.textContent='변경';status.hidden=true;refresh();
+       };
+       image.src=reader.result;
+     };
+     try{reader.readAsDataURL(file)}catch{fail()}
+   };
+   return block;
+ }
+ function selectedLogo(form){
+   const draft=drafts.get(form);
+   if(draft?.pending)throw Error('사진을 읽고 있어요. 잠시 후 저장해 주세요.');
+   return draft?.data||'';
+ }
+ // Keep the existing revision-checked writes separate. Never send a stale
+ // contact/bank draft again to retry an optional image upload.
+ async function attachLogo(data,expected,saved,upload){
+   if(!data)return;
+   if(!expected||expected!==saved?.id||saved.role==='staff'||saved.logoUrl)
+     throw Error('업체정보가 바뀌었어요. 등록된 로고를 확인해 주세요.');
+   const revision=saved.directoryRevision??saved.revision;
+   if(!Number.isInteger(revision))throw Error('업체정보를 새로 열어 주세요.');
+   return upload(data,revision);
+ }
  // The existing buttons still submit through the owner's original validator and revision.
  // A registered account is locked independently of the optional Instagram ID.
  function setupSteps(p){
@@ -267,7 +356,9 @@
    if(p.bankRegistered&&!complete&&values.some(k=>Object.hasOwn(p,k)))return ['bankReview'];
    const bank=p.bankRegistered||complete;
    const missing=[...(!contact?['contact']:[]),...(!bank?['bank']:[])];
-   return missing.length&&!present(p.instagramId)?[...missing,'instagram']:missing;
+   if(!missing.length)return [];
+   if(!present(p.instagramId))return [...missing,'instagram'];
+   return present(p.logoUrl)?missing:[...missing,'logo'];
  }
  function autoPayment(p,{ready,open,editing,busy,occupied,seen,portal}){
    return !!(ready&&open&&!editing&&!busy&&!occupied&&!seen&&!portal&&setupSteps(p).length);
@@ -282,6 +373,8 @@
    if(!button||inputs.some(n=>!n)||!portal&&!phone)return;
    const steps=setupSteps(p).filter(key=>key==='instagram'?!!social:key!=='contact'||!!phone);
    if(!steps.length)return;
+   const fields=scope.OngInstagram?.promotionMissing?.(p)||[];
+   const optional=step=>step==='instagram'||step==='logo';
    if(dialog&&steps[0]==='bankReview'){
      // An event link cannot replace even a partial existing account.
      const stage=document.createElement('div');
@@ -319,8 +412,10 @@
    const base=dialog||form;
    form.noValidate=true;
    form.prepend(stage);button.before(before);
-   if(socialField)socialField.after(recap);
    if(portal)button.parentElement.before(problem);else form.append(problem);
+   const picker=fields.includes('logo')&&steps.some(optional)?logoPicker(form,caption):null;
+   if(picker)(socialField||problem).before(picker);
+   if(socialField||picker)(socialField||picker).after(recap);
    const [bank,number,holder]=inputs;
    if(portal){
      const group=document.createElement('div');
@@ -339,31 +434,37 @@
    bank.setAttribute('list',bankList.id);form.append(bankList);
    let index=0;
    function caption(){
-     const socialStep=steps[index]==='instagram';
-     button.textContent=index<steps.length-1?'다음':socialStep&&!social.value.trim()?'건너뛰고 저장':finish;
+     const chosen=drafts.get(form);
+     if(chosen?.pending)button.setAttribute('aria-busy','true');else button.removeAttribute('aria-busy');
+     const skippable=optional(steps[index])&&!chosen&&
+       (steps[index]!=='instagram'||!social.value.trim());
+     button.textContent=index<steps.length-1?'다음':chosen?.pending?'사진 읽는 중…':skippable?'건너뛰고 저장':finish;
    }
    function draw(focus=true){
-     const step=steps[index],ig=step==='instagram',pay=step==='bank';
+     const step=steps[index],ig=step==='instagram',pay=step==='bank',promo=optional(step);
      form.dataset.payStep=base.dataset.payStep=step;
      if(contact)(details||contact).hidden=verified?!pay:step!=='contact';
      if(details&&!pay)details.open=false;
      for(const field of bankFields)field.hidden=!pay;
      if(socialField)socialField.hidden=!ig;
+     if(picker)picker.hidden=!promo;
      before.hidden=!index;
      if(dialog)$('profile-later').hidden=!!index;
      problem.hidden=true;
-     const heading=pay?'입금 계좌를 등록해 주세요':ig?'인스타그램을 등록할까요?':'업체 연락처를 입력해 주세요';
-     const art=pay?'bank':ig?'instagram':'identity';
+     const heading=pay?'입금 계좌를 등록해 주세요':promo?promotionLabel(fields):'업체 연락처를 입력해 주세요';
+     const art=pay?'bank':promo?promotionArt(fields):'identity';
      const meter=steps.length<=1?'':'<div class="guide-meter" role="progressbar" aria-label="업체 정보" aria-valuemin="0" aria-valuemax="'+steps.length+'" aria-valuenow="'+(index+1)+'">'+
        steps.map((key,i)=>'<i class="'+(i<=index?'filled':'')+'"></i>').join('')+'</div>';
-     u.island(stage,meter+'<div class="od-payment-intro'+(ig?' od-ig-first':'')+'">'+u.stageArt(art,'first-setup')+'<h2>'+heading+'</h2></div>');
-     if(ig){
+     const hint=promo?'<p>옹동2 홍보에 활용돼요.</p>':'';
+     u.island(stage,meter+'<div class="od-payment-intro'+(promo?' od-brand-first':'')+'">'+u.stageArt(art,'first-setup')+
+       '<div><h2>'+heading+'</h2>'+hint+'</div></div>');
+     if(promo){
        const label=document.createElement('strong'),edit=document.createElement('span');
        label.textContent=steps.includes('bank')?bank.value.trim()+' '+number.value.trim()+'　'+holder.value.trim():phoneView(phone.value);
        edit.textContent='수정';
        recap.replaceChildren(label,edit);
      }
-     recap.hidden=!ig;
+     recap.hidden=!promo;
      caption();
      if(focus){
        stage.focus({preventScroll:true});
@@ -401,6 +502,12 @@
    });
    form.addEventListener('submit',ev=>{
      if(button.disabled){ev.preventDefault();ev.stopImmediatePropagation();return}
+     if(drafts.get(form)?.pending){
+       ev.preventDefault();ev.stopImmediatePropagation();
+       const message=picker.querySelector('#setup-logo-status');
+       message.textContent='사진을 읽고 있어요. 잠시 후 저장해 주세요.';message.hidden=false;
+       return;
+     }
      const bad=invalid();
      if(!bad&&index===steps.length-1)return;
      ev.preventDefault();ev.stopImmediatePropagation();
@@ -409,5 +516,5 @@
    },true);
    draw(false);
  }
- scope.OngProfile={index,firstPayment,autoPayment};
+ scope.OngProfile={index,firstPayment,autoPayment,promotionHint,selectedLogo,attachLogo};
 })(window);

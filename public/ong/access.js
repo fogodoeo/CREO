@@ -107,6 +107,12 @@
    const brand=list.find(r=>r.kind==='national'&&r.companyId===o.company)||list[0]||{};
    const regular=model.upcoming(list),agenda=model.upcoming(list,true);
    const multiple=new Set(list.map(r=>r.vendorName)).size>1;
+   // Only the selected business. Historical cards and employees do not get
+   // prompts to edit another shop's marketing material.
+   const account=o.state.companies?.find(c=>c.id===brand.companyId);
+   const canIntroduce=brand.kind==='national'?account?.role==='owner':brand.kind==='channel'&&brand.promotionMissing?.length&&!model.isHistory(brand);
+   const intro=!auth&&canIntroduce&&!brand.unavailable&&brand.promotionMissing?.length?
+     window.OngProfile?.promotionHint(brand.promotionMissing,'pick:me:'+brand.index,multiple?brand.vendorName:'')||'':'';
    const waiting=list.filter(r=>!!r.settlementAttention),count=waiting.reduce((n,r)=>n+Number(r.settlementCount||1),0);
    const schedule=regular;
    const sales=list.filter(r=>r.hasSales||r.settlementAttention||r.settlementWaitingCount||r.workRounds?.length);
@@ -141,10 +147,10 @@
    };
    function show(){
      const home=zone==='jobs',chat=zone==='chat',entries=zone==='list';
-     const title=home?(auth?'업체 정보를 입력해 주세요':count?'확인할 거래가 '+count+'건 있어요':schedule.length?'출품할 방송':'지금은 할 일이 없어요'):
+     const title=home?(auth?'업체 정보를 입력해 주세요':count?'확인할 거래가 '+count+'건 있어요':schedule.length?'출품할 방송':intro?'업체 홍보':'지금은 할 일이 없어요'):
        chat?'대화':entries?'출품할 방송':'판매내역';
-     const art=home?(auth?'shop':count?'bank':schedule.length?'camera':'review'):chat?'talk':entries?'camera':'bank';
-     const actions=home?(auth?lines([auth],'me'):'')+lines(waiting.filter(r=>r!==auth),'sales')+lines(schedule.filter(r=>r!==auth),'list'):
+     const art=home?(auth?'shop':count?'bank':schedule.length?'camera':intro?'announce':'review'):chat?'talk':entries?'camera':'bank';
+     const actions=home?(auth?lines([auth],'me'):'')+lines(waiting.filter(r=>r!==auth),'sales')+lines(schedule.filter(r=>r!==auth),'list')+intro:
        lines(entries?regular:sales,zone);
      const fallback=entries?'출품할 방송이 없어요':chat?'아직 대화가 없어요':'아직 판매내역이 없어요';
      const body='<div class="wrap frame-work home-work">'+frameLead(title,art)+(actions||(home?'':u.empty(fallback)))+((home||entries)&&agenda.length?u.scheduleLink():'')+'</div>';
