@@ -515,6 +515,51 @@ test('existing later bookings remain accessible to their owner and operator, wit
  assert.equal(saved.status,200,saved.body);assert.equal(saved.json().reservations[0].entries[0].note,'기존 접수 보존');
  assert.equal((await f.command({type:'reserve',date:'2026-11-02',quantity:4})).status,409);
 });
+test('the vendor broadcast list supersedes three submissions, locks unused slots, and allows a fourth on-site item without a submission',async t=>{
+ const f=await fixture(t),date=firstCycle[0],root='national-cre';
+ const r=(await f.command({type:'reserve',date,quantity:4})).json().reservations[0];
+ const entry={sex:'unknown',weight:'5',hatchDate:'2026-09-01'};
+ const submit={type:'save-entries',id:r.id,requestId:randomUUID(),submit:true,entries:[0,1,2].map(slot=>({slot,expectedVersion:0,entry}))};
+ const saved=await f.command(submit);assert.equal(saved.status,200,saved.body);
+ const batch=saved.json().entryState.entries.map(e=>e.id);
+ const item=n=>({id:'on-site-'+n,name:'A0'+n,lotNumber:n,vendorId:f.vendorId,status:'waiting',startPrice:120000,
+  attributes:{broadcastDate:date,entry_traits:{sex:'male',weight:'5',hatchDate:'2026-01-01'},winnerOnlyPhotos:['dam']}});
+ await f.repository.upsertRecord(root,'item',{...item(9),vendorId:'other'});
+ await f.repository.upsertRecord(root,'item',{...item(7),attributes:{broadcastDate:firstCycle[1]}});
+ await f.repository.upsertRecord(root,'item',{...item(8),attributes:{broadcastDate:date,auctionKind:'event'}});
+ assert.equal((await f.get()).json().pendingCount,1);
+ await f.repository.upsertRecord(root,'item',item(1));
+ const late={type:'save-entry',id:r.id,slot:3,submit:true,expectedVersion:0,entry};
+ assert.equal((await f.command(late)).status,409);
+ assert.equal((await f.command({...submit,requestId:randomUUID(),entries:[{slot:3,expectedVersion:0,entry}]})).status,409);
+ assert.equal((await f.command(submit)).json().duplicate,true);
+ for(const n of [4,2,3])await f.repository.upsertRecord(root,'item',item(n));
+ const view=(await f.get()).json();
+ assert.equal(view.pendingCount,0);assert.equal(view.reservations[0].registrationComplete,true);
+ assert.deepEqual(view.entryState.entries.map(e=>e.id),batch);
+ const items=view.entryState.auctionItems.filter(i=>i.date===date&&i.auctionKind==='regular');
+ assert.deepEqual(items.map(i=>i.displayNumber),['A01','A02','A03','A04']);
+ const fourth=items[3];assert.ok(fourth.correction);
+ const change={type:'correct-assigned',itemId:fourth.id,itemChannelId:root,entryId:fourth.correction.entryId,
+  revisions:fourth.correction.revisions,expectedVersion:fourth.correction.version,expectedUpdatedAt:fourth.updatedAt,
+  changes:{weight:'13.4',note:'현장 추가'},requestId:randomUUID()};
+ const fix=await f.command(change);assert.equal(fix.status,200,fix.body);
+ const get=()=>f.repository.getRecord(root,'item',fourth.id);
+ const applied=await get();
+ assert.equal(applied.attributes.entry_traits.weight,'13.4');assert.equal(applied.note,'현장 추가');
+ assert.equal(applied.startPrice,120000);assert.equal(applied.attributes.vendor_entry,undefined);
+ assert.deepEqual(applied.attributes.winnerOnlyPhotos,['dam']);
+ const fresh=fix.json().entryState.auctionItems.find(x=>x.id===fourth.id);
+ const dad=await f.command({type:'parent-photos',side:'sire',name:'아빠',itemId:fourth.id,
+  expectedUpdatedAt:fresh.updatedAt,referenceVersion:fresh.correction.references.sire});
+ assert.equal(dad.status,200,dad.body);assert.equal((await get()).attributes.parents[0].name,'아빠');
+ assert.equal((await f.command({...change,changes:{weight:'7'},requestId:randomUUID()})).status,409);
+ f.restart();assert.equal((await f.command(change)).json().duplicate,true);
+ assert.equal((await f.command(late)).status,409);
+ assert.equal((await f.get()).json().entryState.entries.length,3);
+ assert.equal((await f.repository.getRecord(root,'item','on-site-1')).note,undefined);
+});
+
 test('imported lots without a reservation retain their calendar entry without reopening applications',async t=>{
  const f=await fixture(t);
  await f.repository.upsertRecord('national-cre','item',{id:'later-import',name:'A01',lotNumber:1,vendorId:f.vendorId,status:'waiting',startPrice:0,attributes:{broadcastDate:'2026-11-02'}});

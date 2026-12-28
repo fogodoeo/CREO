@@ -42,8 +42,20 @@ test('link validation stays beside the field, preview is read-only, and successf
  assert.equal(f.calls.filter(c=>c.path==='buyer-collection/connect').length,1);assert.equal(f.$('return-checkout').hidden,true);
 });
 
+test('incoming links preview once, wait for confirmation and discard the preview when edited',async()=>{
+ const f=await fixture({hash:'#link=synthetic-link'});
+ assert.equal(f.dialog.open,true);assert.equal(f.$('connect-source').hidden,true);
+ assert.equal(f.linked,false);assert.equal(f.$('connect-submit').textContent,'보관함에 추가');
+ assert.deepEqual(f.calls.filter(c=>c.path.endsWith('/preview')||c.path.endsWith('/connect')).map(c=>c.path),['buyer-collection/preview']);
+ f.$('change-link').onclick();
+ assert.equal(f.$('connection-preview').hidden,true);assert.equal(f.focus,'link-input');assert.equal(f.$('link-input').value,'');
+ f.$('link-input').value='https://example.test/d/another-synthetic';await f.submit();
+ assert.equal(f.linked,false);assert.equal(f.$('connect-submit').textContent,'보관함에 추가');
+ f.$('link-input').value='https://example.test/d/synthetic-link';await f.submit();
+ assert.equal(f.linked,false);assert.equal(f.calls.filter(c=>c.path.endsWith('/preview')).length,3);
+});
 test('a lost connect response retries the same receipt and blocks duplicate submits and closing while pending',async()=>{
- const f=await fixture({hash:'#link=synthetic-link'});await f.submit();let release,attempts=0;
+ const f=await fixture({hash:'#link=synthetic-link'});assert.equal(f.linked,false);let release,attempts=0;
  f.handler=async(call,normal,response)=>{if(call.path==='buyer-collection/connect'){attempts++;if(attempts===1){normal(call.path);await new Promise(r=>release=r);return response({error:'응답을 받지 못했어요. 다시 시도해 주세요.'},503);}}return response(normal(call.path));};
  const pending=f.submit();assert.equal(f.$('close-connect').disabled,true);assert.equal(f.$('link-input').readOnly,true);await f.submit();assert.equal(attempts,1);
  const cancel=new f.document.defaultView.Event('cancel',{cancelable:true});f.dialog.dispatchEvent(cancel);assert.equal(cancel.defaultPrevented,true);release();await pending;
@@ -52,7 +64,7 @@ test('a lost connect response retries the same receipt and blocks duplicate subm
 });
 
 test('a successful connection followed by a read failure has a read-only retry and does not ask to add again',async()=>{
- const f=await fixture({hash:'#link=synthetic-link'});await f.submit();let failed=false;
+ const f=await fixture({hash:'#link=synthetic-link'});assert.equal(f.linked,false);let failed=false;
  f.handler=async(call,normal,response)=>{if(call.path==='buyer-collection'&&f.linked&&!failed){failed=true;return response({error:'offline'},503);}return response(normal(call.path));};
  await f.submit();assert.equal(f.dialog.open,false);assert.match(f.$('error').textContent,/보관함에 추가했어요/);assert.equal(f.$('retry').hidden,false);assert.equal(f.focus,'error');
  await f.$('retry').onclick();assert.equal(f.$('detail').hidden,false);assert.equal(f.calls.filter(c=>c.path==='buyer-collection/connect').length,1);

@@ -144,9 +144,10 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    const canCorrect=canEdit&&!plan.blocked.has(item.date)&&['active','draft'].includes(context.channel.status)&&!state.sessions?.[item.date]?.paused;
    return {...item,canEdit,correction:canCorrect?item.correction:undefined};
   });
+  const bookedDates=new Set((entryState.auctionItems||[]).filter(i=>i.auctionKind!=='event'&&!i.archived).map(i=>i.date));
   const reservations=state.reservations.filter(r=>r.vendorId===context.vendor.id).map(r=>{
    const participationBlocked=r.date>=Legacy.day(now())&&!participatesOn(context.vendor,state,r.date);
-   return {...r,linkCode:undefined,participationBlocked,session:{...policySession(state,r.date,context.vendors),...(participationBlocked||plan.blocked.has(r.date)?{paused:true}:{})},...entryProgress(r,entryState.entries,limitFor(state,r,context.vendors)),proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};
+   return {...r,linkCode:undefined,participationBlocked,session:{...policySession(state,r.date,context.vendors),...(participationBlocked||plan.blocked.has(r.date)?{paused:true}:{})},...entryProgress(r,entryState.entries,limitFor(state,r,context.vendors)),...(bookedDates.has(r.date)&&r.status==='confirmed'?{broadcastRegistered:true,registrationComplete:true}:{}),proposal:null,history:state.audit.filter(a=>a.reservationId===r.id)};
   });
   const place=Origin.locality(inboundData,context.vendor.address,REGIONS[region]);
   // A guest panel has no regional reservation. Keep its existing work visible
@@ -155,6 +156,10 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
   const broadcastDates=dates(state,plan,[...reservations,...panelDates,...(entryState.auctionItems||[])]).map(d=>{
    const limit=panelLimit(state,d,context.vendor),dedicated=isGrand(d)&&isPanelOnly(context.vendor.id);
    const available=availability({...state,channelStatus:context.channel.status},d,region,context.vendor.id,context.vendors,plan);
+   if(bookedDates.has(d)){
+    available.broadcastRegistered=true;available.maxQuantityAvailable=0;
+    available.reason='방송 등록 완료';
+   }
    return {...available,...(!intakeOpen&&available.maxQuantityAvailable?{maxQuantityAvailable:0,reason:'접수가 마감됐어요.'}:{}),
     participationBlocked:!participatesOn(context.vendor,state,d,{panel:true}),panelLimit:limit,
     panelAssigned:isGrand(d)?limit>0:(state.panels?.[d]?.[context.vendor.id]||0)>0,...(dedicated?{panelOnly:true}:{})};
@@ -261,6 +266,7 @@ function createNationalBroadcast(repository,{now=Date.now,entries,notificationSe
    const participation=participationFor(context.vendor,state),region=participation.enabled?participation.region:-1,a=availability(state,input.date,region,context.vendor.id,context.vendors,plan);
    if(a.maxQuantityAvailable<input.quantity)throw fail(a.reason||'신청 가능한 수량이 변경됐어요. 다시 불러와 주세요.');
    if(!entries.entriesOpen(context,await entries.policy(context.channel)))throw fail('출품 접수가 마감됐어요.');
+   if(await entries.hasBroadcastLots(context,input.date))throw fail('방송에 등록됐어요. 방송 목록에서 해당 개체를 선택해 주세요.');
    r={id:uuid(),vendorId:context.vendor.id,vendorName:context.vendor.name,region,date:input.date,quantity:input.quantity,status:'confirmed',version:1,entryIds:Array.from({length:input.quantity},uuid),pickup:false,linkCode:crypto.randomBytes(18).toString('base64url'),createdAt:new Date(now()).toISOString()};
    state.reservations.push(r);result=r.id;action='예약 확정';
   }else if(['session','defaults','region','participation'].includes(type)){

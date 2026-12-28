@@ -282,19 +282,30 @@ test('the parent shortcut opens editable fields without withdrawing and today st
  const f=await fixture(data);f.$('.parent-task').click();assert.equal(f.$('[data-bulk-row="0"] details').open,true);
  assert.equal(f.$('[name="weight-0"]').hasAttribute('readonly'),false);assert.ok(f.$('[data-bulk-photo="sire"]'));assert.equal(f.requests.length,0);
 });
-test('an approved row and a submitted row can be edited from one round without duplicate inputs',async()=>{
+test('the assigned inventory wins over the old partly submitted worksheet',async()=>{
  const data=submitted(),entry=data.reservations[0].entries[0];
  Object.assign(entry,{status:'approved',itemId:'lot-1'});
  data.entryState.auctionItems=[{id:'lot-1',channelId:'national-cre',date:data.reservations[0].date,auctionKind:'regular',displayNumber:'A01',status:'waiting',traits:{weight:'3'},canEdit:true,correction:{entryId:entry.id,version:2,note:'<script>문구</script>'}}];
  const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();await tick();
  assert.ok(f.$('[data-action="correct-assigned"]'));assert.equal(f.$('[data-bulk-row="0"]'),null);
- assert.equal(f.$('.auction-correction script'),null);assert.match(f.$('.auction-correction p').textContent,/문구/);
- f.$('[data-action="bulk-reopen"][data-index="1"]').click();await tick();
- const weight=f.$('[name="weight-1"]');weight.value='8';weight.dispatchEvent(f.event('input'));
- for(const input of f.document.querySelectorAll('input,select'))input.checkValidity=()=>true;
- f.$('#bulk-entry-form').dispatchEvent(f.event('submit'));await tick();await tick();
- assert.equal(f.requests.length,1);assert.deepEqual(f.requests[0].entries.map(row=>row.slot),[1]);
- assert.equal(f.requests[0].entries[0].entry.weight,'8');assert.ok(f.$('[data-action="correct-assigned"]'));
+ assert.equal(f.$('.auction-correction script'),null);assert.match(f.$('.auction-correction .lot-name').textContent,/문구/);
+ assert.equal(f.document.querySelectorAll('.auction-photo-row').length,1);
+ assert.equal(f.$('[data-action="bulk-reopen"]'),null);assert.equal(f.$('#bulk-entry-form'),null);
+ assert.equal(f.requests.length,0);assert.equal(data.reservations[0].entries.length,4);
+});
+test('large assigned inventory sorts codes, searches parents and matches digits only on the code',async()=>{
+ const data=submitted(),date=data.reservations[0].date;
+ const list=Array.from({length:43},(_,i)=>({id:'lot-'+i,channelId:'national-cre',date,auctionKind:'regular',displayNumber:'A'+String(i+1).padStart(2,'0'),status:'waiting',traits:{weight:'43',morph:i===3?'릴리 화이트':'노멀'},parents:[{role:'sire',name:i===29?'큰 별':'달'}],canEdit:true,correction:{version:1,note:'43'}}));
+ data.entryState.auctionItems=[...list.reverse(),{...list[0],id:'panel',auctionKind:'event',displayNumber:'E01'}];
+ const f=await fixture(data);f.$('.vendor-round-card [data-date]').click();await tick();
+ const search=f.$('[data-lot-query]'),visible=()=>[...f.document.querySelectorAll('.auction-photo-row')].filter(row=>!row.hidden).map(row=>row.getAttribute('aria-label'));
+ assert.equal(visible().length,43);assert.deepEqual([visible()[0],visible().at(-1)],['A01','A43']);
+ assert.equal(f.document.querySelectorAll('.lot-line').length,43);
+ for(const [q,expected] of [['43',['A43']],['a 04',['A04']],['큰별',['A30']],['릴리화이트',['A04']],['A44',[]]]){
+  search.value=q;search.dispatchEvent(f.event('input'));assert.deepEqual(visible(),expected);
+ }
+ assert.match(f.$('.lot-find [role=status]').textContent,/없어요/);
+ f.$('[data-reset-search]').click();assert.equal(visible().length,43);assert.equal(search.value,'');assert.equal(f.requests.length,0);
 });
 test('after new intake closes, a submitted entry is editable until a manual pause',async()=>{
  const data=submitted();data.entryState.events[0]={id:'national-cre',entriesOpen:false,status:'active'};

@@ -23,7 +23,11 @@
   function clearTimers(){clearTimeout(refreshTimer);clearTimeout(openingTimer);refreshTimer=openingTimer=null;}
   function paint(next,text=''){
    mode=next;button.disabled=['loading','opening'].includes(next);button.setAttribute('aria-busy',String(button.disabled));
-   button.textContent=next==='loading'?'로그인 준비 중…':next==='opening'?'카카오 연결 중…':next==='retry'?'다시 시도':next==='fallback'?'카카오계정으로 로그인':'카카오 로그인';
+   const caption=next==='loading'?'로그인 준비 중…':next==='opening'?'카카오 연결 중…':next==='retry'?'다시 시도':next==='fallback'?'카카오계정으로 로그인':'카카오 로그인';
+   if(window.OngMobile?.kakao&&form.closest('.library-shell')){
+     button.innerHTML=window.OngMobile.kakao;
+     button.append(document.createTextNode(caption));
+   }else button.textContent=caption;
    message(text);
   }
   function fallback(text){clearTimers();ready=null;paint('fallback',text);}

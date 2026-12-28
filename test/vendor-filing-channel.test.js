@@ -28,6 +28,55 @@ function admin(f, method, route, body) {
     return f.call(f.client(),method,'/api/platform'+route,body,{'x-creo-admin':f.secret}).then(ok);
 }
 
+test('verified first setup keeps its declaration across lazy entry enrollment, reload and restart',async t=>{
+    const f=await createFixture();t.after(f.close);
+    await channel(f);
+    const vendorId='new-supplier',event=regular;
+    for(const id of [vendorId,'namesake'])await f.repository.upsertRecord(event,'vendor',{
+        id,name:'가상 업체',active:true,phone:id===vendorId?'01000000001':'01000000002'
+    });
+    const directory=createVendorDirectory(f.repository);
+    // A prior phone change gives even a standalone vendor a private signer epoch.
+    const rotate=async phone=>{
+        const current=await directory.find(event,vendorId);
+        await directory.update(event,{...current,phone},current.directoryRevision);
+    };
+    await rotate('01000000009');await rotate('01000000001');
+    const {code}=await admin(f,'POST','/channels/'+event+'/vendor-checkout-link',{vendorId});
+    const owner=await f.login('01000000001');
+    const form=(body,who=owner)=>f.call(who,'POST',profile,{code,event,...body});
+    assert.equal((await form({action:'read'},f.client())).status,403);
+    assert.equal(ok(await form({action:'status'})).businessComplete,false);
+    assert.equal(await directory.profileFor(event,vendorId),null);
+    const first=ok(await form({action:'read'}));
+    const registration={...settings(first),action:'register',provisionNotice:first.provisionNotice,permitStatus:'none'};
+    const saved=ok(await form(registration));
+    assert.equal(saved.businessComplete,true);
+    assert.equal(await directory.profileFor(event,vendorId),null);
+    const open=()=>f.call(owner,'GET','/api/platform/vendor-entries?'+new URLSearchParams({code,event}));
+    assert.deepEqual((await Promise.all([open(),open()])).map(r=>r.status),[200,200]);
+    const again=ok(await form({action:'read'}));
+    assert.equal(again.businessComplete,true);
+    assert.equal(again.registrationVersion,first.registrationVersion);
+    assert.equal(again.profile.address,secretAddress);
+    assert.equal(again.permitStatus,'none');
+    assert.equal(ok(await form(registration)).duplicate,true);
+    f.restart();
+    assert.equal(ok(await form({action:'status'})).businessComplete,true);
+    assert.equal((await directory.profileFor(event,vendorId)).members.length,1);
+    assert.equal(await directory.profileFor(event,'namesake'),null);
+    const namesake=await f.login('01000000002');
+    assert.equal((await form({action:'read'},namesake)).status,403);
+    await rotate('01000000002');
+    assert.equal((await form({action:'read'})).status,403);
+    const next=ok(await form({action:'read'},namesake));
+    assert.equal(next.businessComplete,false);
+    assert.equal(next.profile.address,'');
+    await rotate('01000000001');
+    f.restart();
+    assert.equal(ok(await form({action:'read'})).profile.address,'');
+});
+
 test('non-CLAB company settings require the verified contact, not the link or inquiry number',async t=>{
     const channelId=regular;
     const f=await createFixture();t.after(f.close);

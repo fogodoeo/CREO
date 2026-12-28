@@ -28,6 +28,7 @@ const { checkoutItem } = require('./checkout-item-data');
 const PrizeQuiz = require('./quiz-prize');
 const { withCapturePhotos, withCollectionCapturePhotos } = require('./checkout-capture-photos');
 const Inquiry = require('./public/checkout-inquiry');
+const Instagram = require('./public/ong/instagram');
 const ShippingHistory = require('./shipping-destination-history');
 const { collectionInquiries } = require('./vendor-inquiry');
 const { registeredVendorBuyerPhone } = require('./vendor-buyer-contact');
@@ -510,6 +511,7 @@ function sanitizeRecord(type, input = {}, current = {}) {
             inquiryPhone: input.inquiryPhone === undefined ? Inquiry.inquiryPhone(current) : cleanText(input.inquiryPhone,30).replace(/[ -]/g,''),
             inquiryPhoneMode: input.inquiryPhoneMode === 'shared' ? 'shared' : input.inquiryPhoneMode === 'separate' || input.inquiryPhone !== undefined ? 'separate' : current.inquiryPhoneMode,
             kakaoUrl: Inquiry.kakaoUrl(input.kakaoUrl ?? current.kakaoUrl),
+            ...(input.instagramId===undefined?{}:{instagramId:Instagram.normalize(input.instagramId)}),
             bankName: cleanText(input.bankName, 40),
             bankAccount: cleanText(input.bankAccount, 80),
             bankHolder: cleanText(input.bankHolder, 60),
@@ -1244,6 +1246,7 @@ function createPlatformApi({
     bookingNow = Date.now,
     vendorAccessOrigin = process.env.CREO_VENDOR_ORIGIN || 'https://creok.onrender.com',
     vendorAccessNow = Date.now,
+    talkNow = Date.now,
     vendorAccessSecret = adminSessionSecret,
     itemSheetGoogle = null
 } = {}) {
@@ -1373,7 +1376,12 @@ function createPlatformApi({
     }
     const buyerAccount = require('./buyer-account-auth').createBuyerAccountAuth({repository,config:buyerAccountConfig,fetchImpl:buyerAccountFetch,now:buyerAccountNow,hashPhone:sessionKey});
     const vendorLifecycle=require('./vendor-lifecycle').createVendorLifecycle({repository,vendorDirectory,loadCatalog,booking,settlement:organizerShippingSettlement,lock:withMutationLock,touch:touchChannel,now:vendorAccessNow});
+    const vendorOpenings = require('./vendor-openings').createOpenings({
+        repository,directory:vendorDirectory,loadCatalog,lock:withMutationLock,now:vendorAccessNow,
+        touch:id=>{touchChannel(id);touchCheckout(id);}
+    });
     const vendorAccess = require('./vendor-access').createVendorAccess({
+        vendorOpenings,
         auctionOnboarding:require('./vendor-auction-onboarding').createVendorAuctionOnboarding({repository,directory:vendorDirectory,loadCatalog,lock:withMutationLock,now:vendorAccessNow}),
         existingVendorsFor: require('./vendor-channel-access').createVendorChannelAccess({loadCatalog,vendorDirectory,
             draftIntakeOpen:async channel=>vendorEntries.entriesOpen({channel},await vendorEntries.policy(channel))}),
@@ -1439,7 +1447,7 @@ function createPlatformApi({
             const directory=await vendorDirectory.profileFor(channelId,vendor.id);
             const {filingEpoch}=await filingIdentity(channelId,vendor,directory);
             return transferDocuments.freezeShares({channelId,filingEpoch,identity:transferDocuments.identity(channelId,original),
-                buyerSubject:'buyer:'+context.token.phoneHash,vendorSubject:transferVendorSubject(channelId,vendor)},
+                buyerSubject:'buyer:'+context.token.phoneHash,vendorSubject:transferVendorSubject(channelId,vendor,directory)},
                 transferDocuments.identity(channelId,item));
         },
         resolveProof:async code=>{
@@ -1462,6 +1470,9 @@ function createPlatformApi({
             return displayed.map((item,index)=>({...item,...(inquiries[index]?{inquiry:inquiries[index]}:{})}));
         }});
     const transferDocuments=require('./transfer-documents').createTransferDocuments({repository,secret:sessionSecret});
+    const checkoutTalk=require('./checkout-talk').createTalk({repository,secret:sessionSecret,now:talkNow,lock:withMutationLock,
+        phoneOf:storedWinnerPhone,phoneHash:sessionKey,dateOf:Checkout.broadcastDate});
+
     function canEditTransferProfile(context){
         return !!context && context.vendor?.active!==false &&
             !context.vendor?.deletedAt && !!context.vendor?.id && context.vendor.id===context.vendorKey &&
@@ -1471,7 +1482,17 @@ function createPlatformApi({
     function canManageTransfer(context){
         return canEditTransferProfile(context)&&context.access?.role!=='staff';
     }
-    function transferVendorSubject(channelId,vendor){
+    function transferVendorSubject(channelId,vendor,directory){
+        // Existing profiles keep their directory UUID. A newly enrolled
+        // channel record keeps its original scope. Resolve only via the
+        // checked directory membership, never a submitted name or phone.
+        if(directory?.filingSource==='home-v1'&&vendor.directoryId===directory.id){
+            const home=directory.home;
+            const includes=(c,v)=>directory.members.some(m=>m.channelId===c&&m.vendorId===v);
+            if(!home?.channelId||!home.vendorId||!includes(home.channelId,home.vendorId)||!includes(channelId,vendor.id))
+                throw buyerInputError('업체 연결 정보를 확인해 주세요.',409);
+            return 'vendor:'+home.channelId+':'+home.vendorId;
+        }
         return vendor.directoryId?'vendor:'+vendor.directoryId:'vendor:'+channelId+':'+vendor.id;
     }
     function filingCompanyId(channelId,vendor,directory){
@@ -1499,8 +1520,8 @@ function createPlatformApi({
     }
     async function transferCompany(channelId,vendor,authorize,caller){
         if(!vendor||vendor.active===false||vendor.deletedAt)throw buyerInputError('업체 연결을 확인해 주세요.',403);
-        const vendorSubject=transferVendorSubject(channelId,vendor);
         const membership=await vendorDirectory.profileFor(channelId,vendor.id);
+        const vendorSubject=transferVendorSubject(channelId,vendor,membership);
         const preset=caller?.preferences&&caller.presetSubject;
         const requester=caller&&!preset?{...caller,channelId,vendorId:vendor.id,contact:vendor.phone}:undefined;
         const {companyId,presetEpoch,filingEpoch}=await filingIdentity(channelId,vendor,membership,requester);
@@ -1625,7 +1646,7 @@ function createPlatformApi({
     }
     async function transferRegisterResponse(req,res,role,input){
         const initial=await registerSource(role,input);
-        const apply=input.action==='read'?null:await transferDocuments.register.prepare(input,role);
+        const apply=(input.action==='read'||input.action==='status'&&role==='buyer')?null:await transferDocuments.register.prepare(input,role);
         const channelId=initial.channel.id;
         const load=async()=>{
             const source=await registerSource(role,input);
@@ -1638,6 +1659,7 @@ function createPlatformApi({
             c.presetEpoch,c.presetSubject,c.activeSale,c.broadcastDate,c.item.vendorId,c.vendorName,c.item.name,c.registeredProfile]));
         const result=await withMutationLock('channel:'+channelId,async()=>{
             const contexts=await load();
+            if(!apply&&input.action==='status')return transferDocuments.register.status(contexts);
             if(!apply)return transferDocuments.register.view(contexts);
             if(contexts.length){
                 // The directory lock covers every participating company. One
@@ -2005,6 +2027,7 @@ function createPlatformApi({
             key: group.key,
             id: group.vendor?.id || '',
             name: group.vendor?.name || group.items[0]?.vendorName || '업체',
+            ...(group.vendor?.logoUrl?{logoUrl:group.vendor.logoUrl}:{}),
             contact: {
                 manager: '',
                 phone: Inquiry.vendorContact(group.vendor)?.phone || ''
@@ -3043,12 +3066,14 @@ function createPlatformApi({
     }
 
     const organizerWaiver = require('./organizer-waiver');
+    const organizerCommission = require('./organizer-commission-only');
     async function organizerShippingSettlement(channelId, items, shipments, vendors, scopedLedger) {
         const channel=(await loadCatalog()).channels.find(row=>row.id===channelId)||{};
         const fees=channel.vendorSettlement?.enabled?require('./auction-settlement').summarize(items,shipments,vendors,channel):[];
         const key = `creo_organizer_shipping_bank::${channelId}`;
         const ledgerKey = `creo_organizer_shipping_ledger::${channelId}`;
-        const rows = await repository.getRowsByKeys(scopedLedger ? [key] : [key, ledgerKey]);
+        const rows = await repository.getRowsByKeys([key,organizerCommission.key(channelId),...(scopedLedger ? [] : [ledgerKey])]);
+        const agreements = organizerCommission.read(rows,channelId);
         let bank = {};
         try { bank = JSON.parse(rows.find(row => row.key === key)?.value || '{}'); } catch (_) {}
         // Financial history must fail closed if stored data is damaged.
@@ -3065,7 +3090,7 @@ function createPlatformApi({
             const receivedAmount = history.filter(r => r.status === 'confirmed').reduce((n,r) => n + r.amount, 0);
             const fee=fees.find(row=>row.vendorId===v.vendorId),totalAmount=v.totalAmount+(fee?.feeAmount||0);
             const unassignedReceiptCount=hasHistory?allLedger.filter(r=>r.vendorId===v.vendorId&&require('./organizer-receipt-scope').unresolved(r)).length:0;
-            return organizerWaiver.project({...v,shippingFeeItems:shippingFeeByVendor.get(v.vendorId)||[],...(fee?{...fee,shippingAmount:v.totalAmount}:{}),totalAmount, receivedAmount, remainingAmount:Math.max(0,totalAmount-receivedAmount), overpaidAmount:Math.max(0,receivedAmount-totalAmount), pendingReport:history.find(r => r.status === 'pending') || null, history,unassignedReceiptCount});
+            return organizerWaiver.project(organizerCommission.project({...v,shippingFeeItems:shippingFeeByVendor.get(v.vendorId)||[],...(fee?{...fee,shippingAmount:v.totalAmount}:{}),totalAmount, receivedAmount, remainingAmount:Math.max(0,totalAmount-receivedAmount), overpaidAmount:Math.max(0,receivedAmount-totalAmount), pendingReport:history.find(r => r.status === 'pending') || null, history,unassignedReceiptCount},items,agreements));
         });
         await Promise.all(summaries.map(async v => {
             if(v.pendingReport?.notificationId){
@@ -3079,7 +3104,9 @@ function createPlatformApi({
                 ? {ready:false,reason:'면제 후 정산 금액이 변경되어 주관사 확인이 필요합니다.'}
                 : require('./organizer-remittance').readiness(channel,items,shipments,vendors.find(v=>v.id===row.vendorId),changes,bookingNow());
         }
-        return {bank, vendors:summaries,unassignedReceiptCount,...(channel.vendorSettlement?.enabled?{includesVendorFees:true}: {})};
+        // A channel-wide bank must never supersede a named payee of a private agreement.
+        if(summaries.length===1&&summaries[0].commissionOnly&&summaries[0].organizerName!==bank.bankHolder)bank={};
+        return {bank, vendors:summaries,unassignedReceiptCount,...(channel.vendorSettlement?.enabled||summaries.some(v=>v.commissionOnly)?{includesVendorFees:true}: {})};
     }
 
     async function reportOrganizerShipping(context, body) {
@@ -3138,6 +3165,7 @@ function createPlatformApi({
                 ...(!canManageTransfer(context)?{transferRestricted:true,transferProfileEditable:canEditTransferProfile(context)}:{}),
                 name: context.vendor.name,
                 logoUrl: context.vendor.logoUrl || '',
+                instagramId: context.vendor.instagramId || '',
                 manager: context.vendor.manager || '',
                 phone: context.vendor.phone || '',
                 inquiryPhone: Inquiry.inquiryPhone(context.vendor),
@@ -4175,7 +4203,7 @@ function createPlatformApi({
             }else if(!national.participationFor(v).enabled)continue;
             const d=directory.profiles.find(p=>p.id===v.directoryId);
             if(!d||d.deletedAt||(expectedProfileId&&d.id!==expectedProfileId)||!d.members.some(m=>m.channelId==='national-cre'&&m.vendorId===id))continue;
-            const vendorSubject=transferVendorSubject('national-cre',v);
+            const vendorSubject=transferVendorSubject('national-cre',v,d);
             if(seen.has(vendorSubject))continue;
             seen.add(vendorSubject);
             contexts.push({vendorSubject,filingEpoch:epochs.get(id)||d.standaloneFilingEpoch||''});
@@ -4250,6 +4278,10 @@ function createPlatformApi({
             }
             if(segments[0]==='operator-vendors'){
                 if(!await requireAdmin(req,res))return true;
+                if(segments.length===2&&segments[1]==='openings'&&['GET','POST'].includes(method)){
+                    const data=method==='GET'?{openings:await vendorOpenings.queue()}:await vendorOpenings.review(await readJson(req));
+                    replyJson(res,200,data,{'Cache-Control':'no-store, private'});return true;
+                }
                 if(segments.length===2&&segments[1]==='permit-status'&&method==='GET'){
                     const scope=url.searchParams.get('scope')||'participating';
                     if(!['participating','other'].includes(scope))throw buyerInputError('조회 대상을 확인해 주세요.',422);
@@ -4468,6 +4500,17 @@ function createPlatformApi({
                     replyJson(res,200,{...result.payload,duplicate:result.duplicate,notification:result.notification},buyerCorsHeaders(req));
                 });return true;
             }
+            if(segments.length===2&&['buyer-shipping','vendor-checkout'].includes(segments[0])&&segments[1]==='talk'&&method==='POST'){
+                if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
+                    throw buyerInputError('낙찰·업체 페이지에서 다시 열어 주세요.',403);
+                const body=await readJson(req,665600);
+                const role=segments[0]==='buyer-shipping'?'buyer':'vendor';
+                const source=async()=>role==='buyer'?
+                    buyerBundleContext(await resolveBuyerShippingCredential(body),{allowArchived:true}):
+                    vendorCheckoutContext(await resolveVendorCheckoutCredential(body),body.event||'');
+                const result=await checkoutTalk.handle(role,body,source);
+                replyJson(res,200,result,{'Cache-Control':'private, no-store'});return true;
+            }
             if(segments.length===2&&['buyer-shipping','vendor-checkout'].includes(segments[0])&&segments[1]==='transfer-register'&&method==='POST'){
                 if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
                     throw buyerInputError('낙찰·업체 페이지에서 다시 요청해 주세요.',403);
@@ -4672,12 +4715,17 @@ function createPlatformApi({
                     }
                     else if(cycle)result=await withMutationLock(`channel:${context.channel.id}`,async()=>{
                         const fresh=await vendorCheckoutContext(context.token,context.channel.id);if(!fresh)throw buyerInputError('업체 페이지를 다시 열어 주세요.',401);
-                        if(['save-entries','save-panels'].includes(body.type)&&body.submit===true&&
-                           Array.isArray(body.entries)&&body.entries.some(row=>row?.replaceSubmitted===true)){
+                        // Serialize slot creation with the operator's publication on the
+                        // dated channel. Keep lock order root -> round -> entry owner.
+                        if(['reserve','save-entry','reopen-entry','save-entries','save-panels','reopen-panel','delete-panel'].includes(body.type)){
                             const {state:schedule}=await booking.cycle.read(fresh.channel);
-                            const date=body.type==='save-panels'?body.date:schedule.reservations.find(r=>r.id===body.id&&r.vendorId===fresh.vendor.id)?.date;
+                            const date=['reserve','save-panels','reopen-panel','delete-panel'].includes(body.type)?body.date:
+                                schedule.reservations.find(r=>r.id===body.id&&r.vendorId===fresh.vendor.id)?.date;
                             const round=fresh.catalog.channels.find(c=>c.nationalRound?.parentId===fresh.channel.id&&c.nationalRound.date===date);
                             const submit=async()=>{
+                                if(!['save-entries','save-panels'].includes(body.type)||body.submit!==true||
+                                    !Array.isArray(body.entries)||!body.entries.some(row=>row?.replaceSubmitted===true))
+                                    return booking.command(fresh,body);
                                 const target=round?await vendorCheckoutContext({...fresh.token,checkoutRound:''},round.id):fresh;
                                 return booking.command({...fresh,assignment:{target,schedule,date}},body);
                             };
@@ -4823,6 +4871,21 @@ function createPlatformApi({
                     const fresh = await vendorCheckoutContext(context.token);
                     if (!fresh) throw buyerInputError('업체 정보를 다시 불러와 주세요.', 409);
                     const current = fresh.vendor;
+                    if (body.action==='instagram') {
+                        // The optional field must work before bank onboarding. Do not merge
+                        // any other fields from this request into the merchant profile.
+                        if (fresh.channel.id!==context.channel.id||current.id!==context.vendor.id||
+                            !Number.isInteger(body.directoryRevision)||body.directoryRevision!==(current.directoryRevision||0)||
+                            body.previousInstagramId!==(current.instagramId||'')) throw buyerInputError('업체 정보가 변경됐어요. 다시 열어 주세요.',409);
+                        const instagramId=Instagram.normalize(body.instagramId);
+                        if (instagramId!==(current.instagramId||'')) {
+                            await vendorDirectory.update(fresh.channel.id,{...current,instagramId},body.directoryRevision);
+                            await touchVendorChannels(fresh.channel.id,current.id);
+                            touchChannel(fresh.channel.id);
+                        }
+                        replyJson(res,200,await vendorCheckoutPayload(await vendorCheckoutContext(context.token)));
+                        return;
+                    }
                     const bank = {
                         bankName: cleanText(body.bankName, 60),
                         bankAccount: cleanText(body.bankAccount, 100),
@@ -4843,6 +4906,7 @@ function createPlatformApi({
                     // Only the vendor resolved from this bearer link may be updated.
                     await vendorDirectory.update(fresh.channel.id, {
                         ...current, ...bank, phone, inquiryPhone, inquiryPhoneMode, kakaoUrl,
+                        ...(body.instagramId===undefined?{}:{instagramId:Instagram.normalize(body.instagramId)}),
                         paymentMethods: ['bank_transfer', ...(body.cardEnabled === true ? ['card'] : [])],
                         updatedAt: new Date().toISOString()
                     }, body.directoryRevision ?? current.directoryRevision, {firstBankOnly:true});
@@ -5245,6 +5309,19 @@ function createPlatformApi({
                 return true;
             }
 
+            if (segments.length === 4 && segments[2] === 'organizer-shipping' && segments[3] === 'commission-only' && method === 'POST') {
+                if (!await requireAdmin(req,res)) return true;
+                const body=await readJson(req);
+                await withMutationLock(`channel:${channelId}`,async()=>{
+                    const data=await OperationRounds.scopedWorkspace(repository,channel,await workspace(channelId),url.searchParams.get('archive')||'');
+                    const current=await organizerShippingSettlement(channelId,data.items,data.shipments,data.vendors);
+                    const stored=organizerCommission.read(await repository.getRowsByKeys([organizerCommission.key(channelId)]),channelId);
+                    const result=organizerCommission.prepare(channel,data,current,stored,body,bookingNow());
+                    if(!result.duplicate){await repository.upsertRows([result.row]);touchCheckout(channelId);}
+                    replyJson(res,200,{duplicate:result.duplicate},{'Cache-Control':'no-store, private'});
+                });
+                return true;
+            }
             if (segments.length === 4 && segments[2] === 'organizer-shipping' && segments[3] === 'waiver' && method === 'POST') {
                 if (!await requireAdmin(req,res)) return true;
                 const body = await readJson(req);
@@ -5383,7 +5460,7 @@ function createPlatformApi({
                     const missing = require('./shipping-settlement').summarizeMissingDestinations(data.items,data.shipments,data.vendors,channel);
                     const feeDetails = require('./shipping-settlement').shippingFeeDetails(data.items,data.shipments,data.vendors,channel);
                     const carrierFeeDetails = require('./shipping-settlement').shippingFeeDetails(data.items,data.shipments,data.vendors);
-                    current.vendors = current.vendors.map(v=>({...v,vendorBankHolder:cleanText(data.vendors.find(row=>row.id===v.vendorId)?.bankHolder,60),missingDestinationItems:missing.find(row=>row.vendorId===v.vendorId)?.missingDestinationItems||[],shippingFeeItems:feeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[],carrierShippingFeeItems:carrierFeeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[]}));
+                    current.vendors = current.vendors.map(v=>({...v,vendorBankHolder:cleanText(data.vendors.find(row=>row.id===v.vendorId)?.bankHolder,60),missingDestinationItems:missing.find(row=>row.vendorId===v.vendorId)?.missingDestinationItems||[],shippingFeeItems:v.commissionOnly?[]:feeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[],carrierShippingFeeItems:carrierFeeDetails.find(row=>row.vendorId===v.vendorId)?.shippingFeeItems||[]}));
                     if (method === 'PUT') {
                         const body = await readJson(req);
                         if (String(body.expectedUpdatedAt || '') !== String(current.bank.updatedAt || '')) throw buyerInputError('계좌가 변경되었습니다. 새로고침 후 다시 저장해 주세요.',409);
@@ -7584,7 +7661,7 @@ function createPlatformApi({
         return '/vendor-entries.html';
     }
     return { handle, isAdmin, hasAdminSession, workspace, vendorEntryPage, assertBuyerNotificationLink, cleanupBuyerAuth:buyerAccount.cleanupExpired,
-        cleanupVendorAuth:vendorAccess.cleanupExpired, cleanupTransferDrafts:transferDocuments.cleanupExpired, itemSheetSync };
+        cleanupTalk:checkoutTalk.cleanup,cleanupVendorAuth:vendorAccess.cleanupExpired, cleanupTransferDrafts:transferDocuments.cleanupExpired, itemSheetSync };
 }
 
 module.exports = {

@@ -51,9 +51,9 @@ test('photo redraw replaces only the assigned-item table and preserves the bulk 
  context.panelMode=true;context.auctionItems=()=>[...rows,{id:'panel-1',auctionKind:'event'}];
  context.refreshAuctionPhotos();assert.equal(table.outerHTML,'<table>1</table>');
 });
-test('new and partially approved reservations still open the existing bulk editor',()=>{
+test('only unassigned reservations open the bulk editor',()=>{
  for(const assigned of [[],rows.slice(0,1)]){
   let opened='';const context={selected:'',state:{dates:[{date:'2026-10-14'}]},reservation:()=>({}),entryLimit:()=>4,auctionItems:()=>assigned,auctionPhotoItem:null,openBulk:()=>{opened='bulk'},openAuctionList:()=>{opened='assigned'}};
-  vm.createContext(context);vm.runInContext(fn('openDate','bulkEditable'),context);context.openDate('2026-10-14');assert.equal(opened,'bulk');
+  vm.createContext(context);vm.runInContext(fn('openDate','bulkEditable'),context);context.openDate('2026-10-14');assert.equal(opened,assigned.length?'assigned':'bulk');
  }
 });

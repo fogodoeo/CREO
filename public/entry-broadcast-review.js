@@ -4,6 +4,7 @@
  const $=id=>document.getElementById(id);
  let view='zoom',choice='',ready=false;
  const labels={sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'};
+ const number=e=>e.lot||(/^[A-Za-z]\d{1,4}$/.test(e.code||'')?e.code:'');
  function parents(){return payload?.items[0]?.attributes?.parents||[];}
  function photos(){
   return parents().flatMap(p=>p.media.map((media,i)=>({
@@ -23,7 +24,12 @@
   const layer=frame.contentDocument?.querySelector(selector);
   let rect=layer?.getBoundingClientRect() || bounds;
   if(layer){
-   const rects=[layer,...layer.querySelectorAll('*')].filter(el=>el.getClientRects().length).map(el=>el.getBoundingClientRect());
+   // Material layouts reserve extra transparent space for changing names.
+   // Zoom the actual graphic, while leaving full-screen placement unmodified.
+   const blocks=view==='zoom'&&layer.classList.contains('mob-info')?
+     [...layer.querySelectorAll('.mob-info-head,.mob-info-main>:not(.mob-info-head),.mob-note>span,.mob-note:not(:has(span))')]:[];
+   const rects=(blocks.length?blocks:[layer,...layer.querySelectorAll('*')]).filter(el=>el.getClientRects().length)
+     .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
    if(rects.length){
     const x=Math.min(...rects.map(r=>r.left)),y=Math.min(...rects.map(r=>r.top));
     rect={x,y,width:Math.max(...rects.map(r=>r.right))-x,height:Math.max(...rects.map(r=>r.bottom))-y};
@@ -31,19 +37,19 @@
   }
   const crop=view!=='full' && rect?.width>0 && rect.height>0;
   const box=crop?{x:Math.max(0,rect.x-16),y:Math.max(0,rect.y-16),width:rect.width+32,height:rect.height+32}:{x:0,y:0,width:1920,height:1080};
-  const scale=Math.min(viewport.clientWidth/box.width,crop?1.34:1);
+  const scale=Math.min(viewport.clientWidth/box.width,crop?Math.min(1.34,Math.max(154,window.innerHeight*.44)/box.height):1);
   viewport.style.height=Math.ceil(box.height*scale)+'px';
   frame.style.transform='translate('+((viewport.clientWidth-box.width*scale)/2-box.x*scale)+'px,'+(-box.y*scale)+'px) scale('+scale+')';
   for (const id of ['full','zoom','photos']) $('entry-review-'+id).setAttribute('aria-pressed',String(view===id));
   const multiple=photos().length>1;
   $('entry-review-picks').hidden=view!=='photos'||!multiple;
-  $('entry-review-caption').textContent=view==='photos'?(multiple?'방송 중 5초마다 사진 전환':''):'개체 번호는 편성 후 확정돼요.';
+  $('entry-review-caption').textContent=view==='photos'?(multiple?'방송 중 5초마다 사진 전환':''):number(options.entry)?'':'개체 번호는 편성 후 확정돼요.';
  }
  function previewPhoto(role){
   choice=role;
   const item=payload.items[0], refs=photos().filter(p=>p.key===role).map(p=>p.parent);
   const selected=role?{...payload,items:[{...item,attributes:{...item.attributes,parents:refs}}]}:payload;
-  frame.contentWindow.postMessage({type:'creo-entry-preview',payload:selected},location.origin);
+  frame.contentWindow.postMessage({type:'creo-entry-preview',payload:selected,reviewId:sequence},location.origin);
   for(const button of $('entry-review-picks').children)button.setAttribute('aria-pressed',String(button.dataset.role===role));
  }
  function tabs(){
@@ -111,7 +117,7 @@
    finally{busy=false;confirm.disabled=!payload;$('entry-review-row').disabled=$('entry-review-edit').disabled=$('entry-review-close').disabled=false;}
   };
   frame.onload=()=>{
-   if(!payload||!dialog.open||!frame.contentDocument?.getElementById('stage'))return;
+   if(!payload||!dialog.open||!frame.contentWindow||new URL(frame.contentWindow.location.href).searchParams.get('reviewId')!==String(sequence)||!frame.contentDocument?.getElementById('stage'))return;
    // Measure the resting frame, not the first frame of the on-air slide-in.
    const style=frame.contentDocument.createElement('style');
    style.textContent='#stage,#stage *{animation:none!important;transition:none!important}';
@@ -119,12 +125,12 @@
   };
   window.addEventListener('message',event=>{
    if(!dialog.open||event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=='creo-entry-preview-ready')return;
-   if(!payload)return;
+   if(!payload||event.data.reviewId!==sequence||event.data.channelId!==payload.channel.id)return;
    const token=sequence,doc=frame.contentDocument;
    bounds=event.data.bounds;
    Promise.resolve(doc?.fonts?.ready).then(()=>requestAnimationFrame(()=>{
     if(token!==sequence||!payload||!dialog.open||doc!==frame.contentDocument)return;
-    fit();
+    fit();frame.style.visibility='visible';
     if(ready||busy)return;
     clearTimeout(loadTimer);ready=true;message.textContent='';confirm.disabled=false;
    }));
@@ -133,6 +139,8 @@
  }
  async function load(){
   const token=++sequence;clearTimeout(loadTimer);abort?.abort();abort=new AbortController();payload=null;bounds=null;view='zoom';choice='';ready=false;confirm.disabled=true;
+  frame.style.visibility='hidden';frame.src='about:blank';
+  $('entry-review-title').textContent='방송 화면 미리보기';
   $('entry-review-picks').hidden=$('entry-review-photos').hidden=true;
   $('entry-review-caption').textContent='';message.textContent='방송 화면 불러오는 중…';$('entry-review-retry').hidden=true;
   viewport.style.height='120px';dialog.querySelector('.entry-review-body').scrollTop=0;
@@ -142,6 +150,12 @@
    if(response&&!response.ok)throw Error('방송 화면을 불러오지 못했어요.');
    const data=options.channelData||await response.json();if(token!==sequence||!dialog.open)return;
    if(data.channel?.id!==options.channelId)throw Error('방송 채널을 확인해 주세요.');
+   const id=data.channel.id,match=/(?:^|-)(20\d\d)(\d\d)(\d\d)$/.exec(id);
+   const date=data.channel.nationalRound?.date||(match?match.slice(1).join('-'):'');
+   if(options.date&&date&&date!==options.date)throw Error('선택한 방송일과 일치하지 않아요. 회차를 다시 확인해 주세요.');
+   const tag=/^national-cre(?:-|$)/.test(id)?'전크자':/^rtb(?:-|$)/.test(id)?'RTB':'';
+   const day=String(options.date||date).match(/^\d{4}-(\d\d)-(\d\d)$/);
+   if(tag&&day)$('entry-review-title').textContent=Number(day[1])+'.'+Number(day[2])+' '+tag+' 미리보기';
    options.channelData=data;
    const e=options.entry,copy=options.standard?root.CreoMorphTemplate.broadcastCopy(e):{morph:e.morph||''},safe=v=>String(v||'').replace(/[|:]/g,' ');
    const hidden=e.winnerOnlyPhotos||[],privacy=$('entry-review-private');
@@ -156,10 +170,10 @@
     const media=ids.filter(Boolean).map(id=>options.photoUrl(id)).filter(Boolean).map(url=>({url}));
     return media.length?[{role,name:detail.name||'',morph:detail.morph||'',media}]:[];
    });
-   const item={id:'entry-preview-'+e.id,channelId:options.channelId,name:e.lot||'미정',vendorName:options.vendor?.name||'',status:'live',category:copy.morph,note:e.note||'',startPrice:0,bidLog:[],attributes:{...(options.standard?{morph_standard:'rtb-v1'}:{}),checklist:`gender:${{male:'M',female:'F',unknown:'U'}[e.sex]||'U'}|weight:${safe(e.weight?Number(e.weight):'')}|birth:${safe(e.hatchDate?.slice(2).replace(/-/g,'.'))}|morph:${safe(copy.morph)}|size:${safe(e.size)}`,parents:references}};
+   const item={id:'entry-preview-'+e.id,channelId:options.channelId,name:number(e)||'미정',vendorName:options.vendor?.name||'',status:'live',category:copy.morph,note:e.note||'',startPrice:0,bidLog:[],attributes:{...(options.standard?{morph_standard:'rtb-v1'}:{}),checklist:`gender:${{male:'M',female:'F',unknown:'U'}[e.sex]||'U'}|weight:${safe(e.weight?Number(e.weight):'')}|birth:${safe(e.hatchDate?.slice(2).replace(/-/g,'.'))}|morph:${safe(copy.morph)}|size:${safe(e.size)}`,parents:references}};
    payload={...data,items:[item],assets:data.assets||[],state:{...data.state,mode:'live',activeItemId:item.id,page2InfoOn:true,page2NoteOn:true,page2ParentsOn:references.length>0,page2PhotoOn:false,page2PriceOn:false,page2BiddersOn:false,page2ProgressOn:false,page2TickerOn:false,page2BannerOn:false},itemProgress:{current:0,total:0,completed:0,remaining:0}};
    tabs();
-   frame.src='/auction-live.html?channel='+encodeURIComponent(options.channelId)+'&page=2&entryPreview=1';fit();
+   frame.src='/auction-live.html?channel='+encodeURIComponent(options.channelId)+'&page=2&entryPreview=1&reviewId='+token;fit();
   }catch(error){if(token!==sequence||error.name==='AbortError')return;clearTimeout(loadTimer);message.textContent=error.message;$('entry-review-retry').hidden=false;}
  }
  async function open(value){

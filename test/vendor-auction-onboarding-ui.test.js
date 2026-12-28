@@ -11,12 +11,14 @@ function page({linked=false,failed=false}={}){
   return {ok:true,json:async()=>data};
  }};
  context.setInterval=()=>0;
+ Object.assign(context,{setTimeout,clearTimeout});
  vm.runInNewContext(source.slice(0,source.indexOf(" $('close-editor').onclick="))+"globalThis.ui={enter,go,selectAuction,openAuctions};})();",context);
  return {document,calls,context,ui:context.ui};
 }
-test('first login selects auction before any regional directory; C-LAB never shows national promo or region',async()=>{
+test('first login offers vendor search before any auction or regional directory; C-LAB never shows national promo or region',async()=>{
  const f=page();await f.ui.enter();
- assert.equal(f.document.querySelector('h1').textContent,'참가할 경매 선택');assert.equal(f.document.querySelector('.promo-library-entry').hidden,true);assert.equal(f.document.querySelector('#directory-region'),null);
+ assert.equal(f.document.querySelector('h1').textContent,'업체 연결');assert.ok(f.document.querySelector('#store-lookup'));
+ assert.equal(f.document.querySelector('h2.od-small-title').textContent,'참가할 경매 선택');assert.equal(f.document.querySelector('.promo-library-entry').hidden,true);assert.equal(f.document.querySelector('#directory-region'),null);
  await f.ui.selectAuction('clab-new');assert.equal(f.document.querySelector('h1').textContent,'업체 선택');assert.equal(f.document.querySelector('#directory-region'),null);assert.equal(f.document.querySelector('.promo-library-entry').hidden,true);
  await f.ui.selectAuction('national-cre');assert.ok(f.document.querySelector('#directory-region'));assert.equal(f.document.querySelector('.promo-library-entry').hidden,false);
  assert.ok(f.calls.every(c=>c.method==='GET'),'selection alone must not grant membership');

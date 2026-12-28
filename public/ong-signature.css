@@ -1,0 +1,14 @@
+.od-sign{min-width:0;margin:16px 0 4px;padding:0;text-align:left;color:var(--od-ink,#192435);border:0;background:transparent}
+.od-sign .od-sign-top,.od-sign .od-sign-top>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.od-sign .od-sign-top{margin-bottom:5px}
+.od-sign .od-sign-top strong{font-size:17px;line-height:1.5;font-weight:710;letter-spacing:-.035em}
+.od-sign .od-sign-top button{font:inherit;font-size:14px;line-height:1.3;font-weight:610;border:0;background:transparent;padding:5px 4px;min-height:44px;min-width:44px;width:auto;box-shadow:none;color:var(--od-key-ink,#2067be);cursor:pointer}
+.od-sign .od-sign-top button:disabled{color:#778494;opacity:.77;cursor:default}
+.od-sign .od-sign-paper{position:relative;isolation:isolate;border:1px solid #c9d5e2;border-radius:15px;background:#fff;overflow:hidden}
+.od-sign .od-sign-paper span{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;color:#637085;letter-spacing:-.035em;pointer-events:none}
+.od-sign.od-signed .od-sign-paper span,.od-sign [hidden]{display:none!important}
+.od-sign .od-sign-paper canvas{position:relative;display:block;width:100%;height:auto;min-height:110px;max-height:175px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.od-sign .od-sign-error,.od-sign .od-sign-meta{margin:6px 0 0;font-size:14px;line-height:1.5;color:#566474}
+.od-sign .od-sign-error{color:#b42d32}
+.od-sign .od-sign-error:empty,.od-sign .od-sign-meta:empty{display:none}
+@media print{.od-sign{display:none!important}}

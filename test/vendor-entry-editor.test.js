@@ -5,10 +5,11 @@ const editor=source.slice(source.indexOf('  function radioGroup('),source.indexO
 const blank={id:'test-entry',morph:'',sex:'unknown',weight:'',hatchDate:'',note:'',photoIds:[],version:0};
 function setup(entry=blank){
  const {document,window}=parseHTML('<main id="content"></main>'),calls=[];let stored=[],fail=false,recovery;
- class FormData{constructor(form){this.form=form}get(key){return this.form.querySelector('[name="'+key+'"]'+(key==='sex'?':checked':''))?.value}}
+ class FormData{constructor(form){this.form=form}get(key){return this.form.querySelector('[name="'+key+'"]')?.value}}
  const ctx=vm.createContext({document,window:{scrollTo(){}},FormData,structuredClone,Date,draft:null,dirty:false,busy:false,uploading:false,profileSequence:0,profile:null,profileEventId:'',eventId:'clab',state:{},$:id=>document.getElementById(id),esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),editorNavigation(){},canDeleteEntry:()=>false,renderEntryPhotos(){},renderParents(){},leave(){},openImport(){},addEntryPhotos(){},renderList(){},toast(){},profileApi:async()=>({phone:'synthetic'}),profileReady:()=>true,entries:()=>stored,Store:{recovery:{clear:async()=>{recovery=null}}},errorAt:(id,text)=>{document.getElementById(id).textContent=text},keepDraft:()=>{recovery=structuredClone(ctx.readDraft())},send:async command=>{calls.push(structuredClone(command));if(fail)throw Error('저장 실패. 다시 시도해 주세요.');stored=[{...structuredClone(command.entry),version:command.entry.version+1}];return command.entry.id}});
  ctx.window.EntryNotePolicy=require('../public/entry-note-policy');
- ctx.parents=()=>[];ctx.photoUrl=()=>'';ctx.window.CreoEntryReview={confirmEntries:async()=>true};
+ ctx.mobileEntries=()=>{};ctx.window.OngDescription=require('../public/ong/description');
+ ctx.currentEvent=()=>ctx.state.events?.find(e=>e.id===ctx.eventId);ctx.parents=()=>[];ctx.photoUrl=()=>'';ctx.window.CreoEntryReview={confirmEntries:async()=>true};
  const programStates=[];ctx.eventControls=()=>programStates.push(ctx.busy||ctx.uploading);ctx.Store.live=true;ctx.Store.recovery.save=async value=>{recovery=structuredClone(value)};ctx.Store.recovery.read=()=>structuredClone(recovery);
  vm.runInContext(editor,ctx);ctx.editEntry(entry);return {ctx,document,window,calls,programStates,fail:v=>fail=v,recovery:()=>recovery};
 }
@@ -18,8 +19,8 @@ test('all five photo buttons align with their own fields and editing or clearing
   Object.assign(ctx,{camera:'',images(){},slotLabel:{sire:'부',dam:'모',sibling:'동배',hatchling:'해츨링'},state:{media:[],entryRules:{morphStandard:standard?'rtb-v1':''}}});
   vm.runInContext(source.slice(source.indexOf('  function renderEntryPhotos('),source.indexOf('  function openParent(')),ctx);
   ctx.renderEntryPhotos();ctx.renderParents();
-  const rows=[...document.querySelectorAll('#entry-extras .entry-photo-row')];
-  assert.deepEqual(rows.map(r=>r.querySelector('.entry-photo-trigger span').textContent),['출품 개체','부개체','모개체','동배','해츨링']);
+  const rows=[...document.querySelectorAll('#entry-form .entry-photo-row')];
+  assert.deepEqual(rows.map(r=>r.querySelector('.entry-photo-trigger span').textContent),['사진 추가','부개체','모개체','동배','해츨링']);
   assert.deepEqual(rows.map(r=>r.querySelector('.entry-photo-fields input')?.dataset.roleName),[undefined,'sire','dam','sibling','hatchling']);
   const input=document.querySelector('[data-role-name=sire]');input.value='이름 수정';
   input.dispatchEvent(new window.Event('input',{bubbles:true}));
@@ -127,33 +128,35 @@ test('editing from P2 keeps all changes local until explicit confirmation',async
  assert.equal(choices[0].hasAttribute('checked'),true);
  assert.equal(choices[1].hasAttribute('checked'),false);
  f.document.getElementById('entry-weight').value='18';
+ f.ctx.eventId='rtb-20270105';f.ctx.state.events=[{id:'rtb-20261215',date:'2026-12-15'},{id:f.ctx.eventId,date:'2027-01-05'}];
  let seen;
  f.ctx.window.CreoEntryReview.confirmEntries=async opts=>{seen=opts;return false};
  await f.ctx.saveEntry(true);
  assert.equal(f.calls.length,0);assert.equal(seen.entry.weight,'18');assert.equal(f.ctx.draft.version,2);
+ assert.equal(seen.channelId,'rtb-20270105');assert.equal(seen.date,'2027-01-05');
  assert.equal(seen.entry.winnerOnlyPhotos.join(','),'dam');
  f.ctx.window.CreoEntryReview.confirmEntries=async()=>true;
  await f.ctx.saveEntry(true);
  assert.equal(f.calls.length,1);assert.equal(f.calls[0].reviewEdit,true);
 });
-test('direct entry records morph separately from notes for both draft save and submission',async()=>{
+test('direct entry uses a single note field for both draft save and submission',async()=>{
  const fresh=setup();assert.equal(fresh.document.querySelectorAll('[name=broadcastPhotos]:checked').length,2);
  assert.equal(fresh.document.querySelector('.photo-access legend').textContent,'방송 중 송출');
- const f=setup(),morph=f.document.getElementById('entry-morph');assert.equal(f.document.querySelector('label[for="entry-morph"]').textContent,'모프 선택');assert.equal(morph.getAttribute('maxlength'),'60');
- morph.value='릴리화이트';f.document.getElementById('entry-note').value='꼬리 특징';await f.ctx.saveEntry(false,false);await f.ctx.saveEntry(true,false);
- assert.deepEqual(f.calls.map(c=>[c.type,c.entry.morph,c.entry.note]),[['save','릴리화이트','꼬리 특징'],['submit','릴리화이트','꼬리 특징']]);assert.equal(f.calls[1].expectedVersion,1);assert.deepEqual(f.programStates,[true,false,true,false]);
+ const f=setup();assert.equal(f.document.getElementById('entry-morph'),null);assert.equal(f.document.querySelector('#entry-morph-controls'),null);
+ const info='릴리화이트\n꼬리 특징';f.document.getElementById('entry-note').value=info;await f.ctx.saveEntry(false,false);await f.ctx.saveEntry(true,false);
+ assert.deepEqual(f.calls.map(c=>[c.type,c.entry.morph,c.entry.note]),[['save','',info],['submit','',info]]);assert.equal(f.calls[1].expectedVersion,1);assert.deepEqual(f.programStates,[true,false,true,false]);
 });
 test('imported morph can be corrected without changing parent or photo identities; failure preserves the correction',async()=>{
- const f=setup({...blank,morph:'가져온 모프 "<test>"',sireId:'sire',photoIds:['photo'],version:3});assert.equal(f.document.getElementById('entry-morph').value,'가져온 모프 "<test>"');assert.equal(f.document.querySelector('test'),null);
- f.document.getElementById('entry-morph').value='정정 모프';f.fail(true);assert.equal(await f.ctx.saveEntry(true,false),false);assert.equal(f.document.getElementById('entry-morph').value,'정정 모프');assert.equal(f.recovery().morph,'정정 모프');assert.equal(f.document.getElementById('submit-entry').disabled,false);
- f.fail(false);assert.equal(await f.ctx.saveEntry(true,false),true);assert.equal(f.calls[1].entry.sireId,'sire');assert.deepEqual(f.calls[1].entry.photoIds,['photo']);assert.equal(f.calls[1].entry.morph,'정정 모프');assert.deepEqual(f.programStates,[true,false,true,false]);
+ const f=setup({...blank,morph:'가져온 모프 "<test>"',sireId:'sire',photoIds:['photo'],version:3});assert.equal(f.document.getElementById('entry-note').value,'가져온 모프 "<test>"');assert.equal(f.document.querySelector('test'),null);
+ f.document.getElementById('entry-note').value='정정 모프';f.fail(true);assert.equal(await f.ctx.saveEntry(true,false),false);assert.equal(f.document.getElementById('entry-note').value,'정정 모프');assert.equal(f.recovery().note,'정정 모프');assert.equal(f.document.getElementById('submit-entry').disabled,false);
+ f.fail(false);assert.equal(await f.ctx.saveEntry(true,false),true);assert.equal(f.calls[1].entry.sireId,'sire');assert.deepEqual(f.calls[1].entry.photoIds,['photo']);assert.equal(f.calls[1].entry.note,'정정 모프');assert.deepEqual(f.programStates,[true,false,true,false]);
 });
 test('morph remains optional and blanking it is kept deliberately instead of restoring stale imported text',async()=>{
- const f=setup({...blank,morph:'기존 모프'});f.document.getElementById('entry-morph').value='';await f.ctx.saveEntry(true,false);assert.equal(f.calls[0].entry.morph,'');
+ const f=setup({...blank,morph:'기존 모프'});f.document.getElementById('entry-note').value='';await f.ctx.saveEntry(true,false);assert.equal(f.calls[0].entry.morph,'');
 });
 test('entry editor blocks new overlong notes before requests and reports code-point counter',async()=>{
  const f=setup(),input=f.document.getElementById('entry-note');input.value='🦎'.repeat(41);input.dispatchEvent(new f.window.Event('input'));
- assert.equal(input.getAttribute('maxlength'),null);assert.match(f.document.getElementById('entry-note-count').textContent,/41\/40자/);
+ assert.equal(input.getAttribute('maxlength'),null);assert.match(f.document.getElementById('entry-note-count').textContent,/41\/40/);
  assert.equal(await f.ctx.saveEntry(false,false),false);assert.equal(f.calls.length,0);assert.equal(input.value,'🦎'.repeat(41));
  assert.equal(f.document.getElementById('entry-extras').tagName,'SECTION');
  assert.equal(input.closest('details'),null);
@@ -173,7 +176,7 @@ test('editing a submitted entry does not withdraw it; cancel and explicit save h
 });
 test('approved editing retains its approved facts and sends a review request instead of immediately revising the auction',async()=>{
  const approved={morph:'원본',weight:'22'};const f=setup({...blank,status:'approved',version:2,approved,itemId:'item',lot:'A01'});
- assert.equal(f.calls.length,0);assert.equal(f.document.getElementById('submit-entry').textContent,'변경안 보내기');f.document.getElementById('entry-morph').value='수정 모프';await f.ctx.saveEntry(true,false);
+ assert.equal(f.calls.length,0);assert.equal(f.document.getElementById('submit-entry').textContent,'변경안 보내기');f.document.getElementById('entry-note').value='수정 모프';await f.ctx.saveEntry(true,false);
  assert.equal(f.calls[0].type,'submit');assert.equal(f.calls[0].reviewEdit,true);assert.deepEqual(f.calls[0].entry.approved,approved);assert.equal(f.calls[0].entry.itemId,'item');
 });
 test('reload restores submitted edits without adopting a newer server version or issuing a withdrawal',async()=>{

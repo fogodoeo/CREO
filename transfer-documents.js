@@ -175,7 +175,8 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   // The role comes from the checked session, never from the request body.
   if(staff&&![undefined,'read','status','register'].includes(body.action))
    throw fail('업체 대표만 자동 입력 정보를 관리할 수 있어요.',403);
-  let preferences;
+  if(body.signature!==undefined&&(staff||body.action!=='register'))throw fail('서명은 업체 대표가 직접 등록해 주세요.',403);
+  let preferences,ink;
   if(body.action==='save'||body.action==='register'){
    // Old tabs can save private drafts only. Every completed registration
    // made in the new form publishes the reviewed values, with no on/off flag.
@@ -184,12 +185,14 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
     throw fail('야생동물 영업허가 보유 여부를 선택해 주세요.');
    preferences=overridesFrom(body.preferences,body.action==='register'&&body.permitStatus==='held');
    await require('./transfer-pdf').validateParty(preferences,'vendor',{partial:true});
+   if(body.signature!==undefined)ink=await signature(body.signature);
   }
-  return context=>vendorPreferences(context,body,preferences,staff);
+  return context=>vendorPreferences(context,body,preferences,staff,ink);
  }
- async function vendorPreferences(context,body,preferences,staff){
+ async function vendorPreferences(context,body,preferences,staff,ink){
   if(context.role!=='vendor'||!context.vendorSubject||!context.registeredProfile||context.readOnly)
    throw fail('업체의 양도 신고 정보를 확인할 권한이 없어요.',403);
+  if(ink!==undefined&&context.clabPreset)throw fail('대표 계정에서 서명해 주세요.',403);
   const name=profileKey(vendorSigner(context)),publication=publicationKey(context);
   function project(stored,grant){
    const {registeredProfile,registrationVersion,profile,profileOverrides}=registration(context,stored);
@@ -209,6 +212,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
       (active&&profileOverrides.includes(k)&&shared[k]===profile[k]))};
    }
    return {...info,profile,profileOverrides,
+    ...(!context.clabPreset?{canSign:true,hasSignature:!!stored?.signature&&partyFields.every(k=>stored.party?.[k]===profile[k])}:{}),
     ...(changed?{publishedProfile:grant.party}:{}),
     reusableUntil:Retention.expiry(name,stored),...(context.clabPreset?{clabPreset:true}:{})};
   }
@@ -224,7 +228,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   if(!['save','register'].includes(body.action))throw fail('신고 정보 요청을 확인해 주세요.');
   const id=request(body);
   const receipt=ROOT+'receipt::'+digest(vendorSigner(context)+':defaults:'+id);
-   const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice,body.permitStatus]));
+   const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice,body.permitStatus,...(ink===undefined?[]:[digest(ink)])]));
   return lock(name,async()=>{
    const [stored,old,grant]=await readMany([name,receipt,publication]);
    if(old){
@@ -245,6 +249,10 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
     const same=grant?.notice===provisionNotice&&sellerFields.every(k=>grant.party?.[k]===value[k]);
     approved={revision,id:digest(receipt),notice:provisionNotice,permitStatus:body.permitStatus,party:value,updatedAt:at,lastUsedAt:at,
      since:same?grant.since:new Date(at+9*3600000).toISOString().slice(0,10)};
+    // The private mark never goes into the publication, a staff response,
+    // or a shared-link preset. A new signer needs to sign for themself.
+    if(ink!==undefined){next.party=value;next.signature=ink}
+    else if(stored?.signature&&partyFields.some(k=>stored.party?.[k]!==value[k]))delete next.signature;
     next.publicationAt=at;
     rows.push(seal(publication,approved));
    }
@@ -542,7 +550,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   return {...context,vendorSubject:document.vendorSubject,readOnly:true};
  }
  const register=require('./transfer-register').createRegister({readMany,digest,seal,now,lock,fail,party,assert,request,itemInfo,profileKey,shareKey,
-  publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget});
+  publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget,normalizeSignature:signature});
  return {view,save,create,pdf,preparePreferences,promotionalPermits,operatorPermitStatuses,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
 }
 module.exports={createTransferDocuments,party,complete};

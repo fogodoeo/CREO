@@ -5,7 +5,16 @@
       .filter(value=>value&&!['none','null','undefined'].includes(value.toLowerCase())))].join(' · ');
   }
   const escape=value=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function markup(...values){const note=text(...values);return note?`<div class="broadcast-item-note"><span>${escape(note)}</span></div>`:'';}
+  function display(...values){
+    const distinct=new Map();
+    for(const value of values){
+      const copy=String(value??'').replace(/\r\n?/g,'\n').split('\n').map(row=>row.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n');
+      const key=text(copy);
+      if(key&&(!distinct.has(key)||(!distinct.get(key).includes('\n')&&copy.includes('\n'))))distinct.set(key,copy);
+    }
+    return [...distinct.values()].join(' · ');
+  }
+  function markup(...values){const note=display(...values);return note?`<div class="broadcast-item-note"><span>${escape(note)}</span></div>`:'';}
   function itemText(item={},checklist={},options={}){
     // Display-only pagination may keep authored line breaks. Existing callers
     // retain the single-line normalization used by the legacy overlays.
@@ -48,7 +57,7 @@
     measure();
   }
   if(root.document)root.document.fonts?.ready.then(measure);
-  const api={text,markup,itemText,pricingTerms,pricingMarkup,hydrate};
+  const api={text,display,markup,itemText,pricingTerms,pricingMarkup,hydrate};
   if(typeof module==='object'&&module.exports)module.exports=api;
   root.CreoBroadcastItemNotes=api;
 })(typeof window==='object'?window:globalThis);

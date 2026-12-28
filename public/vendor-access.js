@@ -12,7 +12,7 @@
  const field=(label,id,attrs='')=>`<label class="field" for="${id}">${label}<input id="${id}" ${attrs}></label>`;
  const heading=(title,sub='')=>`<div class="intro"><h1>${title}</h1>${sub?`<p class="muted">${sub}</p>`:''}</div>`;
  const action=(id,text,cls='primary')=>`<button type="button" id="${id}" class="${cls}">${text}</button>`;
- function error(message){const el=$($('editor').open?'editor-error':$('register-error')?'register-error':$('setup-error')?'setup-error':'page-error');el.textContent=message||'';el.hidden=!message;if(!message&&$('page-error'))$('page-error').hidden=true;}
+ function error(message){if(window.OngMobile?.active())window.OngMobile.notify(message);const el=$($('editor').open?'editor-error':$('register-error')?'register-error':$('setup-error')?'setup-error':'page-error');el.textContent=message||'';el.hidden=!message;if(!message&&$('page-error'))$('page-error').hidden=true;}
  async function request(route,body){const res=await fetch('/api/platform/vendor-access/'+route,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json','x-vendor-csrf':state?.csrfToken||''},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:res.status,existingCompany:data.existingCompany});return data;}
  async function run(work){if(busy)return;busy=true;error('');document.body.setAttribute('aria-busy','true');document.querySelectorAll('button,input,select').forEach(el=>{el.dataset.wasDisabled=String(el.disabled);el.disabled=true;});let invalid;try{await work();}catch(e){if(!state){state={};go('unavailable');}error(e.name==='TimeoutError'||e instanceof TypeError?'연결을 확인하고 다시 시도해 주세요.':e.message);if(e.status===422&&['phone','verify'].includes(screen)){invalid=$(screen==='phone'?'phone':'otp-code');invalid?.setAttribute('aria-invalid','true');invalid?.setAttribute('aria-describedby','page-error');}}finally{busy=false;document.body.removeAttribute('aria-busy');document.querySelectorAll('[data-was-disabled]').forEach(el=>{el.disabled=el.dataset.wasDisabled==='true';delete el.dataset.wasDisabled;});invalid?.focus();}}
  function go(next){screen=next;error('');render();$(next==='verify'?'otp-code':next==='phone'?'phone':'main')?.focus({preventScroll:true});window.scrollTo(0,0);}
@@ -54,14 +54,14 @@
   location.replace('/transfer-document.html?'+new URLSearchParams({role:'vendor',code,itemId,event,round}));
   return true;
  }
- async function navigate(section='home',id=company){
+ async function navigate(section='home',id=company,chat=false){
   if(section==='profile'){location.href='/vendor-access.html?section=profile&company='+encodeURIComponent(id);return;}
   let target=null;
   if(section==='home'&&q.get('section')==='hatch-lab'&&state.companies?.some(c=>c.id===id&&c.panelPage==='hatch-lab'))section='booking';
   if(section==='home'||section==='settlement'){const tasks=await request('tasks?company='+encodeURIComponent(id));if(section==='home')section=tasks.defaultSection==='settlement'?'settlement':'booking';if(section==='settlement')target=tasks.settlementTarget;}
   const data=await request('select',{id}),params=new URLSearchParams({event:target?.channelId||'national-cre',token:data.token,portal:id});
   if(target?.round)params.set('round',target.round);if(section==='entries')params.set('section','entries');
-  location.href=(section==='booking'?'/vendor-broadcast.html':section==='settlement'?'/vendor-checkout.html':'/vendor-entries.html')+'?'+params;
+  location.href=(section==='booking'?'/vendor-broadcast.html':section==='settlement'?'/vendor-checkout.html':'/vendor-entries.html')+'?'+params+(chat?'#chat':'');
  }
  async function enter(){await refresh();if(!state.available){go('unavailable');return;}if(!state.authenticated){go('login');return;}if(state.phoneVerificationRequired){go('verify-required');return;}if(q.get('section')==='hatch-lab'){
    const linked=state.companies.find(c=>c.panelPage==='hatch-lab');
@@ -99,20 +99,83 @@
    action('work-auctions','다른 경매 참가','secondary')+
    `<details class="work-help"><summary>경매가 안 보이나요?</summary><p>참가할 경매를 골라 업체를 등록해 주세요.</p><a class="help-link" href="tel:01049278600">운영자에게 문의</a></details>`;
  }
- async function openWorkRow(index,section,target){
+ async function openWorkRow(index,section,target,chat=false){
   const row=workRows[index];if(!row)throw Error('경매 목록을 새로고침해 주세요.');
   if(row.kind==='national'){
    if(section==='setup'){await chooseCompany(row.companyId);return;}
    if(section==='profile'){await navigate('profile',row.companyId);return;}
-   if(target){const data=await request('select',{id:row.companyId});location.href=window.CreoVendorWork.destination(row,data.token,'settlement',target);return;}
-   await navigate(section,row.companyId);return;
+   if(target){const data=await request('select',{id:row.companyId});location.href=window.CreoVendorWork.destination(row,data.token,'settlement',target)+(chat?'#chat':'');return;}
+   await navigate(section,row.companyId,chat);return;
   }
   const data=await request('select',{channelId:row.channelId,vendorId:row.vendorId});
-  location.href=window.CreoVendorWork.destination(row,data.token,section,section==='settlement'?(target||row.settlementTarget):null);
+  location.href=window.CreoVendorWork.destination(row,data.token,section,section==='settlement'?(target||row.settlementTarget):null)+(chat?'#chat':'');
+ }
+ // Every result is an existing selection flow, never a grant by typed text.
+ let opening=null,knownName='',searchTimer;
+ const foldedName=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
+ const eventHint=slot=>(window.OngMobile?.roundName(slot.auction,slot.date)??slot.auction)+'　'+Number(slot.date.slice(5,7))+'월 '+Number(slot.date.slice(8))+'일'+(slot.panel?' 패널':'');
+ const finder=()=>'<div class="od-finder">'+field('업체명','store-lookup','type="search" maxlength="40" autocomplete="off" placeholder="업체명 검색"')+'</div>';
+ async function chooseResult(item,local=false){
+     if(item.slot){opening=item.slot;go('opening');return;}
+     if(local){
+       joinVendor=item;auctionRequestId=crypto.randomUUID();
+       if(item.connected)return finishAuctionJoin(item.id);
+       return go(item.canConnect?'auction-connect':'auction-protected');
+     }
+     if(item.registered){
+       knownName=item.name;
+       const owned=state.participations?.find(row=>foldedName(row.vendorName||row.name)===foldedName(knownName));
+       if(owned)return openWork();
+       return go('known-vendor');
+     }
+     return selectDirectoryCompany(item);
+ }
+ function mountFinder(){
+   clearTimeout(searchTimer);
+   ++searchSequence;
+   const input=$('store-lookup')||$('search')||$('company-name')||$('auction-vendor-name');
+   if(!input)return;
+   const start=screen,local=input.id==='auction-vendor-name';
+   const results=$('search-results')||document.createElement('div');
+   if(!results.id){
+     results.id='suggestions';results.className='result-list od-suggestions';
+     input.closest('label').after(results);
+   }
+   input.setAttribute('aria-controls',results.id);
+   results.setAttribute('aria-live','polite');
+   const choose=item=>chooseResult(item,local);
+   function find(immediate=false){
+     const seq=++searchSequence,term=foldedName(input.value);
+     const current=()=>seq===searchSequence&&input.isConnected&&start===screen&&term===foldedName(input.value);
+     clearTimeout(searchTimer);results.replaceChildren();
+     if(!term)return;
+     searchTimer=setTimeout(async()=>{
+       if(!current())return;
+       try{
+         const choices=local?joinVendors.filter(v=>foldedName(v.name).includes(term)).slice(0,10):
+           (await request('search?include=names&q='+encodeURIComponent(input.value.trim()))).companies;
+         if(!current())return;
+         if(!choices.length){
+           if(input.id==='search')results.textContent='일치하는 업체가 없어요.';
+           return;
+         }
+         for(const item of choices){
+           const button=document.createElement('button');button.type='button';button.className='result';
+           const hint=item.slot?eventHint(item.slot):item.region||(item.connected?'내 업체':'등록된 업체');
+           button.innerHTML='<span><strong>'+esc(item.name)+'</strong><small>'+esc(hint)+'</small></span><span class="chevron" aria-hidden="true">›</span>';
+           button.onclick=()=>{if(current())run(()=>choose(item));};results.append(button);
+         }
+       }catch(err){if(current())results.textContent='업체를 다시 검색해 주세요.';}
+     },immediate||local?0:170);
+   }
+   input.addEventListener('input',e=>{if(!e.isComposing)find();});
+   input.addEventListener('compositionend',()=>find());
+   if($('search-form'))$('search-form').onsubmit=e=>{e.preventDefault();find(true);};
+   if(input.value)find();
  }
  async function openAuctions(){
   go('auctions-loading');
-  try{joinAuctions=(await request('auctions')).auctions;go('auctions');}catch(e){go('auctions-error');throw e;}
+  try{const data=await request('auctions');joinAuctions=data.auctions;opening=null;go('auctions');}catch(e){go('auctions-error');throw e;}
  }
  async function selectAuction(id){
   joinAuction=joinAuctions.find(a=>a.id===id);if(!joinAuction)throw Error('경매를 다시 선택해 주세요.');
@@ -125,6 +188,7 @@
   location.href='/vendor-entries.html?'+new URLSearchParams({event:joinAuction.id,token:data.token,section:'entries'});
  }
  function render(){
+  window.OngMobile?.putBack();$('main').classList.remove('ong-flow');
   document.body.classList.toggle('work-screen',screen.startsWith('work'));
   const promo=document.querySelector('.promo-library-entry');if(promo)promo.hidden=!['directory','register','search','join','pending','owner-setup','owner-pending','profile','channels','companies'].includes(screen);
   $('back').hidden=(screen==='channels'&&state.companies.length<2)||(['login','profile','companies','verify-required','unavailable'].includes(screen));$('account').hidden=!state?.authenticated;$('main').classList.toggle('has-nav',screen==='profile');$('main').classList.toggle('login-screen',screen==='login');document.querySelector('.portal-nav')?.remove();
@@ -132,7 +196,10 @@
   const html={
    'auctions-loading':()=>heading('참가할 경매 선택')+'<p role="status">경매를 불러오는 중…</p>',
    'auctions-error':()=>heading('경매를 불러오지 못했어요')+action('reload-auctions','다시 불러오기'),
-   auctions:()=>heading('참가할 경매 선택')+(joinAuctions.length?joinAuctions.map(a=>`<button type="button" class="choice" data-join-auction="${esc(a.id)}"><span><strong>${esc(a.name)}</strong><small>${a.kind==='national'?'지역별 방송 · 업체 등록':a.date?esc(a.date.replaceAll('-','.'))+' · 출품 접수 중':'출품 접수 중'}</small></span><span class="chevron" aria-hidden="true">›</span></button>`).join(''):'<p class="empty">지금 참가할 수 있는 경매가 없어요.</p>'),
+   auctions:()=>heading('업체 연결')+finder()+'<h2 class="od-small-title">참가할 경매 선택</h2>'+(joinAuctions.length?joinAuctions.map(a=>`<button type="button" class="choice" data-join-auction="${esc(a.id)}"><span><strong>${esc(a.name)}</strong><small>${a.kind==='national'?'지역별 방송 · 업체 등록':a.date?esc(a.date.replaceAll('-','.'))+' · 출품 접수 중':'출품 접수 중'}</small></span><span class="chevron" aria-hidden="true">›</span></button>`).join(''):'<p class="empty">지금 참가할 수 있는 경매가 없어요.</p>'),
+   opening:()=>heading(esc(opening.name),esc(eventHint(opening)))+
+    '<form id="open-request"><p class="setup-company">대표 번호 '+esc(fmt(state.phone))+'</p><div class="actions"><button class="primary">내 업체로 연결하고 출품하기</button></div></form>'+action('opening-list','다른 업체 찾기','secondary'),
+   'known-vendor':()=>heading(esc(knownName))+'<p>등록된 대표 번호로 로그인해 주세요.</p>'+action('opening-list','다른 업체 찾기','secondary'),
    'auction-vendors-loading':()=>heading(esc(joinAuction.name))+'<p role="status">업체를 불러오는 중…</p>',
    'auction-vendors':()=>heading('업체 선택',esc(joinAuction.name))+(joinVendors.length?joinVendors.map(v=>`<button type="button" class="result" data-join-vendor="${esc(v.id)}"><span><strong>${esc(v.name)}</strong><small>${v.connected?'내 업체 · 출품 등록':v.canConnect?'대표 번호 연결':'연결 확인 필요'}</small></span><span class="chevron" aria-hidden="true">›</span></button>`).join(''):'<p class="empty">첫 참가 업체를 등록해 주세요.</p>')+action('auction-new-vendor','새 업체 등록','secondary'),
    'auction-connect':()=>heading(joinVendor?'대표 번호 연결':'업체 등록',esc(joinAuction.name))+`<form id="auction-join-form">${joinVendor?'<p class="setup-company"><strong>'+esc(joinVendor.name)+'</strong></p>':field('업체명','auction-vendor-name','maxlength="40" autocomplete="organization" required')}<p class="muted">대표 번호 ${esc(fmt(state.phone))}</p><label class="check"><input id="auction-owner-consent" type="checkbox" required><span>이 업체의 대표이며, 이 번호로 연결해요.</span></label><div class="actions"><button class="primary">연결하고 출품 등록</button></div></form>`,
@@ -141,7 +208,7 @@
    'filing-owner':()=>heading('대표 계정으로 로그인해 주세요','이 계정에서는 해당 업체의 신고 정보와 서명을 볼 수 없어요.')+action('filing-switch','다른 계정으로 로그인')+action('filing-exit','내 경매로 이동','text-button'),
    'work-error':()=>heading('내 경매를 불러오지 못했어요','연결을 확인하고 다시 시도해 주세요.')+action('reload-work','다시 불러오기'),
    work:workHtml,
-   directory:()=>heading('전국크레자랑 업체 선택')+`<label class="field" for="directory-region">지역<select id="directory-region"><option value="">지역 선택</option>${state.regions.map(r=>`<option ${r===directoryRegion?'selected':''}>${esc(r)}</option>`).join('')}</select></label><div id="directory-results" class="result-list" aria-live="polite"></div>`+(state.preregisteredOnly?'':`<div class="register-option"><span>업체가 없나요?</span>${action('new-company','새 업체 등록','text-button')}</div>`),
+   directory:()=>heading('전국크레자랑 업체 선택')+finder()+`<label class="field" for="directory-region">지역<select id="directory-region"><option value="">지역 선택</option>${state.regions.map(r=>`<option ${r===directoryRegion?'selected':''}>${esc(r)}</option>`).join('')}</select></label><div id="directory-results" class="result-list" aria-live="polite"></div>`+(state.preregisteredOnly?'':`<div class="register-option"><span>업체가 없나요?</span>${action('new-company','새 업체 등록','text-button')}</div>`),
    unavailable:()=>heading('접속을 준비하고 있어요','잠시 후 다시 열어 주세요.')+action('retry','다시 확인'),
    'panel-account':()=>heading('해치랩 스튜디오','등록된 대표 또는 승인된 직원 계정으로 로그인해 주세요.')+action('filing-switch','다른 계정으로 로그인')+'<a class="help-link" href="/vendor-access.html">내 경매로</a>',
    login:()=>(q.get('section')==='hatch-lab'?heading('해치랩 스튜디오','전국 크레 대자랑 · 특별 패널 출품'):heading('업체 로그인'))+`<div class="login-actions">${state.kakaoAvailable?`<form id="kakao-form" method="post" action="/api/platform/buyer-account/start"><input type="hidden" name="returnTo" value="vendor"><button class="kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.3 4.8 6.7l-1.1 4 4.6-2.8 1.7.1c5.5 0 10-3.6 10-8S17.5 3 12 3Z"/></svg>카카오로 시작하기</button></form>`:''}${state.smsAvailable?action('phone-login','전화번호로 로그인',state.kakaoAvailable?'secondary':'primary'):'<p class="muted">문자 로그인을 준비 중이에요. 잠시 후 다시 시도해 주세요.</p>'}<label class="check"><input id="remember" type="checkbox" checked>로그인 유지</label></div>`,
@@ -208,6 +275,13 @@
    if(next)window.CreoVendorShell?.showSeason(next.companyId,next);
   }
   bind('reload-work',openWork);bind('work-auctions',openAuctions);bind('reload-auctions',openAuctions);
+  bind('opening-list',openAuctions);
+  form('open-request',async()=>{
+    const id=opening?.id;if(!id)return;
+    const data=await request('opening-request',{id,consent:true});
+    if(!data.connected||!data.channelId||!data.vendorId)throw Error('연결 상태를 다시 확인해 주세요.');
+    await refresh();joinAuction={id:data.channelId};await finishAuctionJoin(data.vendorId);
+  });
   for(const b of document.querySelectorAll('[data-join-auction]'))b.onclick=()=>run(()=>selectAuction(b.dataset.joinAuction));
   for(const b of document.querySelectorAll('[data-join-vendor]'))b.onclick=()=>run(async()=>{
    joinVendor=joinVendors.find(v=>v.id===b.dataset.joinVendor);
@@ -259,7 +333,7 @@
     throw e;
    }
   });
-  form('search-form',async()=>{const seq=++searchSequence,data=await request('search?q='+encodeURIComponent($('search').value.trim()));if(seq!==searchSequence||screen!=='search')return;$('search-results').innerHTML=data.companies.length?data.companies.map(c=>`<button class="result" data-join="${esc(c.id)}"><span><strong>${esc(c.name)}</strong><small>${esc(c.region)}</small></span><span class="chevron">›</span></button>`).join(''):'<p class="empty">등록된 업체를 찾지 못했어요</p>';for(const b of document.querySelectorAll('[data-join]'))b.onclick=()=>run(()=>selectDirectoryCompany(data.companies.find(c=>c.id===b.dataset.join)));});
+  mountFinder();
   form('join-form',async()=>{await request('join',{companyId:joinCompany.id,name:$('staff-name').value.trim(),sharingConsent:$('sharing-consent').checked});await refresh();go('pending');});
   bind('check-approval',enter);bind('cancel-join',async()=>{await request('join-response',{id:state.requests[0].id,action:'cancel'});await refresh();await openDirectory();});
   bind('ack-result',async()=>{await request('request-result',{id:state.requestResults[0].id});await enter();});
@@ -270,6 +344,28 @@
   for(const button of document.querySelectorAll('[data-cancel-setup]'))button.onclick=()=>run(async()=>{const r=state.ownerSetups.find(r=>r.id===button.dataset.cancelSetup);await request('owner-setup',{action:'cancel',companyId:r.companyId,id:r.id});await refresh();company='';sessionStorage.removeItem('vendor-setup-company');await openDirectory();});
   for(const b of document.querySelectorAll('[data-company]'))b.onclick=()=>run(()=>chooseCompany(b.dataset.company));
   if(screen==='profile')bindProfile();if(screen==='verify'){tick();$('otp-code').focus();}
+  if(window.OngAccess){
+    const profilePage=()=>{
+      const u=window.OngMobile;
+      const c=state.companies.find(c=>c.id===company);
+      const tools=u.icon('exit','person','로그아웃'),action=cmd=>{
+        if(cmd==='exit')return $('account').click();
+        if(cmd==='dock:me')return;
+        if(cmd==='dock:list')return run(()=>navigate('booking',company));
+        if(cmd==='dock:sales'||cmd==='dock:chat')return run(()=>navigate('settlement',company,cmd==='dock:chat'));
+        return run(openWork);
+      };
+      const saveInstagram=async (instagramId,previousInstagramId)=>{
+        const companyId=company;
+        await request('profile',{companyId,action:'instagram',instagramId,previousInstagramId,revision:profile.revision});
+        return request('profile',{companyId});
+      };
+      if(window.OngProfile?.index({p:profile,name:c?.name,id:company,tools,action,saveInstagram,node:$('main'),portal:true}))return;
+      if(u.page({role:'shop',zone:'me',name:c?.name,logo:profile?.logoUrl,body:'<div class="wrap personal-file">'+u.frameLead('업체정보','shop')+'<slot name="native"></slot></div>',tools,action}))u.slot($('main'));
+    };
+    window.OngAccess({screen,state,opening,knownName,eventHint,openWork,openAuctions,openDirectory,run,request,choose:chooseResult,joinAuctions,selectAuction,
+        workRows,openWorkRow,profilePage,special:q.get('section')==='hatch-lab'});
+  }
  }
  function needsContactVerification(phone){return phone!==state.phone&&registration.verifiedPhone!==phone;}
  async function openDirectory(region=directoryRegion){directoryRegion=region;go('directory');if(directoryRegion)await loadDirectory();}
@@ -318,7 +414,7 @@
   const contact=(profile.required||[]).includes('contact');
   return heading(contact?'연락처 등록':'정산 계좌 등록',contact?'낙찰·예약 안내를 받을 번호예요.':'낙찰 대금을 받을 계좌예요.')+
    `<div class="setup-company"><strong>${esc(profile.name)}</strong><span>${esc(profile.region)}</span>${profile.phone?`<span>연락처 ${esc(fmt(profile.phone))}</span>`:''}</div>`+
-   (contact?`<div class="actions">${action('edit-contact','연락처 인증하기')}</div>`:`<form id="setup-bank-form">${field('은행','setup-bank-name',`value="${esc(profile.bankName)}" maxlength="60" autocomplete="off" required`)}${field('계좌번호','setup-bank-account',`value="${esc(profile.bankAccount)}" inputmode="numeric" maxlength="40" autocomplete="off" required`)}${field('예금주','setup-bank-holder',`value="${esc(profile.bankHolder)}" maxlength="40" autocomplete="off" required`)}<div class="actions"><button class="primary">저장하고 출품 관리로</button></div></form>`)+
+   (contact?`<div class="actions">${action('edit-contact','연락처 인증하기')}</div>`:`<form id="setup-bank-form">${field('은행','setup-bank-name',`value="${esc(profile.bankName)}" maxlength="60" autocomplete="off" required`)}${field('계좌번호','setup-bank-account',`value="${esc(profile.bankAccount)}" inputmode="numeric" maxlength="40" autocomplete="off" required`)}${field('예금주','setup-bank-holder',`value="${esc(profile.bankHolder)}" maxlength="40" autocomplete="off" required`)}${window.OngInstagram?.field(profile.instagramId)||''}<div class="actions"><button class="primary">저장하고 출품 관리로</button></div></form>`)+
    '<p id="setup-error" class="error" role="alert" hidden></p>'+
    transferButton()+
    `<div class="account-actions">${action('choose-company','업체 선택','text-button')}${action('refresh-profile','새로고침','text-button')}${action('profile-logout','로그아웃','text-button')}</div>`;
@@ -355,7 +451,8 @@
   }
   window.CreoVendorShell?.showSeason(company,profile);
   bind('profile-next',()=>profile.setupRequired?openEditor(profile.required.includes('contact')?'contact':'bank'):navigate('home'));
-  form('setup-bank-form',async()=>{await request('profile',{companyId:company,action:'bank',revision:profile.revision,bankName:$('setup-bank-name').value.trim(),bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});await loadProfile();if(!profile.setupRequired)await navigate('home');});
+  window.OngInstagram?.bind($('profile-instagram'));
+  form('setup-bank-form',async()=>{await request('profile',{companyId:company,action:'bank',...window.OngInstagram?.read($('profile-instagram')),revision:profile.revision,bankName:$('setup-bank-name').value.trim(),bankAccount:$('setup-bank-account').value.trim(),bankHolder:$('setup-bank-holder').value.trim()});await loadProfile();if(!profile.setupRequired)await navigate('home');});
   $('profile-logout').onclick=()=>$('account').click();
   for(const button of document.querySelectorAll('[data-remove-member]'))button.onclick=()=>{if(busy)return;const m=profile.members.find(m=>m.id===button.dataset.removeMember);if(!m)return;$('editor-error').hidden=true;$('editor-title').textContent='직원 연결을 해제할까요?';$('editor-content').innerHTML=`<p class="privacy-note">${esc(m.name)} 님은 이 업체에 더 이상 접속할 수 없어요.</p><div class="actions"><button id="confirm-remove-member" type="button" class="primary danger">연결 해제</button></div>`;$('editor').showModal();bind('confirm-remove-member',async()=>{await request('remove-member',{companyId:company,memberId:m.id});$('editor').close();await loadProfile();});};
   if($('logo-file'))$('logo-file').onchange=e=>{const file=e.target.files[0];if(!file)return;run(async()=>{if(file.size>5*1024*1024)throw Error('5MB 이하의 사진을 선택해 주세요.');const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('사진을 읽지 못했어요. 다시 선택해 주세요.'));reader.readAsDataURL(file);});await request('logo',{companyId:company,revision:profile.revision,data});await loadProfile();});};
@@ -406,7 +503,7 @@
   if(screen==='directory')return state?.companies?.length?'companies':'login';
   return 'companies';
  }
- $('back').onclick=()=>{if(busy)return;if(screen==='directory'){run(openAuctions);return;}if(['auctions','auctions-error'].includes(screen)){run(openWork);return;}if(screen.startsWith('auction-')){run(()=>screen==='auction-vendors'||screen==='auction-vendors-loading'?openAuctions():selectAuction(joinAuction.id));return;}if(['register','join','pending','search','owner-setup','owner-pending'].includes(screen)){run(()=>openDirectory());return;}go(previousScreen());};
+ $('back').onclick=()=>{if(busy)return;if(['opening','known-vendor'].includes(screen)){run(openAuctions);return;}if(screen==='directory'){run(openAuctions);return;}if(['auctions','auctions-error'].includes(screen)){run(openWork);return;}if(screen.startsWith('auction-')){run(()=>screen==='auction-vendors'||screen==='auction-vendors-loading'?openAuctions():selectAuction(joinAuction.id));return;}if(['register','join','pending','search','owner-setup','owner-pending'].includes(screen)){run(()=>openDirectory());return;}go(previousScreen());};
  $('account').onclick=()=>run(async()=>{await request('logout',{});company='';sessionStorage.removeItem('vendor-setup-company');await refresh();go('login');});
  window.addEventListener('vendor-season-changed',event=>{
   const {companyId,seasonResponse}=event.detail||{},row=workRows.find(r=>r.kind==='national'&&r.companyId===companyId);

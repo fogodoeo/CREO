@@ -26,6 +26,7 @@
     '<label><input type="radio" required name="permitStatus" value="none">허가 해당사항 없음</label></div></fieldset>'+
     '<div data-details hidden><p id="vtp-help" class="vtp-copy"></p>'+fields.map(fieldMarkup).join('')+
     '<p class="vtp-change" hidden></p>'+
+    '<div data-signature-host></div>'+
     '<div class="vtp-provision"><p id="vtp-terms" class="vtp-copy"></p>'+
     '<details><summary>정보 제공 및 보관 안내</summary><p class="vtp-copy" id="vtp-recipient"></p>'+
     '<p class="vtp-copy">자동 입력 정보는 마지막 사용 후 1년간 보관해요. 신고를 마친 상대방은 법정 보관분을 제외하고 파기해야 해요. 동의를 거부하면 등록할 수 없어요. <a href="/vendor-privacy.html#wildlife-permit" target="_blank" rel="noopener">개인정보처리방침</a></p></details></div>'+
@@ -54,6 +55,7 @@
       key,label,input:el('#vtp-'+key),reset:el('[data-restore="'+key+'"]'),row:el('[data-field="'+key+'"]')
     }));
     const radios = [...dialog.querySelectorAll('[name=permitStatus]')];
+    let ink;
     const mode = () => radios.find(r=>r.checked)?.value || '';
     const norm = (key,v) => key==='phone' ? window.CreoContactNumber.normalize(v) : (v||'').trim();
     const display = (key,v) => key==='phone' ? window.CreoContactNumber.format(v) : v||'';
@@ -72,7 +74,7 @@
     function sync() {
       cancel.disabled = busy === 'save' || busy === 'forget';
       el('fieldset').disabled = reload.disabled = !!busy;
-      const changed = selection()!==baseline;
+      const changed = selection()!==baseline||ink?.changed;
       const registered = loaded?.businessComplete && !changed;
       submit.hidden = !loaded || !mode();
       submit.disabled = !!busy || !loaded || !!registered;
@@ -115,6 +117,11 @@
       el('#vtp-permitNumber').placeholder='허가증의 번호 그대로';
       el('#vtp-address').placeholder='도로명과 건물 번호, 동·호수';
       el('[data-search]').hidden=!window.CreoTransferAddress;
+      const holder=el('[data-signature-host]');
+      holder.hidden=!data.canSign||!window.OngSign;
+      holder.innerHTML=holder.hidden?'':window.OngSign.markup('vendor');
+      ink=holder.hidden?null:window.OngSign.mount(holder,data,{revision:data.revision,saved:data.hasSignature,
+        change:onEdit,valid:()=>dialog.open&&loaded===data&&!busy});
       showMode();
       baseline=selection();
       el('[data-manage]').hidden=data.canForget===false||!data.reusableUntil;
@@ -122,6 +129,8 @@
       form.hidden=false;
       problem.hidden=reload.hidden=true;
       onStatus?.({businessComplete:data.businessComplete,permitStatus:data.permitStatus});
+      window.OngGuide?.mount(dialog,{model:data,shop:true,auto,registerInk:pad=>{ink=pad},edit:onEdit,
+        isBusy:()=>!!busy,form,complete:data.businessComplete,saveButton:submit,problem});
     }
     function onEdit() {
       if(!loaded||busy)return;
@@ -165,10 +174,12 @@
           input.reportValidity();
           return;
         }
-        const fingerprint = JSON.stringify([action,loaded.revision,loaded.registrationVersion,mode(),next]);
+        let signature;
+        try{if(!clearing)signature=ink?.png()}catch(e){problem.textContent=e.message;problem.hidden=false;problem.focus();return}
+        const fingerprint = JSON.stringify([action,loaded.revision,loaded.registrationVersion,mode(),next,signature]);
         if (pending?.fingerprint !== fingerprint) pending = {fingerprint,id:crypto.randomUUID()};
         payload = {action,requestId:pending.id,preferences:next,confirmForget:clearing,registrationVersion:loaded.registrationVersion,expectedRevision:loaded.revision};
-        if (!clearing) Object.assign(payload,{action:'register',permitStatus:mode(),provisionNotice:loaded.provisionNotice});
+        if (!clearing) Object.assign(payload,{action:'register',...(signature?{signature}:{}),permitStatus:mode(),provisionNotice:loaded.provisionNotice});
       }
       busy = action;
       sync();
@@ -184,7 +195,7 @@
         if (saving) {
           updated=true;
           cancel.textContent = '완료';
-          if(auto&&!clearing&&data.businessComplete) dialog.close();
+          if((auto||dialog.hasAttribute("data-onboard"))&&!clearing&&data.businessComplete) dialog.close();
           else status.focus();
         }
         else if (document.activeElement === reload) cancel.focus();
@@ -234,6 +245,8 @@
     const dismiss = () => {if (dialog.open) dialog.close();};
     window.addEventListener('pagehide',dismiss,{once:true});
     dialog.onclose = () => {
+      window.OngGuide?.release(dialog);
+      ink?.discard();
       window.removeEventListener('pagehide',dismiss);
       loaded = pending = baseline = null;
       dialog.replaceChildren();
