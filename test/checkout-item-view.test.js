@@ -36,6 +36,58 @@ function viewerFixture(){
  dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'))};
  return{viewer,dialog,$:selector=>dialog.querySelector(selector)};
 }
+test('photo controls reflect the available pictures after reopening for another lot',()=>{
+ const {viewer,$}=viewerFixture();
+ const controls=()=>[$('.checkout-photo-groups').hidden,$('footer').hidden];
+ viewer.open({media:['/one.webp']});
+ assert.deepEqual(controls(),[true,true]);
+ assert.equal($('[data-photo-original]').getAttribute('href'),origin+'/one.webp');
+ viewer.open({media:['/one.webp','/two.webp']});
+ assert.deepEqual(controls(),[true,false]);
+ $('[data-photo-next]').click();
+ assert.equal($('footer span').textContent,'2 / 2');
+ viewer.open({media:['/two.webp'],parents:[{role:'sire',media:['/sire.webp']}]});
+ assert.deepEqual(controls(),[false,false]);
+ $('[data-photo-group="부"]').click();
+ assert.equal($('[data-photo-original]').getAttribute('href'),origin+'/sire.webp');
+ viewer.open({parents:[{role:'dam',media:['/dam.webp']}]});
+ assert.deepEqual(controls(),[false,true]);
+ assert.equal($('[data-photo-group="모"]').getAttribute('aria-pressed'),'true');
+ viewer.open({parents:[{role:'sire',name:'해'}]});
+ assert.deepEqual(controls(),[true,true]);
+ viewer.open({media:['/new.webp']});
+ assert.deepEqual(controls(),[true,true]);
+ assert.equal($('img').getAttribute('src'),origin+'/new.webp');
+});
+test('one receipt can switch lots, reset the parent tab and forget the receipt on reopen',()=>{
+ const {viewer,dialog,$}=viewerFixture();
+ const a={name:'A01',media:['/one.webp'],parents:[{role:'sire',name:'하루',media:['/sire.webp']}]};
+ const b={name:'A02',media:['/two.webp']},c={name:'A03',traits:{morph:'레드'},soldAmount:30000};
+ const receipt=[a,b,c];
+ viewer.open(b,null,null,receipt);
+ assert.equal($('img').getAttribute('src'),origin+'/two.webp');
+ assert.equal($('[data-photo-lot="1"]').getAttribute('aria-pressed'),'true');
+ $('[data-photo-lot="0"]').click();
+ $('[data-photo-group="부"]').click();
+ assert.equal($('img').getAttribute('src'),origin+'/sire.webp');
+ $('[data-photo-lot="2"]').click();
+ assert.equal($('img').getAttribute('src'),null);
+ assert.equal($('[data-photo-original]').getAttribute('href'),null);
+ assert.equal($('.checkout-parent-info').textContent,'');
+ assert.match($('.checkout-photo-facts').textContent,/레드.*30,000원/);
+ $('[data-photo-lot="0"]').click();
+ assert.equal($('img').getAttribute('src'),origin+'/one.webp');
+ assert.equal($('h2').textContent,'A01');
+ dialog.close();
+ assert.equal($('[data-photo-lot]'),null);
+ viewer.open({name:'B01',media:['/other.webp']});
+ assert.equal($('.checkout-photo-lots').hidden,true);
+ assert.equal($('.checkout-photo-facts').hidden,true);
+ assert.equal($('h2').hidden,false);
+ assert.equal($('img').getAttribute('src'),origin+'/other.webp');
+ viewer.clear();
+ assert.equal(dialog.textContent.includes('하루'),false);
+});
 test('original photo follows child and parent navigation, uses full size and clears on text-only items',()=>{
  const {viewer,$}=viewerFixture();
  viewer.open({name:'개체',media:[{url:'/full.webp',thumbnailUrl:'/thumb.webp'}],parents:[{role:'sire',name:'부모',media:['/parent.webp']}]});

@@ -99,12 +99,22 @@ test('Daegu route selection replaces the missing timetable with the selected lat
  assert.equal(f.day(17).dataset.inboundDate,undefined);assert.match(f.day(20).html,/inbound-span dodosi/);assert.match(f.click(20).innerHTML,/10\/20\(화\)/);
  f.state.vendor.inboundOrigins={};f.render();assert.equal(f.day(20).dataset.inboundDate,undefined);assert.equal(f.writes.length,0);
 });
-test('submitted-entry delivery details show the same destination contacts and preserve pickup state',()=>{
- const code=fs.readFileSync(require.resolve('../public/vendor-broadcast.js'),'utf8'),start=code.indexOf('function pickupBlock('),end=code.indexOf('function editable(',start);
- assert.ok(start>=0&&end>start);
- const context=vm.createContext({state:{inboundDestinations:data.destinations,inboundDestinationPhones:data.destinationPhones},registrationOpen:r=>!r.past,esc:String,CreoVendorTasks:require('../public/vendor-task-state')});
- vm.runInContext(code.slice(start,end),context);
- assert.equal(context.pickupBlock({completed:3}),'');
- assert.equal(context.pickupBlock({completed:4,past:true}),'');
- for(const completed of [4])for(const pickup of [false,true]){const html=context.pickupBlock({completed,pickup});assert.match(html,/href="tel:01050029163"/);assert.match(html,/href="tel:01025088240"/);assert.ok(html.includes('<span>'+(pickup?'수거 완료':'수거 전')+'</span>'));}
+test('vendor delivery guidance stays on the calendar without old pickup controls or stale carrier contacts',()=>{
+ const {document}=require('linkedom').parseHTML('<html><body><div class="broadcast-calendar"></div><div id="vendor-inbound"></div></body></html>');
+ const window={CreoInboundCore:Core,CreoOriginCore:Origin,CreoDodosiInbound:require('../public/dodosi-inbound.js')};
+ vm.runInNewContext(source,{window,document,AbortController,setTimeout,clearTimeout});
+ const writes=[];
+ for(const pickup of [false,true]){
+  const state={vendor:{id:'dummy'},inboundScheduleReview:true,
+   inboundDestinations:{dodosi:'이전 수령처',parge:'다른 수령처'},inboundDestinationPhones:{dodosi:'010-0000-0101',parge:'010-0000-0202'},
+   reservations:[{date:'2027-01-04',completed:4,pickup}]};
+  window.CreoInbound.render({state,month:'2027-01',save:(...args)=>writes.push(args)});
+  const panel=document.querySelector('#vendor-inbound');
+  assert.equal(panel.querySelectorAll('#inbound-panel').length,1);
+  assert.match(panel.textContent,/대구 하이딩플레이스/);
+  assert.match(panel.querySelector('a').href,/^https:\/\/www\.dodosi\.co\.kr\/order\?shop=/);
+  assert.doesNotMatch(panel.innerHTML,/수거|크레용|파르게|이전 수령처|다른 수령처|href="tel:|010-0000/);
+  assert.equal(state.reservations[0].pickup,pickup);
+ }
+ assert.deepEqual(writes,[]);
 });

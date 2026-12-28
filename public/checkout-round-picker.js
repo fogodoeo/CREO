@@ -61,6 +61,11 @@
    try{if(!await load()){client.setRound(previous);select.value=previous;await load();}}
    finally{busy=false;select.disabled=false;if(trigger)trigger.disabled=false;}
   };
-  return {update};
+  return {update,choices:()=>(data?.rounds||[]).slice(),async choose(r){
+   if(!data||busy||!data.rounds?.some(it=>it.key===r.key))return false;
+   if(data.round?.key===r.key)return true;
+   select.value=r.key;await select.onchange();
+   return data.round?.key===r.key;
+  }};
  }};
 })(window);

@@ -71,6 +71,13 @@ test('moving region suspends booked/submitted work without deleting it, and rest
  const back=await f.change(await f.body(true,3));assert.equal(back.status,200,back.body);
  const restored=(await f.view()).reservations.find(r=>r.id===reservation.id);
  assert.equal(restored.participationBlocked,false);assert.deepEqual(restored.entryIds,reservation.entryIds);
+ // The original IDs are available again. An operator-assigned lot still owns
+ // this broadcast, so an unassigned draft must not create a duplicate.
+ const locked=await f.book({type:'save-entry',id:reservation.id,slot:0,entry:{weight:'9'},expectedVersion:1});
+ assert.equal(locked.status,409);assert.match(locked.body,/방송에 등록/);
+ assert.deepEqual((await f.view()).entryState.entries,oldEntry);
+ await f.repository.deleteRecord(ROOT,'item',source.id);
+ await f.repository.deleteRecord(TARGET,'item',target.id);
  assert.equal((await f.book({type:'save-entry',id:reservation.id,slot:0,entry:{weight:'9'},expectedVersion:1})).status,200);
 });
 

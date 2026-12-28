@@ -9,7 +9,7 @@ const poster='/promo-assets/jeoncre-grand-20261223-v1.jpg',sponsor='/promo-asset
 const origin='https://creok.onrender.com';
 const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
 const ctx=vm.createContext({URL,location:{origin},esc:v=>String(v)});
-vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n const kst=')),ctx);
+vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n let state,template,')),ctx);
 vm.runInContext(source.slice(source.indexOf(' function bodyHTML('),source.indexOf('\n function preview(')),ctx);
 
 test('December 23 grand event starts with a single matching 4:5 poster and a small decodable cover',async()=>{

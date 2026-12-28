@@ -45,7 +45,7 @@
     const dialog = document.createElement('dialog'); dialog.className = 'checkout-photo-viewer';
     const titleId='checkout-photo-title-'+document.querySelectorAll('.checkout-photo-viewer').length;
     dialog.setAttribute('aria-labelledby',titleId);
-    dialog.innerHTML = `<header><h2 id="${titleId}"></h2><button type="button" data-photo-close aria-label="사진 닫기">×</button></header><div class="checkout-parent-info" hidden></div><div class="checkout-photo-groups" role="group" aria-label="사진 종류"></div><div class="checkout-photo-stage"><img alt=""><p role="status" hidden>사진을 불러오지 못했어요</p><button type="button" data-photo-retry hidden>다시 불러오기</button></div><div class="checkout-photo-meta"><p class="checkout-photo-caption"></p><a data-photo-original target="_blank" rel="noopener noreferrer">원본 보기</a></div><footer><button type="button" data-photo-prev aria-label="이전 사진">←</button><span aria-live="polite"></span><button type="button" data-photo-next aria-label="다음 사진">→</button></footer>`;
+    dialog.innerHTML = `<header><h2 id="${titleId}"></h2><div class="checkout-photo-lots" role="group" aria-label="같이 낙찰된 개체" hidden></div><button type="button" data-photo-close aria-label="사진 닫기">×</button></header><p class="checkout-photo-facts" aria-live="polite" hidden></p><div class="checkout-parent-info" hidden></div><div class="checkout-photo-groups" role="group" aria-label="사진 종류"></div><div class="checkout-photo-stage"><img alt=""><p role="status" hidden>사진을 불러오지 못했어요</p><button type="button" data-photo-retry hidden>다시 불러오기</button></div><div class="checkout-photo-meta"><p class="checkout-photo-caption"></p><a data-photo-original target="_blank" rel="noopener noreferrer">원본 보기</a></div><footer><button type="button" data-photo-prev aria-label="이전 사진">←</button><span aria-live="polite"></span><button type="button" data-photo-next aria-label="다음 사진">→</button></footer>`;
     document.body.append(dialog);
     const $ = selector => dialog.querySelector(selector);
     let photos=[], index=0, opener=null, outside=false, swipe=null, sheetDrag=null;
@@ -56,7 +56,7 @@
     function render() {
       const photo=photos[index];
       for(const selector of ['.checkout-photo-stage','.checkout-photo-groups','.checkout-photo-meta','footer'])$(selector).hidden=!photo;
-      if(!photo){$('img').removeAttribute('src');$('[data-photo-original]').removeAttribute('href');return;}
+      if(!photo){$('img').onerror=null;$('img').alt='';$('img').removeAttribute('src');$('[data-photo-original]').removeAttribute('href');return;}
       const img=$('img'); img.hidden=false; $('.checkout-photo-stage p').hidden=true;$('[data-photo-retry]').hidden=true;
       img.onerror=()=>{img.hidden=true;$('.checkout-photo-stage p').hidden=false;$('[data-photo-retry]').hidden=false;};
       img.alt=photo.label; img.src=photo.url;
@@ -67,6 +67,8 @@
       $('footer span').textContent=`${index+1} / ${photos.length}`;
       $('[data-photo-prev]').disabled=index===0; $('[data-photo-next]').disabled=index===photos.length-1;
       const groups=[...new Set(photos.map(p=>p.group))];
+      $('footer').hidden=photos.length<2;
+      $('.checkout-photo-groups').hidden=groups.length===1&&groups[0]==='개체';
       if([...dialog.querySelectorAll('[data-photo-group]')].map(button=>button.dataset.photoGroup).join('|')!==groups.join('|'))$('.checkout-photo-groups').innerHTML=groups.map(group=>`<button type="button" data-photo-group="${escape(group)}">${escape(group)}</button>`).join('');
       dialog.querySelectorAll('[data-photo-group]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.photoGroup===photo.group)));
       dialog.querySelectorAll('[data-photo-group]').forEach(button=>button.onclick=()=>{index=photos.findIndex(p=>p.group===button.dataset.photoGroup);render();});
@@ -87,19 +89,63 @@
     const isOutside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
     dialog.addEventListener('pointerdown',e=>{outside=isOutside(e);});
     dialog.addEventListener('click',e=>{if(outside&&isOutside(e))dialog.close();outside=false;});
-    dialog.addEventListener('close',()=>{if(dialog.style)dialog.style.transform='';$('img').removeAttribute('src');if(opener?.isConnected)opener.focus();});
+    const lotPicker=$('.checkout-photo-lots'),facts=$('.checkout-photo-facts');
+    function clearLots(){
+      lotPicker.replaceChildren();lotPicker.hidden=true;
+      facts.textContent='';facts.hidden=true;$('h2').hidden=false;
+    }
+    dialog.addEventListener('close',()=>{
+      if(dialog.open)return;
+      if(dialog.style)dialog.style.transform='';
+      $('img').onerror=null;$('img').removeAttribute('src');clearLots();
+      if(opener?.isConnected)opener.focus({preventScroll:true});
+      opener=null;
+    });
+    function showLot(item,initialPhoto){
+      photos=pictures(item,origin);
+      const parents=parentDetails(item);
+      index=Math.max(0,photos.findIndex(photo=>photo.url===initialPhoto?.url&&photo.group===initialPhoto?.group));
+      $('h2').textContent=itemTitle(item);
+      const amount=Number(item.soldAmount);
+      const detail=[traitSummary(item),amount>0&&Number.isFinite(amount)?amount.toLocaleString('ko-KR')+'원':''].filter(Boolean);
+      if(!photos.length&&!parents.length)detail.push('등록된 사진 없음');
+      facts.hidden=lotPicker.hidden||!detail.length;
+      facts.textContent=facts.hidden?'':detail.join('  ·  ');
+      $('.checkout-parent-info').hidden=!parents.length;
+      $('.checkout-parent-info').innerHTML=parents.map(parent=>`<div><small>${({sire:'부',부:'부',dam:'모',모:'모',sibling:'동배',동배:'동배',hatchling:'해츨링',해츨링:'해츨링'})[parent.role]||'모'}</small>${parent.name?`<b>${escape(parent.name)}</b>`:''}${parent.morph?`<span>${escape(parent.morph)}</span>`:''}</div>`).join('');
+      $('[data-photo-close]').setAttribute('aria-label',photos.length?'사진 닫기':parents.length?'부모 정보 닫기':'개체 정보 닫기');
+      swipe=null;sheetDrag=null;dialog.scrollTop=0;
+      render();
+    }
     return { isOpen:()=>dialog.open, clear(){
       opener=null;photos=[];index=0;outside=false;swipe=null;sheetDrag=null;if(dialog.style)dialog.style.transform='';if(dialog.open)dialog.close();
+      clearLots();
       $('img').onerror=null;$('img').removeAttribute('src');$('img').alt='';
       $('[data-photo-original]').removeAttribute('href');$('[data-photo-original]').removeAttribute('aria-label');
       for(const selector of ['h2','.checkout-parent-info','.checkout-photo-groups','.checkout-photo-caption','footer span'])$(selector).replaceChildren();
-    }, open(item, trigger, initialPhoto) {
-      photos=pictures(item,origin);const parents=parentDetails(item);if(!photos.length&&!parents.length)return;
-      index=Math.max(0,photos.findIndex(photo=>photo.url===initialPhoto?.url&&photo.group===initialPhoto?.group));opener=trigger;$('h2').textContent=itemTitle(item);
-      $('.checkout-parent-info').hidden=!parents.length;
-      $('.checkout-parent-info').innerHTML=parents.map(parent=>`<div><small>${({sire:'부',부:'부',dam:'모',모:'모',sibling:'동배',동배:'동배',hatchling:'해츨링',해츨링:'해츨링'})[parent.role]||'모'}</small>${parent.name?`<b>${escape(parent.name)}</b>`:''}${parent.morph?`<span>${escape(parent.morph)}</span>`:''}</div>`).join('');
-      $('[data-photo-close]').setAttribute('aria-label',photos.length?'사진 닫기':'부모 정보 닫기');
-      render();if(!dialog.open)dialog.showModal();
+    }, open(item,trigger,initialPhoto,siblings) {
+      const many=Array.isArray(siblings)&&siblings.length>1&&siblings.includes(item);
+      if(!many&&!pictures(item,origin).length&&!parentDetails(item).length)return;
+      opener=trigger;clearLots();
+      if(many){
+        $('h2').hidden=true;lotPicker.hidden=false;
+        siblings.forEach((entry,i)=>{
+          const button=document.createElement('button');
+          button.type='button';button.dataset.photoLot=String(i);
+          button.textContent=lotLabel(entry)||text(entry.name)||String(i+1);
+          button.setAttribute('aria-pressed',String(entry===item));
+          button.onclick=()=>{
+            if(button.getAttribute('aria-pressed')==='true')return;
+            for(const node of lotPicker.children)node.setAttribute('aria-pressed',String(node===button));
+            showLot(entry);
+            button.scrollIntoView?.({block:'nearest',inline:'nearest'});
+          };
+          lotPicker.append(button);
+        });
+      }
+      showLot(item,initialPhoto);
+      if(!dialog.open)dialog.showModal();
+      if(many)lotPicker.querySelector('[aria-pressed=true]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
     } };
   }
   return { pictures, lotLabel, imageUrl, itemTitle, traitSummary, parentDetails, createViewer };

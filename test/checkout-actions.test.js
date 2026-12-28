@@ -24,4 +24,8 @@ test('buyer report feedback distinguishes a saved report from a missing or pendi
  assert.match(actions.paymentReportFeedback({status:'sent'}).text,/알림 접수/);
  for(const notice of [{skipped:'missing_vendor_phone'},{configured:false},{status:'configuration_pending'},{status:'delivery_unknown'},{failed:true}])assert.equal(actions.paymentReportFeedback(notice).warning,true);
  assert.match(actions.paymentReportFeedback({skipped:'missing_vendor_phone'}).text,/신고 저장.*연락처/);
+ assert.match(actions.paymentReportFeedback({status:'configuration_pending'}).hint,/알림.*보류/);
+ assert.match(actions.paymentReportFeedback({status:'delivery_unknown'}).hint,/전달.*확인/);
+ assert.match(actions.paymentReportFeedback({skipped:'missing_vendor_phone'}).hint,/연락처/);
+ assert.equal(actions.paymentReportFeedback({status:'sent'}).hint,undefined);
 });

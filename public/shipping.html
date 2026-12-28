@@ -2678,7 +2678,11 @@
             const label = String(channel?.name || SHIPPING_CHANNEL_ID).trim() + (archive ? ' · 이전 회차' : '');
             const locations = channel?.shippingDefaults?.pickupLocations;
             const dodosiLink=document.getElementById('shipping-dodosi-link');dodosiLink.href='dodosi-dispatch.html?channel='+encodeURIComponent(SHIPPING_CHANNEL_ID);dodosiLink.textContent='도도시 접수';dodosiLink.removeAttribute('target');dodosiLink.setAttribute('aria-label','도도시 접수');dodosiLink.hidden=!!archive||!(channel?.shippingDefaults?.enabledCarriers||[]).includes('dodosi');if(dodosiLink.hidden)dodosiLink.style.setProperty('display','none','important');else dodosiLink.style.removeProperty('display');
-            channelPickupLocations = Object.freeze(Array.isArray(locations) && locations.length ? [...locations] : [...DEFAULT_PICKUP_LOCATIONS]);
+            ++pickupRequest;
+            const disabled=channel?.shippingDefaults?.disabledPickupLocations||[];
+            channelPickupLocations=Object.freeze(Array.isArray(locations)
+                ?locations.filter(label=>!disabled.includes(label))
+                :channel?.dataAdapter==='platform'?[]:[...DEFAULT_PICKUP_LOCATIONS]);
             const channelLabel = document.getElementById('shipping-channel-label');
             const dialogTitle = document.getElementById('shipping-company-dialog-title');
             if (channelLabel) channelLabel.textContent = `${label} 배송관리`;
@@ -3144,15 +3148,41 @@
             '구미 렙타일아트뮤지엄'
         ]);
         let channelPickupLocations = DEFAULT_PICKUP_LOCATIONS;
+        let pickupRequest=0;
+        async function reloadRoundPickupLocations(){
+            const channel=shippingOperation?.channel;
+            const date=channel?.nationalRound?.date||channel?.shippingDefaults?.deliverySchedule?.auctionDate;
+            const request=++pickupRequest;
+            if(!date||channel.dataAdapter!=='platform'||new URLSearchParams(location.search).has('archive'))return;
+            const active=()=>request===pickupRequest&&channel.id===shippingOperation?.channel?.id;
+            const panel=document.querySelector('[data-pickup-target="editor"]');
+            if(!panel)return;
+            panel.textContent='직수령 장소 확인 중…';
+            try{
+                const result=await CreoPlatform.api('round-pickup',{method:'POST',body:JSON.stringify({action:'locations',event:channel.id,date})});
+                if(!active()||date!==result.date)return;
+                channelPickupLocations=Object.freeze(result.locations);
+                renderPickupLocations();
+            }catch{
+                if(!active())return;
+                channelPickupLocations=Object.freeze([]);
+                const retry=document.createElement('button');retry.type='button';retry.className='pickup-location-btn';
+                retry.textContent='수령지 다시 확인';retry.onclick=reloadRoundPickupLocations;panel.replaceChildren(retry);
+            }
+        }
 
         function renderPickupLocations() {
             const state = editorShippingState;
             const container = document.querySelector('[data-pickup-target="editor"]');
             if (!container || !state) return;
-            container.innerHTML = channelPickupLocations.map(location => `
-                <button type="button" class="pickup-location-btn${state.region === location ? ' active' : ''}"
-                    aria-pressed="${state.region === location}" onclick="selectPickupLocation('${location}')">${location}</button>
-            `).join('');
+            container.replaceChildren();
+            for(const location of channelPickupLocations){
+                const select=document.createElement('button');
+                select.type='button';select.className='pickup-location-btn'+(state.region===location?' active':'');
+                select.textContent=location;select.setAttribute('aria-pressed',String(state.region===location));
+                select.onclick=()=>selectPickupLocation(location);container.append(select);
+            }
+            if(!channelPickupLocations.length)container.textContent='직수령 가능한 매장이 없어요.';
         }
 
         function selectPickupLocation(location) {
@@ -3843,6 +3873,7 @@
                 if (!isInit) editorShippingState.region = '';
                 editorShippingState.hub = '';
                 renderPickupLocations();
+                reloadRoundPickupLocations();
             } else {
                 pickupWrap.style.display = 'none';
                 editorShippingState.type = '배송';

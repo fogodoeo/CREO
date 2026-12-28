@@ -8,16 +8,19 @@
     {key:'address', label:'영업장 주소', type:'textarea', max:100, auto:'street-address'},
     {key:'phone', label:'전화번호', type:'tel', max:24, auto:'tel'}
   ];
+  const partyFields = fields.filter(c=>c.key!=='permitNumber');
+  const reportKey = key => 'party'+key[0].toUpperCase()+key.slice(1);
+  const reportLabel={name:'상호 또는 성명',phone:'신고용 연락처',address:'신고용 주소'};
   function fieldMarkup({key,label,type,max,auto}) {
     const id = 'vtp-' + key;
     const input = type === 'textarea' ? '<textarea rows="2"' : '<input type="'+type+'"';
     return '<div class="vtp-field" data-field="'+key+'"><div class="vtp-row"><label for="'+id+'">'+label+'</label>'+
-      (key==='address'?'<button type="button" data-search hidden>주소 검색</button>':'')+
-      (key==='permitNumber'?'':'<button type="button" data-restore="'+key+'" hidden>등록값 사용</button>')+
+      (key==='address'?'<button type="button" data-search hidden>주소 검색</button>' :key==='partyAddress'?'<button type="button" data-report-search hidden>주소 검색</button>':'')+
+      (key==='permitNumber'||key.startsWith('party')?'':'<button type="button" data-restore="'+key+'" hidden>등록값 사용</button>')+
       '</div>'+input+' id="'+id+'" name="'+key+'" autocomplete="'+auto+'" maxlength="'+max+'" required>'+
       (type==='textarea'?'</textarea>':'')+'</div>';
   }
-  const markup = '<div class="vtp-head"><h2 id="vtp-title">야생동물 영업허가</h2>'+
+  const markup = '<div class="vtp-head"><h2 id="vtp-title">양도인 정보</h2>'+
     '<button type="button" data-close>닫기</button></div>'+
     '<div class="vtp-body"><p id="vtp-company"></p>'+
     '<form autocomplete="off" hidden><fieldset>'+
@@ -25,9 +28,16 @@
     '<label><input type="radio" required name="permitStatus" value="held">보유</label>'+
     '<label><input type="radio" required name="permitStatus" value="none">허가 해당사항 없음</label></div></fieldset>'+
     '<div data-details hidden><p id="vtp-help" class="vtp-copy"></p>'+fields.map(fieldMarkup).join('')+
+    '<details data-report hidden><summary>양도인 정보 <span data-report-state></span></summary>'+
+    partyFields.map(c=>fieldMarkup({...c,label:reportLabel[c.key],key:reportKey(c.key),auto:'off'})).join('')+
+    '<button type="button" data-report-reset>허가 정보와 같게</button></details>'+
     '<p class="vtp-change" hidden></p>'+
+    '<label class="vtp-field" data-inquiry hidden>낙찰자 문의 전화<select name="inquiryChoice"></select></label>'+
+    '<label class="vtp-field" data-custom-inquiry hidden>문의 전화번호<input type="tel" id="vtp-customInquiry" name="customInquiry" autocomplete="off" maxlength="24" disabled required></label>'+
+    '<div data-signature-host></div>'+
     '<div class="vtp-provision"><p id="vtp-terms" class="vtp-copy"></p>'+
     '<details><summary>정보 제공 및 보관 안내</summary><p class="vtp-copy" id="vtp-recipient"></p>'+
+    '<p id="vtp-public-fields" class="vtp-copy" hidden></p>'+
     '<p class="vtp-copy">자동 입력 정보는 마지막 사용 후 1년간 보관해요. 신고를 마친 상대방은 법정 보관분을 제외하고 파기해야 해요. 동의를 거부하면 등록할 수 없어요. <a href="/vendor-privacy.html#wildlife-permit" target="_blank" rel="noopener">개인정보처리방침</a></p></details></div>'+
     '</div></fieldset></form>'+
     '<details data-manage hidden><summary>자동 입력 관리</summary>'+
@@ -36,7 +46,7 @@
     '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p></div>'+
     '<div class="vtp-actions"><button type="button" data-refresh hidden>다시 불러오기</button>'+
     '<button type="submit" data-save aria-describedby="vtp-terms" hidden>동의하고 저장</button></div>';
-  function open({opener,request,onSaved,onClosed,onStatus,auto=false}) {
+  function open({opener,request,onSaved,onInquiry,onClosed,onStatus,auto=false}) {
     if (typeof request !== 'function' || document.querySelector('dialog.vendor-transfer-profile')) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'vendor-transfer-profile';
@@ -54,26 +64,88 @@
       key,label,input:el('#vtp-'+key),reset:el('[data-restore="'+key+'"]'),row:el('[data-field="'+key+'"]')
     }));
     const radios = [...dialog.querySelectorAll('[name=permitStatus]')];
+    const report=controls.filter(c=>c.key!=='permitNumber').map(({key,input})=>({
+      key,source:input,input:el('#vtp-'+reportKey(key)),separate:false
+    }));
+    let heldDraft=null;
+    let ink;
     const mode = () => radios.find(r=>r.checked)?.value || '';
     const norm = (key,v) => key==='phone' ? window.CreoContactNumber.normalize(v) : (v||'').trim();
     const display = (key,v) => key==='phone' ? window.CreoContactNumber.format(v) : v||'';
+    function syncReport(){
+      const held=mode()==='held';
+      el('[data-report]').hidden=!held;
+      for(const c of report){
+        c.input.disabled=!held;
+        if(!held||!c.separate){
+          if(c.input.value!==c.source.value)c.input.value=c.source.value;
+          validate(c);
+        }
+        else if(norm(c.key,c.input.value)===norm(c.key,c.source.value))c.separate=false;
+      }
+      const separate=report.some(c=>c.separate);
+      el('[data-report-state]').textContent=separate?'별도 입력':'허가 정보와 같음';
+      el('[data-report-reset]').hidden=!separate;
+    }
+    const license=()=>mode()==='held'?Object.fromEntries(controls.map(c=>[c.key,norm(c.key,c.input.value)])):undefined;
     const preferences = () => {
+      if(mode()==='held')return Object.fromEntries(report.filter(c=>c.separate).map(c=>[c.key,norm(c.key,c.input.value)]));
       const values={};
       for(const {key,input} of controls){
-        if(key==='permitNumber'){
-          if(mode()==='held')values[key]=input.value.trim();
-        }else if(loaded.profileOverrides.includes(key)&&!restored.has(key)||!loaded.registeredProfile[key]||
+        if(key==='permitNumber')continue;
+        if(loaded.profileOverrides.includes(key)&&!restored.has(key)||!loaded.registeredProfile[key]||
           norm(key,input.value)!==norm(key,loaded.registeredProfile[key]))values[key]=input.value.trim();
       }
       return values;
     };
     const restored=new Set();
-    const selection = () => loaded ? JSON.stringify([mode(),preferences()]) : '';
+    const route=el('[name=inquiryChoice]');
+    const custom=el('#vtp-customInquiry');
+    function syncCustom(){
+      const show=!!loaded?.inquirySettings&&route.value==='custom';
+      el('[data-custom-inquiry]').hidden=!show;
+      custom.disabled=!show;
+      custom.setCustomValidity(!show||window.CreoContactNumber.valid(custom.value)?'':'지역번호를 포함한 문의 전화번호를 입력해 주세요.');
+    }
+    let choiceKey='';
+    function routeOptions(){
+      const previous=loaded?.inquirySettings;
+      el('[data-inquiry]').hidden=!previous;
+      if(!previous)return;
+      const filing=norm('phone',mode()==='held'?el('#vtp-partyPhone').value:el('#vtp-phone').value);
+      const alert=norm('phone',loaded.registeredProfile.phone);
+      const permit=mode()==='held'?norm('phone',el('#vtp-phone').value):'';
+      const key=[previous.directoryRevision,filing,alert,permit].join('|');
+      if(choiceKey===key)return;
+      const selected=choiceKey?route.value:'';
+      choiceKey=key;route.replaceChildren();
+      function add(value,label){
+        const option=document.createElement('option');
+        option.value=value;option.textContent=label;route.append(option);
+      }
+      const current=norm('phone',previous.inquiryPhone);
+      add('',current?(previous.inquiryPhoneMode==='shared'?'알림 번호 ':'기존 번호 ')+display('phone',current):'전화 비공개');
+      const used=new Set([current]);
+      for(const [key,label,number] of [['report','양도인 번호 ',filing],['permit','허가증 전화 ',permit],['shared','알림 번호 ',alert]]){
+        if(used.has(number)||!window.CreoContactNumber.valid(number))continue;
+        add(key,label+display('phone',number));used.add(number);
+      }
+      add('custom','다른 번호 입력');
+      if(current)add('private','전화 비공개');
+      if(selected==='custom'||selected==='private'&&current)route.value=selected;
+    }
+    custom.oninput=route.onchange=()=>onEdit();
+    const selectedRoute=()=>loaded?.inquirySettings&&route.value?
+      {mode:route.value,directoryRevision:loaded.inquirySettings.directoryRevision,
+       ...(route.value==='custom'?{phone:norm('phone',custom.value)}:{})}:undefined;
+    const selection=()=>loaded?JSON.stringify([mode(),license(),preferences(),selectedRoute()]):'';
     function sync() {
       cancel.disabled = busy === 'save' || busy === 'forget';
       el('fieldset').disabled = reload.disabled = !!busy;
-      const changed = selection()!==baseline;
-      const registered = loaded?.businessComplete && !changed;
+      syncReport();
+      routeOptions();syncCustom();
+      const changed = selection()!==baseline||ink?.changed;
+      const registered = loaded?.businessComplete && !changed && !loaded.nationalOnly;
       submit.hidden = !loaded || !mode();
       submit.disabled = !!busy || !loaded || !!registered;
       el('[data-forget]').disabled = !!busy || !loaded || loaded.canForget===false || changed;
@@ -93,11 +165,15 @@
         c.input.disabled=c.row.hidden||!mode();
         c.row.querySelector('label').textContent=held?c.label:({name:'상호 또는 성명',phone:'신고용 연락처',address:'신고용 주소'}[c.key]||c.label);
       }
+      syncReport();
       el('#vtp-help').textContent=held?'허가증과 같은 정보로 입력해 주세요.':'양도·양수 신고 정보만 등록해요. 허가를 받으면 업체 정보에서 반드시 등록해 주세요.';
-      el('#vtp-terms').textContent=held?(loaded.clabPreset?'이번 씨랩 방송 낙찰자에게 네 항목을 제공해요.':'상호·허가번호·영업장 주소·전화번호를 낙찰자에게 제공해요. 전국크레자랑 참여 시 홍보 이미지에도 공개돼요.'):
+      el('#vtp-terms').textContent=held?(loaded.clabPreset?'이번 씨랩 방송 낙찰자에게 양도인 정보와 허가번호를 제공해요.':'낙찰자에게 양도인 정보와 허가번호를 제공해요. 허가증 정보는 옹동2 홍보에 활용돼요.'):
         '낙찰자에게만 신고 정보를 제공해요. 홍보 이미지에는 싣지 않아요.';
-      el('#vtp-recipient').textContent=(loaded.clabPreset?'이번 씨랩 방송의 낙찰자':'오늘부터 연결된 방송의 해당 낙찰자')+
-        '에게 양도·양수 신고용으로 '+(held?'상호·허가번호·영업장 주소·전화번호':'상호 또는 성명·연락처·주소')+'를 제공해요. 로그인·알림 번호는 바뀌지 않아요.';
+      const publicFields=el('#vtp-public-fields');
+      publicFields.hidden=!held||!!loaded.clabPreset;
+      publicFields.textContent=publicFields.hidden?'':'옹동2 홍보 이미지에는 허가증의 상호, 허가번호, 영업장 주소와 전화번호만 공개돼요.';
+      el('#vtp-recipient').textContent=(loaded.clabPreset?'이번 씨랩 방송 낙찰자':'오늘부터 연결된 방송의 해당 낙찰자')+
+        '에게 양도·양수 신고용으로 상호 또는 성명, 연락처, 주소'+(held?', 허가번호':'')+'를 제공해요. 로그인과 알림 번호는 바뀌지 않아요.';
     }
     function render(data) {
       loaded = data;
@@ -108,20 +184,37 @@
       change.hidden=!published;
       change.textContent=published?'기존 제공 정보 · '+[published.name,published.permitNumber,published.address,display('phone',published.phone)].filter(Boolean).join(' · '):'';
       if(data.clabPreset)el('#vtp-forget-help').textContent='이번 씨랩 회차에 따로 입력한 정보만 삭제해요. 대표 서명과 기존 거래, 다른 방송 정보는 그대로 남아요.';
+      heldDraft=null;
+      const source=data.permitStatus==='held'&&data.permitProfile||data.profile;
       for(const c of controls){
-        c.input.value=display(c.key,data.profile[c.key]);
+        c.input.value=display(c.key,source[c.key]);
         c.input.setCustomValidity('');
       }
+      for(const c of report){
+        c.input.value=display(c.key,data.profile[c.key]);
+        c.input.setCustomValidity('');
+        c.separate=norm(c.key,c.input.value)!==norm(c.key,c.source.value);
+      }
+      el('[data-report]').open=false;
+      el('[data-report-search]').hidden=!window.CreoTransferAddress;
       el('#vtp-permitNumber').placeholder='허가증의 번호 그대로';
       el('#vtp-address').placeholder='도로명과 건물 번호, 동·호수';
       el('[data-search]').hidden=!window.CreoTransferAddress;
+      const holder=el('[data-signature-host]');
+      holder.hidden=!data.canSign||!window.OngSign;
+      holder.innerHTML=holder.hidden?'':window.OngSign.markup('vendor');
+      ink=holder.hidden?null:window.OngSign.mount(holder,data,{revision:data.revision,saved:data.hasSignature,
+        change:onEdit,valid:()=>dialog.open&&loaded===data&&!busy});
       showMode();
+      choiceKey='';custom.value='';routeOptions();syncCustom();
       baseline=selection();
       el('[data-manage]').hidden=data.canForget===false||!data.reusableUntil;
       el('[data-manage]').open=false;
       form.hidden=false;
       problem.hidden=reload.hidden=true;
       onStatus?.({businessComplete:data.businessComplete,permitStatus:data.permitStatus});
+      window.OngGuide?.mount(dialog,{model:data,shop:true,auto,registerInk:pad=>{ink=pad},edit:onEdit,
+        isBusy:()=>!!busy,form,complete:data.businessComplete,saveButton:submit,problem});
     }
     function onEdit() {
       if(!loaded||busy)return;
@@ -132,13 +225,34 @@
     function validate(c) {
       const v=c.input.value.trim();
       let message='';
-      if(!c.input.disabled && !v)message='이 항목을 입력해 주세요.';
-      else if(c.key==='phone'&&!window.CreoContactNumber.valid(v))message='지역번호를 포함한 전화번호를 확인해 주세요.';
+      if(c.input.disabled){c.input.setCustomValidity('');return;}
+      if(!v)message='이 항목을 입력해 주세요.';
+      else if(c.key==='phone'&&!window.CreoContactNumber.valid(v))message='지역번호를 포함한 연락처를 확인해 주세요.';
       else if(c.key==='permitNumber'&&!c.input.disabled&&(!/^(?=.{3,60}$)[\p{L}0-9 .()·/–—-]+$/u.test(v.normalize('NFKC'))||!/[1-9]/.test(v.normalize('NFKC'))))
         message='허가증에 적힌 영업허가번호를 확인해 주세요.';
       c.input.setCustomValidity(message);
     }
-    for(const radio of radios)radio.onchange=()=>{showMode();onEdit();};
+    for(const radio of radios)radio.onchange=()=>{
+      if(mode()==='none'&&!el('[data-report]').hidden){
+        heldDraft=licenseValues();
+        for(const c of report){c.source.value=c.input.value;c.separate=false;}
+      }else if(mode()==='held'&&heldDraft){
+        for(const c of controls)c.input.value=heldDraft[c.key];
+        for(const c of report)c.separate=norm(c.key,c.input.value)!==norm(c.key,c.source.value);
+        heldDraft=null;
+      }
+      showMode();controls.forEach(validate);report.forEach(validate);onEdit();
+    };
+    function licenseValues(){return Object.fromEntries(controls.map(c=>[c.key,c.input.value]))}
+    for(const c of report)c.input.oninput=()=>{
+      c.separate=norm(c.key,c.input.value)!==norm(c.key,c.source.value);
+      validate(c);onEdit();
+    };
+    el('[data-report-reset]').onclick=()=>{
+      for(const c of report)c.separate=false;
+      syncReport();report.forEach(validate);onEdit();
+    };
+    el('[data-report-search]').onclick=()=>window.CreoTransferAddress.open(el('#vtp-partyAddress'));
     for(const c of controls){
       c.input.oninput=()=>{validate(c);onEdit();};
       if(c.reset)c.reset.onclick=()=>{
@@ -156,19 +270,26 @@
         if(!clearing){
           if(!mode())return;
           controls.forEach(validate);
+          report.forEach(validate);
+          if(report.some(c=>!c.input.disabled&&c.input.validity?.valid===false))el('[data-report]').open=true;
         }
         if (clearing ? el('[data-forget]').disabled : submit.disabled || !form.reportValidity()) return;
         const next = clearing ? {} : preferences();
+        const permitProfile=clearing?undefined:license();
+        const inquiryChoice=clearing?undefined:selectedRoute();
         if (Object.hasOwn(next,'phone') && !window.CreoContactNumber.valid(next.phone)) {
-          const input = el('#vtp-phone');
+          const input = el(permitProfile?'#vtp-partyPhone':'#vtp-phone');
           input.setCustomValidity('지역번호를 포함한 연락처를 확인해 주세요.');
           input.reportValidity();
           return;
         }
-        const fingerprint = JSON.stringify([action,loaded.revision,loaded.registrationVersion,mode(),next]);
+        let signature;
+        try{if(!clearing)signature=ink?.png()}catch(e){problem.textContent=e.message;problem.hidden=false;problem.focus();return}
+        const fingerprint = JSON.stringify([action,loaded.revision,loaded.registrationVersion,loaded.promotionNotice,mode(),next,permitProfile,inquiryChoice,signature]);
         if (pending?.fingerprint !== fingerprint) pending = {fingerprint,id:crypto.randomUUID()};
         payload = {action,requestId:pending.id,preferences:next,confirmForget:clearing,registrationVersion:loaded.registrationVersion,expectedRevision:loaded.revision};
-        if (!clearing) Object.assign(payload,{action:'register',permitStatus:mode(),provisionNotice:loaded.provisionNotice});
+        if (!clearing) Object.assign(payload,{action:'register',...(inquiryChoice?{inquiryChoice}:{}),...(permitProfile?{permitProfile}:{}),
+          ...(permitProfile&&loaded.promotionNotice?{promotionNotice:loaded.promotionNotice}:{}),...(signature?{signature}:{}),permitStatus:mode(),provisionNotice:loaded.provisionNotice});
       }
       busy = action;
       sync();
@@ -178,13 +299,15 @@
         const data = await request(payload);
         if (!dialog.open) return;
         pending = null;
+        const guided=auto||dialog.hasAttribute("data-onboard");
         render(data);
+        if(payload.inquiryChoice&&data.inquirySettings)onInquiry?.(data.inquirySettings,payload.inquiryChoice.directoryRevision);
         status.textContent = clearing?'자동 입력 정보를 삭제했어요.':saving?
           (data.permitStatus==='none'?'신고 정보를 저장했어요. 허가를 받으면 업체 정보에서 반드시 등록해 주세요.':'영업 정보와 신고 정보를 저장했어요.'):'';
         if (saving) {
           updated=true;
           cancel.textContent = '완료';
-          if(auto&&!clearing&&data.businessComplete) dialog.close();
+          if(guided&&!clearing&&data.businessComplete) dialog.close();
           else status.focus();
         }
         else if (document.activeElement === reload) cancel.focus();
@@ -234,6 +357,8 @@
     const dismiss = () => {if (dialog.open) dialog.close();};
     window.addEventListener('pagehide',dismiss,{once:true});
     dialog.onclose = () => {
+      window.OngGuide?.release(dialog);
+      ink?.discard();
       window.removeEventListener('pagehide',dismiss);
       loaded = pending = baseline = null;
       dialog.replaceChildren();
@@ -249,6 +374,14 @@
   // "none". Never auto-open over an editor, a different company, or a sale.
   const checks=new Map();
   const bindings=new WeakMap();
+  const contacts=new WeakMap();
+  async function contact(button){
+    const read=contacts.get(button);
+    if(!read||!button.isConnected)return null;
+    const result=await read();
+    if(!button.isConnected||read!==contacts.get(button))return null;
+    return result;
+  }
   let current='',pendingCheck=Promise.resolve();
   function describe(button,state){
     if(!button)return;
@@ -263,7 +396,7 @@
     button.setAttribute('aria-label','야생동물 영업허가'+message+' · 양도·양수 신고 정보 '+(summary&&ready?'수정':'설정'));
     button.setAttribute('aria-haspopup','dialog');
   }
-  function ensure({key,request,button,active=()=>true,restricted=false,automatic=true}){
+  function ensure({key,request,button,onInquiry,active=()=>true,restricted=false,automatic=true}){
     if(restricted||typeof request!=='function'||!key)return Promise.resolve();
     const row=checks.get(key)||{};
     checks.set(key,row);
@@ -273,8 +406,9 @@
     }
     if(button){
       bindings.set(button,key);
+      contacts.set(button,()=>active()?request({action:'contact'}):null);
       describe(button,row.state);
-      button.onclick=()=>{if(active())open({opener:button,request,onStatus:update});};
+      button.onclick=()=>{if(active())open({opener:button,request,onInquiry,onStatus:update});};
     }
     if(automatic)current=key;
     if(!row.task)row.task=request({action:'status'}).then(s=>{
@@ -287,10 +421,13 @@
     const check=row.task.then(()=>{
       if(!active()||button&&(!button.isConnected||bindings.get(button)!==key))return;
       if(row.state)describe(button,row.state);
-      if(!automatic||row.prompted||current!==key||row.state?.businessComplete||row.auth)return;
+      if(!automatic||current!==key||row.auth)return;
+      if(row.state?.businessComplete)return true;
+      if(row.prompted)return;
       if(document.querySelector('dialog[open]'))return;
       row.prompted=true;
-      return new Promise(resolve=>open({opener:button||document.activeElement,request,onStatus:update,onClosed:resolve,auto:true}));
+      return new Promise(resolve=>open({opener:button||document.activeElement,request,onInquiry,onStatus:update,
+        onClosed:()=>resolve(current===key&&active()&&row.state?.businessComplete===true),auto:true}));
     });
     if(automatic)pendingCheck=check;
     return check;
@@ -316,7 +453,7 @@
     })();
     return pendingCheck;
   }
-  function mount(container,request,restricted,key='vendor') {
+  function mount(container,request,restricted,key='vendor',onInquiry) {
     if (!container) return;
     let button = container.querySelector('[data-transfer-preferences]');
     if (restricted) {button?.remove();return;}
@@ -329,7 +466,7 @@
       // Keep the action in the first viewport, above both sticky footers.
       container.prepend(button);
     }
-    return ensure({key,request,button,automatic:!container.closest('dialog')});
+    return ensure({key,request,button,onInquiry,automatic:!container.closest('dialog')});
   }
   async function channelRequest(credentials,body){
     const response=await fetch('/api/platform/vendor-checkout/transfer-profile',{
@@ -343,5 +480,5 @@
   // A staff member can maintain a business profile without access to sale documents.
   const restricted = vendor => vendor?.transferProfileEditable===false ||
     (vendor?.transferRestricted===true && vendor.transferProfileEditable!==true);
-  window.CreoVendorTransferProfile = {open,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
+  window.CreoVendorTransferProfile = {open,contact,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
 })();

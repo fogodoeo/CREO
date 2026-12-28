@@ -103,6 +103,9 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  const notice='transfer-share-20261213-1y';
  const previousNotice='vendor-automatic-20261220-1y';
  const provisionNotice='vendor-permit-promo-20261222-1y';
+ // Existing registrations allowed national campaign reuse only. A client
+ // must echo the revised notice after displaying the general promotion terms.
+ const promotionNotice='participating-broadcast-permits-20261229';
  const approvedGrant=grant=>!!grant?.party&&[provisionNotice,previousNotice].includes(grant.notice);
  // The publication is a separate encrypted projection of the approved
  // fields. A buyer never reads another person's defaults, signature or login.
@@ -140,8 +143,9 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   const shares=await readMany(roles.map(role=>shareKey(c,role)));
   return roles.flatMap((role,index)=>shares[index]?[seal(shareKey(c,role,identity),shares[index])]:[]);
  }
- const persist=async(context,rows,validateSnapshot)=>{
-  if(context.commitRows)return context.commitRows(rows,validateSnapshot);
+ const persist=async(context,rows,validateSnapshot,inquiry)=>{
+  if(context.commitRows)return context.commitRows(rows,validateSnapshot,inquiry);
+  if(inquiry)throw fail('문의 전화 설정을 다시 확인해 주세요.',409);
   await validateSnapshot?.();
   return repository.upsertRows(rows);
  };
@@ -173,32 +177,70 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  // They do not grant a counterparty access to a new phone, address or signature.
  async function preparePreferences(body={},{staff=false}={}){
   // The role comes from the checked session, never from the request body.
-  if(staff&&![undefined,'read','status','register'].includes(body.action))
+  if(staff&&![undefined,'read','status','contact','register'].includes(body.action))
    throw fail('업체 대표만 자동 입력 정보를 관리할 수 있어요.',403);
-  let preferences;
+  if(Object.hasOwn(body,'permitProfile')&&(body.action!=='register'||body.permitStatus!=='held'))
+   throw fail('영업허가를 보유한 경우에만 허가 정보를 저장할 수 있어요.');
+  if(Object.hasOwn(body,'promotionNotice')&&(!body.permitProfile||body.promotionNotice!==promotionNotice))
+   throw fail('홍보 이미지 공개 안내를 다시 확인해 주세요.',409);
+  if(body.signature!==undefined&&(staff||body.action!=='register'))throw fail('서명은 업체 대표가 직접 등록해 주세요.',403);
+  let choice;
+  if(Object.hasOwn(body,'inquiryChoice')){
+   const raw=body.inquiryChoice;
+   if(staff)throw fail('낙찰자 문의 전화는 업체 대표만 변경할 수 있어요.',403);
+   if(body.action!=='register'||!['report','shared','private','permit','custom'].includes(raw?.mode)||
+     !Number.isSafeInteger(raw.directoryRevision)||raw.directoryRevision<1)
+    throw fail('문의 전화 설정을 확인해 주세요.');
+   if(raw.mode==='permit'&&!body.permitProfile)throw fail('허가증 전화번호를 확인해 주세요.');
+   if(raw.mode==='custom'&&(typeof raw.phone!=='string'||raw.phone.length>24))throw fail('문의 전화번호를 확인해 주세요.');
+   choice={mode:raw.mode,directoryRevision:raw.directoryRevision,
+    ...(raw.mode==='custom'?{phone:partyField('phone',raw.phone)}:{})};
+  }
+  let preferences,ink,permitProfile;
   if(body.action==='save'||body.action==='register'){
    // Old tabs can save private drafts only. Every completed registration
    // made in the new form publishes the reviewed values, with no on/off flag.
    if(body.action==='register'&&body.provisionNotice!==provisionNotice)throw fail('신고 정보 제공 안내를 다시 확인해 주세요.',409);
    if(body.action==='register'&&!['held','none'].includes(body.permitStatus))
     throw fail('야생동물 영업허가 보유 여부를 선택해 주세요.');
-   preferences=overridesFrom(body.preferences,body.action==='register'&&body.permitStatus==='held');
+   if(Object.hasOwn(body,'permitProfile')){
+    // The permit is an explicit, complete public record. Directory and
+    // reporting defaults must never supply a missing public field.
+    const license=overridesFrom(body.permitProfile,true);
+    permitProfile={...party(license),permitNumber:license.permitNumber};
+    await require('./transfer-pdf').validateParty(permitProfile,'vendor');
+    const overrides=overridesFrom(body.preferences??{},false);
+    // Pin even matching values. A change of the notification number must
+    // not silently change an approved report or unpublish the permit.
+    preferences={...permitProfile,...overrides};
+   }else preferences=overridesFrom(body.preferences,body.action==='register'&&body.permitStatus==='held');
    await require('./transfer-pdf').validateParty(preferences,'vendor',{partial:true});
+   if(body.signature!==undefined)ink=await signature(body.signature);
   }
-  return context=>vendorPreferences(context,body,preferences,staff);
+  return context=>vendorPreferences(context,body,preferences,staff,ink,permitProfile,choice);
  }
- async function vendorPreferences(context,body,preferences,staff){
+ async function vendorPreferences(context,body,preferences,staff,ink,permitProfile,choice){
   if(context.role!=='vendor'||!context.vendorSubject||!context.registeredProfile||context.readOnly)
    throw fail('업체의 양도 신고 정보를 확인할 권한이 없어요.',403);
+  if(choice&&!context.inquirySettings)throw fail('업체 대표 계정에서 문의 전화를 설정해 주세요.',403);
+  if(body.promotionNotice&&(context.clabPreset||context.presetSubject))
+   throw fail('회차 전용 정보는 홍보 이미지에 공개할 수 없어요.',403);
+  if(ink!==undefined&&context.clabPreset)throw fail('대표 계정에서 서명해 주세요.',403);
   const name=profileKey(vendorSigner(context)),publication=publicationKey(context);
   function project(stored,grant){
    const {registeredProfile,registrationVersion,profile,profileOverrides}=registration(context,stored);
    const active=approvedGrant(grant);
    const permitStatus=active&&grant.notice===provisionNotice?grant.permitStatus||'':'';
    if(permitStatus==='held'&&grant.party.permitNumber)profile.permitNumber=grant.party.permitNumber;
+   // Older approvals had one reviewed set of fields for both purposes.
+   const license=permitStatus==='held'?(grant.permitProfile||grant.party):null;
    const changed=active&&sellerFields.some(k=>grant.party[k]!==profile[k]);
-   const info={registeredProfile,registrationVersion,revision:stored?.revision||0,provisionNotice,registeredForSales:active,permitStatus,
+   const info={...(license?{permitProfile:{...license}}:{}),registeredProfile,registrationVersion,revision:stored?.revision||0,provisionNotice,registeredForSales:active,permitStatus,
     businessComplete:active&&!changed&&(permitStatus==='none'||permitStatus==='held'&&!!profile.permitNumber)};
+   if(!context.clabPreset&&!context.presetSubject){
+    info.promotionNotice=promotionNotice;
+    if(license&&grant.promotionNotice!==promotionNotice)info.nationalOnly=true;
+   }
    if(staff){
     // Employees see the company's last published values, never an owner's
     // personal signature, private draft or an unpublished sale override.
@@ -208,13 +250,17 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
      profileOverrides:partyFields.filter(k=>shared[k]!==registeredProfile[k]||
       (active&&profileOverrides.includes(k)&&shared[k]===profile[k]))};
    }
-   return {...info,profile,profileOverrides,
+   return {...info,...(context.inquirySettings?{inquirySettings:{...context.inquirySettings}}:{}),profile,profileOverrides,
+    ...(!context.clabPreset?{canSign:true,hasSignature:!!stored?.signature&&partyFields.every(k=>stored.party?.[k]===profile[k])}:{}),
     ...(changed?{publishedProfile:grant.party}:{}),
     reusableUntil:Retention.expiry(name,stored),...(context.clabPreset?{clabPreset:true}:{})};
   }
   if(!body.action||body.action==='read')return project(...await readMany([name,publication]));
-  if(body.action==='status'){
-   const {businessComplete,permitStatus}=project(...await readMany([name,publication]));
+  if(body.action==='status'||body.action==='contact'){
+   const {businessComplete,permitStatus,profile}=project(...await readMany([name,publication]));
+   // Read a single reviewed number on demand. Do not put it in the profile
+   // list, or present a changed draft as an already confirmed contact.
+   if(body.action==='contact')return {businessComplete,permitStatus,phone:businessComplete?profile.phone:''};
    return {businessComplete,permitStatus};
   }
   if(body.action==='forget'){
@@ -224,7 +270,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   if(!['save','register'].includes(body.action))throw fail('신고 정보 요청을 확인해 주세요.');
   const id=request(body);
   const receipt=ROOT+'receipt::'+digest(vendorSigner(context)+':defaults:'+id);
-   const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice,body.permitStatus]));
+   const fingerprint=digest(JSON.stringify([body.registrationVersion,body.expectedRevision,preferences,body.action,body.provisionNotice,body.permitStatus,...(body.promotionNotice?[body.promotionNotice]:[]),...(choice?[choice]:[]),...(permitProfile?[permitProfile]:[]),...(ink===undefined?[]:[digest(ink)])]));
   return lock(name,async()=>{
    const [stored,old,grant]=await readMany([name,receipt,publication]);
    if(old){
@@ -234,6 +280,8 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
    const current=project(stored,grant);
    if(current.registrationVersion!==body.registrationVersion||current.revision!==body.expectedRevision)
     throw fail('업체 또는 신고 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
+   if(body.action==='register'&&body.permitStatus==='held'&&grant?.permitProfile&&!permitProfile)
+    throw fail('허가 정보와 양도인 정보를 구분해 저장하도록 새로고침해 주세요.',409);
    const at=now(),next={...stored,revision:current.revision+1,updatedAt:at,lastUsedAt:at,preferences,registrationVersion:current.registrationVersion};
    const rows=[],revision=(grant?.revision||0)+1;
    let approved=grant;
@@ -243,12 +291,25 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
     if(body.permitStatus==='held')value.permitNumber=preferences.permitNumber;
     await require('./transfer-pdf').validateParty(value,'vendor');
     const same=grant?.notice===provisionNotice&&sellerFields.every(k=>grant.party?.[k]===value[k]);
-    approved={revision,id:digest(receipt),notice:provisionNotice,permitStatus:body.permitStatus,party:value,updatedAt:at,lastUsedAt:at,
+    approved={revision,id:digest(receipt),notice:provisionNotice,permitStatus:body.permitStatus,party:value,...(permitProfile?{permitProfile}:{}),...(body.promotionNotice?{promotionNotice}:{}),updatedAt:at,lastUsedAt:at,
      since:same?grant.since:new Date(at+9*3600000).toISOString().slice(0,10)};
+    // The private mark never goes into the publication, a staff response,
+    // or a shared-link preset. A new signer needs to sign for themself.
+    if(ink!==undefined){next.party=value;next.signature=ink}
+    else if(stored?.signature&&partyFields.some(k=>stored.party?.[k]!==value[k]))delete next.signature;
     next.publicationAt=at;
     rows.push(seal(publication,approved));
    }
-   await persist(context,[...rows,seal(name,next),seal(receipt,{signature:fingerprint,createdAt:at})]);
+   let inquiry;
+   if(choice){
+    let phone='';
+    if(choice.mode==='report')phone=approved.party.phone;
+    if(choice.mode==='permit')phone=approved.permitProfile.phone;
+    if(choice.mode==='shared')phone=partyField('phone',context.registeredProfile.phone);
+    if(choice.mode==='custom')phone=choice.phone;
+    inquiry={...choice,phone};
+   }
+   await persist(context,[...rows,seal(name,next),seal(receipt,{signature:fingerprint,createdAt:at})],undefined,inquiry);
    return {...project(next,approved),duplicate:false};
   });
  }
@@ -272,13 +333,14 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
  }
  // Read only the currently authorised four-field public projection. A sale,
  // personal draft, legacy grant or event-only CLAB link is never a source.
- async function promotionalPermits(contexts){
+ async function promotionalPermits(contexts,{national=false}={}){
   const grants=await publishedGrants(contexts);
   return grants.map((grant,i)=>{
    const c=contexts[i];
    if(c.presetSubject||c.clabPreset||c.vendorSubject?.startsWith('clab-preset:')||
-    grant?.notice!==provisionNotice||grant.permitStatus!=='held'||!grant.party?.permitNumber)return null;
-   const {name,phone,address,permitNumber}=grant.party;
+    grant?.notice!==provisionNotice||(!national&&grant.promotionNotice!==promotionNotice)||
+    grant.permitStatus!=='held'||!grant.party?.permitNumber)return null;
+   const {name,phone,address,permitNumber}=grant.permitProfile||grant.party;
    return {name,permitNumber,address,phone};
   });
  }
@@ -542,7 +604,7 @@ function createTransferDocuments({repository,secret,now=Date.now,renderPdf=recor
   return {...context,vendorSubject:document.vendorSubject,readOnly:true};
  }
  const register=require('./transfer-register').createRegister({readMany,digest,seal,now,lock,fail,party,assert,request,itemInfo,profileKey,shareKey,
-  publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget});
+  publicationKey,approvedSeller,registration,sharing,saleRows,frozenContext,forget,normalizeSignature:signature});
  return {view,save,create,pdf,preparePreferences,promotionalPermits,operatorPermitStatuses,forgetDefaults,freezeShares,archivedContext,cleanupExpired,identity:saleIdentity,register};
 }
 module.exports={createTransferDocuments,party,complete};

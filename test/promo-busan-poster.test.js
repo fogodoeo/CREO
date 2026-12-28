@@ -14,7 +14,7 @@ test('December posters include small decodable listing thumbnails with the origi
 for(const [episode,src] of [['Daegu Gyeongbuk December 7','/promo-assets/jeoncre-daegu-gyeongbuk-20261207-v2.png'],['Busan Ulsan Gyeongnam December 9','/promo-assets/jeoncre-busan-ulsan-gyeongnam-20261209-v2.png'],['Busan November 23','/promo-assets/jeoncre-busan-20261123-v3.jpg'],['Seoul Incheon November 25','/promo-assets/jeoncre-seoul-incheon-20261125-v1.jpg'],['Seoul Incheon subway','/promo-assets/jeoncre-seoul-incheon-20261125-v2.jpg'],['Seoul Incheon white billing','/promo-assets/jeoncre-seoul-incheon-20261125-v3.jpg'],['Gyeonggi November 30','/promo-assets/jeoncre-gyeonggi-20261130-v1.jpg'],['Jeolla Chungcheong December 2','/promo-assets/jeoncre-jeolla-chungcheong-20261202-v1.jpg']])test(`${episode} begins with one selected poster in preview and copied HTML`,()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const ctx=vm.createContext({URL,location:{origin:'https://creok.onrender.com'},esc:v=>String(v)});
- vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n const kst=')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n let state,template,')),ctx);
  vm.runInContext(source.slice(source.indexOf(' function bodyHTML('),source.indexOf('\n function preview(')),ctx);
  const t={name:'부울경편',title:'전국크레자랑',blocks:[{type:'image',src,alt:'부울경편'},{type:'text',text:'11월 23일 월요일 밤 8시',size:20,bold:true}]};
  assert.equal(ctx.thumbnailImage(t).src,src);

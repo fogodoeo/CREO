@@ -82,6 +82,55 @@ for(const panel of [true,false])test('pre-assignment '+(panel?'panel':'general')
  assert.equal((await f.repository.listRecords(child,'item')).length,1);
  assert.equal((await command({...body,requestId:randomUUID()})).status,409);
 });
+test('a single save updates lot and family together, preserves privacy and refuses partial or repeated writes',async t=>{
+ const {f,command,current,lot,item,child}=await assigned(t,false);
+ const old=await item(),body={...correction(lot,{weight:'27.5'}),parentChanges:{
+  sire:{name:'달빛',info:'화이트',winnerOnly:true},dam:{name:'새봄'},sibling:{name:'별이'},hatchling:{info:'생후 7일'}
+ }};
+ const bad=await command({...body,parentChanges:{...body.parentChanges,dam:{photoId:'other-owner'}}});
+ assert.ok(bad.status>=400);assert.deepEqual(await item(),old);
+ for(const change of [{dam:{photoId2:'x'}},{sibling:{winnerOnly:true}},{sire:{name:'가'.repeat(11)}},{sire:{info:'첫 줄\n둘째 줄'}},{sire:{amount:1}},{unknown:{name:'이름'}}]){
+  const rejected=await command({...body,parentChanges:change,requestId:randomUUID()});
+  assert.equal(rejected.status,422);assert.deepEqual(await item(),old);
+ }
+ const [one,two]=await Promise.all([command(body),command(body)]);
+ assert.equal([ok(one),ok(two)].filter(x=>x.duplicate).length,1);
+ let result=await item();
+ assert.equal(result.attributes.entry_traits.weight,'27.5');
+ assert.deepEqual(result.attributes.winnerOnlyPhotos,['sire']);
+ assert.equal(result.attributes.parents.find(x=>x.role==='sire').morph,'화이트');
+ assert.equal((await current()).parents.find(x=>x.role==='dam').name,'새봄');
+ assert.equal((await command({...body,parentChanges:{sire:{name:'다른이름'}}})).status,409);
+ assert.equal((await command({...body,requestId:randomUUID()})).status,409);
+ const renewed=await current();
+ ok(await command({...correction(renewed,{}),parentChanges:{sire:{name:'은하'}}}));
+ f.restart();result=await item();
+ assert.deepEqual(result.attributes.winnerOnlyPhotos,['sire']);
+ assert.equal(result.attributes.parents.find(x=>x.role==='sire').name,'은하');
+ assert.equal(result.attributes.parents.find(x=>x.role==='sire').morph,'화이트');
+ const final=await current();
+ await f.repository.upsertRecord(child,'item',{...result,status:'sold'});
+ assert.equal((await command({...correction(final,{}),parentChanges:{sire:{name:'덮어쓰기'}}})).status,409);
+ assert.equal((await item()).attributes.parents.find(x=>x.role==='sire').name,'은하');
+});
+test('on-site corrections respect round access, active bids and missing or detached links',async t=>{
+ const {f,command,view,child,item}=await assigned(t,false);
+ const base=await item(),a={...base.attributes};delete a.vendor_entry;
+ const own={...base,id:'on-site-extra',name:'A05',lotNumber:5,attributes:a};
+ await f.repository.upsertRecord(child,'item',own);
+ const read=async()=>(await view()).entryState.auctionItems.find(x=>x.id===own.id);
+ const current=await read();assert.ok(current?.correction);
+ const body=correction(current,{note:'추가 정보'});
+ for(const patch of [{vendorId:'other'},{status:'sold'},{bidLog:[{amount:100}]},{auctionArchiveId:'past'},{attributes:{...a,broadcastDate:'2026-11-03'}},{attributes:{...a,vendor_entry:base.attributes.vendor_entry}}]){
+  await f.repository.upsertRecord(child,'item',{...own,...patch});
+  assert.equal((await read())?.correction,undefined);
+  assert.ok((await command({...body,requestId:randomUUID()})).status>=400);
+ }
+ await f.repository.upsertRecord(child,'item',own);
+ await f.repository.upsertRecord(child,'broadcast',{id:'state',mode:'live',activeItemId:own.id});
+ assert.equal((await read()).correction,undefined);
+ assert.equal((await command(body)).status,409);
+});
 test('concurrent price, order, parents, weight and note changes merge only when disjoint',async t=>{
  const {f,lot,command,item,current,child}=await assigned(t);
  const before=await item();

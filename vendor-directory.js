@@ -5,7 +5,7 @@ const {inquiryPhone}=require('./public/checkout-inquiry');
 const National=require('./national-broadcast');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
 const KEY = 'vendor_directory_v1';
-const FIELDS = ['name','manager','phone','inquiryPhone','inquiryPhoneMode','kakaoUrl','bankName','bankAccount','bankHolder','paymentMethods','cardPaymentEnabled','logoUrl','address','businessRegistrationNumber'];
+const FIELDS = ['name','manager','phone','inquiryPhone','inquiryPhoneMode','kakaoUrl','instagramId','bankName','bankAccount','bankHolder','paymentMethods','cardPaymentEnabled','logoUrl','address','businessRegistrationNumber'];
 const locks = new WeakMap();
 const fail = (message, status=409) => Object.assign(new Error(message), {status});
 
@@ -68,7 +68,13 @@ function createVendorDirectory(repository) {
             const existing=directory.profiles.find(p=>member(p,channelId,vendorId));if(existing)return existing;
             const record=await repository.getRecord(channelId,'vendor',vendorId);
             if(!record)throw fail('업체를 찾을 수 없습니다.',404);
-            return enrollInDocument(directory,channelId,record);
+            const profile=enrollInDocument(directory,channelId,record);
+            // Opening an entry list for a standalone seller must not change
+            // the signer or reset a contact-change boundary. This is never
+            // retrofitted to pre-existing directory or attached records.
+            profile.filingSource='home-v1';
+            if(record.standaloneFilingEpoch)profile.standaloneFilingEpoch=record.standaloneFilingEpoch;
+            return profile;
         });
     }
     async function attach(profileId,channelId) {
@@ -131,6 +137,12 @@ function createVendorDirectory(repository) {
             if(record.businessRegistrationNumber===undefined){
                 const previous=profile?.info||await repository.getRecord(channelId,'vendor',record.id);
                 if(previous?.businessRegistrationNumber!==undefined)record={...record,businessRegistrationNumber:previous.businessRegistrationNumber};
+            }
+            if(record.instagramId!==undefined)record={...record,instagramId:require('./public/ong/instagram').normalize(record.instagramId)};
+            else if(profile?.info?.instagramId!==undefined)record={...record,instagramId:profile.info.instagramId};
+            else if(!profile){
+                const previous=await repository.getRecord(channelId,'vendor',record.id);
+                if(previous?.instagramId!==undefined)record={...record,instagramId:previous.instagramId};
             }
             if(record.inquiryPhone===undefined||record.inquiryPhoneMode===undefined){
                 const previous=profile?.info||await repository.getRecord(channelId,'vendor',record.id);

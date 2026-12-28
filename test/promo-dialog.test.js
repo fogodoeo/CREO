@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function fixture(){
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const context=vm.createContext({});
- vm.runInContext(source.slice(source.indexOf(' function enablePreviewDismiss('),source.indexOf('\n const kst=')),context);
+ vm.runInContext(source.slice(source.indexOf(' function enablePreviewDismiss('),source.indexOf('\n let state,template,')),context);
  const handlers={},dialog={closed:0,addEventListener:(type,fn)=>handlers[type]=fn,getBoundingClientRect:()=>({left:100,right:700,top:40,bottom:700}),close(){this.closed++;handlers.close();}};
  context.enablePreviewDismiss(dialog);
  const event=(x,y,extra={})=>({target:dialog,clientX:x,clientY:y,button:0,isPrimary:true,...extra});

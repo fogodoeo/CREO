@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 test('Gyeonggi proclamation stays a single poster in thumbnail, preview and clipboard',()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const ctx=vm.createContext({URL,location:{origin:'https://creok.onrender.com'},esc:v=>String(v)});
- vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n const kst=')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n let state,template,')),ctx);
  vm.runInContext(source.slice(source.indexOf(' function bodyHTML('),source.indexOf('\n function preview(')),ctx);
  const src='/promo-assets/gyeonggi-ten-20261111.png',t={name:'경기십선',title:'전국크레자랑 시즌2',blocks:[{type:'image',src,alt:'경기십선'},{type:'text',text:'11월 11일 수요일 밤 8시',size:20,bold:true}]};
  assert.equal(ctx.thumbnailImage(t).src,src);
@@ -15,7 +15,7 @@ test('Gyeonggi proclamation stays a single poster in thumbnail, preview and clip
 test('Daegu November 18 uses only its selected poster for preview and copy',()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const ctx=vm.createContext({URL,location:{origin:'https://creok.onrender.com'},esc:v=>String(v)});
- vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n const kst=')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n let state,template,')),ctx);
  vm.runInContext(source.slice(source.indexOf(' function bodyHTML('),source.indexOf('\n function preview(')),ctx);
  const src='/promo-assets/jeoncre-daegu-gyeongbuk-20261118-v1.jpg';
  const t={name:'대구·경북편',title:'전국크레자랑',blocks:[{type:'image',src,alt:'대구·경북편'},{type:'text',text:'11월 18일 수요일 밤 8시',size:20,bold:true}]};
@@ -27,7 +27,7 @@ test('Daegu November 18 uses only its selected poster for preview and copy',()=>
 test('season 2 preview, copy and thumbnail use approved museum poster while historical manuscripts retain theirs',()=>{
  const source=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');
  const ctx=vm.createContext({URL,location:{origin:'https://creok.onrender.com'},esc:v=>String(v)});
- vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n const kst=')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function imageURL('),source.indexOf('\n let state,template,')),ctx);
  vm.runInContext(source.slice(source.indexOf(' function bodyHTML('),source.indexOf('\n function preview(')),ctx);
  const src='/promo-assets/hero-season2-museum-v23.png';
  const t={name:'시즌 2 개막',title:'11월 9일 서울·인천 / 11월 11일 경기',blocks:[{type:'text',text:'시즌 2로 돌아옵니다',size:24}]};

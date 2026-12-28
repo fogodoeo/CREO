@@ -116,10 +116,15 @@ test('a verified account needs its own valid link and connecting never scans or 
  assert.equal((await f.get(alice,'buyer-collection')).json().total,0);
  for(const account of [bob,noPhone])assert.equal((await f.write(account,'buyer-collection/preview',{code:f.link.code})).status,403);
  const preview=await f.write(alice,'buyer-collection/preview',{code:f.link.code});assert.equal(preview.status,200,preview.body);assert.equal(preview.json().itemCount,1);assert.equal(preview.json().channel.id,'alpha');
+ assert.equal(preview.json().alreadyLinked,undefined);
  const connected=await f.write(alice,'buyer-collection/connect',{code:f.link.code,expectedRevision:0,requestId:'connect-first'});assert.equal(connected.status,200,connected.body);
+ const existing=(await f.write(alice,'buyer-collection/preview',{code:f.link.code})).json();
+ assert.equal(existing.alreadyLinked,true);assert.equal(existing.id,connected.json().id);
+ assert.equal((await f.get(alice,'buyer-collection')).json().revision,1);
  const list=(await f.get(alice,'buyer-collection')).json();assert.equal(list.total,1);assert.equal(list.records[0].channelName,'첫 번째 경매');
  assert.equal((await f.get(bob,'buyer-collection/'+list.records[0].id)).status,404);
  const other=await f.login('samePhone');assert.equal((await f.write(other,'buyer-collection/connect',{code:f.link.code,expectedRevision:0,requestId:'other-account'})).status,409);
+ assert.equal((await f.write(other,'buyer-collection/preview',{code:f.link.code})).json().alreadyLinked,undefined);
 });
 test('linking has one atomic effect across concurrent requests, storage failure and restart',async t=>{
  const f=await fixture(t),account=await f.login(),body={code:f.link.code,expectedRevision:0,requestId:'connect-atomic'},original=f.repository.upsertRows.bind(f.repository);

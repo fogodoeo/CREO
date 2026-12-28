@@ -321,7 +321,26 @@ test('every non-survey operational page has a real document title', () => {
 test('shipping pickup locations follow channel configuration without channel-id branches', () => {
     const shipping = fs.readFileSync(path.join(__dirname, '..', 'public', 'shipping.html'), 'utf8');
     assert.match(shipping, /channel\?\.shippingDefaults\?\.pickupLocations/);
-    assert.match(shipping, /channelPickupLocations\.map/);
+    const code=shipping.slice(shipping.indexOf('function renderPickupLocations()'),shipping.indexOf('function getSavedShippingCost('));
+    const buttons=[],editorShippingState={region:'첫 매장'};
+    const list={replaceChildren(){buttons.length=0;},append(b){buttons.push(b);}};
+    const context=vm.createContext({
+        editorShippingState,channelPickupLocations:['첫 매장','두 번째 <매장>'],updateEditorPricing(){},
+        document:{querySelector:()=>list,createElement(){return {setAttribute(k,v){this[k]=v;}};}}
+    });
+    vm.runInContext(code,context);
+    context.renderPickupLocations();
+    assert.deepEqual(buttons.map(b=>b.textContent),['첫 매장','두 번째 <매장>']);
+    assert.equal(buttons[0]['aria-pressed'],'true');
+    buttons[1].onclick();
+    assert.equal(editorShippingState.region,'두 번째 <매장>');
+    assert.equal(buttons[1]['aria-pressed'],'true');
+    context.channelPickupLocations=[];
+    context.renderPickupLocations();
+    assert.equal(buttons.length,0);
+    assert.match(list.textContent,/직수령 가능한 매장이 없어요/);
+    context.selectPickupLocation('첫 매장');
+    assert.equal(editorShippingState.region,'두 번째 <매장>');
     assert.doesNotMatch(shipping, /SHIPPING_CHANNEL_ID\s*===\s*['"]creyon['"]/);
 });
 

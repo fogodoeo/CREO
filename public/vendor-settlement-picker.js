@@ -79,6 +79,13 @@
    finally{busy=false;render();(trigger&&!trigger.hidden?trigger:select).focus({preventScroll:true});}
   };
   retry.onclick=refresh;
-  return {update,refresh};
+  return {update,refresh,choices:()=>choices.slice(),async choose(r){
+   if(pending)await pending;
+   const target=choices.find(c=>key(c)===key(r));
+   if(!target||busy||!data)return false;
+   if(key(target)===key(selected()))return true;
+   select.value=key(target);await select.onchange();
+   return key(selected())===key(target);
+  }};
  }};
 })(window);
