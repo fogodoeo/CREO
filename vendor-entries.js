@@ -239,7 +239,11 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         return vendor?.active === false || !!vendor?.deletedAt;
     }
     function entriesOpen(context, policy) {
-        return !inactiveVendor(context) && ['draft','active'].includes(context.channel.status) && Intake.accepting(policy, now());
+        const time=now();
+        // Keep the channel and membership accessible for advance planning.
+        // Only the vendor intake waits, including when an old direct link is used.
+        return !inactiveVendor(context) && ['draft','active'].includes(context.channel.status) && Intake.accepting(policy, time) &&
+            (!context.vendor || !Intake.pending(policy.endsOn,time));
     }
     async function policy(channel) {
         // ID-only callers merge stored settings. Only a trusted channel can
@@ -261,7 +265,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     async function summary(context) {
         const currentPolicy = await policy(context.channel);
         const state = context.profile ? await readOwner(owner(context)) : null;
-        return {entriesOpen:entriesOpen(context,currentPolicy),entryCount:state ? state.entries.filter(entry => entry.status !== 'deleted' && entry.channelId === context.channel.id && entry.channelVendorId === context.vendor.id).length : 0};
+        const opensOn=Intake.pending(currentPolicy.endsOn,now());
+        return {...(opensOn?{opensOn}:{}),entriesOpen:entriesOpen(context,currentPolicy),entryCount:state ? state.entries.filter(entry => entry.status !== 'deleted' && entry.channelId === context.channel.id && entry.channelVendorId === context.vendor.id).length : 0};
     }
     function view(state, context) {
         const memberships=context.profile.members;
@@ -280,7 +285,8 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             // The RTB date belongs to the current program, never to a vendor slot.
             const vendor=channel.id===context.channel.id?context.vendor:member;
             const settings=channel.id===context.channel.id?currentPolicy:await policy(channel);
-            return {id:channel.id,name:channel.name,status:channel.status,
+            const opensOn=Intake.pending(settings.endsOn,now());
+            return {id:channel.id,name:channel.name,status:channel.status,...(opensOn?{opensOn}:{}),
                 ...(settings.ended?{ended:true}:{}),
                 ...(settings.endsOn&&!settings.closesAt?{endsOn:settings.endsOn}:{}),
                 ...(isRtb(channel)?{date:channel.shippingDefaults?.deliverySchedule?.auctionDate||''}:{}),

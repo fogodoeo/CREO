@@ -2,6 +2,14 @@
 
 const { date } = require('./delivery-schedule-core');
 const today = time => new Date(Number(time) + 9 * 3600000).toISOString().slice(0, 10);
+// The January schedule introduces an eight-day lead for vendor submissions.
+// Work in KST calendar days, independent of the host timezone or time of day.
+const LEAD_DAYS = 8;
+function pending(day, time) {
+    if (!day || day < '2027-01-01' || date(day) !== day) return '';
+    const opensOn = new Date(Date.parse(day+'T00:00:00Z') - LEAD_DAYS*86400000).toISOString().slice(0,10);
+    return today(time) < opensOn ? opensOn : '';
+}
 
 // Only a saved auction date is a schedule. Never infer it from a URL, an
 // imported lot, a shipping date or the currently selected broadcast.
@@ -29,4 +37,4 @@ function accepting(policy, time) {
     return policy?.open === true && (!policy.endsOn || policy.endsOn >= today(time)) &&
         (!policy.closesAt || time < Date.parse(policy.closesAt));
 }
-module.exports = { today, scheduledDate, schedulable, followsSchedule, windowFor, accepting };
+module.exports = { today, pending, scheduledDate, schedulable, followsSchedule, windowFor, accepting };

@@ -87,14 +87,14 @@
   catch(e){go('work-error');throw e;}
  }
  function workHtml(){
-  const model=window.CreoVendorWork,rows=model.ordered(workRows),current=rows.filter(r=>!model.isHistory(r)),history=rows.filter(model.isHistory);
+  const model=window.CreoVendorWork,rows=model.ordered(workRows).filter(r=>!r.opensOn||r.hasSales||r.settlementAttention||r.setupRequired||r.canClaim),current=rows.filter(r=>!model.isHistory(r)),history=rows.filter(model.isHistory);
   const card=r=>{
    const settlement=model.primarySection(r)==='settlement';
    return `<article class="work-card"><div class="work-card-top"><span class="work-status" data-rank="${r.work.rank}">${esc(r.work.label)}</span>${r.date?`<time datetime="${esc(r.date)}">${esc(r.date.replaceAll('-','.'))}</time>`:''}</div><h2>${esc(r.name)}</h2><p class="work-vendor">${esc(r.vendorName)}${r.specialPanel?' · 특별 패널':r.region?' · '+esc(r.region):''}</p><p class="work-description">${esc(r.work.description)}</p>${r.setupRequired||r.canClaim?`<button class="primary" data-work="${r.index}" data-section="setup">${r.specialPanel?'패널 출품 시작':'업체 확인하고 시작'}</button>`:`<div class="work-actions"><button class="${settlement?'secondary':'primary'}" data-work="${r.index}" data-section="${r.kind==='national'?'booking':'entries'}">${r.specialPanel?'패널개체 등록·확인':r.kind==='national'?'방송일·출품 등록':r.entriesOpen?'출품 등록':'출품 내역'}</button><button class="${settlement?'primary':'secondary'}" data-work="${r.index}" data-section="settlement">낙찰·정산${r.settlementCount?' · '+Number(r.settlementCount):''}</button></div>`}${r.bookingAttention&&r.settlementAttention?`<p class="field-note">다음 방송 출품 ${Number(r.bookingCount)}회</p>`:''}<div class="work-card-footer"><button class="text-button" data-work="${r.index}" data-section="profile">업체 정보</button>${r.unavailable?'<span class="danger-text">상태 확인 필요</span>':''}</div></article>`;
   };
   return heading('내 경매')+
    `<div class="work-heading"><h2>진행·확인할 경매 ${current.length}</h2>${action('reload-work','새로고침','text-button')}</div>`+
-   (current.length?current.map(card).join(''):`<p class="empty">${history.length?'진행·확인할 경매가 없어요. 지난 내역은 아래에서 볼 수 있어요.':'연결된 경매가 없어요.'}</p>`)+
+   (current.length?current.map(card).join(''):`<p class="empty">${workRows.some(r=>r.opensOn)?'방송 8일 전부터 출품할 수 있어요.':history.length?'진행·확인할 경매가 없어요. 지난 내역은 아래에서 볼 수 있어요.':'연결된 경매가 없어요.'}</p>`)+
    (history.length?`<details class="work-past"><summary>지난 경매 ${history.length}</summary>${history.map(card).join('')}</details>`:'')+
    action('work-auctions','다른 경매 참가','secondary')+
    `<details class="work-help"><summary>경매가 안 보이나요?</summary><p>참가할 경매를 골라 업체를 등록해 주세요.</p><a class="help-link" href="tel:01049278600">운영자에게 문의</a></details>`;

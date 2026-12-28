@@ -95,14 +95,14 @@
     const selected = entryProgramId(eventId);
     // Intake is the primary task here. Keep the explicitly opened event selected
     // while placing open intake ahead of closed/history programs.
-    const programs = state.events.filter(e => entryProgramId(e.id) === e.id).sort((a,b) =>
+    const programs = state.events.filter(e => !e.opensOn && entryProgramId(e.id) === e.id).sort((a,b) =>
       Number(b.entriesOpen === true) - Number(a.entriesOpen === true) ||
       Number(b.id === selected) - Number(a.id === selected));
     const label = e => e.id === 'national-cre' ? '전국크레자랑' : e.name + (e.date ? ' · ' + e.date.slice(5).replace('-', '/') : '') + (e.entriesOpen ? '' : ' · 접수 마감');
     $('entry-event').innerHTML = programs.map(e => `<option value="${esc(e.id)}" ${e.id === selected ? 'selected' : ''}>${esc(label(e))}</option>`).join('');
     $('entry-event').disabled = busy || uploading;
     $('entry-event').parentElement.hidden = !!portal || programs.length < 2;
-    $('entry-program').hidden = !!portal || programs.length !== 1 || (section==='entries'&&rtbProgram(currentEvent()));
+    $('entry-program').hidden = !!portal || !!currentEvent()?.opensOn || programs.length !== 1 || (section==='entries'&&rtbProgram(currentEvent()));
     $('entry-program').textContent = programs.length === 1 ? label(programs[0]) : '';
     window.CreoVendorNavigation.configureBooking(state.bookingSummary, pageUrl('booking'));
     const links = $('navigation').querySelectorAll('a[data-vendor-section]');

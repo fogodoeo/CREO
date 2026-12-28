@@ -212,7 +212,8 @@ test('one channel date covers existing members including vendors without entries
 });
 
 test('unenrolled inactive and deleted vendors cannot join from a link; previously enrolled inactive accounts are read only', async t => {
-    const { repo, call, review, save, version } = await fixture(t);
+    const { f, repo, call, review, save, version } = await fixture(t);
+    f.advance(99*86400000); // KST Dec 31, the opening date for the Jan 8 intake.
     const directory = createVendorDirectory(repo);
     assert.equal((await save(await version())).status, 200);
     const vendorLink = async vendorId => {
