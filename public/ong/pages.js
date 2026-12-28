@@ -3,6 +3,11 @@
 // authorization boundary intact; render shared illustrations in their own scope.
 (function(){
  const root=document.documentElement,kind=root.dataset.ongRoute,u=window.OngMobile;
+ if(root.hasAttribute('data-ong-boot')){
+   // Keep native pages usable on unsupported devices and on slow or failed startup.
+   const reveal=()=>root.removeAttribute('data-ong-boot');
+   if(!u)reveal();else setTimeout(reveal,3500);
+ }
  if(kind==='promo-center'){
    if(new URLSearchParams(location.search).get('admin')==='1')return;
    root.classList.add('ong-page');

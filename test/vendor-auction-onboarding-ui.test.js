@@ -18,12 +18,12 @@ function page({linked=false,failed=false}={}){
 test('first login offers vendor search before any auction or regional directory; C-LAB never shows national promo or region',async()=>{
  const f=page();await f.ui.enter();
  assert.equal(f.document.querySelector('h1').textContent,'업체 연결');assert.ok(f.document.querySelector('#store-lookup'));
- assert.equal(f.document.querySelector('h2.od-small-title').textContent,'참가할 경매 선택');assert.equal(f.document.querySelector('.promo-library-entry').hidden,true);assert.equal(f.document.querySelector('#directory-region'),null);
- await f.ui.selectAuction('clab-new');assert.equal(f.document.querySelector('h1').textContent,'업체 선택');assert.equal(f.document.querySelector('#directory-region'),null);assert.equal(f.document.querySelector('.promo-library-entry').hidden,true);
- await f.ui.selectAuction('national-cre');assert.ok(f.document.querySelector('#directory-region'));assert.equal(f.document.querySelector('.promo-library-entry').hidden,false);
+ assert.equal(f.document.querySelector('h2.od-small-title').textContent,'참가할 경매 선택');assert.equal(f.document.querySelector('.promo-library-entry'),null);assert.equal(f.document.querySelector('#directory-region'),null);
+ await f.ui.selectAuction('clab-new');assert.equal(f.document.querySelector('h1').textContent,'업체 선택');assert.equal(f.document.querySelector('#directory-region'),null);assert.equal(f.document.querySelector('.promo-library-entry'),null);
+ await f.ui.selectAuction('national-cre');assert.ok(f.document.querySelector('#directory-region'));assert.equal(f.document.querySelector('.promo-library-entry'),null);
  assert.ok(f.calls.every(c=>c.method==='GET'),'selection alone must not grant membership');
 });
 test('known participation still lands on work and a failed auction read shows retry rather than an empty list',async()=>{
- const f=page({linked:true});await f.ui.enter();assert.equal(f.document.querySelector('h1').textContent,'내 경매');assert.ok(f.document.querySelector('#work-auctions'));assert.equal(f.document.querySelector('.promo-library-entry').hidden,true);
+ const f=page({linked:true});await f.ui.enter();assert.equal(f.document.querySelector('h1').textContent,'내 경매');assert.ok(f.document.querySelector('#work-auctions'));assert.equal(f.document.querySelector('.promo-library-entry'),null);
  const broken=page({failed:true});await assert.rejects(broken.ui.enter(),/offline/);assert.ok(broken.document.querySelector('#reload-auctions'));assert.match(broken.document.querySelector('h1').textContent,/불러오지 못/);
 });

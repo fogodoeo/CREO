@@ -73,3 +73,21 @@ test('chat keeps attachments separate, closes at 7 days, expires and purges at 3
  set(base+30*DAY);assert.equal((await b({action:'read',id})).status,403);
  await f.api.cleanupTalk();assert.equal((await rows('creo_talk_')).length,0);
 });
+
+test('one conversation counts only incoming messages and keeps a later message unread on a delayed receipt',async t=>{
+ const {b,v,id,tick,other}=await setup(t);
+ const list=async()=>ok(await b({action:'list'})).rooms;
+ const pending=async()=> (await list()).find(room=>room.id===id).unread;
+ const first=post(id,'수령 시간을 알려 주시면 준비하겠습니다');
+ ok(await v(first));ok(await v(first));
+ assert.equal(await pending(),1);
+ ok(await b(post(id,'내일 오후에 수령하러 갈게요')));
+ assert.equal(await pending(),1);
+ tick(60001);ok(await v(post(id,'내일 오후에 뵙겠습니다 감사합니다')));
+ assert.equal(await pending(),2);
+ assert.equal((await list()).find(room=>room.id===other).unread,0);
+ assert.equal(ok(await b({action:'seen',id,through:1})).room.unread,1);
+ assert.equal(ok(await b({action:'seen',id,through:3})).room.unread,0);
+ assert.equal(ok(await b({action:'seen',id,through:1})).room.unread,0);
+ assert.equal(ok(await v({action:'list'})).rooms[0].unread,1);
+});

@@ -1,7 +1,7 @@
 (function(){
  'use strict';
  // Keep reference uploads local to this form until its one explicit save.
- function familyEditor(root,item,{pickParent,uploadReference,update,report}){
+ function familyEditor(root,item,{pickParent,bindParent,uploadReference,update,report}){
   const labels={sire:'부개체 (아빠)',dam:'모개체 (엄마)',sibling:'동배',hatchling:'해츨링'};
   const groups=[],revoke=slot=>{if(slot.preview)URL.revokeObjectURL(slot.preview);slot.preview='';};
   for(const [role,title] of Object.entries(labels)){
@@ -12,7 +12,7 @@
     <div class="relative-media"></div>
     <label class="field">이름<input type="text" maxlength="10" placeholder="10자 이내" autocomplete="off"></label>
     <label class="field">정보<input type="text" maxlength="60" placeholder="모프, 특징 등" autocomplete="off"></label>
-    ${isParent?'<label class="relative-privacy"><input type="checkbox" role="switch"> 방송에서 사진 공개</label>':''}`;
+    ${isParent?`<label class="relative-privacy"><input type="checkbox" role="switch" aria-label="${title} 사진 송출">송출</label>`:''}`;
    root.append(detail);
    const [name,info]=detail.querySelectorAll('input[type=text]'),summary=detail.querySelector('summary span');
    const share=detail.querySelector('input[type=checkbox]'),shown=!item.winnerOnlyPhotos?.includes(role);
@@ -36,6 +36,16 @@
     slot.src=slot.preview||src;slot.file=file;slot.id=id;
     slot.changed=!!file||!!src||!!slot.original;
    }
+   function applyParent(parent,images){
+    if(!detail.isConnected||detail.closest('form')?.inert)return;
+    name.value=parent.name||'';info.value=parent.morph||'';
+    slots.forEach((s,i)=>{
+     const id=i?parent.photoId2:parent.photoId,img=images.find(m=>m.id===id);
+     set(s,img?.thumbnailUrl||img?.url||'',id||'');
+    });
+    refresh();update();
+   }
+   if(isParent)bindParent?.(role,name,applyParent);
    for(let index=0;index<(role==='sire'?2:1);index++){
     const box=document.createElement('div'),current=base.media?.[index];
     box.innerHTML=`<button type="button" class="relative-pick"><img alt="" hidden><span>사진 추가</span></button>
@@ -47,12 +57,7 @@
     slots.push(slot);detail.querySelector('.relative-media').append(box);
     trigger.onclick=()=>{
      const choose=()=>{input.value='';input.multiple=role==='sire'&&!index&&!slots.some(x=>x.src);input.click()};
-     if(index||slots.some(x=>x.src)||!isParent||!pickParent?.(role,trigger,choose,(parent,images)=>{
-      if(!detail.isConnected)return;
-      name.value=parent.name||'';info.value=parent.morph||'';
-      slots.forEach((s,i)=>{const id=i?parent.photoId2:parent.photoId,img=images.find(m=>m.id===id);set(s,img?.thumbnailUrl||img?.url||'',id||'')});
-      refresh();update();
-     }))choose();
+     if(index||slots.some(x=>x.src)||!isParent||!pickParent?.(role,trigger,choose,applyParent))choose();
     };
     input.onchange=e=>{
      e.stopPropagation();
@@ -90,7 +95,7 @@
    }
   };
  }
- function open({item,today,save,upload,reload,restoreFocus,pickParent,uploadReference}){
+ function open({item,today,save,upload,reload,restoreFocus,pickParent,bindParent,uploadReference}){
   if(!item?.correction||document.getElementById('assigned-edit'))return;
   const dialog=document.createElement('dialog');
   dialog.id='assigned-edit';dialog.setAttribute('aria-labelledby','assigned-title');
@@ -139,7 +144,7 @@
   const changed=()=>family?.changed()||mode!=='keep'||keys.some(k=>fields[k].value!==original[k]);
   const update=()=>{submit.disabled=working||conflict||!changed();};
   const report=text=>{error.textContent=text;error.hidden=!text;};
-  const family=uploadReference?familyEditor(find('.relative-list'),item,{pickParent,uploadReference,update,report}):null;
+  const family=uploadReference?familyEditor(find('.relative-list'),item,{pickParent,bindParent,uploadReference,update,report}):null;
   function showPhoto(url){
    picture.hidden=!url;if(url)picture.src=url;else picture.removeAttribute('src');
    pick.textContent=url?'개체 사진 변경':'개체 사진 추가';

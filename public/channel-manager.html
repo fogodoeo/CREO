@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <script src="platform-client.js?v=20260803-admin-session-v2"></script>
+    <script src="/operator-pickup.js?v=20261228.10"></script>
     <script src="broadcast-atelier-presets.js?v=20261223-gala"></script>
     <script src="broadcast-themes.js?v=20261212-rtb-signal"></script>
     <script src="broadcast-palette.js?v=20260915-retro-console"></script>
@@ -27,6 +28,18 @@
         #series-theme-note:empty{margin:0}
     </style>
 <link rel="stylesheet" href="operator-studio.css?v=20260915-studio"><script defer src="studio-interface.js?v=20260915-studio"></script></head>
+<style>
+#round-stores{margin:12px 0;padding:0 14px 5px;border:1px solid var(--line,#dce4ed);border-radius:12px}
+#round-stores summary{cursor:pointer;line-height:1.5;padding:13px 0;font-weight:700}
+#round-stores .round-stores-tool,#round-stores .round-controls{display:flex;gap:6px;align-items:center}
+#round-stores :is(input,button){width:auto;min-width:0;min-height:42px;white-space:nowrap}
+#round-stores input{flex:1}
+#round-stores .round-stores-list{max-height:45vh;overflow:auto}
+#round-stores .round-store{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;border-top:1px solid var(--line,#dce4ed);align-items:center;overflow-wrap:anywhere}
+#round-stores .round-store input,#round-stores .round-store input+.round-controls{grid-column:1/-1;justify-content:flex-end}
+#round-stores button[aria-checked=true]{background:#176951;color:white}
+#round-stores button:disabled{opacity:.65;cursor:default}
+</style>
 <body>
 <div class="shell">
     <aside class="rail">
@@ -62,6 +75,7 @@
                 <button type="button" class="mini-btn" id="add-pickup">＋ 수령지 추가</button>
                 <textarea id="shipping-pickup-locations" hidden></textarea>
                 <p class="hint">지점명과 주소·수령 안내를 함께 입력하세요. 체크를 해제하면 신규 선택에서 숨깁니다.</p>
+                <details id="round-stores" hidden></details>
                 <h3>배송업체</h3>
                 <div class="checks"><label class="check"><input type="checkbox" id="shipping-carrier-parge"> 파르게</label><label class="check"><input type="checkbox" id="shipping-carrier-dodosi"> 도도시</label></div>
                 <p class="hint">선택한 배송업체의 요금표에서 수령 지점을 검색합니다. 아래 금액은 같은 구매자의 추가 개체당 배송비입니다.</p>
@@ -136,6 +150,7 @@ function renderPickups(){
 $('add-pickup').onclick=()=>{if(pickupRows.length>=24)return;pickupRows.push({label:'',enabled:true});renderPickups();$('pickup-editor').lastChild?.querySelector('input[type!="checkbox"]')?.focus();setDirty(true)};
 function readForm(){const previous=current().broadcastDefaults||{};return{id:$('channel-id').value,name:$('channel-name').value,shortName:$('channel-short').value,description:$('channel-description').value,logoUrl:$('channel-logo').value,status:$('channel-status').value,vendorAccessMode:$('vendor-access-mode').value,templateId:$('channel-template').value,broadcastTemplate:$('broadcast-template').value,dataAdapter:integrationConfig.dataAdapter,broadcastProfile:integrationConfig.broadcastProfile,pages:structuredClone(integrationConfig.pages||{}),audienceCompetition:structuredClone(integrationConfig.audienceCompetition||{enabled:false,assignment:'none',metric:'soldPrice'}),broadcastTheme:$('broadcast-style').value,theme:{primary:$('theme-primary').value,secondary:$('theme-secondary').value,background:$('theme-background').value,surface:$('theme-surface').value,text:$('theme-text').value},broadcastDefaults:{...previous,hostName1:previous.hostName1||'',hostRole1:previous.hostRole1||'',hostName2:previous.hostName2||'',hostRole2:previous.hostRole2||'',hostName3:previous.hostName3||'',hostRole3:previous.hostRole3||'',notice:$('broadcast-default-notice').value,noticeDetail:$('broadcast-default-detail').value,page1Ticker:$('broadcast-default-page1-ticker').value,page1BannerUrl:previous.page1BannerUrl||'',page2Ticker:$('broadcast-default-page2-ticker').value,page2BannerUrl:previous.page2BannerUrl||'',page3Title:$('broadcast-default-page3-title').value},shippingDefaults:{deliverySchedule:readDeliverySchedule(),enabledCarriers:['parge','dodosi'].filter(id=>$('shipping-carrier-'+id).checked),disabledPickupLocations:pickupRows.filter(row=>!row.enabled).map(row=>row.label.trim()),dodosiAdditionalFee:Number($('shipping-dodosi-extra').value)||0,pickupLocations:$('shipping-pickup-locations').value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean),pargeAdditionalFee:Number($('shipping-parge-extra').value)||0,pargeJejuAdditionalFee:Number($('shipping-parge-jeju-extra').value)||0},settlementDiscount:{enabled:$('settlement-discount-enabled').checked,rule:$('settlement-discount-rule').value,ratePercent:Number($('settlement-discount-rate').value)||0,excludeShipping:true},features:{catalog:true,vendors:$('feature-vendors').checked,auction:$('feature-auction').checked,shipping:$('feature-shipping').checked,broadcast:$('feature-broadcast').checked,groups:$('feature-groups').checked,scoreboards:$('feature-scoreboards').checked,quiz:$('feature-quiz').checked,sponsors:$('feature-sponsors').checked,ranking:$('feature-scoreboards').checked,tournament:$('feature-tournament').checked,survey:$('feature-survey').checked},terminology:{item:$('term-item').value,vendor:$('term-vendor').value,group:$('term-group').value,round:$('term-round').value,scoreboard:$('term-scoreboard').value},groups:readGroupRows(),scoreboards:readBoardRows(),overlay:{skin:$('overlay-skin').value,layout:$('overlay-layout').value}}}
 function fill(c){
+    window.CreoOperatorPickup?.configure($('round-stores'),isNew?null:c);
     delete $('broadcast-style').dataset.manual;
     delete $('broadcast-style').dataset.paletteEdited;
     $('series-theme-note').textContent='';
@@ -224,6 +239,7 @@ $('channel-palette-options').addEventListener('click',event=>{
     if(event.target.closest('[data-channel-palette]'))$('broadcast-style').dataset.paletteEdited='1';
 });
 $('channel-form').addEventListener('input',event=>{
+    if(event.target.closest?.('#round-stores'))return;
     if(event.target.type==='color')$('broadcast-style').dataset.paletteEdited='1';
     if(['channel-id','channel-name','schedule-date'].includes(event.target.id))applySeriesDesign();
     updatePreview();setDirty(true);

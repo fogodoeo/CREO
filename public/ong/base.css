@@ -1,5 +1,8 @@
 @font-face{font-family:Compact;src:url(media/compact.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:CompactExtra;src:url(media/pretendard.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7AF}
+/* This app scrolls inside the pane. The portal's reserved page scrollbar
+   otherwise shifts every tab and its bottom navigation to the left. */
+html:root:is([data-ong-boot],[data-ong-ui]){scrollbar-gutter:auto}
 [data-ong-ui] body{overflow:hidden!important;margin:0!important}
 [data-ong-ui] body> :not(ong-mobile,dialog,script,style,link,noscript,[popover],[data-ong-keep]):not(:has(dialog[open])){display:none!important}
 [data-ong-ui] body>ong-mobile{display:block!important;position:fixed;inset:0;z-index:50;min-width:0}
@@ -78,6 +81,40 @@ html[data-ong-ui] body dialog:not([data-onboard]) :is(button.secondary,button.ca
 html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) :is(button,input,select,textarea):disabled{cursor:default}
 html[data-ong-ui] dialog[open]:not([data-fullscreen]){box-shadow:0 18px 72px #19213826;letter-spacing:-.023em}
 html[data-ong-ui] dialog[open]::backdrop{background:#19213859}
+html[data-ong-ui] body dialog.checkout-photo-viewer[open]{
+  box-sizing:border-box;width:min(100%,560px);max-width:100%;max-height:94dvh;
+  margin:auto;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
+}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage{flex:none}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-lots{display:flex;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;gap:6px;flex:1;min-width:0;scrollbar-width:none}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-lots button{flex:none;padding:6px 14px;max-width:14ch;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:var(--od-fill);color:var(--od-text);font-size:16px;font-weight:690;border-radius:14px}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-lots [aria-pressed=true]{background:var(--od-ink);color:white}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-facts{flex:none;font-size:16px;line-height:1.45;margin:0;padding:0 24px 10px;font-weight:625;overflow-wrap:anywhere}
+html[data-ong-ui] .checkout-photo-viewer .checkout-parent-info:has(>div:only-child){display:block;min-width:0;padding:0 24px 10px}
+html[data-ong-ui] .checkout-photo-viewer .checkout-parent-info>div:only-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 9px}
+html[data-ong-ui] .checkout-photo-viewer .checkout-parent-info>div:only-child :is(small,b,span){font-size:15px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+html[data-ong-ui] .checkout-photo-viewer:has(:is(.checkout-photo-lots,footer):not([hidden])){height:min(86dvh,760px);scrollbar-width:none}
+html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-lots[hidden]):has(.checkout-photo-groups[hidden]):has(footer:not([hidden])){height:min(80dvh,calc(82vw + 184px),706px)}
+html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-lots:not([hidden])):has(.checkout-photo-stage[hidden]){height:auto}
+html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-stage[hidden]){padding-bottom:max(14px,env(safe-area-inset-bottom))}
+html[data-ong-ui] .checkout-photo-viewer:has(:is(.checkout-photo-lots,footer):not([hidden])) .checkout-photo-stage{background:var(--od-fill);flex:1 1 0;min-height:clamp(120px,25dvh,190px);grid-template-rows:minmax(0,1fr)}
+html[data-ong-ui] .checkout-photo-viewer:has(:is(.checkout-photo-lots,footer):not([hidden])) .checkout-photo-stage img{width:100%;height:100%;max-height:100%;object-fit:contain}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage:has(img[hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--od-fill)}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage p{color:var(--od-text);font-size:16px;padding:14px;margin:0}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-stage img{max-height:min(55dvh,560px)}
+html[data-ong-ui] .checkout-photo-viewer .checkout-photo-meta:has(+footer[hidden]){padding-bottom:max(10px,env(safe-area-inset-bottom))}
+html[data-ong-ui] .checkout-photo-viewer [data-photo-original]{color:var(--od-key-ink);font-size:15px;text-decoration:none}
+@media(max-width:560px){
+  html[data-ong-ui] body dialog.checkout-photo-viewer[open]{margin:auto auto 0;border-radius:24px 24px 0 0}
+}
+@media(max-height:660px){
+  html[data-ong-ui] .checkout-photo-viewer:has(.checkout-photo-lots:not([hidden])):has(.checkout-photo-stage:not([hidden])){height:94dvh}
+  html[data-ong-ui] dialog.checkout-photo-viewer :is(.checkout-photo-lots,.checkout-photo-groups){gap:5px}
+  html[data-ong-ui] dialog.checkout-photo-viewer .checkout-photo-groups{padding-bottom:6px}
+  html[data-ong-ui] dialog.checkout-photo-viewer footer{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+
+  html[data-ong-ui] .checkout-photo-viewer header{position:sticky;top:0;background:white;z-index:1}
+}
 html[data-ong-ui] body :is(dialog,.ong-native) input:focus-visible{outline:2px solid var(--od-focus);box-shadow:none}
 html[data-ong-ui] body :is(dialog,ong-mobile>.ong-native) button{text-wrap:pretty}
 html[data-ong-ui] #parge.ong-native{display:flex;min-width:0;min-height:0;overflow:hidden;flex-direction:column;gap:8px;isolation:isolate;position:relative;inset:auto;background:white;border:0;border-radius:var(--od-panel);box-shadow:none}
@@ -151,6 +188,8 @@ html[data-ong-ui] dialog#editor .field>label,html[data-ong-ui] dialog#editor .fi
 html[data-ong-ui] body dialog#sheet[open]{padding-block:12px 0;overflow:hidden;max-height:100dvh;height:100dvh;border-radius:0}
 html[data-ong-ui] body dialog#sheet>header{padding:4px 16px 12px;background:transparent}
 html[data-ong-ui] body dialog#sheet :is(.bulk-actions,.step-actions,.sheet-actions){background:var(--od-air);box-shadow:none}
+html[data-ong-ui] body dialog#sheet button[data-action="panel-delete"]{color:var(--od-key-ink);min-height:var(--od-hit);padding:8px 12px;font-weight:600}
+html[data-ong-ui] body dialog#sheet button[data-action="panel-delete"]:active{background:var(--od-fill);border-radius:var(--od-control)}
 html[data-ong-ui] body dialog#sheet .od-compact select:focus{outline:2px solid var(--od-focus);box-shadow:none}
 @media(min-width:550px){html[data-ong-ui] body dialog#sheet[open]{max-height:min(94dvh,900px);border-radius:24px 24px 0 0}}
 /* These confirmations are native top-layer dialogs. Never inherit the legacy checkout accent. */
@@ -224,3 +263,65 @@ html[data-ong-ui] body .od-instagram small{font-size:14px;color:var(--od-mute);f
 html[data-ong-ui] body .od-instagram input{text-transform:none;min-width:0;width:100%;box-sizing:border-box}
 @media(max-width:345px){.od-setup-icon{width:44px}.od-verified-contact summary{gap:5px}}
 @media(max-height:520px){.od-setup-icon{width:35px}html[data-ong-ui] #profile-dialog .sheet-head{padding-block:0}}
+
+/* Event links and the Kakao portal share the same payment setup steps. */
+html[data-ong-ui] :is(#profile-dialog,#setup-bank-form)[data-pay-step] [hidden]{display:none!important}
+html[data-ong-ui] body dialog#profile-dialog[data-pay-step][open]{
+ position:fixed;inset:0;margin:auto;width:min(100%,510px);height:100dvh;max-height:100dvh;max-width:100%;
+ box-sizing:border-box;padding:0;border-radius:0;background:var(--od-haze,#edf2fa);overflow:hidden;
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;
+}
+html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-head{border:none;padding:calc(8px + env(safe-area-inset-top)) 15px 8px 18px;background:none}
+html[data-ong-ui] #profile-dialog[data-pay-step] #profile-dialog-title{font-size:17px;min-width:0;line-height:1.4;overflow-wrap:anywhere}
+html[data-ong-ui] #profile-dialog[data-pay-step] #profile-dialog-content{padding:0 13px 18px;max-height:none;scroll-padding-block:8px 26px}
+html[data-ong-ui] #profile-dialog[data-pay-step] #profile-form{gap:13px;margin:0}
+html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-actions{background:transparent;border:0;padding:10px 14px max(18px,env(safe-area-inset-bottom));display:flex;gap:10px}
+html[data-ong-ui] #profile-dialog[data-pay-step] :is(#profile-dialog-save,#profile-later,.od-pay-back),
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions button{min-height:54px;padding:10px 16px;margin:0;border:0;border-radius:16px;font-size:17px;line-height:1.38;white-space:normal;word-break:keep-all}
+html[data-ong-ui] body :is(#profile-dialog,#setup-bank-form)[data-pay-step] .primary{background:var(--od-key-ink,#c31c3e);color:white;box-shadow:none;flex:1}
+html[data-ong-ui] body :is(#profile-dialog,#setup-bank-form)[data-pay-step] :is(.od-pay-back,#profile-later){order:-1;flex:none;color:#3c4a62;background:white;font-weight:630;min-width:76px}
+html[data-ong-ui] .od-pay-stage{outline:none;min-width:0;display:block}
+html[data-ong-ui] .od-pay-recap{background:transparent;color:#45546a;border:0;border-radius:14px;display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left;font:inherit;min-height:48px;padding:8px 13px;width:100%}
+html[data-ong-ui] .od-pay-recap strong{overflow-wrap:anywhere;letter-spacing:-.025em;font-size:15px;font-weight:590}
+html[data-ong-ui] .od-pay-recap span{font-weight:615;flex:none;font-size:15px;color:var(--od-key-ink,#b91d39)}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form .field input:not([type=checkbox]),
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .field input{margin:0;background:#f6f8fc;box-sizing:border-box;width:100%;min-height:49px;font:inherit;font-size:17px;color:#182333;border-radius:14px;padding:11px 12px;border:1px solid #c7d1df}
+html[data-ong-ui] :is(#profile-dialog,#setup-bank-form)[data-pay-step] input[aria-invalid=true]{outline:2px solid #c51d40}
+html[data-ong-ui] body .od-pay-problem{font-size:15px;margin:0 6px 4px;font-weight:615;color:var(--od-key-ink,#b91d39)}
+html[data-ong-ui] body #setup-bank-form[data-pay-step]{box-shadow:none;background:none;padding:0;display:grid;gap:13px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions{display:flex;align-items:center;gap:10px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] :is(.od-bank-group,.od-instagram){
+ display:grid;gap:15px;background:#fff;padding:16px;border-radius:var(--od-panel);box-shadow:var(--od-panel-shadow)
+}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] label.field{color:var(--od-ink);font-size:16px;font-weight:635;line-height:1.35;margin:0;display:grid;gap:6px}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .od-bank-group label.field{padding:0}
+html[data-ong-ui] body #setup-bank-form[data-pay-step] .actions{margin:0}
+html[data-ong-ui] body #main[data-ong-part=setup] .account-actions{display:flex;flex-flow:row wrap;gap:6px;margin:6px 0;padding:0;background:none;box-shadow:none}
+html[data-ong-ui] body [data-ong-part=setup] .account-actions button{flex:1;white-space:nowrap;padding-inline:4px;font-size:15px;color:#53647a}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile{
+ display:flex;align-items:center;gap:8px;padding:12px;min-height:56px;border:0;border-radius:18px;
+ background:#fff;color:var(--od-ink);font-weight:620;font-size:16px;text-align:left;word-break:keep-all;line-height:1.42;width:100%
+}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile:before{content:"";flex:none;width:35px;height:32px;background:center/contain no-repeat url("media/3d/certificate.webp")}
+html[data-ong-ui] body [data-ong-part=setup] #edit-transfer-profile[data-permit-status="pending"]:after{
+ content:"";flex:none;border-radius:50%;width:8px;height:8px;background:var(--od-key);margin-left:auto
+}
+html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] :is(.vendor-contact-settings,.od-instagram,#profile-dialog-save){display:none}
+html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] #profile-later{width:100%}
+html[data-ong-ui] body #profile-dialog[data-pay-step=bankReview] input:placeholder-shown{border-color:var(--od-key-ink)}
+html[data-ong-ui] body [data-ong-part=setup]:has(#setup-bank-form[data-pay-step]) .setup-company{display:none}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section{gap:15px;padding:16px}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section>.field{display:grid;gap:6px}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form :is(.entry-section>.field,.od-instagram)>span:first-child{margin:0;padding:0;line-height:1.35}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form .od-instagram small{margin-left:5px}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form){display:grid;gap:22px;margin-top:10px}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form) :is(.field,.actions,.field-note){margin-block:0}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form) .field{font-size:16px;color:var(--od-ink);font-weight:640}
+html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form) input{margin-top:9px;min-height:54px;border-radius:16px}
+@media(max-height:500px){html[data-ong-ui] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form){gap:12px;margin-top:0}}
+html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.od-instagram{padding:18px 16px}
+html[data-ong-ui] [data-pay-step] input:focus-visible{outline:2px solid var(--od-key-ink,#b91d39);outline-offset:1px}
+@media(max-height:640px){
+ html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section{padding:12px;gap:9px}
+ html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-actions{padding-block:6px max(8px,env(safe-area-inset-bottom))}
+}

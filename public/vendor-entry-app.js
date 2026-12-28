@@ -10,7 +10,7 @@
   let section = new URLSearchParams(location.search).get('section') || 'home', profile = null, profileDirty = false;
   let profileEventId = '', profileSequence = 0;
   let profilePromptShown = false, profilePopupForSubmit = false, profileReturnFocus = null, leaveProfileOnly = false;
-  const profilePromptKey = () => 'ongdong-entry-profile-prompt-v1:' + Store.VENDOR + ':' + previewCode;
+  const profilePromptKey = () => 'ongdong-entry-profile-prompt-v2:' + Store.VENDOR + ':' + previewCode;
   const profileReady = p => portal || !window.CreoVendorNavigation.profileRequired(p);
   function profilePromptSeen() { try { return profilePromptShown || localStorage.getItem(profilePromptKey()) === 'seen'; } catch { return profilePromptShown; } }
   function markProfilePromptSeen() { profilePromptShown = true; try { localStorage.setItem(profilePromptKey(), 'seen'); } catch {} }
@@ -95,14 +95,14 @@
     const selected = entryProgramId(eventId);
     // Intake is the primary task here. Keep the explicitly opened event selected
     // while placing open intake ahead of closed/history programs.
-    const programs = state.events.filter(e => entryProgramId(e.id) === e.id).sort((a,b) =>
+    const programs = state.events.filter(e => !e.opensOn && entryProgramId(e.id) === e.id).sort((a,b) =>
       Number(b.entriesOpen === true) - Number(a.entriesOpen === true) ||
       Number(b.id === selected) - Number(a.id === selected));
     const label = e => e.id === 'national-cre' ? '전국크레자랑' : e.name + (e.date ? ' · ' + e.date.slice(5).replace('-', '/') : '') + (e.entriesOpen ? '' : ' · 접수 마감');
     $('entry-event').innerHTML = programs.map(e => `<option value="${esc(e.id)}" ${e.id === selected ? 'selected' : ''}>${esc(label(e))}</option>`).join('');
     $('entry-event').disabled = busy || uploading;
     $('entry-event').parentElement.hidden = !!portal || programs.length < 2;
-    $('entry-program').hidden = !!portal || programs.length !== 1 || (section==='entries'&&rtbProgram(currentEvent()));
+    $('entry-program').hidden = !!portal || !!currentEvent()?.opensOn || programs.length !== 1 || (section==='entries'&&rtbProgram(currentEvent()));
     $('entry-program').textContent = programs.length === 1 ? label(programs[0]) : '';
     window.CreoVendorNavigation.configureBooking(state.bookingSummary, pageUrl('booking'));
     const links = $('navigation').querySelectorAll('a[data-vendor-section]');
@@ -118,6 +118,7 @@
     window.OngEntries.regular({current:currentEvent(),state,resetProfile:renderProfile,leave,items,profile:known,panel:panelOnly(),pageUrl,zone,edit,
       setup:()=>{if(profile&&profileEventId===eventId&&!profileReady(profile))openProfilePopup();else renderProfile()},
       saveInstagram:(instagramId,previousInstagramId)=>profileApi({action:'instagram',instagramId,previousInstagramId,directoryRevision:known.directoryRevision}),
+      saveBusiness:(businessRegistrationNumber,previousBusinessRegistrationNumber)=>profileApi({action:'business-registration',businessRegistrationNumber,previousBusinessRegistrationNumber,directoryRevision:known.directoryRevision}),
       ready:!!known,profileDue:!!known&&!profileReady(known),display:displaySource,photoUrl,sex:sexName,open:entry=>{
         if(currentEvent()?.entriesOpen&&!entry.changeLocked&&['draft','changes_requested','submitted','approved'].includes(entry.status)){
           if(busy||uploading)return;
@@ -192,7 +193,7 @@
       $('add-entry').textContent='＋ 패널개체 등록';
       $('open-import').textContent='패널개체 가져오기';
       $('open-import').setAttribute('aria-label','피들에서 패널개체 가져오기');
-    } else if ($('add-entry')) {
+    } else if ($('add-entry') && state.entryRules?.panelAssigned===true) {
       $('content').querySelector('.entry-create-actions').insertAdjacentHTML('afterend','<section class="entry-section panel-entry-bar"><div><h2>패널개체</h2><p class="muted">선정된 방송 패널 전용</p></div><button class="secondary" type="button" id="add-panel-entry">패널개체 등록</button></section>');
       $('add-panel-entry').onclick = async () => {
         if (await window.CreoEntryReview.confirmPanel()) editEntry({...blankEntry(), auctionKind:'event'});
@@ -233,12 +234,19 @@
       profile = loaded; profileEventId = event;
       updateProfileStatus();
       if(!draft)window.OngEntries?.updateProfile(profile,!profileReady(profile));
+      let transferReady=false;
       if (Store.live && Store.transferProfile && !window.CreoVendorTransferProfile?.restricted(profile)) {
-        await window.CreoVendorTransferProfile?.ensure({key:'event:'+event,
+        transferReady=await window.CreoVendorTransferProfile?.ensure({key:'event:'+event,
+          onInquiry:(data,expected)=>{if(profile===loaded&&event===eventId&&profile.directoryRevision===expected)Object.assign(profile,data)},
           request:body=>Store.transferProfile(body),active:()=>event===eventId&&section==='entries'&&!dirty&&!uploading});
         if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       }
-      if (!window.OngMobile?.active() && currentEvent()?.entriesOpen && !profileReady(profile) && !profilePromptSeen() && !document.querySelector('dialog[open]') && !busy && !uploading) openProfilePopup();
+      const open=!!currentEvent()?.entriesOpen,occupied=!!document.querySelector('dialog[open]');
+      const auto=window.OngMobile?.active()?window.OngProfile?.autoPayment(profile,{
+        ready:transferReady,open,portal,seen:profilePromptSeen(),occupied,
+        editing:!!(draft||dirty||profileDirty),busy:busy||uploading
+      }):open&&!profilePromptSeen()&&!occupied&&!busy&&!uploading;
+      if(auto&&!profileReady(profile))openProfilePopup();
     } catch {
       if (event !== eventId || section !== 'entries' || sequence !== profileSequence) return;
       // A failed refresh must not replace a known completed/incomplete state.
@@ -277,7 +285,13 @@
     window.OngInstagram?.bind($('profile-instagram'));
     if (Store.live && Store.transferProfile) {
       window.CreoVendorTransferProfile?.mount($('profile-form'),
-        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true','event:'+eventId);
+        body => Store.transferProfile(body), $('profile-form').dataset.transferRestricted === 'true','event:'+eventId,(data,expected)=>{
+          if(profile?.directoryRevision!==expected||profileEventId!==eventId||!$('profile-form')?.isConnected)return;
+          Object.assign(profile,data);
+          const other=$('profile-separate');
+          if(other){other.checked=data.inquiryPhoneMode==='separate';other.dispatchEvent(new Event('change'));}
+          if($('profile-inquiry'))$('profile-inquiry').value=data.inquiryPhone||'';
+        });
     }
     $('profile-form').oninput = event => {
         if (event.target.id === 'profile-logo-file') return;
@@ -302,10 +316,10 @@
     $('profile-dialog-title').textContent = forSubmit ? '업체정보를 입력해 주세요' : '업체 정보 등록';
     $('profile-dialog-save').textContent = forSubmit ? '저장하고 미리보기' : '저장하고 시작';
     $('profile-dialog-save').disabled = false;
-    bindProfileForm(true); window.OngProfile?.firstPayment($('profile-form'),$('profile-dialog-title')); $('profile-dialog').showModal(); markProfilePromptSeen();
+    bindProfileForm(true); if(window.OngMobile?.active())window.OngProfile?.firstPayment($('profile-form'),$('profile-dialog-title'),profile); $('profile-dialog').showModal(); markProfilePromptSeen();
     $('profile-dialog-title').setAttribute('tabindex', '-1'); $('profile-dialog-title').focus();
   }
-  function closeProfilePopupNow() { profileDirty = false; profilePopupForSubmit = false; $('profile-dialog').close(); $('profile-dialog-content').replaceChildren(); }
+  function closeProfilePopupNow() { profileDirty = false; profilePopupForSubmit = false; $('profile-dialog').close(); delete $('profile-dialog').dataset.payStep; $('profile-later').hidden=false; $('profile-dialog-content').replaceChildren(); }
   function closeProfilePopup() { if (busy) return; if (profileDirty) leave(closeProfilePopupNow, true); else closeProfilePopupNow(); }
   async function renderProfile() {
     window.OngMobile?.putBack();
@@ -426,9 +440,8 @@
           <summary>부모·동배 사진<span id="od-family-count">선택</span>${window.OngMobile?.ic('down',18)||'⌄'}</summary>
           <div class="od-roles" role="group" aria-label="부모와 동배, 해츨링"></div>
           <div id="entry-parents" class="parents"></div>
-          <fieldset class="photo-access"><legend>방송 중 송출</legend>
-            <p>끄면 낙찰자만 볼 수 있어요.</p>
-            <div>${['sire','dam'].map((role,i)=>`<label><input type="checkbox" role="switch" name="broadcastPhotos" value="${role}" ${entry.winnerOnlyPhotos?.includes(role)?'':'checked'}><span>${i?'모':'부'}개체 사진</span></label>`).join('')}</div>
+          <fieldset class="photo-access"><legend>송출</legend>
+            <div>${['sire','dam'].map((role,i)=>`<label><input type="checkbox" role="switch" aria-label="${i?'모':'부'}개체 사진 송출" name="broadcastPhotos" value="${role}" ${entry.winnerOnlyPhotos?.includes(role)?'':'checked'}><span><span class="photo-role">${i?'모':'부'}개체 </span>송출</span></label>`).join('')}</div>
           </fieldset>
         </details>
         <details class="entry-preview" id="entry-live-preview"><summary>등록 내용 확인</summary><div id="entry-preview-body"></div></details>
@@ -819,7 +832,20 @@
       if(mark)mark.hidden=!populated.includes(slot);
       dirty=true;
     };
-    host.querySelectorAll('[data-role-name]').forEach(input=>input.oninput=()=>patch(input.dataset.roleName,{name:input.value}));
+    const activeDraft=draft;
+    host.querySelectorAll('[data-role-name]').forEach(input=>{
+      const role=input.dataset.roleName;
+      input.oninput=()=>patch(role,{name:input.value});
+      if(role!=='sire'&&role!=='dam')return;
+      window.CreoParentPicker?.bindName?.({
+        input,role,source:()=>({ownerId:Store.VENDOR||state.ownerId,parents:parents(),media:state.media}),
+        isCurrent:()=>draft===activeDraft&&!busy&&!uploading&&host.dataset.active===role,
+        onPick:p=>{
+          linkDraftParent(role,p.id);
+          host.querySelector('[data-upload-role="'+role+'"]')?.focus({preventScroll:true});
+        }
+      });
+    });
     host.querySelectorAll('[data-upload-role],[data-sire-index]').forEach(button=>button.onclick=()=>{
       if(uploading||busy)return;
       const slot=button.dataset.uploadRole||'sire',ids=referencePhotoIds(referenceValue(slot));

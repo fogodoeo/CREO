@@ -215,18 +215,18 @@ test('operator-login honors safe next path, blocks external redirects and breaks
   assert.equal(framed.topReplaced, '/main?channel=alpha&view=numberLabels');
 });
 
-test('promo-center skips automatic vendor upload guide popup in admin=1 mode', async () => {
-  for (const [search, expectedOffers] of [['?admin=1', 0], ['?library=1', 1]]) {
+test('legacy admin and assignment links redirect without an upload prompt, explicit library stays accessible', async () => {
+  for (const [search, expectedOffers,path] of [['?admin=1',0,'/main'],['?company=old&assignment=past',0,'/vendor-access.html'],['',0,'/vendor-access.html'],['?library=1',1,'']]) {
     const { document, window } = parseHTML(pub('promo-center.html'));
-    let offers = 0;
+    let offers=0,redirect="",calls=0;
     window.CreoPromoGuide = { offer: async () => { offers++; } };
     window.CreoVendorPortal = null;
     vm.runInNewContext(pub('promo-center.js'), {
       document, window, URL, URLSearchParams, crypto: require('node:crypto'),
-      location: { search, origin: 'https://test.invalid', href: 'https://test.invalid/promo-center.html' + search },
+      location: { replace:url=>{redirect=url},search, origin: 'https://test.invalid', href: 'https://test.invalid/promo-center.html' + search },
       history: { replaceState() {} }, AbortSignal,
       CreoPlatform: { verifyAdmin: async () => true },
-      fetch: async () => ({
+      fetch: async () => (calls++,{
         ok: true,
         json: async () => ({ now: Date.now(), revision: 1, capacity: 2, slots: { afternoon: { label: '오후', start: '13:30', end: '14:55' } }, vendors: [], templates: [], assignments: [], pending: [] })
       })
@@ -234,6 +234,7 @@ test('promo-center skips automatic vendor upload guide popup in admin=1 mode', a
     await new Promise(setImmediate);
     await new Promise(setImmediate);
     assert.equal(offers, expectedOffers, search);
+    assert.equal(redirect,path);assert.equal(calls,expectedOffers);
   }
 });
 

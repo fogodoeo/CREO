@@ -45,11 +45,22 @@ test('a saved broadcast date opens only eligible shows, not inferred dates, prev
     assert.equal(Intake.accepting({open:true,endsOn:day,closesAt:'2027-01-05T22:00:00+09:00'},midnight-1),false);
 });
 
-test('a scheduled invite is immediately usable without activation, public enrollment or a settings write',async t=>{
-    const id='rtb-20270105',f=await fixture(t,[event(id,{status:'draft',...schedule}),event('rtb-preview',{status:'draft',...schedule})],midnight-70*86400000);
+test('a scheduled invite is usable eight days before air without activation, public enrollment or a settings write',async t=>{
+    const id='rtb-20270105',f=await fixture(t,[event(id,{status:'draft',...schedule}),event('rtb-preview',{status:'draft',...schedule})],midnight-9*86400000-1);
     const active=await f.repo.getActiveChannel();
     assert.equal(ok(await f.call('GET','vendor-access/auctions')).auctions.some(x=>x.id===id),false);
-    assert.equal((await f.work()).find(x=>x.channelId===id)?.entriesOpen,true);
+    const pending=(await f.work()).find(x=>x.channelId===id);
+    assert.equal(pending?.entriesOpen,false);
+    assert.equal(pending?.opensOn,'2026-12-28');
+    const early=await f.token(id);
+    const before=ok(await f.call('GET','vendor-entries?'+new URLSearchParams({token:early,event:id}))).state;
+    assert.equal(before.events.find(e=>e.id===id).opensOn,'2026-12-28');
+    assert.equal((await f.call('POST','vendor-entries',{token:early,event:id,type:'save',requestId:randomUUID(),expectedVersion:0,
+        entry:{id:randomUUID(),sex:'female',weight:'20'}})).status,409);
+    f.time(midnight-9*86400000);f.restart();
+    const listed=(await f.work()).find(x=>x.channelId===id);
+    assert.equal(listed?.entriesOpen,true);
+    assert.equal(listed?.opensOn,undefined);
     assert.equal((await f.work()).some(x=>x.channelId==='rtb-preview'),false);
     const outsider=await f.login('01000000002');
     assert.equal((await f.post(outsider,'select',{channelId:id,vendorId:'a'})).status,403);
@@ -71,7 +82,7 @@ test('a scheduled invite is immediately usable without activation, public enroll
 });
 
 test('saving the RTB date opens the very same portal link, even after setup, but never reopens an explicit close',async t=>{
-    const id='rtb',f=await fixture(t,[event(id)],midnight-60*86400000);
+    const id='rtb',f=await fixture(t,[event(id)],midnight-8*86400000);
     const token=await f.token(id),read=async()=>ok(await f.call('GET','vendor-entries?'+new URLSearchParams({token,event:id}))).state.events[0];
     const policy=async()=>ok(await f.admin('GET',id+'/entry-policy'));
     const setDate=async date=>ok(await f.admin('PUT',id+'/rtb-broadcast-date',{date,expectedVersion:(await f.repo.getCatalog()).version}));

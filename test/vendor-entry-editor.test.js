@@ -141,7 +141,9 @@ test('editing from P2 keeps all changes local until explicit confirmation',async
 });
 test('direct entry uses a single note field for both draft save and submission',async()=>{
  const fresh=setup();assert.equal(fresh.document.querySelectorAll('[name=broadcastPhotos]:checked').length,2);
- assert.equal(fresh.document.querySelector('.photo-access legend').textContent,'방송 중 송출');
+ assert.equal(fresh.document.querySelector('.photo-access legend').textContent,'송출');
+ assert.equal(fresh.document.querySelector('.photo-access p'),null);
+ assert.deepEqual(Array.from(fresh.document.querySelectorAll('.photo-access [role=switch]'),el=>el.getAttribute('aria-label')),['부개체 사진 송출','모개체 사진 송출']);
  const f=setup();assert.equal(f.document.getElementById('entry-morph'),null);assert.equal(f.document.querySelector('#entry-morph-controls'),null);
  const info='릴리화이트\n꼬리 특징';f.document.getElementById('entry-note').value=info;await f.ctx.saveEntry(false,false);await f.ctx.saveEntry(true,false);
  assert.deepEqual(f.calls.map(c=>[c.type,c.entry.morph,c.entry.note]),[['save','',info],['submit','',info]]);assert.equal(f.calls[1].expectedVersion,1);assert.deepEqual(f.programStates,[true,false,true,false]);
@@ -194,4 +196,30 @@ test('submitted detail edit starts locally and offers cancellation instead of wi
  vm.runInContext(source.slice(source.indexOf('  function detailEntry('),source.indexOf('  async function review(')),f.ctx);
  f.ctx.detailEntry({...blank,status:'submitted',version:2});assert.equal(dialog.open,true);assert.equal(f.document.getElementById('edit-review-entry').textContent,'개체 수정');f.document.getElementById('edit-review-entry').onclick();
  assert.equal(dialog.open,false);assert.equal(f.calls.length,0);assert.equal(f.ctx.draft.status,'submitted');assert.equal(f.ctx.draft.version,2);assert.equal(f.document.getElementById('save-draft').textContent,'수정 취소');
+});
+
+test('typing a parent name in regular or RTB entry links only that vendor’s parent and persists its two photos',()=>{
+ for(const standard of [false,true]){
+  const {ctx,document,window,parents,recovery}=pickerEditor(standard);
+  ctx.Store.VENDOR='own';
+  Object.assign(ctx,{Blob,URL,location:{origin:"https://example.test"}});
+  for(const p of parents)p.vendorId='own';
+  parents.push({...parents[0],id:'another',vendorId:'other'});
+  vm.runInContext(fs.readFileSync(require.resolve('../public/entry-parent-picker.js'),'utf8'),ctx);
+  ctx.renderParents();
+  for(const [i,role] of ['sire','dam'].entries()){
+   document.querySelector('[data-family-role="'+role+'"]').click();
+   const input=document.querySelector('[data-role-name="'+role+'"]');
+   input.dispatchEvent(new window.Event('focus'));
+   input.value=parents[i].name[0];
+   input.dispatchEvent(new window.Event('input'));
+   const choices=document.querySelectorAll('.od-parent-matches [role=option]');
+   assert.equal(choices.length,1);choices[0].click();
+   assert.equal(ctx.readDraft()[role+'Id'],parents[i].id);
+   assert.equal(recovery()[role+'Id'],parents[i].id);
+   assert.equal(document.querySelector('[data-role-name="'+role+'"]').value,parents[i].name);
+  }
+  assert.deepEqual([...ctx.referencePhotoIds(ctx.referenceValue('sire'))],['s1','s2']);
+  assert.equal(ctx.referenceValue('dam').photoId,'d');
+ }
 });

@@ -15,7 +15,7 @@ function displayName(channel,date,fallback=channel.name){
  const special=specials.find(s=>s.familyId===family(channel)&&s.date===date);
  if(special)return date.replaceAll('-','.')+' '+special.name;
  const national=require('./national-broadcast'),region=national.regionAt(date);
- const season=national.SEASON4_ROTATION.includes(date)?'시즌4 ':'';
+ const number=national.seasonForDate(date),season=number?'시즌'+number+' ':'';
  return region===null?fallback:`${date.replaceAll('-','.')} ${season}${national.REGIONS[region]}편`;
 }
 const scopeKey=i=>i.auctionArchiveId?'archive:'+i.auctionArchiveId:itemDate(i)?'date:'+itemDate(i):'current';

@@ -1,8 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {createFixture}=require('../tools/vendor-portal-preview.cjs'),{createVendorEntries}=require('../vendor-entries'),{REGIONS,regionAt,regionIndex,regionForVendor}=require('../national-broadcast');
-async function fixture(t,name='서울 테스트',region='서울'){
- const f=await createFixture();t.after(f.close);f.advance(9*86400000);
+async function fixture(t,name='서울 테스트',region='서울',days=9){
+ const f=await createFixture();t.after(f.close);f.advance(days*86400000);
  const admin={'x-creo-admin':f.secret};
  let r=await f.call(f.client(),'PUT','/api/platform/channels/national-cre/national-cycle-config',{mode:'regional-cycle-v1'},admin);assert.equal(r.status,200,r.body);
  const client=await f.login('01000000001'),registered=await f.post(client,'register',{name,region,phone:'01000000001'}),vendorId=registered.json().id;
@@ -16,13 +16,44 @@ async function fixture(t,name='서울 테스트',region='서울'){
 test('five-region rotation has a fixed first broadcast and covers month/year boundaries',()=>{
  assert.deepEqual(REGIONS,['서울·인천','경기','전라·충청','대구·경북','부산·울산·경남']);
  assert.equal(regionAt('2026-10-12'),null);assert.equal(regionAt('2026-10-14'),0);assert.equal(regionAt('2026-10-19'),1);assert.equal(regionAt('2026-10-26'),3);assert.equal(regionAt('2026-11-02'),0);assert.equal(regionAt('2026-02-30'),null);
- assert.equal(regionAt('2027-01-04'),0);assert.equal(regionAt('9999-12-29'),2);
+ assert.equal(regionAt('2027-01-04'),0);assert.equal(regionAt('9999-12-29'),1);
 });
 const firstCycle=['2026-10-14','2026-10-19','2026-10-21','2026-10-26','2026-10-28'];
 const novemberCycle=['2026-11-09','2026-11-11','2026-11-16','2026-11-18','2026-11-23'];
+async function assignPanel(f,date,quantity=2){
+ const route='/api/platform/channels/national-cre/broadcast-bookings';
+ const expectedVersion=(await f.call(f.client,'GET',route,null,f.admin)).json().version;
+ const result=await f.call(f.client,'POST',route,{type:'panel-assignment',date,vendorId:f.vendorId,quantity,requestId:randomUUID(),expectedVersion},f.admin);
+ assert.equal(result.status,200,result.body);
+}
+test('ordinary participation never grants a panel slot, even for the matching region',async t=>{
+ const f=await fixture(t),date=firstCycle[0];
+ const find=async d=>(await f.get()).json().dates.find(row=>row.date===d);
+ const add=d=>f.command({type:'save-panels',date:d,entries:[{entry:{id:randomUUID()},expectedVersion:0}]});
+ assert.equal((await find(date)).panelLimit,0);
+ assert.equal((await find(date)).panelAssigned,false);
+ assert.equal((await f.command({type:'reserve',date,quantity:4})).status,200);
+ assert.equal((await add(date)).status,403);
+ await assignPanel(f,date,1);
+ f.restart();
+ assert.equal((await find(date)).panelAssigned,true);
+ assert.equal((await find(date)).panelLimit,1);
+ assert.equal((await add(firstCycle[1])).status,403);
+ await assignPanel(f,date,0);
+ assert.equal((await find(date)).panelAssigned,false);
+ assert.equal((await add(date)).status,403);
+ await assignPanel(f,date,1);
+ assert.equal((await add(date)).status,200);
+ const route='/api/platform/channels/national-cre/broadcast-bookings';
+ const expectedVersion=(await f.call(f.client,'GET',route,null,f.admin)).json().version;
+ const removal=await f.call(f.client,'POST',route,{type:'panel-assignment',date,vendorId:f.vendorId,quantity:0,requestId:randomUUID(),expectedVersion},f.admin);
+ assert.equal(removal.status,409);
+ assert.equal((await find(date)).panelLimit,1);
+ assert.equal((await f.get()).json().entryState.entries.filter(e=>e.auctionKind==='event').length,1);
+});
 const season3Cycle=['2026-11-25','2026-11-30','2026-12-02','2026-12-07','2026-12-09'];
-const season4Dates=['2027-01-04','2027-01-06'];
-const announcedDates=[...firstCycle,...novemberCycle,...season3Cycle,'2026-12-23',...season4Dates];
+const season4Dates=['2027-01-04','2027-01-06','2027-01-11','2027-01-13','2027-01-18'],season5Start='2027-01-20';
+const announcedDates=[...firstCycle,...novemberCycle,...season3Cycle,'2026-12-23',...season4Dates,season5Start];
 
 const grandDate='2026-12-23';
 async function grandFixture(t,region='경기'){
@@ -106,6 +137,7 @@ test('grand round preparation keeps the live channel, allows one submission afte
 test('national note limits return HTTP 400 for single, batch and panel entry paths without partial saves',async t=>{
  const f=await fixture(t),reserved=await f.command({type:'reserve',date:firstCycle[0],quantity:4});
  assert.equal(reserved.status,200,reserved.body);const r=reserved.json().reservations[0];
+ await assignPanel(f,firstCycle[0]);
  const single=await f.command({type:'save-entry',id:r.id,slot:0,expectedVersion:0,entry:{note:'🦎'.repeat(41)}});
  assert.equal(single.status,400,single.body);assert.match(single.json().error,/40자/);
  const batch=await f.command({type:'save-entries',id:r.id,entries:[{slot:0,expectedVersion:0,entry:{note:'정상'}},{slot:1,expectedVersion:0,entry:{note:'일\n이\n삼\n사'}}]});
@@ -179,24 +211,41 @@ test('season 3 restarts in Seoul on November 25 without changing earlier seasons
  assert.deepEqual(season3Cycle.map(regionAt),[0,1,2,3,4]);
  assert.equal(regionAt('2026-12-14'),0);
 });
-test('season 4 opens only the announced regional dates, skips RTB and isolates the gala and later weeks',async t=>{
+test('season 4 and the season 5 premiere open only the announced regional dates, skips RTB and isolates the gala and later weeks',async t=>{
  const National=require('../national-broadcast'),Tasks=require('../public/vendor-task-state'),Rounds=require('../operation-rounds');
- assert.deepEqual(season4Dates.map(National.sessionName),['서울·인천','경기']);
+ assert.deepEqual(season4Dates.map(National.sessionName),REGIONS);
+ assert.deepEqual([season5Start,'2027-01-25','2027-01-27','2027-02-01','2027-02-03'].map(regionAt),[0,1,2,3,4]);
+ assert.equal(National.seasonForDate('2027-01-19'),null);
  assert.equal(regionAt('2027-01-05'),null);
  assert.equal(National.entryCountFor(grandDate),1);
- for(const [i,region] of ['인천','경기'].entries()){
-  const f=await fixture(t,'시즌4 '+region,region),date=season4Dates[i],id='national-cre-'+date.replaceAll('-','');
-  f.advance(Date.parse('2026-12-27T19:00:00+09:00')-Date.parse(f.view.now));
-  const client=await f.login('01000000001'),token=(await f.post(client,'select',{id:f.vendorId})).json().token;
+ const january=[...season4Dates,season5Start];
+ for(const [index,date] of january.entries()){
+  const i=index%5,region=i===0?'인천':REGIONS[i],season=index===5?5:4;
+  const f=await fixture(t,'시즌'+season+' '+region,region),id='national-cre-'+date.replaceAll('-','');
+  f.advance(Date.parse(season4Dates[i]+'T00:00:00+09:00')-8*86400000-Date.parse(f.view.now));
+  let client=await f.login('01000000001'),token=(await f.post(client,'select',{id:f.vendorId})).json().token;
   const get=async()=>(await f.call(client,'GET','/api/platform/vendor-bookings?'+new URLSearchParams({token,event:'national-cre'}))).json();
   const reserve=(day,requestId=randomUUID())=>f.call(client,'POST','/api/platform/vendor-bookings',{type:'reserve',date:day,quantity:4,requestId,token,event:'national-cre'});
   const view=await get(),future=view.dates.filter(d=>d.date>grandDate);
-  assert.deepEqual(future.map(d=>d.date),season4Dates);
-  assert.deepEqual(future.filter(d=>d.maxQuantityAvailable===4).map(d=>d.date),[date]);
-  assert.deepEqual(Tasks.vendorBroadcasts(view).filter(d=>!d.past).map(d=>d.date),[date]);
-  for(const blocked of [season4Dates[1-i],'2027-01-05','2027-01-11'])assert.equal((await reserve(blocked)).status,409);
+  const mine=[season4Dates[i]];
+  assert.deepEqual(future.map(d=>d.date),january);
+  assert.deepEqual(future.filter(d=>d.maxQuantityAvailable===4).map(d=>d.date),mine);
+  assert.deepEqual(Tasks.vendorBroadcasts(view).filter(d=>!d.past).map(d=>d.date),mine);
+  for(const blocked of [season4Dates[(i+1)%5],'2027-01-05','2027-01-19','2027-01-25'])assert.equal((await reserve(blocked)).status,409);
   const before=await f.repository.getActiveChannel(),prepare=()=>f.call(client,'POST','/api/platform/national-rounds',{action:'prepare',date},f.admin);
   assert.equal((await prepare()).status,200);
+  if(date===season5Start){
+   assert.equal((await reserve(date)).status,409);
+   f.advance(Date.parse('2027-01-11T23:59:59.999+09:00')-Date.parse(view.now));
+   const renewed=await f.login('01000000001'),key=(await f.post(renewed,'select',{id:f.vendorId})).json().token;
+   token=key;client=renewed;
+   const waiting=await get();
+   assert.equal(waiting.dates.find(d=>d.date===date).opensOn,'2027-01-12');
+   assert.deepEqual(Tasks.vendorBroadcasts(waiting).filter(d=>!d.past),[]);
+   assert.equal((await reserve(date)).status,409);
+   f.advance(1);f.restart();
+   assert.deepEqual(Tasks.vendorBroadcasts(await get()).filter(d=>!d.past).map(d=>d.date),[season5Start]);
+  }
   const requestId=randomUUID();
   const first=await reserve(date,requestId);assert.equal(first.status,200,first.body);
   f.restart();
@@ -208,15 +257,16 @@ test('season 4 opens only the announced regional dates, skips RTB and isolates t
   const channels=(await f.repository.getCatalog()).channels.filter(c=>c.id===id);
   assert.equal(channels.length,1);const [channel]=channels;
   assert.equal(channel.status,'draft');
-  assert.equal(channel.name,`전국크레자랑 시즌4 · ${date.slice(5).replace('-','/')} ${REGIONS[i]}`);
-  assert.equal(Rounds.displayName(channel,date),`${date.replaceAll('-','.')} 시즌4 ${REGIONS[i]}편`);
+  assert.equal(channel.name,`전국크레자랑 시즌${season} · ${date.slice(5).replace('-','/')} ${REGIONS[i]}`);
+  assert.equal(Rounds.displayName(channel,date),`${date.replaceAll('-','.')} 시즌${season} ${REGIONS[i]}편`);
   const onAir=await f.repository.getRecord(id,'broadcast','state');
-  assert.equal(onAir.mode,'standby');assert.equal(onAir.notice,`전국크레자랑 시즌4 · ${REGIONS[i]} 편`);
-  assert.equal((await f.repository.getRecord(id,'vendor',f.vendorId)).name,'시즌4 '+region);
+  assert.equal(onAir.mode,'standby');assert.equal(onAir.notice,`전국크레자랑 시즌${season} · ${REGIONS[i]} 편`);
+  assert.equal((await f.repository.getRecord(id,'vendor',f.vendorId)).name,'시즌'+season+' '+region);
  }
 });
 test('preparing a future regional round publishes that date alone, including panel slots and later participation',async t=>{
- const f=await fixture(t,'전라 테스트','전라·충청'),date='2027-01-11',child='national-cre-20270111',route='/api/platform/channels/national-cre/broadcast-bookings';
+ const f=await fixture(t,'전라 테스트','전라·충청',117),date='2027-01-27',child='national-cre-20270127',route='/api/platform/channels/national-cre/broadcast-bookings';
+ f.advance(Date.parse("2027-01-18T23:59:59.999+09:00")-Date.parse(f.view.now));
  const prepare=()=>f.call(f.client,'POST','/api/platform/national-rounds',{action:'prepare',date},f.admin);
  const admin=async()=>(await f.call(f.client,'GET',route,null,f.admin)).json();
  const reserve=(requestId=randomUUID())=>f.command({type:'reserve',date,quantity:4,requestId});
@@ -227,9 +277,11 @@ test('preparing a future regional round publishes that date alone, including pan
  for(const response of await Promise.all([prepare(),prepare()]))assert.equal(response.status,200,response.body);
  f.restart();
  const dates=(await f.get()).json().dates;
- assert.equal(dates.some(d=>d.date==='2027-01-13'),false);
+ assert.equal(dates.some(d=>d.date==='2027-02-01'),false);
  assert.equal(dates.filter(d=>d.date===date).length,1);
- assert.equal(dates.find(d=>d.date===date).maxQuantityAvailable,4);
+ assert.equal(dates.find(d=>d.date===date).maxQuantityAvailable,0);
+ assert.equal(dates.find(d=>d.date===date).opensOn,'2027-01-19');
+ assert.equal((await reserve()).status,409);
  assert.equal(dates.find(d=>d.date===date).previewChannelId,child);
  assert.equal((await admin()).sessions.filter(d=>d.date===date).length,1);
  assert.equal(await f.repository.getActiveChannel(),active);
@@ -241,6 +293,10 @@ test('preparing a future regional round publishes that date alone, including pan
  const otherToken=(await f.post(other,'select',{id})).json().token;
  const panel=body=>f.call(other,'POST','/api/platform/vendor-bookings',{requestId:randomUUID(),date,token:otherToken,event:'national-cre',...body});
  assert.equal((await panel({type:'reserve',quantity:4})).status,409);
+ const tooSoon=await panel({type:'save-panels',entries:[{entry:{id:randomUUID()},expectedVersion:0}]});
+ assert.equal(tooSoon.status,409);
+ f.advance(1);f.restart();
+ assert.equal((await f.get()).json().dates.find(d=>d.date===date).maxQuantityAvailable,4);
  const panelSave=await panel({type:'save-panels',entries:[{entry:{id:randomUUID()},expectedVersion:0}]});
  assert.equal(panelSave.status,200,panelSave.body);
  const panelCard=async()=>{
@@ -268,11 +324,13 @@ test('preparing a future regional round publishes that date alone, including pan
 test('regional cards, normal slots and panels use midnight in Korea, including an open form across midnight',async t=>{
  const f=await fixture(t),tasks=require('../public/vendor-task-state'),date='2027-01-04';
  f.advance(Date.parse('2027-01-04T23:59:59.999+09:00')-Date.parse(f.view.now));
+ await assignPanel(f,date);
  const c=await f.login('01000000001'),token=(await f.post(c,'select',{id:f.vendorId})).json().token;
  const get=async()=>(await f.call(c,'GET','/api/platform/vendor-bookings?'+new URLSearchParams({token,event:'national-cre'}))).json();
  const command=body=>f.call(c,'POST','/api/platform/vendor-bookings',{requestId:randomUUID(),...body,token,event:'national-cre'});
  const view=await get(),d=view.dates.find(d=>d.date===date);
  assert.equal(tasks.broadcastNeedsAction(d,null,view.now),true);
+ assert.equal(view.dates.find(b=>b.date===season5Start).opensOn,'2027-01-12');
  const answer=await command({type:'reserve',date,quantity:4});
  assert.equal(answer.status,200,answer.body);
  const r=answer.json().reservations.find(r=>r.date===date);
@@ -289,6 +347,7 @@ test('regional cards, normal slots and panels use midnight in Korea, including a
  assert.equal(after.pendingCount,0);
  assert.equal(tasks.broadcastNeedsAction(d,r,after.now),false);
  assert.equal(tasks.vendorBroadcasts(after).find(b=>b.date===date).past,true);
+ assert.deepEqual(tasks.vendorBroadcasts(after).filter(b=>!b.past).map(b=>b.date),[]);
  for(const accepted of [edit,panel])assert.equal((await command(accepted)).json().duplicate,true);
  for(const change of [{...edit,requestId:randomUUID(),entries:[{...edit.entries[0],expectedVersion:2}]},
   {type:'save-entry',id:r.id,slot:1,expectedVersion:0,entry},
@@ -300,6 +359,7 @@ test('regional cards, normal slots and panels use midnight in Korea, including a
 
 test('a manually closed regional session blocks normal changes as well as panel changes',async t=>{
  const f=await fixture(t),date=firstCycle[0],route='/api/platform/channels/national-cre/broadcast-bookings';
+ await assignPanel(f,date);
  const reserve=async()=>(await f.command({type:'reserve',date,quantity:4}));
  await f.repository.upsertRecord('national-cre','setting',{id:'entry-policy',open:false,revision:2});
  assert.equal((await reserve()).status,409);
@@ -391,6 +451,7 @@ test('panel assignment storage failure leaves assignment unchanged',async t=>{
 
 test('panels are separate from four ordinary slots and retain fee exemption through approval, sale and renumber',async t=>{
  const f=await fixture(t),r=(await f.command({type:'reserve',date:firstCycle[0],quantity:4})).json().reservations[0];
+ await assignPanel(f,firstCycle[0]);
  const ordinary=await f.command({type:'save-entry',id:r.id,slot:0,submit:true,expectedVersion:0,entry:{auctionKind:'event',sex:'unknown',weight:'3',hatchDate:'2026-09-01'}});
  assert.equal(ordinary.status,200,ordinary.body);assert.equal(ordinary.json().reservations[0].entries[0].auctionKind,'regular');
  const id=randomUUID(),body={type:'save-panels',date:firstCycle[0],submit:true,entries:[{entry:{id,sex:'female',weight:'30',hatchDate:'2025-09-01'},parents:{sire:{name:'패널 부개체'}},expectedVersion:0}],requestId:randomUUID()};
@@ -419,6 +480,7 @@ test('panels are separate from four ordinary slots and retain fee exemption thro
 
 test('panel batch rejects foreign dates, ordinary IDs, malformed rows and stale writes; failure is atomic',async t=>{
  const f=await fixture(t),r=(await f.command({type:'reserve',date:firstCycle[0],quantity:4})).json().reservations[0];
+ await assignPanel(f,firstCycle[0]);
  await f.command({type:'save-entry',id:r.id,slot:0,expectedVersion:0,entry:{weight:'3'}});
  const id=randomUUID(),body={type:'save-panels',date:firstCycle[0],entries:[{entry:{id,weight:'12'},expectedVersion:0}]};
  assert.equal((await f.command({...body,date:firstCycle[1]})).status,403);
@@ -446,6 +508,7 @@ test('panel approvals never complete ordinary registration tasks',()=>{
 
 test('mixed bulk approval keeps ordinary A numbers and assigns consecutive E numbers only to panel entries',async t=>{
  const f=await fixture(t),date=firstCycle[0],r=(await f.command({type:'reserve',date,quantity:4})).json().reservations[0],facts={sex:'unknown',weight:'3',hatchDate:'2026-09-01'};
+ await assignPanel(f,date);
  assert.equal((await f.command({type:'save-entry',id:r.id,slot:0,submit:true,expectedVersion:0,entry:facts})).status,200);
  const ids=[randomUUID(),randomUUID()];assert.equal((await f.command({type:'save-panels',date,submit:true,entries:ids.map(id=>({entry:{id,...facts},expectedVersion:0}))})).status,200);
  const entries=(await f.get()).json().entryState.entries;
@@ -471,7 +534,7 @@ test('announced dates include both cycles, and each region can still reserve its
   const f=await fixture(t,'첫 순회 테스트',region);f.advance(12*86400000);
   const view=(await f.get()).json();
   assert.deepEqual(view.dates.map(d=>d.date),announcedDates);
-  assert.deepEqual(view.dates.map(d=>d.regionName),[...REGIONS,...REGIONS,...REGIONS,'전국 크레 대자랑','서울·인천','경기']);
+  assert.deepEqual(view.dates.map(d=>d.regionName),[...REGIONS,...REGIONS,...REGIONS,'전국 크레 대자랑',...REGIONS,'서울·인천']);
   const own=view.dates[index];assert.equal(own.maxQuantityAvailable,4);
   const body={type:'reserve',date:own.date,quantity:4,requestId:randomUUID()};
   const reserved=await f.command(body);assert.equal(reserved.status,200,reserved.body);
@@ -903,8 +966,10 @@ test('inbound origin preferences persist per vendor, reject stale writes and nev
  assert.equal((await f.repository.listRecords('national-cre','notification')).filter(n=>n.templateKey==='broadcast_booking_updated').length,0);
 });
 
-test('carrier-specific inbound destinations are automatic and stay fixed across origin changes, pickup and restart',async t=>{
- const f=await fixture(t),expected={parge:'대구 크레오',dodosi:'대구 크레용'},phones={parge:'010-5002-9163',dodosi:'010-2508-8240'};
+test('the intake destination stays Hiding Place across origin changes, pickup and restart',async t=>{
+ const f=await fixture(t),expected={dodosi:'[대구/동구] 하이딩플레이스'},phones={};
+ assert.equal(f.view.dodosiInboundDestination,'하이딩플레이스');
+ assert.deepEqual(f.view.inboundCarriers,['dodosi']);
  for(let i=0;i<2;i++){const view=(await f.get()).json();assert.deepEqual(view.inboundDestinations,expected);assert.deepEqual(view.inboundDestinationPhones,phones);assert.equal(view.version,f.view.version);assert.equal(view.reservations.length,0);}
  const reserved=await f.command({type:'reserve',date:'2026-10-14',quantity:4,inboundDestinations:{parge:'다른 곳',dodosi:'다른 곳'}});assert.equal(reserved.status,200,reserved.body);
  const r=reserved.json().reservations[0];assert.deepEqual(reserved.json().inboundDestinations,expected);
@@ -942,4 +1007,40 @@ test('batch photos remain associated with their row and invalid media rolls back
  assert.equal(result.entryState.parents.find(p=>p.id===rows[1].siblingId).sex,'unknown');
  f.restart();const restored=(await f.get()).json();assert.equal(restored.entryState.parents.find(p=>p.id===rows[1].siblingId).name,'동배 참고');
  const queue=(await f.call(f.client,'GET','/api/platform/channels/national-cre/entries',undefined,f.admin)).json();assert.equal(queue.groups[0].entries.length,2);
+});
+
+test('explicit parent selection distinguishes matching photos and name-only records, preserves originals and rejects stale choices',async t=>{
+ const f=await fixture(t),view=(await f.command({type:'reserve',date:'2026-10-14',quantity:4})).json(),r=view.reservations[0];
+ const channel={id:'national-cre',name:'전국크레자랑',status:'active',dataAdapter:'platform'};
+ const context={profile:{id:view.entryState.ownerId,members:[{channelId:channel.id,vendorId:f.vendorId}]},channel,vendor:{id:f.vendorId},catalog:{channels:[channel]}};
+ const service=createVendorEntries(f.repository),photoId=randomUUID();
+ await service.addMedia(context,{id:photoId,url:'/assets/sire.webp',thumbnailUrl:'/assets/thumb.webp',size:100,thumbnailSize:50});
+ const save=async(parent,expectedVersion=0)=>service.command(context,{type:'parent',requestId:randomUUID(),parent,expectedVersion});
+ const one={id:randomUUID(),sex:'male',name:'크림',morph:'릴리',photoId};
+ const two={...one,id:randomUUID(),morph:'레드'};
+ const mom={id:randomUUID(),sex:'female',name:'봄이',morph:'핑크'};
+ for(const p of [one,two,mom])await save(p);
+ const pick=p=>({name:p.name,photoId:p.photoId||'',selectedParentId:p.id,selectedParentVersion:1});
+ const body={type:'save-entry',id:r.id,slot:0,submit:true,expectedVersion:0,entry:{sex:'female',weight:'12',hatchDate:'2026-09-01'}};
+ const first={...body,requestId:randomUUID(),parents:{sire:{...pick(two),morph:'위조'},dam:pick(mom)}};
+ const ok=await f.command(first);assert.equal(ok.status,200,ok.body);
+ assert.equal((await f.command(first)).json().duplicate,true);
+ const entry=ok.json().reservations[0].entries[0];
+ assert.equal(entry.sireId,two.id);assert.equal(entry.damId,mom.id);
+ assert.equal(entry.submission.parents.find(p=>p.role==='sire').morph,'레드');
+ assert.equal(ok.json().entryState.parents.length,3);
+ const change=sire=>f.command({...body,slot:1,parents:{sire}});
+ assert.equal((await change(pick(mom))).status,422);
+ assert.equal((await change({...pick(one),selectedParentId:randomUUID()})).status,422);
+ await save({...one,name:'크림2'},1);
+ assert.equal((await change(pick(one))).status,409);
+ const edited=await change({...pick(two),name:'다른 이름'});
+ assert.equal(edited.status,200,edited.body);
+ assert.notEqual(edited.json().reservations[0].entries[1].sireId,two.id);
+ f.restart();
+ const reopened=(await f.get()).json();
+ assert.equal(reopened.entryState.parents.find(p=>p.id===two.id).name,'크림');
+ assert.equal(reopened.reservations[0].entries[0].sireId,two.id);
+ assert.equal(reopened.reservations[0].entries[0].damId,mom.id);
+ assert.equal(reopened.reservations[0].entries[1].submission.parents[0].morph,'레드');
 });

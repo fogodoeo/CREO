@@ -23,9 +23,10 @@
  }
  function paymentReportFeedback(notification={}){
   const base='결제 신고 저장';
-  if(notification.skipped==='missing_vendor_phone')return {text:base+' · 업체 연락처가 없어 알림을 보내지 못했어요. 운영자에게 문의해 주세요.',warning:true};
-  if(notification.status==='configuration_pending'||notification.configured===false)return {text:base+' · 알림 설정을 운영자가 확인해야 해요.',warning:true};
-  if(notification.failed||['failed','expired','delivery_unknown'].includes(notification.status))return {text:base+' · 업체 알림을 확인하지 못했어요. 업체에 문의해 주세요.',warning:true};
+  const warn=hint=>({text:base+' · '+hint,hint,warning:true});
+  if(notification.skipped==='missing_vendor_phone')return warn('업체 연락처가 없어 알림을 보내지 못했어요. 운영자에게 문의해 주세요.');
+  if(notification.status==='configuration_pending'||notification.configured===false)return warn('업체 알림이 보류됐어요. 급하면 업체명을 눌러 연락해 주세요.');
+  if(notification.failed||['failed','expired','delivery_unknown'].includes(notification.status))return warn('알림 전달을 확인할 수 없어요. 업체명을 눌러 연락해 주세요.');
   if(notification.suppressed)return {text:base+' · 테스트 알림 꺼짐',warning:false};
   if(['queued','sending'].includes(notification.status))return {text:base+' · 업체 알림 발송 대기',warning:false};
   if(notification.status==='sent')return {text:base+' · 업체 알림 접수',warning:false};

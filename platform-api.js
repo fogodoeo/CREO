@@ -573,6 +573,7 @@ function sanitizeRecord(type, input = {}, current = {}) {
             bundleId: cleanText(input.bundleId, 80),
             destinationType: ['pickup', 'parge', 'dodosi', 'parcel'].includes(input.destinationType) ? input.destinationType : '',
             destinationId: cleanText(input.destinationId, 80),
+            ...(input.destinationType==='pickup'&&input.pickupAddress?{pickupAddress:cleanText(input.pickupAddress,160)}:{}),
             pargeRegion: cleanText(input.pargeRegion, 80),
             pargeShop: cleanText(input.pargeShop, 120),
             paymentMethod: ['bank_transfer', 'card', 'on_site'].includes(input.paymentMethod) ? input.paymentMethod : '',
@@ -1417,9 +1418,8 @@ function createPlatformApi({
             const context=await vendorCheckoutContext({channelId:channel.id,vendorKey:id});
             const finance=context?await require('./vendor-work-summary').summarize(context,{resolve:vendorCheckoutContext,bundles:vendorBuyerBundles,settlement:organizerShippingSettlement,publicBuyer:vendorBuyerPublicPayload,pendingChange:pendingCheckoutChange,canReport:totals=>Boolean(totals.bank?.bankAccount&&normalizePhone(totals.bank.notificationPhone))}):{settlementAttention:false,settlementCount:0,hasSales:false};
             const bookingCount=Math.max(0,Number(summary?.attentionCount??summary?.pendingCount)||0);
-            const tasks={...finance,workflow:require('./auction-workflow').fromPolicy(await vendorEntries.policy(channel.id),channel),broadcasts:summary?.broadcasts||[],bookingCount,bookingAttention:bookingCount>0,defaultSection:finance.settlementAttention||!bookingCount&&(finance.hasSales||summary?.hasPastBroadcast)?'settlement':'booking'};
-            try{const promoSummary=await promoCenter.summary(id);return {...tasks,promoSummary,promoAttention:promoSummary.pendingCount>0};}
-            catch{return {...tasks,promoUnavailable:true};}
+            const tasks={...finance,workflow:require('./auction-workflow').fromPolicy(await vendorEntries.policy(channel.id),channel),agenda:summary?.agenda||[],broadcasts:summary?.broadcasts||[],bookingCount,bookingAttention:bookingCount>0,defaultSection:finance.settlementAttention||!bookingCount&&(finance.hasSales||summary?.hasPastBroadcast)?'settlement':'booking'};
+            return tasks;
         },
         profileFor: async id => { await vendorDirectory.enroll(Booking.CHANNEL_ID,id); return vendorDirectory.find(Booking.CHANNEL_ID,id); },
         transferPreferences: async(id,body,authorize) => {
@@ -1526,7 +1526,14 @@ function createPlatformApi({
         const requester=caller&&!preset?{...caller,channelId,vendorId:vendor.id,contact:vendor.phone}:undefined;
         const {companyId,presetEpoch,filingEpoch}=await filingIdentity(channelId,vendor,membership,requester);
         const registeredProfile=await transferRegistration(channelId,vendor,membership);
-        const commitRows=(rows,validateSnapshot)=>vendorDirectory.lifecycle(channelId,vendor.id,async directory=>{
+        // Only a verified owner may copy a number to the buyer-facing contact.
+        // Store it atomically with the registration, never as a side effect of a read.
+        const inquirySettings=caller?.preferences&&!preset&&membership&&caller.access?.role==='owner'&&
+            (!caller.req||caller.access.kind==='phone')?{
+                inquiryPhoneMode:membership.info.inquiryPhoneMode==='shared'?'shared':'separate',
+                inquiryPhone:Inquiry.inquiryPhone(membership.info),directoryRevision:membership.revision
+            }:null;
+        const commitRows=(rows,validateSnapshot,inquiry)=>vendorDirectory.lifecycle(channelId,vendor.id,async (directory,document,key)=>{
             if(authorize)await authorize();
             const fresh=await filingIdentity(channelId,vendor,directory,requester);
             if(fresh.companyId!==companyId||fresh.filingEpoch!==filingEpoch||fresh.presetEpoch!==presetEpoch)
@@ -1534,13 +1541,26 @@ function createPlatformApi({
             const current=await transferRegistration(channelId,vendor,directory);
             if(JSON.stringify(current)!==JSON.stringify(registeredProfile))throw buyerInputError('업체 정보가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.',409);
             await validateSnapshot?.();
-            return repository.upsertRows(rows);
+            if(!inquiry)return repository.upsertRows(rows);
+            if(!inquirySettings||!directory||directory.id!==membership.id||directory.revision!==inquiry.directoryRevision)
+                throw buyerInputError('문의 전화 설정이 바뀌었어요. 다시 확인해 주세요.',409);
+            const change={inquiryPhoneMode:inquiry.mode==='shared'?'shared':'separate',inquiryPhone:inquiry.phone};
+            if(change.inquiryPhone===inquirySettings.inquiryPhone&&change.inquiryPhoneMode===inquirySettings.inquiryPhoneMode)
+                return repository.upsertRows(rows);
+            Object.assign(directory.info,change);
+            directory.updatedAt=new Date().toISOString();
+            directory.revision++;
+            const result=await repository.upsertRows([...rows,{key,value:JSON.stringify(document)}]);
+            Object.assign(inquirySettings,change,{directoryRevision:directory.revision});
+            return result;
         });
-        return {vendorSubject:preset||vendorSubject,filingEpoch:preset?presetEpoch:filingEpoch,presetEpoch,registeredProfile,commitRows,clabPreset:!!preset};
+        return {vendorSubject:preset||vendorSubject,filingEpoch:preset?presetEpoch:filingEpoch,presetEpoch,registeredProfile,inquirySettings,commitRows,clabPreset:!!preset};
     }
     async function manageTransferPreferences(channelId,vendor,apply,authorize,caller){
         const context=await transferCompany(channelId,vendor,authorize,caller);
+        const previousRevision=context.inquirySettings?.directoryRevision;
         const result=await apply({...context,role:'vendor'});
+        if(previousRevision!==context.inquirySettings?.directoryRevision)await touchVendorChannels(channelId,vendor.id);
         await authorize();
         return result;
     }
@@ -2078,7 +2098,7 @@ function createPlatformApi({
         const snapshot = await checkoutSnapshot(context);
         const displayItems = await withCapturePhotos(repository,context.channel.id,await vendorEntries.hydrateItems(context.channel.id, context.bundleItems));
         const displayById = new Map(displayItems.map(item => [item.id,item]));
-        const fixedDestinations = pickupDestinations(context.channel);
+        const fixedDestinations = await roundPickup.merge(context.channel,pickupDestinations(context.channel),context);
         const carriers = {};
         const availableCarriers = new Set(context.channel.shippingDefaults?.enabledCarriers || ['parge']);
         const carrierRequest=await carrierRequests.status(context);
@@ -2086,7 +2106,8 @@ function createPlatformApi({
         if(carrierRequest.canUseDodosi)availableCarriers.add('dodosi');
         if (['parge', 'dodosi'].includes(snapshot.selection?.destinationType)) availableCarriers.add(snapshot.selection.destinationType);
         if (snapshot.selection?.destinationType === 'pickup' && !fixedDestinations.some(row => row.id === snapshot.selection.destinationId)) {
-            fixedDestinations.push({id:snapshot.selection.destinationId,type:'pickup',label:snapshot.latest.address || '기존 수령지'});
+            fixedDestinations.push({id:snapshot.selection.destinationId,type:'pickup',label:snapshot.latest.address || '기존 수령지',
+                ...(snapshot.latest.pickupAddress?{pickupAddress:snapshot.latest.pickupAddress}:{})});
         }
         for (const id of availableCarriers) {
             carriers[id] = { regions: await pargeRates(id,context.channel), additionalFee: Number(context.channel.shippingDefaults?.[id + 'AdditionalFee'] ?? 7000), jejuAdditionalFee: Number(context.channel.shippingDefaults?.[id + 'JejuAdditionalFee'] ?? (id === 'parge' ? 4000 : 7000)) };
@@ -2137,6 +2158,7 @@ function createPlatformApi({
             revision: checkoutRevision(context.channel.id),
             editVersion: buyerEditVersion(context),
             round:context.round,rounds:context.rounds,
+            broadcastCalendar:require('./broadcast-calendar').broadcastCalendar(context.catalog,bookingNow()),
             ...(context.prizeItems?.length?{
                 prizeOnly:context.bundleItems.every(i=>i.attributes?.quizPrize),
                 prizes:context.prizeItems.map(i=>({id:i.id,name:i.name,delivery:i.attributes.quizPrize.delivery,
@@ -2329,7 +2351,7 @@ function createPlatformApi({
         const phones = new Set(pending.map(storedWinnerPhone)),history=await destinationHistory(phones,catalog,channel.id,data.shipments);
         const carriers={};
         for (const id of channel.shippingDefaults?.enabledCarriers || ['parge']) carriers[id]={regions:await pargeRates(id,channel)};
-        const fixed=pickupDestinations(channel), suggestions=new Map();
+        const fixed=await roundPickup.merge(channel,pickupDestinations(channel),{catalog}), suggestions=new Map();
         for (const phone of phones) {
             const found=ShippingHistory.latestDestination(history.get(phone)||[],channel.id,fixed,carriers);
             if(found) suggestions.set(phone,{...found.destination,recordedAt:found.recordedAt,estimated:true});
@@ -2516,7 +2538,7 @@ function createPlatformApi({
             if(directDestinationEdit && pending)replacedRequest=pending;
         }
         if (latest?.buyerRequestId === requestId) return { duplicate: true, payload: await responsePayload(context) };
-        const fixedDestinations = pickupDestinations(context.channel);
+        const fixedDestinations = await roundPickup.merge(context.channel,pickupDestinations(context.channel),context);
         const destinationId = cleanText(body.destinationId, 80);
         const unchangedDestination = latest?.destinationId === destinationId && (latest.pargeRegion || '') === (body.pargeRegion || '') && (latest.pargeShop || '') === (body.pargeShop || '');
         if (unchangedDestination && latest.destinationType === 'pickup' && !fixedDestinations.some(row => row.id === destinationId)) fixedDestinations.push({id:destinationId,type:'pickup',label:latest.address});
@@ -2634,6 +2656,7 @@ function createPlatformApi({
                     note: current.note || '',
                     bundleId,
                     ...selection,
+                    pickupAddress:fixed?.pickupAddress||(unchangedDestination?latest?.pickupAddress:'')||'',
                     bankSnapshot: current.bankSnapshot || (group.vendor.bankName&&group.vendor.bankAccount&&group.vendor.bankHolder ? {bankName:group.vendor.bankName,bankAccount:group.vendor.bankAccount,bankHolder:group.vendor.bankHolder} : null),
                     paymentMethod,
                     paymentStatus: itemPaymentStatus,
@@ -3143,7 +3166,9 @@ function createPlatformApi({
             const ids=new Set(round.items.map(i=>i.id));
             return [round.key,await organizerShippingSettlement(context.channel.id,round.items,context.roundShipments.filter(s=>ids.has(s.itemId)),[context.vendor])];
         })));
-        const displayItems = await vendorEntries.hydrateItems(context.channel.id,bundles.flatMap(bundle=>bundle.group.items));
+        const vendorItems = bundles.flatMap(bundle=>bundle.group.items);
+        const displayItems = await withCapturePhotos(repository, context.channel.id,
+            await vendorEntries.hydrateItems(context.channel.id, vendorItems));
         const displayById = new Map(displayItems.map(item=>[item.id,item]));
         const buyers = await Promise.all(bundles.map(async bundle => ({...vendorBuyerPublicPayload({...bundle,group:{...bundle.group,items:bundle.group.items.map(item=>displayById.get(item.id)||item)}}),changePending:Boolean(await pendingCheckoutChange(bundle.context))})));
         return {
@@ -3166,6 +3191,9 @@ function createPlatformApi({
                 name: context.vendor.name,
                 logoUrl: context.vendor.logoUrl || '',
                 instagramId: context.vendor.instagramId || '',
+                ...(context.access?.kind==='phone'&&context.access.role==='owner'?{
+                    businessRegistrationNumber:context.vendor.businessRegistrationNumber||''
+                }:{}),
                 manager: context.vendor.manager || '',
                 phone: context.vendor.phone || '',
                 inquiryPhone: Inquiry.inquiryPhone(context.vendor),
@@ -3336,7 +3364,7 @@ function createPlatformApi({
         let selection, address, carrier='', method, operatorCustom;
         if (input.type==='직접수령') {
             address=cleanText(input.region,300);method='pickup';
-            const pickup=pickupDestinations(context.channel).find(row=>row.label===address);
+            const pickup=(await roundPickup.merge(context.channel,pickupDestinations(context.channel),context)).find(row=>row.label===address);
             if (!pickup && !(latest?.method==='pickup' && latest.address===address)) throw buyerInputError('직수령 장소를 다시 선택해 주세요.');
             selection={destinationId:pickup?.id || latest.destinationId,pargeRegion:'',pargeShop:''};
         } else if(input.type==='배송') {
@@ -4208,7 +4236,7 @@ function createPlatformApi({
             seen.add(vendorSubject);
             contexts.push({vendorSubject,filingEpoch:epochs.get(id)||d.standaloneFilingEpoch||''});
         }
-        return (await transferDocuments.promotionalPermits(contexts)).filter(Boolean);
+        return (await transferDocuments.promotionalPermits(contexts,{national:true})).filter(Boolean);
     }
     // The optional P2 graphic is deliberately outside the broadcast snapshot and
     // its mutation lock. A failed lookup must never delay the live bid feed.
@@ -4243,6 +4271,29 @@ function createPlatformApi({
         return await currentVendor() ? image : null;
     }
     const promoPartners = require('./promo-partners').createPromoPartners({repository, vendorsFor:()=>vendorDirectory.list('national-cre'), permitsFor:publicPermitRows, storage:vendorLogoStorage, now:vendorAccessNow});
+    const vendorPromoKit = require('./vendor-promo-kit').createVendorPromoKit({
+        directory:vendorDirectory,booking,entries:vendorEntries,access:vendorAccess,
+        documents:transferDocuments,subject:transferVendorSubject
+    });
+    const roundPickup=require('./vendor-round-pickup').createRoundPickup({
+        directory:vendorDirectory,booking,entries:vendorEntries,repository,now:bookingNow,isSold:isSoldItem,
+        loadCatalog,withLock:withMutationLock,touch:id=>{touchCheckout(id);touchChannel(id)}
+    });
+    async function pickupPreference(req,context){
+        // An event link can edit this event's pickup address. Only an
+        // authorized company session may suggest a published filing address.
+        const membership=await vendorDirectory.profileFor(context.channel.id,context.vendor.id);
+        const registered=await transferRegistration(context.channel.id,context.vendor,membership);
+        const shop=String(registered?.address||'').trim();
+        if(shop)return {address:shop,source:'매장 주소',store:true};
+        let company;
+        try{company=await transferCompany(context.channel.id,context.vendor,null,preferencesCaller(req,context))}
+        catch(err){if(err.status===403&&err.filingLogin)return null;throw err}
+        const read=await transferDocuments.preparePreferences({action:'read'},{staff:true});
+        const profile=await read({...company,role:'vendor'});
+        const business=profile.permitStatus==='held';
+        return {address:(business?profile.permitProfile:profile.profile)?.address||'',source:business?'영업장 주소':'양도인 주소',store:business};
+    }
     async function handle(req, res, url) {
         if(await vendorAccess.handle(req,res,url))return true;
         if (!url.pathname.startsWith('/api/platform/')) return false;
@@ -4499,6 +4550,47 @@ function createPlatformApi({
                     const result=await submitCheckoutChange(req,fresh,body);
                     replyJson(res,200,{...result.payload,duplicate:result.duplicate,notification:result.notification},buyerCorsHeaders(req));
                 });return true;
+            }
+            if(segments.length===2&&segments[0]==='vendor-checkout'&&segments[1]==='store-pickup'&&method==='POST'){
+                if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
+                    throw buyerInputError('업체 페이지에서 다시 열어 주세요.',403);
+                const body=await readJson(req,8192);
+                const lookup=async()=>{
+                    const auth=await resolveVendorCheckoutCredential({code:body.code,token:body.token});
+                    const context=auth&&await vendorCheckoutContext(auth,body.event||'');
+                    if(!canEditTransferProfile(context))throw buyerInputError('업체 연결을 확인해 주세요.',403);
+                    return context;
+                };
+                const result=await roundPickup.manage(lookup,body,{suggest:context=>pickupPreference(req,context)});
+                replyJson(res,200,result,{'Cache-Control':'private, no-store'});return true;
+            }
+            if(segments.length===1&&segments[0]==='round-pickup'&&method==='POST'){
+                if(!await requireAdmin(req,res))return true;
+                if(req.headers['sec-fetch-site']==='cross-site')throw buyerInputError('운영 페이지에서 다시 열어 주세요.',403);
+                const body=await readJson(req,8192);
+                const lookup=async()=>{
+                    const catalog=await loadCatalog(),channel=catalog.channels.find(c=>c.id===body.event);
+                    if(!channel||channel.dataAdapter!=='platform')throw buyerInputError('회차를 다시 확인해 주세요.',404);
+                    return {channel,catalog};
+                };
+                if(body.action==='locations'){
+                    const current=await lookup(),channel=current.channel;
+                    const date=channel.nationalRound?.date||channel.shippingDefaults?.deliverySchedule?.auctionDate;
+                    if(!date||date!==body.date)throw buyerInputError('방송일이 변경됐어요. 다시 열어 주세요.',409);
+                    const places=await roundPickup.merge(channel,pickupDestinations(channel),current);
+                    replyJson(res,200,{date,locations:places.map(p=>p.label)},{'Cache-Control':'private, no-store'});return true;
+                }
+                const result=await roundPickup.manage(lookup,body,{operator:true});
+                replyJson(res,200,result,{'Cache-Control':'private, no-store'});return true;
+            }
+            if(segments.length===2&&segments[0]==='vendor-checkout'&&segments[1]==='promo-kit'&&method==='POST'){
+                if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
+                    throw buyerInputError('업체 페이지에서 다시 열어 주세요.',403);
+                const {code,token,date,event}=await readJson(req,8192);
+                const credential=await resolveVendorCheckoutCredential({code,token});
+                const source=credential&&await vendorCheckoutContext(credential,event||'');
+                const data=await vendorPromoKit(source,date);
+                replyJson(res,200,data,{'Cache-Control':'private, no-store'});return true;
             }
             if(segments.length===2&&['buyer-shipping','vendor-checkout'].includes(segments[0])&&segments[1]==='talk'&&method==='POST'){
                 if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!==vendorAccessOrigin)
@@ -4871,6 +4963,22 @@ function createPlatformApi({
                     const fresh = await vendorCheckoutContext(context.token);
                     if (!fresh) throw buyerInputError('업체 정보를 다시 불러와 주세요.', 409);
                     const current = fresh.vendor;
+                    if (body.action==='business-registration') {
+                        if (fresh.access?.kind!=='phone'||fresh.access.role!=='owner')
+                            throw buyerInputError('업체 대표로 로그인해 주세요.',403);
+                        if (fresh.channel.id!==context.channel.id||current.id!==context.vendor.id||
+                            !Number.isInteger(body.directoryRevision)||body.directoryRevision!==(current.directoryRevision||0)||
+                            body.previousBusinessRegistrationNumber!==(current.businessRegistrationNumber||''))
+                            throw buyerInputError('업체 정보가 변경됐어요. 다시 열어 주세요.',409);
+                        const businessRegistrationNumber=normalizeBusinessRegistrationNumber(body.businessRegistrationNumber);
+                        if (businessRegistrationNumber!==(current.businessRegistrationNumber||'')) {
+                            await vendorDirectory.update(fresh.channel.id,{...current,businessRegistrationNumber},body.directoryRevision);
+                            await touchVendorChannels(fresh.channel.id,current.id);
+                            touchChannel(fresh.channel.id);
+                        }
+                        replyJson(res,200,await vendorCheckoutPayload(await vendorCheckoutContext(context.token)));
+                        return;
+                    }
                     if (body.action==='instagram') {
                         // The optional field must work before bank onboarding. Do not merge
                         // any other fields from this request into the merchant profile.
@@ -7127,18 +7235,18 @@ function createPlatformApi({
                     if(channelId==='national-cre'&&workflow.closesAt)throw buyerInputError('전국크레자랑 마감은 방송일별로 설정해 주세요.',422);
                     const morphStandard=Object.hasOwn(body,'morphStandard')?body.morphStandard:current.morphStandard;
                     if(morphStandard!=null&&!['','rtb-v1'].includes(morphStandard))throw buyerInputError('모프 입력 규격을 확인해 주세요.',422);
-                    // An RTB panel assignment belongs to this episode, never to the shared shop.
-                    // Existing open/close controls do not send this optional field.
-                    let panelOnlyVendorIds=current.panelOnlyVendorIds||[];
-                    if(Object.hasOwn(body,'panelOnlyVendorIds')){
-                        const ids=body.panelOnlyVendorIds;
-                        if(!RtbBroadcast.isRtb(fresh)||!Array.isArray(ids)||ids.length>100||new Set(ids).size!==ids.length||
-                            ids.some(id=>typeof id!=='string'||!id||id!==id.trim())){
-                            throw buyerInputError('RTB 패널 전용 업체를 확인해 주세요.',422);
-                        }
+                    // Panel roles belong to one episode. Intake/fulfillment updates must preserve them.
+                    const panelOnlyVendorIds=Object.hasOwn(body,'panelOnlyVendorIds')?body.panelOnlyVendorIds:current.panelOnlyVendorIds||[];
+                    const panelVendorIds=Object.hasOwn(body,'panelVendorIds')?body.panelVendorIds:current.panelVendorIds||[];
+                    if(Object.hasOwn(body,'panelOnlyVendorIds')||Object.hasOwn(body,'panelVendorIds')){
+                        if((Object.hasOwn(body,'panelOnlyVendorIds')&&!RtbBroadcast.isRtb(fresh))||
+                            channelId==='national-cre'||fresh.nationalRound||
+                            [panelOnlyVendorIds,panelVendorIds].some(ids=>!Array.isArray(ids)||ids.length>100))
+                            throw buyerInputError('이번 방송의 패널 배정을 확인해 주세요.',422);
+                        const ids=[...panelOnlyVendorIds,...panelVendorIds];
                         const eligible=new Set((await vendorDirectory.list(channelId)).filter(v=>v.active!==false&&!v.deletedAt).map(v=>v.id));
-                        if(ids.some(id=>!eligible.has(id)))throw buyerInputError('이번 RTB 참여 업체 중에서 패널을 선택해 주세요.',422);
-                        panelOnlyVendorIds=ids;
+                        if(new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!id||id!==id.trim()||!eligible.has(id)))
+                            throw buyerInputError('이번 방송의 참여 업체 중에서 패널을 선택해 주세요.',422);
                     }
                     const result={id:'entry-policy',open:body.open,...workflow,...(morphStandard?{morphStandard}:{}),revision:current.revision+1,updatedAt:new Date().toISOString()};
                     // Editing fulfillment before setting a broadcast date must not
@@ -7151,6 +7259,7 @@ function createPlatformApi({
                         }else result.open=prior.open===true;
                     }
                     if(panelOnlyVendorIds.length)result.panelOnlyVendorIds=panelOnlyVendorIds;
+                    if(panelVendorIds.length)result.panelVendorIds=panelVendorIds;
                     await repository.upsertRecord(channelId,'setting',result);touchCheckout(channelId);
                     if(body.keepIntake===true){replyJson(res,200,await vendorEntries.policy(fresh));return;}
                     replyJson(res,200,RtbBroadcast.isRtb(fresh)&&!result.morphStandard?{...result,morphStandard:'rtb-v1'}:result);

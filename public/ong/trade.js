@@ -46,7 +46,7 @@
      (loc?.type==='dodosi'||x.destinationType==='dodosi'||/도도시|dodosi/i.test([x.carrier,x.destinationId].join(' ')))?u.deliveryMark:'';
    return '<span class="inline-place">'+mark+'<span>'+e(name)+'</span>'+(area?'<span class="place-area">'+e(area)+'</span>':'')+'</span>';
  }
- const sellerFace=(v,id)=>btn('contact:'+id,logo({name:v.name,logo:v.logoUrl||v.contact?.logoUrl})+cell(e(v.name))+ic('text',17,1.9),
+ const sellerFace=(v,id)=>btn('contact:'+id,logo({name:v.name,logo:v.logoUrl||v.contact?.logoUrl})+cell(e(v.name)),
    'seller-face','aria-haspopup="dialog" aria-label="'+e(v.name)+' 연락하기"');
  function rowsFor(d,shop,index){
    const byId=new Map((d.items||[]).map(it=>[it.id,it]));
@@ -57,11 +57,20 @@
      return {id:index+'-'+i,v,lines,stage,label,tone,total,stop:place(d,v,shop),d};
    });
  }
- function receipt(r,shop,shared){
+ function representative(lines,query){
+   const plain=value=>norm(value).replace(/-/g,'');
+   const term=plain(query);
+   if(!term||lines.length<2)return 0;
+   const exact=lines.findIndex(l=>plain(l.code)===term);
+   if(exact>=0)return exact;
+   return Math.max(0,lines.findIndex(l=>[l.code,l.morph,l.note,l.item?.name].some(v=>plain(v).includes(term))));
+ }
+ function receipt(r,shop,shared,query){
    const {lines,v,total,stage,label,tone,id,stop,d}=r;
-   const amount=won(total),open='details:'+id,first=lines[0]||{code:''};
+   const index=shop?representative(lines,query):0;
+   const amount=won(total),open='details:'+id,first=lines[index]||{code:''};
    if(shop)return compactSale({line:first,count:lines.length,name:e(v.name),phone:e(tel(v.phone)),value:amount,place:stop,status:label,tone,stage,
-     photoAction:'photo:'+id+':0',detailAction:open,desc:e(lines.map(l=>l.code).join(' ')),history:true});
+     photoAction:'photo:'+id+':'+index,detailAction:open,desc:e(lines.map(l=>l.code).join(' ')),history:true});
    const canPay=!d.readOnly&&!paid(v)&&!reported(v)&&!v.changePending&&(!d.submittedAt||!v.payment?.method||
      v.payment.method==='bank_transfer'||v.payment.cardPaymentUrl);
    const action=canPay?btn('pay:'+id,!d.submittedAt?'수령지 선택':v.payment?.method==='card'?'카드 결제':v.payment?.method?'입금하기':'결제 방법 선택','mini-pay'):
@@ -90,7 +99,7 @@
    const lots=rows.reduce((n,r)=>n+r.lines.length,0);
    const foot=sum||balance?'<div class="feed-totals"><span>'+lots+'마리'+sum+'</span>'+balance+'</div>':'';
    return '<section class="surface receipt-feed" data-receipt="'+index+'" aria-label="'+e(at)+' '+program+'">'+head+
-      map(shown,r=>receipt(r,shop,share))+shared+reveal+foot+'</section>';
+      map(shown,r=>receipt(r,shop,share,q.term))+shared+reveal+foot+'</section>';
  }
  function petGrid(groups,limit){
    const cards=groups.flatMap(g=>g.rows.flatMap(r=>r.lines.map((l,k)=>({r,k,l}))));
@@ -113,22 +122,34 @@
  }
  function contact(r,chat=true){
    const p=r.v.phone||r.v.contact?.phone||r.lines[0]?.item?.inquiry?.phone||'',href=scope.CreoCheckoutActions.phoneHref(p);
-   const call=href?'<a class="row od-row" href="'+e(href)+'">'+ic('phone',22)+cell('전화하기',e(tel(p)))+chevron+'</a>':'';
+   const call=href?'<a class="row od-row" href="'+e(href)+'">'+u.spot('phone')+cell('전화하기',e(tel(p)))+chevron+'</a>':'';
    const kakao=r.v.contact?.kakaoUrl||r.lines[0]?.item?.inquiry?.kakaoUrl;
    const link=/^https:\/\/(?:pf|open)\.kakao\.com\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(kakao||'')?
       '<a rel="noopener noreferrer" class="row od-row" target="_blank" href="'+e(kakao)+'">'+
-      '<img alt="" width="25" height="25" src="'+base+'media/kakaotalk.png">'+cell('카카오톡')+chevron+'</a>':'';
+      '<img alt="" class="od-kakao" width="28" height="28" src="'+base+'media/kakaotalk.png">'+cell('카카오톡')+chevron+'</a>':'';
    return (chat&&scope.OngTalk?row('talk:'+r.id,'text','대화하기'):'')+call+link;
  }
- function details(r,shop){
+ function prices(r){
    const p=r.v.payment||{},tot=r.v.totals||{};
-   return '<section class="surface od-summary">'+(shop?row('contact:'+r.id,'phone',r.v.name,tel(r.v.phone)):sellerFace(r.v,r.id))+
-    pair('낙찰금',won(tot.auctionAmount))+(tot.discountAmount?pair(e(tot.discountLabel||'할인'),'−'+won(tot.discountAmount)):'')+
+   return pair('낙찰금',won(tot.auctionAmount))+(tot.discountAmount?pair(e(tot.discountLabel||'할인'),'−'+won(tot.discountAmount)):'')+
     pair('배송비',won(tot.shippingAmount))+(tot.shippingSupportAmount?pair('배송비 지원',won(tot.shippingSupportAmount)):'')+
-    pair(paid(r.v)?'결제 완료':'합계',won(r.total),'sum')+(p.confirmedAmount&&!paid(r.v)?pair('결제한 금액',won(p.confirmedAmount)):'')+
-    (r.stop?pair('수령지',r.stop):'')+'</section><section class="surface">'+map(r.lines,(l,k)=>
-     btn('photo:'+r.id+':'+k,thumbWithNumber(l)+cell(e(l.morph),e([l.sex,l.weight].filter(Boolean).join(' ')))+
-       '<strong>'+won(l.item.soldAmount)+'</strong>','row od-row'))+'</section>';
+    pair(paid(r.v)?'결제 완료':'합계',won(r.total),'sum')+(p.confirmedAmount&&!paid(r.v)?pair('결제한 금액',won(p.confirmedAmount)):'');
+ }
+ function canView(r,item){
+   const view=scope.CreoCheckoutItemView;
+   return r.lines.length>1||view.pictures(item,location.origin).length||view.parentDetails(item).length;
+ }
+ function lots(r,thread){
+   return map(r.lines,(l,k)=>{
+     const body=thumbWithNumber(l)+cell(e(l.morph),e([l.sex,l.weight].filter(Boolean).join(' ')))+
+       '<strong>'+won(l.item.soldAmount)+'</strong>';
+     if(thread&&!canView(r,l.item))return '<div class="row od-row">'+body+'</div>';
+     return btn(thread?'chat-item:'+k:'photo:'+r.id+':'+k,body,'row od-row');
+   });
+ }
+ function details(r,shop){
+   return '<section class="surface od-summary">'+(shop?row('contact:'+r.id,'phone',r.v.name,tel(r.v.phone)):sellerFace(r.v,r.id))+
+    prices(r)+(r.stop?pair('수령지',r.stop):'')+'</section><section class="surface">'+lots(r,false)+'</section>';
  }
 
  function make(){
@@ -213,7 +234,7 @@
      return nextRounds().filter(r=>!date(r)||Date.parse(date(r)+'T00:00:00+09:00')>=Date.now()-30*86400000);
    }
    function ctx(){
-     return {...o,shop,zone,olderTalk:()=>older(true),moreTalk:()=>chatRounds().length>0,follow:(type,r,b)=>action(type+":"+r.id+":0",b),current,all,focusKey,groups,go,draw,refreshList,receipt,details,contact,sellerFace,settlement,owes,paid,reported,place,date:date(groups[0].round)};
+     return {...o,shop,zone,olderTalk:()=>older(true),moreTalk:()=>chatRounds().length>0,follow:(type,r,b)=>action(type+":"+r.id+":0",b),current,all,focusKey,groups,go,draw,refreshList,receipt,details,prices,lots,showPhoto,contact,sellerFace,settlement,owes,paid,reported,place,date:date(groups[0].round)};
    }
    function draw(){
      const d=o.data,v=d.vendor||d.buyer,model=ctx(),view=currentView(),count=current.filter(r=>r.stage===(shop?'action':'open')).length;
@@ -241,23 +262,33 @@
      if(!await choose(selected(r.d)))return null;
      return current.find(row=>(row.v.key||row.v.id)===(r.v.key||r.v.id));
    }
-   function showPhoto(r,index,b){
+   function showPhoto(r,index,b,noPhoto){
      const l=r?.lines[index];if(!l)return;
      const it=l.item,V=scope.CreoCheckoutItemView;
-     if(V.pictures(it,location.origin).length||V.parentDetails(it).length){
-       viewer=viewer||V.createViewer({document,origin:location.origin});viewer.open(it,b);
-     }else sheet(l.code||'개체 정보','<section class="surface od-summary">'+pair('모프',e(l.morph))+
+     if(canView(r,it)){
+       viewer=viewer||V.createViewer({document,origin:location.origin});
+       viewer.open(it,b,null,r.lines.map(line=>line.item));
+     }else if(noPhoto)noPhoto();
+     else sheet(l.code||'개체 정보','<section class="surface od-summary">'+pair('모프',e(l.morph))+
        (l.sex?pair('성별',e(l.sex)):'')+(l.weight?pair('무게',e(l.weight)):'')+pair('낙찰가',won(it.soldAmount))+
        (l.note?pair('비고',e(l.note)):'')+'</section>');
    }
+   async function openDates(upcoming){
+     const history=map(options(),(r,i)=>row('date:'+i,'cal',title(r),day(date(r)),i?chevron:ic('tick',22)));
+     if(shop)return sheet('방송 선택',history);
+     sheet('달력','<div class="od-calendar">'+history+'</div>');
+     const host=u.el('.od-calendar');
+     try{
+       await import(base+'calendar.js?v='+u.version);
+       if(host?.isConnected)scope.OngCalendar.open(host,o.data.broadcastCalendar,history,upcoming);
+     }catch{if(host?.isConnected)notify('방송 일정을 불러오지 못했어요.')}
+   }
    async function action(cmd,b){
      const [type,k,extra]=cmd.split(':'),r=all.find(row=>row.id===k);
+     if(type==='upcoming'&&!shop)return openDates(true);
      if(type==='dock'){
        if(scope.OngTalk?.busy?.())scope.OngTalk.leave();
-       if(k==='dates'){
-         const list=options();
-         return sheet('방송 선택',map(list,(r,i)=>row('date:'+i,'cal',title(r),day(date(r)),i?chevron:ic('tick',22))));
-       }
+       if(k==='dates')return openDates(false);
        if(shop&&['jobs','list','me'].includes(k))return currentView().route(k,ctx());
        return go(k);
      }

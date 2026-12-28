@@ -6,11 +6,25 @@
  const {btn,ic,icon,e,cell,frameLead,day,chevron,logo,row,dot,el}=u;
  const $=id=>document.getElementById(id);
  const title={instagram:'인스타그램',logo:'업체 로고',contact:'연락처',businessNo:'사업자등록번호',permit:'양도인 정보',bank:'입금 계좌',card:'카드 결제',
-   inquiry:'낙찰자 문의 번호',address:'사업장 주소',staff:'직원 관리',more:'계정 관리',settings:'계좌와 연락처'};
- const glyph={instagram:'instagram',contact:'phone',businessNo:'folder',permit:'note',bank:'account',card:'card',staff:'person',inquiry:'phone',address:'pin',more:'person'};
+   address:'사업장 주소',staff:'직원 관리',more:'계정 관리',settings:'계좌와 연락처'};
+ const glyph={contact:'phone',businessNo:'note',permit:'license',bank:'account',card:'card',staff:'person',address:'pin',more:'person'};
  const scene={logo:'shop',contact:'identity',bank:'bank',card:'bank',settings:'bank',more:'profile',staff:'identity'};
  const portalActions={contact:'edit-contact',bank:'edit-bank',businessNo:'edit-business-registration',address:'edit-address',inquiry:'edit-inquiry'};
  const end=value=>String(value||'').replace(/\D/g,'').slice(-4);
+ const phoneDigits=s=>String(s||'').replace(/\D/g,'');
+ function contactLabel(p,contact){
+   if(p.inquiryPhoneMode==='shared')return '알림 번호 사용';
+   if(phoneDigits(p.inquiryPhone)&&phoneDigits(p.inquiryPhone)===phoneDigits(contact))return '알림 번호와 같음';
+   return phoneView(p.inquiryPhone)||'비공개';
+ }
+ function filingLabel(result,contact,inquiry){
+   if(!result)return '다시 확인';
+   if(!result.businessComplete||!result.phone)return '확인 필요';
+   const phone=phoneDigits(result.phone);
+   if(phone&&phone===phoneDigits(contact))return '알림 번호와 같음';
+   if(phone&&phone===phoneDigits(inquiry))return '문의 번호와 같음';
+   return phoneView(result.phone);
+ }
  const phoneView=s=>scope.CreoContactNumber?.format(s)||s;
  function index(o){
    const {node,portal=false,action,p,tools}=o;
@@ -21,47 +35,93 @@
    const permit=form.querySelector('[data-transfer-preferences],#edit-transfer-profile');
    const canLogo=!!form.querySelector('#logo-file,#profile-logo-file');
    const social=scope.OngInstagram,canSocial=!!(owner&&social&&o.saveInstagram);
+   const canBusiness=!portal&&owner&&Object.hasOwn(p,'businessRegistrationNumber')&&!!o.saveBusiness;
    const contact=p.phone||$('profile-phone')?.value;
    const card=form.querySelector('#profile-card');
    const required=p.required||[];
    const setup=portal&&p.setupRequired&&owner;
-   const account=p.bankRegistered||p.bankAccount;
+   const account=!!(p.bankRegistered||p.bankAccount)&&!setupSteps(p).includes('bankReview');
    const missing=()=>!!(permit&&!['held','none'].includes(permit.dataset.permitStatus)||required.length||owner&&(!contact||!account));
    let which='',reader;
    const picture=()=>portal?p.logoUrl:form.querySelector('#profile-logo-content img')?.getAttribute('src')||'';
    function line(part,sub='',value='',enabled=true,missing=false){
-     const graphic=part==='instagram'&&!p.instagramId?'<span class="social-mini">'+u.stageArt('instagram','row')+'</span>':part==='logo'?logo({name,logo:picture()},'business-logo'):ic(glyph[part],22,1.95);
-     const trail=missing?dot('등록 필요'):value?'<span class="pref-value">'+e(value)+'</span>':'';
+     const graphic=u.spot(glyph[part]);
+     const trail=missing?'<span class="pref-value required">'+dot()+'<span aria-hidden="true">등록 필요</span></span>':
+       value?'<span class="pref-value">'+e(value)+'</span>':'';
      const body=graphic+cell(e(title[part]),e(sub))+trail;
-     const control=enabled?btn('business:'+part,body+chevron,'row profile-option'+(part==='instagram'?' social-option':'')):'<div class="row profile-option">'+body+'</div>';
+     const control=enabled?btn('business:'+part,body+chevron,'row profile-option'):'<div class="row profile-option">'+body+'</div>';
      return '<div class="profile-line'+(missing?' profile-missing':'')+'">'+control+'</div>';
    }
+   function brand(){
+     const photo=picture(),ig=!!(canSocial||p.instagramId);
+     const button=(cmd,content,write)=>write?btn('business:'+cmd,content,'profile-badge'):
+       '<div class="profile-badge">'+content+'</div>';
+     return '<div class="shop-brand">'+button('logo',logo({name,logo:photo},'business-logo')+
+       cell('업체 로고',photo?(canLogo?'변경':'등록됨'):canLogo?'등록':'미등록'),canLogo)+
+       (ig?button('instagram',u.spot('instagram')+cell('인스타그램',p.instagramId?'@'+e(p.instagramId):'추가'),canSocial):'')+'</div>';
+   }
    function identity(){
-     const value=permit?.dataset.permitStatus;
-     const complete=value==='held'||value==='none';
-     return (permit?line('permit','야생동물 영업허가',value==='held'?'보유':value==='none'?'해당 없음':'',true,!complete):'')+
-       (value==='none'&&scope.OngGuide?scope.OngGuide.permitNotice(true):'');
+     if(!permit)return '';
+     const value=permit.dataset.permitStatus,complete=value==='held'||value==='none';
+     return line('permit','',complete?'등록 완료':'',true,!complete);
+   }
+   function moreSettings(){
+     const number=p.businessRegistrationNumber;
+     const pending=owner&&portal&&p.requests?.length||0;
+     const details=(owner&&(portal||canBusiness)?line('businessNo','',number?'끝자리 '+end(number):'등록'):'')+
+       (portal&&(owner||p.address)?line('address',p.address||'',p.address?'':'등록',owner):'')+
+       (portal&&owner?line('staff','',pending?'승인 대기 '+pending+'명':''):'')+
+       (portal&&!o.switchShop?line('more'):'');
+     if(!details)return '';
+     return '<details class="shop-more"><summary>추가 설정'+
+       (pending?'<span class="pending-staff">직원 승인 '+pending+'건</span>':'')+ic('down',18)+
+       '</summary><section class="surface profile-sheet">'+details+'</section></details>';
    }
    function body(){
      const isNew=required.includes('contact');
      const primary=setup?frameLead(isNew?'연락처를 등록해 주세요':'입금 계좌를 등록해 주세요',isNew?'identity':'bank'):
         frameLead('업체정보',!account&&owner?'bank':!contact&&owner?'identity':'shop');
-     if(setup)return '<div class="wrap business profile-setup">'+primary+'<slot name="native"></slot></div>';
+     if(setup)return '<div class="wrap business profile-setup">'+(isNew?primary:'')+'<slot name="native"></slot></div>';
      if(which)return '<div class="wrap business profile-detail">'+frameLead(title[which],scene[which]||'profile')+
-       '<slot name="native"></slot>'+btn('business:back','업체정보로 돌아가기','quietlink frame-all')+'</div>';
-     const number=p.businessRegistrationNumber;
+       '<slot name="native"></slot></div>';
      const bank=owner?line('bank','',account?p.bankName||'등록됨':'',true,!account):'';
-     const extras=portal?'<section class="surface profile-sheet" aria-label="계정">'+
-       (owner?line('inquiry','',p.inquiryPhoneMode==='shared'?'업체 연락처와 같음':phoneView(p.inquiryPhone)||'미공개'):'')+
-       line('address',p.address||'',!p.address?'미등록':'',owner)+
-       (owner?line('staff','',p.requests?.length?'승인 대기 '+p.requests.length+'명':''):'')+line('more')+'</section>':'';
      return '<div class="wrap business">'+primary+'<section class="surface profile-sheet" aria-label="업체정보">'+
-       line('logo','',picture()?(canLogo?'변경':'등록됨'):canLogo?'등록':'미등록',canLogo)+
-       (canSocial||p.instagramId?line('instagram','',p.instagramId?'@'+p.instagramId:'추가',canSocial):'')+
-       line('contact',!portal&&p.inquiryPhoneMode==='separate'&&p.inquiryPhone&&phoneView(p.inquiryPhone)!==phoneView(contact)?'문의 전화 별도':'',phoneView(contact),owner,!contact)+
-       (portal&&owner?line('businessNo','',number?'끝자리 '+end(number):''):'')+identity()+bank+
-       (card?line('card','',card.checked?'사용':'미사용'):'')+
-       '</section>'+extras+'<div hidden><slot name="native"></slot></div></div>';
+       brand()+line('contact','',phoneView(contact),owner||!!permit,!contact&&owner)+identity()+bank+
+       (card?line('card','',card.checked?'사용':'미사용'):'')+'</section>'+
+       moreSettings()+
+       '<div hidden><slot name="native"></slot></div></div>';
+   }
+   function option(key,label,description,value,enabled=true){
+     const content=cell(e(label),e(description))+'<span class="pref-value">'+e(value)+'</span>';
+     return enabled?btn('change:'+key,content+chevron,'row profile-option'):
+       '<div class="row profile-option">'+content+'</div>';
+   }
+   function contactSheet(){
+     const inquiry=contactLabel(p,contact);
+     u.sheet('연락처','<div class="shop-settings">'+
+       option('contact',portal?'낙찰·예약 알림':'낙찰·결제 알림','',phoneView(contact)||'등록',owner)+
+       (owner?option('inquiry','낙찰자 문의','',inquiry):'')+
+       (permit?option('permit','양도 신고','','확인 중'):'')+
+       '</div>');
+     if(!permit)return;
+     const field=el('#drawer [data-cmd="change:permit"] .pref-value');
+     field.setAttribute('aria-live','polite');
+     // Never block the two local actions while the approved contact loads.
+     const show=result=>{
+       if(!field.isConnected||field!==el('#drawer[open] [data-cmd="change:permit"] .pref-value'))return;
+       field.textContent=filingLabel(result,contact,owner?p.inquiryPhone:'');
+     };
+     Promise.resolve(scope.CreoVendorTransferProfile?.contact?.(permit)).then(show,()=>show(null));
+   }
+   function change(k){
+     u.closeSheet();
+     if(k==='permit')return permit?.click();
+     if(!owner)return;
+     if(portal&&Object.hasOwn(portalActions,k))return $(portalActions[k])?.click();
+     if(!portal&&(k==='contact'||k==='inquiry')){
+       which='contact';draw();
+       if(k==='inquiry')$('profile-separate')?.focus();
+     }
    }
    function cardConfirm(){
      if(!card||card.dataset.ongCard)return;
@@ -105,7 +165,40 @@
        problem.textContent=error.message;problem.hidden=false;
      }
    }
+   function businessNumberEditor(){
+     if(!canBusiness)return;
+     const previous=p.businessRegistrationNumber||'',key=u.state()?.key;
+     u.sheet('사업자등록번호','<form class="od-number-change" novalidate>'+
+       '<label class="od-instagram"><input type="text" inputmode="numeric" aria-label="사업자등록번호" autocomplete="off" maxlength="12" placeholder="숫자 10자리" value="'+
+       e(previous.replace(/^(\d{3})(\d{2})(\d{5})$/,'$1-$2-$3'))+'"><span class="field-error" role="alert" hidden></span></label>'+
+       '<button type="submit" class="cta">저장</button></form>');
+     const form=el('.od-number-change'),field=form.querySelector('input'),problem=form.querySelector('.field-error');
+     field.focus();
+     field.oninput=()=>{problem.hidden=true;field.removeAttribute('aria-invalid')};
+     form.onsubmit=async event=>{
+       event.preventDefault();
+       if(field.disabled)return;
+       const number=field.value.replace(/[\s-]/g,'');
+       if(number===previous)return u.closeSheet();
+       const button=form.querySelector('button');
+       try{
+         if(number&&!/^\d{10}$/.test(number))throw Error('사업자등록번호 10자리를 입력해 주세요.');
+         field.disabled=button.disabled=true;button.textContent='저장 중…';
+         const result=await o.saveBusiness(number,previous);
+         if(!result||result.id!==p.id||result.businessRegistrationNumber!==number)throw Error('업체 정보를 다시 확인해 주세요.');
+         if(!node.isConnected||u.state()?.key!==key)return;
+         Object.assign(p,result);if(form.isConnected)u.closeSheet();
+         draw();u.notify(number?'사업자등록번호를 저장했어요.':'사업자등록번호를 지웠어요.');
+       }catch(err){
+         if(!form.isConnected)return;
+         field.disabled=button.disabled=false;button.textContent='저장';
+         problem.textContent=err.message;problem.hidden=false;field.setAttribute('aria-invalid','true');field.focus();
+       }
+     };
+   }
    function openPart(k){
+     if(k==='contact')return owner&&!contact?change(k):contactSheet();
+     if(k==='businessNo'&&!portal)return businessNumberEditor();
      if(k==='instagram')return socialEditor();
      if(k==='save-social')return saveSocial();
      if(k==='permit')return permit?.click();
@@ -120,6 +213,7 @@
      which=k==='back'?'':k;draw();
    }
    function handle(cmd,b){
+     if(cmd.startsWith('change:'))return change(cmd.split(':')[1]);
      if(cmd.startsWith('business:'))return openPart(cmd.split(':')[1]);
      if(cmd==='dock:me'&&which)return openPart('back');
      return action(cmd,b);
@@ -128,10 +222,11 @@
      const key='business:'+(o.id||name)+':'+which;
      const header=which?icon('business:back','back','업체정보로 돌아가기'):tools||'';
      const due=missing();
-     const ok=u.page({role:'shop',zone:'me',name,logo:picture(),tools:header,key,body:body(),profile:due,todo:due?1:0,
+     const ok=u.page({role:'shop',zone:'me',name,logo:picture(),switchShop:!!o.switchShop&&!setup&&!which,tools:header,key,body:body(),profile:due,todo:due?1:0,
         action:handle,dispose:()=>{reader?.disconnect();delete node.dataset.ongPart;delete node.dataset.ongScope}});
      if(!ok)return false;
      u.slot(node);node.dataset.ongPart=setup?'setup':which||'index';node.dataset.ongScope=portal?'portal':'event';
+     if(setup&&!required.includes('contact'))firstPayment(node.querySelector('#setup-bank-form'),null,p);
      if(permit||canLogo){
        reader=new MutationObserver(()=>{
          if(u.state()?.key===key)u.profileStatus(missing());
@@ -161,32 +256,158 @@
    }
    return draw();
  }
- // The first submission uses the same validated controls as the profile.
- // A verified number stays editable, but doesn't push the bank fields off screen.
- function firstPayment(form,title){
-   if(!form||!title||!u.active())return;
-   const contact=form.querySelector('.vendor-contact-settings'),phone=contact?.querySelector('input[type=tel]');
+ // The existing buttons still submit through the owner's original validator and revision.
+ // A registered account is locked independently of the optional Instagram ID.
+ function setupSteps(p){
+   if(!p||p.role==='staff')return [];
+   const present=v=>!!String(v||'').trim();
+   const contact=/^0\d{8,10}$/.test(String(p.phone||'').replace(/[ -]/g,''));
+   const values=['bankName','bankAccount','bankHolder'];
+   const complete=values.every(k=>present(p[k]));
+   if(p.bankRegistered&&!complete&&values.some(k=>Object.hasOwn(p,k)))return ['bankReview'];
+   const bank=p.bankRegistered||complete;
+   const missing=[...(!contact?['contact']:[]),...(!bank?['bank']:[])];
+   return missing.length&&!present(p.instagramId)?[...missing,'instagram']:missing;
+ }
+ function autoPayment(p,{ready,open,editing,busy,occupied,seen,portal}){
+   return !!(ready&&open&&!editing&&!busy&&!occupied&&!seen&&!portal&&setupSteps(p).length);
+ }
+ function firstPayment(form,title,p={}){
+   if(!form||form.dataset.payStep||p.role==='staff')return;
+   const portal=form.id==='setup-bank-form',dialog=form.closest('dialog');
+   const button=portal?form.querySelector('button.primary'):$('profile-dialog-save');
+   const names=portal?['setup-bank-name','setup-bank-account','setup-bank-holder']:['profile-bank','profile-account','profile-holder'];
+   const inputs=names.map(k=>form.querySelector('#'+k));
+   const phone=form.querySelector('#profile-phone'),social=form.querySelector('#profile-instagram');
+   if(!button||inputs.some(n=>!n)||!portal&&!phone)return;
+   const steps=setupSteps(p).filter(key=>key==='instagram'?!!social:key!=='contact'||!!phone);
+   if(!steps.length)return;
+   if(dialog&&steps[0]==='bankReview'){
+     // An event link cannot replace even a partial existing account.
+     const stage=document.createElement('div');
+     dialog.dataset.payStep=form.dataset.payStep='bankReview';
+     if(title)title.textContent=p.name||'업체 정보';
+     form.prepend(stage);
+     u.island(stage,'<div class="od-payment-intro">'+u.stageArt('inspect','first-setup')+
+       '<h2>계좌 정보가 일부 빠져 있어요</h2></div>');
+     form.addEventListener('submit',ev=>{ev.preventDefault();ev.stopImmediatePropagation()},true);
+     button.disabled=true;
+     return;
+   }
+   const contact=form.querySelector('.vendor-contact-settings'),bankFields=portal?inputs.map(n=>n.closest('label')):[inputs[0].closest('.entry-section')];
+   const verified=contact&&!steps.includes('contact');
+   const finish=button.textContent;
+   const before=document.createElement('button');
+   before.type='button';before.className='od-pay-back';before.textContent='이전';
+   const stage=document.createElement('div');
+   stage.className='od-pay-stage';stage.tabIndex=-1;
+   const recap=document.createElement('button');
+   recap.type='button';recap.className='od-pay-recap';
+   const problem=document.createElement('p');
+   problem.className='od-pay-problem';problem.setAttribute('role','alert');problem.hidden=true;
+   if(title)title.textContent=p.name||'업체 정보';
    let details;
-   if(phone&&/^0\d{8,10}$/.test(phone.value.replace(/[ -]/g,''))){
+   if(verified){
      details=document.createElement('details');details.className='od-verified-contact';
      const summary=document.createElement('summary'),caption=document.createElement('strong'),value=document.createElement('span');
      caption.textContent='업체 연락처';
      const update=()=>{value.textContent=phoneView(phone.value)||'입력하기'};
      phone.addEventListener('input',update);update();
      contact.before(details);summary.append(caption,value);details.append(summary,contact);
-     new MutationObserver(()=>{if(contact.querySelector('[aria-invalid=true]'))details.open=true})
-       .observe(contact,{subtree:true,attributes:true,attributeFilter:['aria-invalid']});
    }
-   const art=document.createElement('span');art.className='od-setup-icon';art.setAttribute('aria-hidden','true');title.append(art);
-   function paint(key){
-     if(art.dataset.scene===key)return;
-     art.dataset.scene=key;u.island(art,'<span class="od-island-art">'+u.stageArt(key,'first-setup')+'</span>');
+   const socialField=social?.closest('label');
+   const base=dialog||form;
+   form.noValidate=true;
+   form.prepend(stage);button.before(before);
+   if(socialField)socialField.after(recap);
+   if(portal)button.parentElement.before(problem);else form.append(problem);
+   const [bank,number,holder]=inputs;
+   if(portal){
+     const group=document.createElement('div');
+     group.className='od-bank-group';
+     bankFields[0].before(group);
+     group.append(...bankFields);
+     bankFields.splice(0,bankFields.length,group);
    }
-   paint(details?'bank':'identity');
-   form.addEventListener('focusin',event=>{
-     const input=event.target;
-     paint(input.id==='profile-instagram'?'instagram':contact?.contains(input)?'identity':'bank');
+   [bank,number,holder].forEach((node,i)=>{if(!node.placeholder)node.placeholder=['예: 농협','숫자만 입력','예금주명'][i]});
+   number.inputMode='numeric';
+   const bankList=document.createElement('datalist');
+   bankList.id='od-bank-suggestions';
+   for(const name of ['KB국민은행','신한은행','우리은행','하나은행','NH농협은행','IBK기업은행','카카오뱅크','토스뱅크','케이뱅크','iM뱅크','새마을금고','우체국','부산은행','경남은행','신협','전북은행','광주은행','수협은행','SC제일은행']){
+     const item=document.createElement('option');item.value=name;bankList.append(item);
+   }
+   bank.setAttribute('list',bankList.id);form.append(bankList);
+   let index=0;
+   function caption(){
+     const socialStep=steps[index]==='instagram';
+     button.textContent=index<steps.length-1?'다음':socialStep&&!social.value.trim()?'건너뛰고 저장':finish;
+   }
+   function draw(focus=true){
+     const step=steps[index],ig=step==='instagram',pay=step==='bank';
+     form.dataset.payStep=base.dataset.payStep=step;
+     if(contact)(details||contact).hidden=verified?!pay:step!=='contact';
+     if(details&&!pay)details.open=false;
+     for(const field of bankFields)field.hidden=!pay;
+     if(socialField)socialField.hidden=!ig;
+     before.hidden=!index;
+     if(dialog)$('profile-later').hidden=!!index;
+     problem.hidden=true;
+     const heading=pay?'입금 계좌를 등록해 주세요':ig?'인스타그램을 등록할까요?':'업체 연락처를 입력해 주세요';
+     const art=pay?'bank':ig?'instagram':'identity';
+     const meter=steps.length<=1?'':'<div class="guide-meter" role="progressbar" aria-label="업체 정보" aria-valuemin="0" aria-valuemax="'+steps.length+'" aria-valuenow="'+(index+1)+'">'+
+       steps.map((key,i)=>'<i class="'+(i<=index?'filled':'')+'"></i>').join('')+'</div>';
+     u.island(stage,meter+'<div class="od-payment-intro'+(ig?' od-ig-first':'')+'">'+u.stageArt(art,'first-setup')+'<h2>'+heading+'</h2></div>');
+     if(ig){
+       const label=document.createElement('strong'),edit=document.createElement('span');
+       label.textContent=steps.includes('bank')?bank.value.trim()+' '+number.value.trim()+'　'+holder.value.trim():phoneView(phone.value);
+       edit.textContent='수정';
+       recap.replaceChildren(label,edit);
+     }
+     recap.hidden=!ig;
+     caption();
+     if(focus){
+       stage.focus({preventScroll:true});
+       const scroll=dialog?.querySelector('.sheet-content')||el('.inside');
+       if(scroll)scroll.scrollTop=0;
+     }
+   }
+   function back(){
+     if(!index||button.disabled)return;
+     index--;draw();
+   }
+   function invalid(){
+     const numberOK=v=>/^0\d{8,10}$/.test(v.replace(/[^0-9]/g,''));
+     if(contact){
+       if(!numberOK(phone.value))return [phone,'업체 연락처를 확인해 주세요.'];
+       const separate=form.querySelector('#profile-separate')?.checked,other=form.querySelector('#profile-inquiry');
+       if(separate&&other?.value.trim()&&!numberOK(other.value))return [other,'문의 전화번호를 확인해 주세요.'];
+     }
+     if(steps[index]==='contact'||!steps.includes('bank'))return;
+     if(!bank.value.trim())return [bank,'은행을 선택하거나 입력해 주세요.'];
+     if(!/^[\d -]{5,40}$/.test(number.value.trim())||number.value.replace(/\D/g,'').length<5)return [number,'계좌번호를 확인해 주세요.'];
+     if(!holder.value.trim())return [holder,'예금주를 입력해 주세요.'];
+   }
+   function showError(input,text){
+     const dest=contact?.contains(input)?(verified?'bank':'contact'):'bank';
+     if(steps.includes(dest)&&dest!==steps[index]){index=steps.indexOf(dest);draw()}
+     if(details&&contact.contains(input))details.open=true;
+     input.setAttribute('aria-invalid','true');problem.textContent=text;problem.hidden=false;
+     input.focus();
+   }
+   before.onclick=recap.onclick=back;
+   form.addEventListener('input',ev=>{
+     problem.hidden=true;ev.target.removeAttribute('aria-invalid');
+     if(ev.target===social)caption();
    });
+   form.addEventListener('submit',ev=>{
+     if(button.disabled){ev.preventDefault();ev.stopImmediatePropagation();return}
+     const bad=invalid();
+     if(!bad&&index===steps.length-1)return;
+     ev.preventDefault();ev.stopImmediatePropagation();
+     if(bad){showError(...bad);return}
+     index++;draw();
+   },true);
+   draw(false);
  }
- scope.OngProfile={index,firstPayment};
+ scope.OngProfile={index,firstPayment,autoPayment};
 })(window);

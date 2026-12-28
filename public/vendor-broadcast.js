@@ -12,8 +12,8 @@
   const auctionPhotoUndo=new Map(),auctionNameDrafts=new Map();
  const auctionItems=(date=selected)=>(state?.entryState.auctionItems||[]).filter(item=>item.date===date&&!item.archived);
   const rowHasData=row=>!!(row.sex||row.weight||row.hatchDate||row.note||row.photoIds?.length||row.parents?.sire?.photoId2||['sire','dam','sibling','hatchling'].some(side=>row.parents?.[side]?.photoId||row.parents?.[side]?.name?.trim()));
-  const registrationOpen=r=>!!r?.session&&!r.participationBlocked&&!r.session?.participationBlocked&&!r.session?.paused&&r.date>=koreanDay(state.now)&&(!r.session.entriesDueAt||Date.parse(r.session.entriesDueAt)>Date.parse(state.now));
-  function entryParents(e){return Object.fromEntries(['sire','dam','sibling','hatchling'].map(side=>{const p=state.entryState.parents.find(p=>p.id===e?.[side+'Id']);return [side,{name:p?.name||'',photoId:p?.photoId||'',...(side==='sire'&&p?.photoId2?{photoId2:p.photoId2}:{})}]}))}
+  const registrationOpen=r=>!!r?.session&&!r.participationBlocked&&!r.session?.participationBlocked&&!r.session?.paused&&!r.session?.opensOn&&r.date>=koreanDay(state.now)&&(!r.session.entriesDueAt||Date.parse(r.session.entriesDueAt)>Date.parse(state.now));
+  function entryParents(e){return Object.fromEntries(['sire','dam','sibling','hatchling'].map(side=>{const p=state.entryState.parents.find(p=>p.id===e?.[side+'Id']);return [side,{name:p?.name||'',...(p?.morph?{morph:p.morph}:{}),photoId:p?.photoId||'',...(side==='sire'&&p?.photoId2?{photoId2:p.photoId2}:{})}]}))}
  function message(s){
   const target=sheet.open&&sheet.querySelector('#sheet-body .step-footer')?sheet.querySelector('#sheet-body .step-footer'):null;
   if(target){
@@ -30,7 +30,10 @@
   return state.reservations.find(r=>r.date===date&&r.status==='confirmed');
  }
  const panelEntries=date=>(state.entryState.entries||[]).filter(e=>e.channelId==='national-cre'&&e.channelVendorId===state.vendor.id&&e.broadcastDate===date&&e.auctionKind==='event'&&e.status!=='deleted').sort((a,b)=>a.entryNumber-b.entryNumber);
- const panelLimit=date=>state.dates.find(d=>d.date===date)?.panelLimit??100;
+ const panelLimit=date=>{
+  const session=state.dates.find(d=>d.date===date);
+  return session?.panelAssigned===true&&Number.isInteger(session.panelLimit)?Math.max(session.panelLimit,0):0;
+ };
  const intakeOpen=()=>{
   const event=state.entryState.events?.find(e=>e.id===(state.channel?.id||'national-cre'));
   return !!event?.entriesOpen&&['active','draft'].includes(state.channel?.status||event.status||'active');
@@ -39,18 +42,22 @@
   const session=state.dates.find(d=>d.date===date);
   return panelLimit(date)>0&&registrationOpen({date,session});
  }
+ function canAddPanel(date){
+  return panelAvailable(date)&&intakeOpen()&&!auctionItems(date).some(i=>i.auctionKind==='event')&&panelEntries(date).length<panelLimit(date);
+ }
  function panelLink(date=selected){
   const assigned=auctionItems(date).filter(x=>x.auctionKind==='event');
   if(assigned.length)return `<section class="panel-registration"><button type="button" class="secondary" data-panel-date="${esc(date)}">패널개체 ${assigned.length}마리 보기</button></section>`;
-  const rows=panelEntries(date),canAdd=panelAvailable(date)&&intakeOpen();
+  const rows=panelEntries(date),canAdd=canAddPanel(date);
   if(!canAdd&&!rows.length)return '';
   const canEdit=panelAvailable(date)&&(rows.some(e=>e.status==='submitted')||intakeOpen()&&(rows.some(e=>e.status!=='approved')||rows.length<panelLimit(date))||auctionItems(date).some(i=>i.auctionKind==='event'&&i.correction));
-  return `<section class="panel-registration"><h3>패널개체${panelLimit(date)<100?' · '+panelLimit(date)+'마리':''}</h3><p class="muted">방송 패널 전용</p><button type="button" class="secondary" data-panel-date="${esc(date)}">패널개체 ${rows.length?(canEdit?'보기·수정 (':'기존 자료 보기 (')+rows.length+'마리)':'등록'}</button></section>`;}
- let panelConfirmed=false;
+  const existing=rows.length?`<button type="button" class="secondary" data-panel-date="${esc(date)}">패널 개체 ${canEdit?'보기·수정':'기존 자료 보기'} (${rows.length}마리)</button>`:'';
+  const add=canAdd?`<button type="button" class="secondary" data-panel-date="${esc(date)}" data-panel-create="1">패널 개체 ${rows.length?'추가':'등록'}</button>`:'';
+  return '<section class="panel-registration">'+existing+add+'</section>';
+ }
  function privacyControls(roles=[],attrs='',disabled=false){
-  return `<fieldset class="photo-access" ${disabled?'disabled':''}><legend>방송 중 송출</legend>
-   <p>끄면 낙찰자만 볼 수 있어요.</p>
-   <div>${['sire','dam'].map((role,i)=>`<label><input type="checkbox" role="switch" data-photo-access="${role}" ${attrs} ${roles.includes(role)?'':'checked'}><span>${i?'모':'부'}개체 사진</span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="photo-access" ${disabled?'disabled':''}><legend>송출</legend>
+   <div>${['sire','dam'].map((role,i)=>`<label><input type="checkbox" role="switch" aria-label="${i?'모':'부'}개체 사진 송출" data-photo-access="${role}" ${attrs} ${roles.includes(role)?'':'checked'}><span><span class="photo-role">${i?'모':'부'}개체 </span>송출</span></label>`).join('')}</div></fieldset>`;
  }
  const privacySelection=el=>Array.from(el.querySelectorAll('[data-photo-access]:not(:checked)'),input=>input.dataset.photoAccess);
  async function reviewRows(rows){
@@ -67,7 +74,7 @@
   if(assigned.length)openAuctionList();
   else openBulk();}
  async function addPanel(date){
-  if(!panelAvailable(date)||!intakeOpen())return;
+  if(!canAddPanel(date))return;
   if(selected!==date)pendingPanelId='';
   selected=date;pendingPanelId||=uid();
   state=await request({type:'save-panels',date,submit:false,entries:[{entry:{id:pendingPanelId},expectedVersion:0}]});
@@ -78,11 +85,6 @@
  const entryLimit=r=>r.entryLimit??Math.min(4,r.entryIds.length);
  const policyText=d=>`${d.regionName} ${d.regionVendorCount}개 업체 · 업체당 ${d.vendorEntryLimit??4}마리`;
  const mineDate=d=>d?.allRegions?!d.participationBlocked:d?.regionName===state.vendor.region;
- function pickupBlock(r){
-  if(!registrationOpen(r)||!CreoVendorTasks.broadcastRegistrationComplete(r))return '';
-  const places=state.inboundDestinations||{},phones=state.inboundDestinationPhones||{};
-  return `<section class="entry-delivery" aria-label="출품 배송"><h3>출품 배송</h3><dl class="inbound-destination">${[['parge','파르게'],['dodosi','도도시']].filter(([carrier])=>places[carrier]&&(!state.inboundScheduleReview||carrier==='dodosi')).map(([carrier,name])=>`<dt>${name} 도착지</dt><dd>${esc(places[carrier])}${phones[carrier]?`<a class="inbound-phone" href="tel:${phones[carrier].replace(/\D/g,'')}" aria-label="${esc(places[carrier]+'에 전화 '+phones[carrier])}">${esc(phones[carrier])}</a>`:''}</dd>`).join('')}</dl><div class="pickup-line"><div><strong>수거 상태</strong><span>${r.pickup?'수거 완료':'수거 전'}</span></div><button type="button" class="pickup-button" data-action="pickup">${r.pickup?'수거 전으로 변경':'수거 완료 표시'}</button></div></section>`;
- }
   function editable(e=entry(),i=slot){
    if(i>=entryLimit(reservation())||!registrationOpen(reservation()))return false;
    const event=state.entryState.events.find(e=>e.id==='national-cre');
@@ -141,7 +143,7 @@
  function setBusy(value){busy=value;sheet.querySelectorAll('button').forEach(el=>el.disabled=value);const scroll=sheet.querySelector('.entry-step-scroll');if(scroll)scroll.inert=value;$('#refresh').disabled=value}
  function auctionItem(id,channelId){return auctionItems().find(item=>item.id===id&&(item.channelId||'national-cre')===(channelId||'national-cre'))}
  function auctionParentKey(item,side){return (item.channelId||'national-cre')+':'+item.id+':'+side}
- function photoRow({side,label,prefix,url,readonly,upload,name,nameAttrs,actions,actionPrefix,undo,uploadId,urls=[]}){
+ function photoRow({side,label,prefix,url,info,readonly,upload,name,nameAttrs,actions,actionPrefix,undo,uploadId,urls=[]}){
   const camera='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12.5" r="4"/></svg>';
   const full=prefix+label,verb=url?'교체':'추가',count=urls.length;
   if(!url&&!count&&(side==='sire'||side==='dam'))upload+=' data-parent-picker';
@@ -149,6 +151,7 @@
   const field=side==='animal'
    ?count>1?`<span class="entry-photo-note">기존 사진 ${count}장</span>`:`<label class="entry-photo-add" ${readonly?'':`for="${uploadId}"`}>${heading}<small>${count} / 1</small></label>`
    :`<input type="text" aria-label="${full} 이름" placeholder="${label} 이름" maxlength="10" autocomplete="off" value="${esc(name)}" ${nameAttrs} ${readonly?'readonly':''}>`;
+  const detail=info?'<small class="entry-parent-info">'+esc(info)+'</small>':'';
   const undoAction=undo&&!readonly?`<button type="button" class="photo-undo" data-action="${actionPrefix}undo-photo" ${actions} data-side="${side}" aria-label="${full} 사진 삭제 취소">삭제 취소</button>`:'';
   if(side==='sire'||(side==='animal'&&count>1)){
    const n=count,canEdit=!readonly&&side==='sire',canAdd=canEdit&&n<2;
@@ -162,7 +165,7 @@
      <label class="entry-photo-trigger">${camera}<span>${label}</span>${side==='sire'?`<small class="entry-photo-count">${n} / 2</small>`:''}
       ${canAdd?`<input type="file" id="${uploadId}" accept="image/jpeg,image/png,image/webp" ${upload} ${n?'':'multiple'} aria-label="${full} 사진 추가, ${n}장 등록, 최대 2장">`:''}</label>
     </div>
-    <div class="entry-photo-identity"><div class="entry-photo-fields">${field}${undoAction}</div>
+    <div class="entry-photo-identity"><div class="entry-photo-fields">${field}${undoAction}</div>${detail}
      ${n?`<div class="entry-photo-thumbs">${thumbs}${canAdd?`<label class="entry-photo-thumb-add" for="${uploadId}" aria-hidden="true">＋</label>`:''}</div>`:''}
     </div>
    </div>`;
@@ -173,7 +176,7 @@
      ${readonly?'':`<input type="file" ${uploadId?`id="${uploadId}"`:''} accept="image/jpeg,image/png,image/webp" ${upload} aria-label="${full} 사진 ${verb}">`}</label>
     ${url&&!readonly?`<button type="button" class="entry-photo-clear" data-action="${actionPrefix}remove-photo" ${actions} data-side="${side}" aria-label="${full} 사진 삭제">×</button>`:''}
    </div>
-   <div class="entry-photo-fields">${field}${undoAction}</div>
+   <div class="entry-photo-identity"><div class="entry-photo-fields">${field}${undoAction}</div>${detail}</div>
   </div>`;
  }
  function listedItems(){
@@ -216,6 +219,7 @@
   }
   window.CreoAssignedEdit.open({
    item,today:koreanDay(state.now),
+   bindParent:bindParentName,
    pickParent:(role,trigger,onUpload,onPick)=>{
     const scope=state.entryState,owner=Store.VENDOR||scope.ownerId;
     if(!owner)return false;
@@ -260,7 +264,7 @@
    if(item.canEdit&&item.correction)return start+`<button type="button" class="auction-correction lot-line" data-action="correct-assigned" data-item="${esc(item.id)}" data-item-channel="${esc(item.channelId||'national-cre')}" aria-haspopup="dialog">${lotSummary(item)}</button></section>`;
    return start+`<details class="lot-more"><summary class="lot-line">${lotSummary(item)}</summary><div class="auction-photo-tools">${[['sire','부'],['dam','모'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>{
     const parent=item.parents?.find(p=>p.role===side),media=parent?.media?.[0],url=media?.thumbnailUrl||media?.url,key=auctionParentKey(item,side),name=auctionNameDrafts.get(key)?.name??parent?.name??'',identity=`data-item="${esc(item.id)}" data-item-channel="${esc(item.channelId||'national-cre')}"`;
-    return photoRow({side,label:side==='sire'||side==='dam'?label+'개체':label,prefix:number+' ',url,readonly:!item.canEdit,
+    return photoRow({side,info:parent?.morph,label:side==='sire'||side==='dam'?label+'개체':label,prefix:number+' ',url,readonly:!item.canEdit,
      upload:`data-auction-parent="${side}" ${identity}`,name,nameAttrs:item.canEdit?`data-auction-name="${side}" ${identity}`:'',
      actions:identity,actionPrefix:'auction-',undo:auctionPhotoUndo.has(key),uploadId:'auction-'+side+'-'+esc(item.channelId||'national-cre')+'-'+esc(item.id),
      urls:side==='sire'?(parent?.media||[]).map(m=>m.thumbnailUrl||m.url):[]});
@@ -269,7 +273,7 @@
  }
  function openAuctionList(){
   draft=null;bulkDrafts=null;auctionPhotoItem=null;dirty=false;
-  modal(dateLabel(selected),`<div class="entry-step-scroll bulk-scroll"><div class="entry-progress"><h3>${panelMode?'패널개체':'방송 개체'}</h3><span>${listedItems().length}마리</span></div>${auctionPhotoList(listedItems())}${panelMode?'':panelLink()}${!panelMode&&reservation()?pickupBlock(reservation()):''}</div><p class="form-error" id="step-error" role="alert"></p><div class="step-footer"><button class="primary" data-action="close">닫기</button></div>`,true);
+  modal(dateLabel(selected),`<div class="entry-step-scroll bulk-scroll"><div class="entry-progress"><h3>${panelMode?'패널 개체':'방송 개체'}</h3><span>${listedItems().length}마리</span></div>${auctionPhotoList(listedItems())}</div><p class="form-error" id="step-error" role="alert"></p><div class="step-footer"><button class="primary" data-action="close">닫기</button></div>`,true);
   sheet.classList.add('bulk-sheet');
  }
  function refreshAuctionPhotos(){
@@ -280,6 +284,7 @@
    const scroll=table.closest?.('.bulk-scroll'),top=scroll?.scrollTop;
    table.outerHTML=auctionPhotoList(listedItems());
    const next=$('#auction-photo-table');
+   bindParentInputs(next);
    if(query){const field=next.querySelector('[data-lot-query]');if(field){field.value=query;filterLots(field)}}
    if(expanded.size)for(const d of next.querySelectorAll('.lot-more'))d.open=expanded.has(d.closest('section').dataset.lotKey);
    if(scroll)scroll.scrollTop=top;
@@ -332,6 +337,7 @@
    input.entryNoteField=window.EntryNotePolicy.bind(input,{previous:previous?previous.note??'':undefined,counter:$('#note-count-'+index),error:$('#note-hint-'+index),onChange:result=>{const error=$('#step-error');if(result.valid&&error&&[window.EntryNotePolicy.MESSAGE,`개체 ${index+1}: ${window.EntryNotePolicy.MESSAGE}`].includes(error.textContent))error.textContent='';}});
   });
   window.OngNational?.formatForm(sheet);
+  bindParentInputs(sheet);
   window.OngMobile?.dock(sheet,close);
   if(!sheet.open){lastTrigger=document.activeElement;sheet.showModal()}
  }
@@ -366,17 +372,18 @@
   }else permit.closest('.panel-permit').remove();
  }
  function showEntries(){
-  window.OngNational?.show({state,photo,recovery,auctionItems,panelEntries,startRegistration,entryLimit,registrationOpen,intakeOpen,panelAvailable,
+  window.OngNational?.show({state,photo,recovery,auctionItems,panelEntries,startRegistration,entryLimit,registrationOpen,intakeOpen,panelAvailable,canAddPanel,
    current:()=>selected,openDate,openPanels,
    openAssigned(date,item){
     selected=date;panelMode=item.auctionKind==='event';openAuctionList();
     if(item.canEdit&&item.correction)run(()=>openCorrection(item.id,item.channelId||'national-cre'));
    },
    addPanelEntry(date){
-    run(async()=>{
+    if(!canAddPanel(date)||sheet.open)return;
+    return run(async()=>{
      await window.CreoVendorTransferProfile?.priority();
      if(!panelEntries(date).length&&!await window.CreoEntryReview.confirmPanel())return;
-     panelConfirmed=true;await addPanel(date);
+     if(!sheet.open)await addPanel(date);
     });
    }
   });
@@ -415,18 +422,18 @@
    }
    if(date&&(date>=koreanDay(state.now)||panelEntries(date).length))card.insertAdjacentHTML('beforeend',panelLink(date));
   }
-  renderInbound();
+  if(!window.OngNational)renderInbound();
   showEntries();
  }
   function roundCards(){
    const rounds=CreoVendorTasks.vendorBroadcasts(state),upcoming=rounds.filter(r=>!r.past),past=rounds.filter(r=>r.past&&(r.reservation||r.count)).reverse();
    const card=r=>`<article class="vendor-round-card" aria-label="${esc(dateLabel(r.date)+' '+r.region)}"><p class="round-eyebrow">${r.past?'지난 방송':'내 방송일'}</p><h2>${esc(dateLabel(r.date))}</h2><p class="round-region">${esc(r.region)}${r.allRegions?'':'편'} · 오후 8시</p><p class="round-status">${r.past?'방송 종료 · '+r.count+'마리':r.assigned?'방송 등록 완료 · '+r.count+'마리':r.complete?'출품 접수 완료 · '+r.submitted+'마리':r.needsChanges?'수정할 개체가 있어요':r.reservation?r.submitted+' / '+r.entryLimit+'마리 접수 · 작성 중':r.canStart?'업체당 '+r.entryLimit+'마리':!intakeOpen()?'접수 마감':'접수 일정 확인이 필요해요.'}</p><button type="button" class="primary ${!r.complete&&!r.past?'registration-task':''}" data-date="${r.date}"${!r.past&&r.canStart&&!r.reservation&&!r.assigned?' data-start-registration="true"':''}>${r.past?'출품 내역 보기':r.assigned?'방송 개체 보기':r.complete?'등록한 개체 보기·수정':r.reservation?'개체 등록 이어하기':r.canStart?'개체 등록 시작':'방송 정보 보기'}</button>${r.count&&!r.past&&!r.assigned?`<button type="button" class="parent-task" data-date="${r.date}" data-photos="true"><span><strong>부·모·동배·해츨링 사진·이름 ${r.past?'보기':'등록'}</strong><small>${r.missingSire||r.missingDam?`부 사진 ${r.missingSire}마리 · 모 사진 ${r.missingDam}마리 미등록`:'부·모 사진 등록됨'}</small></span><span aria-hidden="true">›</span></button>`:''}</article>`;
-   return `<section class="my-broadcasts" aria-label="내 출품 관리">${upcoming.map(card).join('')||(!past.length?'<p class="vendor-empty">예정된 방송이 없어요. 전체 방송 달력에서 일정을 확인해 주세요.</p>':'')}${past.length?`<details class="vendor-secondary"><summary>지난 출품 내역 · ${past.length}회</summary>${past.map(card).join('')}</details>`:''}</section>`;
+   return `<section class="my-broadcasts" aria-label="내 출품 관리">${upcoming.map(card).join('')||(!past.length?'<p class="vendor-empty">방송 8일 전부터 출품할 수 있어요. 일정은 전체 달력에서 확인해 주세요.</p>':'')}${past.length?`<details class="vendor-secondary"><summary>지난 출품 내역 · ${past.length}회</summary>${past.map(card).join('')}</details>`:''}</section>`;
   }
  function renderInbound(){window.CreoInbound?.render({state,month,redraw:renderCalendar,openDate,save:async(carrier,originId)=>{state=await request({type:'inbound-origin',carrier,originId,expectedVersion:state.version})}})}
  async function load(){
   $('#load-error').textContent='';$('#refresh').disabled=true;
-  const inboundReady=window.CreoInbound?.ready();
+  const legacyInbound=!window.OngNational;
   try{
    const next=await request();
    if(next.mode!=='regional-cycle-v1'){location.replace('/vendor-bookings.html?'+new URLSearchParams(params()));return}
@@ -441,7 +448,7 @@
    $('#nav-broadcast').href=location.pathname+location.search;$('#nav-settlement').href=Store.pageUrl('settlement');$('#nav-profile').href=Store.pageUrl('profile');window.CreoVendorShell.mount($('.channel-vendor-nav'),{active:'booking',companyName:state.vendor.name});$('.channel-vendor-nav').hidden=false;
    $('#channel-picker').href='/vendor-access.html?'+new URLSearchParams({section:'channels',...(q.get('portal')?{company:q.get('portal')}:{})});
    renderCalendar();
-   inboundReady?.then(()=>{if(state&&!panelHome())renderCalendar()});
+   if(legacyInbound&&!state.inboundScheduleReview)window.CreoInbound?.ready().then(()=>{if(state&&!panelHome())renderCalendar()});
   }catch(e){
    $('#load-error').textContent=e.message;
    if(!state||e.status===401){state=null;$('#calendar-content').innerHTML='';$('.channel-vendor-nav').hidden=true;}
@@ -450,14 +457,16 @@
  }
  function startRegistration(date){
   if(busy||photoBusy)return;
-  const d=state.dates.find(d=>d.date===date);if(!d||d.participationBlocked||d.paused)return;
+  const d=state.dates.find(d=>d.date===date);if(!d||d.participationBlocked||d.paused||d.opensOn)return;
   openDate(date);
   if(reservation(date)||d.maxQuantityAvailable<(d.vendorEntryLimit??4))return;
   return run(async()=>{state=await request({type:'reserve',date,quantity:d.vendorEntryLimit??4});openDate(date);renderCalendar();sheet.querySelector('[name="sex-0"]')?.focus();});
  }
  function openDate(date,index){
-  panelMode=false;panelConfirmed=false;
-  selected=date;const d=state.dates.find(d=>d.date===date),r=reservation(date);if(!d)return;
+  panelMode=false;
+  const d=state.dates.find(d=>d.date===date),r=reservation(date);if(!d)return;
+  if(d.opensOn){message(dateLabel(d.opensOn)+'부터 출품할 수 있어요.');return;}
+  selected=date;
   if(d.panelAssigned&&(d.panelOnly||!d.allRegions)&&d.regionName!==state.vendor.region&&!r&&!auctionItems(date).some(i=>i.auctionKind!=='event')){openPanels(date);return;}
   if(auctionItems(date).some(i=>i.auctionKind!=='event')){openAuctionList();return}
   auctionPhotoItem=null;
@@ -504,7 +513,7 @@
   return `<div class="bulk-photo-grid">${[['animal','출품 개체'],['sire','부개체'],['dam','모개체'],['sibling','동배'],['hatchling','해츨링']].map(([side,label])=>{
    const ids=sidePhotoIds(row,side),urls=ids.map(id=>{const m=photo(id);return m?.thumbnailUrl||m?.url||photoUrls.get(id)});
    return photoRow({side,label,prefix,url:urls[0],urls,readonly,uploadId:`${side}-photo-${bulk?i:'single'}`,
-    upload:bulk?`data-bulk-photo="${side}" ${index}`:`data-photo="${side}"`,name:row.parents?.[side]?.name,
+    upload:bulk?`data-bulk-photo="${side}" ${index}`:`data-photo="${side}"`,info:row.parents?.[side]?.morph,name:row.parents?.[side]?.name,
     nameAttrs:`name="${side}-name${bulk?'-'+i:''}"`,actions:index,actionPrefix:bulk?'bulk-':'',undo:removed.has(row.id+side)})
     +ids.map((id,idx)=>photoStatus(id,readonly,prefix+label+(ids.length>1?' '+(idx+1)+'번':'')+' 사진',i)).join('');
   }).join('')}</div>`;
@@ -522,10 +531,10 @@
    return saved&&bulkEditable(i)?structuredClone(saved):{id,version:e?.version||0,sex:e?.sex||'',weight:e?.weight||'',hatchDate:e?.hatchDate||'',winnerOnlyPhotos:e?.winnerOnlyPhotos||[],note:e?.note||'',photoIds:e?.photoIds||[],parents:entryParents(e)};
   });
   dirty=bulkDrafts.some((row,i)=>bulkEditable(i)&&!!recovery[row.id]);
-   modal(dateLabel(selected),`<form id="bulk-entry-form" novalidate><div class="entry-step-scroll bulk-scroll"><div class="entry-progress"><h3>${panelMode?'패널개체':CreoVendorTasks.broadcastRegistrationComplete(r)?'개체 등록 완료':'출품 개체'}</h3><span>${r.completed?r.completed+'마리 접수':entryLimit(r)+'마리'}</span></div>
+   modal(dateLabel(selected),`<form id="bulk-entry-form" novalidate><div class="entry-step-scroll bulk-scroll"><div class="entry-progress"><h3>${panelMode?'패널 개체':CreoVendorTasks.broadcastRegistrationComplete(r)?'개체 등록 완료':'출품 개체'}</h3><span>${r.completed?r.completed+'마리 접수':entryLimit(r)+'마리'}</span></div>
    <p class="muted">${panelMode?'패널 전용 · 낙찰 수수료 및 개체등록비 1만 원 면제':esc(policyText(r.session))}</p>
    ${r.date>=koreanDay(state.now)&&(r.participationBlocked||r.session?.participationBlocked)?'<p class="entry-reason">현재 참여가 보류된 방송입니다. 등록 자료는 보관됩니다.</p>':''}
-   ${panelMode?`<div class="panel-actions"><button type="button" class="secondary" data-action="panel-back">${state.dates.find(d=>d.date===selected)?.regionName===state.vendor.region?'일반 출품 보기':'방송 목록으로'}</button>${registrationOpen(r)&&intakeOpen()&&r.entries.length<panelLimit(selected)?'<button type="button" class="secondary" data-action="panel-add">패널개체 추가</button>':''}</div>`:''}
+   ${panelMode&&!window.OngNational?`<div class="panel-actions"><button type="button" class="secondary" data-action="panel-back">${state.dates.find(d=>d.date===selected)?.regionName===state.vendor.region?'일반 출품 보기':'방송 목록으로'}</button></div>`:''}
    <div class="bulk-columns" aria-hidden="true"><span>개체</span><span>성별</span><span>체중(g)</span><span>출생년월일</span></div>
    <div class="bulk-rows">${bulkDrafts.map((row,i)=>{
     const e=r.entries[i];
@@ -536,9 +545,9 @@
     <label class="bulk-field"><span>체중 (g)</span><input name="weight-${i}" aria-label="개체 ${i+1} 체중 (g)" type="number" inputmode="decimal" min=".01" max="1000" step=".01" placeholder="g" value="${esc(row.weight)}" ${readonly?'readonly':''}></label>
     <label class="bulk-field bulk-date"><span>출생년월일</span><input name="hatchDate-${i}" aria-label="개체 ${i+1} 출생년월일" type="date" max="${koreanDay(state.now)}" value="${esc(row.hatchDate)}" ${readonly?'readonly':''}></label>
      <div class="bulk-row-state"><span>${e?.status==='submitted'&&editingSubmitted.has(e.id)?'수정 중 · 기존 접수 유지':labels[e?.status]||''}</span>${e?.status==='submitted'&&!editingSubmitted.has(e.id)&&registrationOpen(r)?`<button type="button" class="text" data-action="bulk-reopen" data-index="${i}" aria-label="개체 ${i+1} 수정">개체 정보 수정</button>`:''}</div>
-    ${bulkDetails(row,i,readonly)}${panelMode&&registrationOpen(r)&&e?.status!=='approved'?`<button type="button" class="text" data-action="panel-delete" data-index="${i}" aria-label="패널개체 ${i+1} 삭제">패널개체 삭제</button>`:''}${e?.reason?`<p class="entry-reason">${esc(e.reason)}</p>`:''}${conflict?`<p class="entry-reason">다른 화면에서 변경된 개체예요.</p><button type="button" class="text bulk-latest" data-action="bulk-latest" data-index="${i}">최신 자료 불러오기</button>`:''}</section>`;
+    ${bulkDetails(row,i,readonly)}${panelMode&&registrationOpen(r)&&e?.status!=='approved'?`<button type="button" class="text" data-action="panel-delete" data-index="${i}" aria-label="패널 개체 ${i+1} 삭제">패널 개체 삭제</button>`:''}${e?.reason?`<p class="entry-reason">${esc(e.reason)}</p>`:''}${conflict?`<p class="entry-reason">다른 화면에서 변경된 개체예요.</p><button type="button" class="text bulk-latest" data-action="bulk-latest" data-index="${i}">최신 자료 불러오기</button>`:''}</section>`;
    }).join('')}</div><p id="step-error" class="form-error" role="alert"></p>
-   ${panelMode?'':retainedEntries(r)+panelLink()}${listedItems().length?'<h3 class="auction-photo-heading">편성된 개체</h3>'+auctionPhotoList(listedItems()):''}${panelMode?'':pickupBlock(r)}
+   ${panelMode?'':retainedEntries(r)}${listedItems().length?'<h3 class="auction-photo-heading">편성된 개체</h3>'+auctionPhotoList(listedItems()):''}
    </div><div class="step-footer"></div></form>`,true);
   renderBulkActions();
   sheet.classList.add('bulk-sheet');
@@ -644,6 +653,21 @@
   }
   if(e.target.type==='file')await applyPhotoSelection(e.target);
  });
+ function bindParentName(role,input,onPick){
+  const scope=state.entryState;
+  window.CreoParentPicker?.bindName?.({
+   role,input,onPick,
+   source:()=>({ownerId:Store.VENDOR||scope.ownerId,parents:scope.parents,media:scope.media}),
+   isCurrent:()=>!busy&&!photoBusy&&scope===state.entryState&&input.closest('dialog')?.open&&
+     !input.closest('[hidden],[inert]')
+  });
+ }
+ function bindParentInputs(container){
+  for(const row of container.querySelectorAll('[data-photo-kind="sire"],[data-photo-kind="dam"]')){
+   const file=row.querySelector('input[type=file]'),name=row.querySelector('input[type=text]');
+   if(file&&name)bindParentName(row.dataset.photoKind,name,parent=>applyPhotoSelection(file,parent));
+  }
+ }
  let directUpload=null;
  document.addEventListener('click',event=>{
   const input=event.target;
@@ -672,7 +696,8 @@
   if(busy||photoBusy||!sheet.open||!sheet.contains(input)||(!parent&&!input.files?.length))return;
   const bulk=!!input.dataset.bulkPhoto,i=Number(input.dataset.index);
   const side=input.dataset.auctionParent||input.dataset.bulkPhoto||input.dataset.photo;
-  const selectedParent=parent?{name:parent.name||'',photoId:parent.photoId,...(side==='sire'?{photoId2:parent.photoId2||''}:{})}:null;
+  const selectedParent=parent?{name:parent.name||'',photoId:parent.photoId||'',...(side==='sire'?{photoId2:parent.photoId2||''}:{}),
+   selectedParentId:parent.id,selectedParentVersion:parent.version||0}:null;
   if(input.dataset.auctionParent){
    auctionPhotoItem=auctionItem(input.dataset.item,input.dataset.itemChannel);
    if(!auctionPhotoItem?.canEdit)return;
@@ -691,14 +716,17 @@
   if(!side||(bulk?!bulkEditable(i):!editable()))return;
   capture();photoBusy=true;setBusy(true);
   const row=bulk?bulkDrafts[i]:draft,scroll=$('.bulk-scroll')?.scrollTop;
+  const step=$('.entry-step-scroll'),top=step?.scrollTop;
   try{
    const ids=sidePhotoIds(row,side),changes=selectedParent||await uploadSelection(input,side,ids.length);
-   if(selectedParent)row.parents[side].name=selectedParent.name;
-   setDraftPhotos(row,side,[changes.photoId||ids[0],changes.photoId2||ids[1]].filter(Boolean));
+   if(selectedParent)row.parents[side]={...selectedParent,...(parent.morph?{morph:parent.morph}:{})};
+   const pickedIds=selectedParent?[changes.photoId,changes.photoId2]:[changes.photoId||ids[0],changes.photoId2||ids[1]];
+   setDraftPhotos(row,side,pickedIds.filter(Boolean));
    recovery[row.id]=structuredClone(row);await persistRecovery();dirty=true;
    if(bulk){openBulk();$('.bulk-scroll').scrollTop=scroll}
    else openDate(selected,slot);
    if(side!=='animal')window.OngNational?.showRole(sheet,side,bulk?i:undefined);
+   if(top!=null&&$('.entry-step-scroll'))$('.entry-step-scroll').scrollTop=top;
   }
   catch(error){$('#step-error').textContent=error.message}finally{photoBusy=false;setBusy(false)}
  }
@@ -707,30 +735,28 @@
   if(b.hasAttribute('data-reset-search')){
    const field=b.closest('.lot-find').querySelector('input');field.value='';filterLots(field);field.closest('.bulk-scroll').scrollTop=0;field.focus();return;
   }
-  if(b.dataset.panelDate){run(async()=>{
+  if(b.dataset.panelDate){
+   const date=b.dataset.panelDate;
+   if(sheet.open)return;
+   run(async()=>{
     if(b.dataset.panelCreate){
-     const panel=panelHome();
-     if(!panel||panel.date!==b.dataset.panelDate||panelEntries(panel.date).length)return;
+     if(!canAddPanel(date))return;
      await window.CreoVendorTransferProfile?.priority();
-     if(!b.isConnected)return;
-     if(!await window.CreoEntryReview.confirmPanel())return;
-     await addPanel(panel.date);return;
+     if(!b.isConnected||sheet.open)return;
+     if(!panelEntries(date).length&&!await window.CreoEntryReview.confirmPanel())return;
+     if(b.isConnected&&!sheet.open)await addPanel(date);
+     return;
     }
-    panelConfirmed=false;
-    if(!panelEntries(b.dataset.panelDate).length&&!auctionItems(b.dataset.panelDate).some(i=>i.auctionKind==='event')){
-     if(!await window.CreoEntryReview.confirmPanel())return;
-     panelConfirmed=true;
-    }
-    await commit(false);openPanels(b.dataset.panelDate);
-  });return;}
+    if(panelEntries(date).length||auctionItems(date).some(i=>i.auctionKind==='event'))openPanels(date);
+   });return;
+  }
    if(b.dataset.date){if(b.dataset.startRegistration){startRegistration(b.dataset.date);return}const r=reservation(b.dataset.date),index=Math.max(0,r?.entries.findIndex(e=>e&&['draft','submitted','changes_requested'].includes(e.status))??0);if(b.dataset.photos&&r?.entries[index]?.status==='submitted')editingSubmitted.add(r.entries[index].id);openDate(b.dataset.date);if(b.dataset.photos){const details=sheet.querySelector(`[data-bulk-row="${index}"] :is(.bulk-details,.od-family)`);if(details){details.open=true;details.querySelector('summary')?.focus()}else sheet.querySelector('[data-auction-parent]')?.focus()}return}
   if(b.dataset.month){const months=[...new Set(state.dates.map(d=>d.date.slice(0,7)))],next=months[months.indexOf(month)+Number(b.dataset.month)];if(next){month=next;renderCalendar()}return}
   if(b.dataset.slot!==undefined){run(async()=>{await commit(false);openDate(selected,Number(b.dataset.slot))});return}
   const action=b.dataset.action;
   if(action==='correct-assigned'){run(()=>openCorrection(b.dataset.item,b.dataset.itemChannel));return;}
   if(action==='panel-back'){if(state.dates.find(d=>d.date===selected)?.regionName!==state.vendor.region){close();return;}run(async()=>{await commit(false);openDate(selected)});return;}
-  if(action==='panel-add'){run(async()=>{if(!panelConfirmed&&!await window.CreoEntryReview.confirmPanel())return;panelConfirmed=false;await commit(false);await addPanel(selected)});return;}
-  if(action==='panel-delete'){const id=reservation().entries[Number(b.dataset.index)]?.id;if(!id||!confirm('이 패널개체를 삭제할까요? 일반 출품 개체는 유지됩니다.'))return;run(async()=>{await commit(false);const entry=panelEntries(selected).find(e=>e.id===id);state=await request({type:'delete-panel',date:selected,entryId:id,expectedVersion:entry.version});delete recovery[id];await persistRecovery();openPanels(selected);});return;}
+  if(action==='panel-delete'){const id=reservation().entries[Number(b.dataset.index)]?.id;if(!id||!confirm('이 패널개체를 삭제할까요? 일반 출품 개체는 유지됩니다.'))return;run(async()=>{await commit(false);const entry=panelEntries(selected).find(e=>e.id===id);state=await request({type:'delete-panel',date:selected,entryId:id,expectedVersion:entry.version});delete recovery[id];await persistRecovery();if(panelEntries(selected).length)openPanels(selected);else sheet.close();renderCalendar();});return;}
   if(action==='retry-draft-photo'){run(()=>retryDraftPhoto(b.dataset.photoId,b.dataset.index===undefined?undefined:Number(b.dataset.index)));return}
   if(action==='auction-photo-refresh'){run(async()=>{state=await request();auctionPhotoPending=null;for(const [key,row] of auctionNameDrafts){
    const item=auctionItem(row.itemId,row.itemChannelId),version=item?.correction?.references?.[row.side];
@@ -770,7 +796,6 @@
   if(action==='reserve')startRegistration(selected);
   if(action==='prev'||action==='next')run(async()=>{await commit(false);openDate(selected,action==='prev'?Math.max(0,slot-1):slot<entryLimit(reservation())-1?slot+1:undefined)});
    if(action==='reopen')run(async()=>{editingSubmitted.add(entry().id);openDate(selected,slot)});
-  if(action==='pickup')run(async()=>{const r=reservation();state=await request({type:'pickup',id:r.id,expectedVersion:r.version,pickup:!r.pickup});openDate(selected)});
  });
  document.addEventListener('submit',e=>{
   if(e.target.id==='bulk-entry-form'){
@@ -791,7 +816,7 @@
    });return;
   }
   if(e.target.id!=='entry-step-form')return;e.preventDefault();if(!e.target.reportValidity())return;run(async()=>{if(!await commit(true))return;const r=reservation(),missing=r.entries.slice(0,entryLimit(r)).findIndex(pending);openDate(selected,CreoVendorTasks.broadcastRegistrationComplete(r)||missing<0?undefined:missing);renderCalendar()})});
-  $('#close').onclick=close;sheet.addEventListener('cancel',e=>{e.preventDefault();close()});sheet.addEventListener('close',()=>{draft=null;bulkDrafts=null;panelMode=false;panelConfirmed=false;auctionPhotoItem=null;dirty=false;editingSubmitted.clear();(lastTrigger?.isConnected?lastTrigger:$('#refresh')).focus()});
+  $('#close').onclick=close;sheet.addEventListener('cancel',e=>{e.preventDefault();close()});sheet.addEventListener('close',()=>{draft=null;bulkDrafts=null;panelMode=false;auctionPhotoItem=null;dirty=false;editingSubmitted.clear();(lastTrigger?.isConnected?lastTrigger:$('#refresh')).focus()});
  $('#refresh').onclick=load;window.addEventListener('beforeunload',e=>{if(busy||photoBusy||auctionNameDrafts.size){e.preventDefault();e.returnValue=''}});
  load();
 })();

@@ -79,7 +79,9 @@ test('vendor prompt asks only for status first, remembers none and accepts a per
  await ready(()=>next.one('dialog form')?.hidden===false);
  assert.equal(next.one('#vtp-phone').value,'010-0000-0008');
  next.select('held');
- assert.match(next.one('#vtp-terms').textContent,/홍보 이미지.*공개/);
+ assert.match(next.one('#vtp-terms').textContent,/허가증 정보는 옹동2 홍보에 활용돼요/);
+ assert.match(next.one('#vtp-public-fields').textContent,/옹동2 홍보 이미지.*상호, 허가번호, 영업장 주소와 전화번호만 공개/);
+ assert.doesNotMatch(next.one('#vtp-terms').textContent,/전국크레자랑|전크자|씨랩|RTB/);
  next.set('permitNumber','제2026-055호');
  next.save();
  await ready(()=>next.button.dataset.permitStatus==='held');
@@ -142,4 +144,31 @@ test('a late status from a former work view cannot read another company or show 
  assert.equal(one('dialog'),null);
  assert.deepEqual(calls,['status']);
  assert.equal(button.dataset.permitStatus,'held');
+});
+
+test('initially empty permit fields automatically clear the mirrored report errors before submitting the mobile guide',async()=>{
+ const {ui,one,button,select,set}=screen();
+ const data={businessComplete:false,permitStatus:'',profileOverrides:[],registeredProfile:{},profile:{},canSign:false};
+ const started=ui.ensure({key:'new-company',button,request:async()=>data});
+ await ready(()=>one('dialog form')?.hidden===false);
+ select('held');
+ assert.ok(one('#vtp-partyAddress').error);
+ set('name','체험 업체');set('phone','01000000033');set('permitNumber','제2027-015호');
+ set('address','가상시 양도로 34 2층');
+ for(const field of ['Name','Phone','Address']){
+  const source=one('#vtp-'+field.toLowerCase()),mirror=one('#vtp-party'+field);
+  assert.equal(mirror.value,source.value);
+  assert.equal(mirror.error,'',field+' must be valid before the submit event');
+ }
+ set('partyPhone','01000000077');set('phone','01000000088');
+ assert.equal(one('#vtp-partyPhone').value,'01000000077');
+ assert.equal(one('[data-report-state]').textContent,'별도 입력');
+ one('[data-report-reset]').onclick();
+ assert.equal(one('#vtp-partyPhone').value,'01000000088');
+ assert.equal(one('[data-report-state]').textContent,'허가 정보와 같음');
+ assert.match(one('#vtp-terms').textContent,/옹동2 홍보에 활용돼요/);
+ select('none');
+ assert.ok(one('#vtp-public-fields').hidden);
+ assert.equal(one('#vtp-public-fields').textContent,'');
+ one('[data-close]').onclick();await started;
 });

@@ -8,9 +8,7 @@
     const target=date?'national-cre-'+date.replaceAll('-',''):'national-cre';
     if(q.get('channel')!=='national-cre'||channel.value!==target){link.remove();return;}
     link.href='/organizer-bookings.html?'+new URLSearchParams({channel:'national-cre',...(date?{broadcastDate:date,returnChannel:channel.value}:{})});
-    if(!link.isConnected)promo.before(link);
+    if(!link.isConnected)anchor.before(link);
   };
-  const promo=document.createElement('a');promo.className='btn';promo.textContent='홍보 일정 관리';promo.href='/promo-center.html?admin=1';anchor.before(promo);
   channel.addEventListener('change',update);new MutationObserver(update).observe(anchor,{attributes:true,attributeFilter:['href']});update();
-  const updatePromo=()=>{promo.hidden=channel.value!=='national-cre';};channel.addEventListener('change',updatePromo);new MutationObserver(updatePromo).observe(anchor,{attributes:true,attributeFilter:['href']});updatePromo();
 })();

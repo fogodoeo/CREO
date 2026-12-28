@@ -69,7 +69,12 @@
    await chooseCompany(linked.id);return;
   }
   if(await resumeFiling())return;if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork();return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
- async function loadProfile(){profile=await request('profile',{companyId:company});go('profile');}
+ async function loadProfile(){return openProfileFor(company)}
+ async function openProfileFor(id){
+  const fresh=await request('profile',{companyId:id});
+  sessionStorage.removeItem('vendor-setup-company');
+  company=id;profile=fresh;go('profile');
+ }
   async function chooseCompany(id){let selected=state.companies?.find(c=>c.id===id);if(!selected){await refresh();selected=state.companies?.find(c=>c.id===id);}if(!state.authenticated||state.phoneVerificationRequired||!selected)throw Error('업체 연결을 확인하고 다시 선택해 주세요.');if(selected.canClaim){await request('claim',{id});selected.canClaim=false;}company=id;sessionStorage.removeItem('vendor-setup-company');if(selected.setupRequired||q.has('review')){await loadProfile();return;}if(q.get('section')==='channels'){go('channels');return;}await navigate('home');}
  async function selectDirectoryCompany(selected){
   directoryRegion=selected.region;
@@ -83,27 +88,30 @@
  function form(id,fn){if($(id))$(id).onsubmit=e=>{e.preventDefault();run(fn);};}
  async function openWork(){
   go('work-loading');
-  try{const data=await request('work'),today=new Date(Date.parse(data.now)+9*3600000).toISOString().slice(0,10);workRows=data.rows.map(r=>({...r,finished:!!r.date&&r.date<today}));go('work');}
+  try{const data=await request('work'),today=new Date(Date.parse(data.now)+9*3600000).toISOString().slice(0,10);workRows=data.rows.map(r=>({...r,today,finished:!!r.date&&r.date<today}));go('work');}
   catch(e){go('work-error');throw e;}
  }
  function workHtml(){
-  const model=window.CreoVendorWork,rows=model.ordered(workRows),current=rows.filter(r=>!model.isHistory(r)),history=rows.filter(model.isHistory);
+  const model=window.CreoVendorWork,rows=model.ordered(workRows).filter(r=>!r.opensOn||r.hasSales||r.settlementAttention||r.setupRequired||r.canClaim),current=rows.filter(r=>!model.isHistory(r)),history=rows.filter(model.isHistory);
   const card=r=>{
    const settlement=model.primarySection(r)==='settlement';
    return `<article class="work-card"><div class="work-card-top"><span class="work-status" data-rank="${r.work.rank}">${esc(r.work.label)}</span>${r.date?`<time datetime="${esc(r.date)}">${esc(r.date.replaceAll('-','.'))}</time>`:''}</div><h2>${esc(r.name)}</h2><p class="work-vendor">${esc(r.vendorName)}${r.specialPanel?' · 특별 패널':r.region?' · '+esc(r.region):''}</p><p class="work-description">${esc(r.work.description)}</p>${r.setupRequired||r.canClaim?`<button class="primary" data-work="${r.index}" data-section="setup">${r.specialPanel?'패널 출품 시작':'업체 확인하고 시작'}</button>`:`<div class="work-actions"><button class="${settlement?'secondary':'primary'}" data-work="${r.index}" data-section="${r.kind==='national'?'booking':'entries'}">${r.specialPanel?'패널개체 등록·확인':r.kind==='national'?'방송일·출품 등록':r.entriesOpen?'출품 등록':'출품 내역'}</button><button class="${settlement?'primary':'secondary'}" data-work="${r.index}" data-section="settlement">낙찰·정산${r.settlementCount?' · '+Number(r.settlementCount):''}</button></div>`}${r.bookingAttention&&r.settlementAttention?`<p class="field-note">다음 방송 출품 ${Number(r.bookingCount)}회</p>`:''}<div class="work-card-footer"><button class="text-button" data-work="${r.index}" data-section="profile">업체 정보</button>${r.unavailable?'<span class="danger-text">상태 확인 필요</span>':''}</div></article>`;
   };
   return heading('내 경매')+
    `<div class="work-heading"><h2>진행·확인할 경매 ${current.length}</h2>${action('reload-work','새로고침','text-button')}</div>`+
-   (current.length?current.map(card).join(''):`<p class="empty">${history.length?'진행·확인할 경매가 없어요. 지난 내역은 아래에서 볼 수 있어요.':'연결된 경매가 없어요.'}</p>`)+
+   (current.length?current.map(card).join(''):`<p class="empty">${workRows.some(r=>r.opensOn)?'방송 8일 전부터 출품할 수 있어요.':history.length?'진행·확인할 경매가 없어요. 지난 내역은 아래에서 볼 수 있어요.':'연결된 경매가 없어요.'}</p>`)+
    (history.length?`<details class="work-past"><summary>지난 경매 ${history.length}</summary>${history.map(card).join('')}</details>`:'')+
-   action('work-auctions','다른 경매 참가','secondary')+
-   `<details class="work-help"><summary>경매가 안 보이나요?</summary><p>참가할 경매를 골라 업체를 등록해 주세요.</p><a class="help-link" href="tel:01049278600">운영자에게 문의</a></details>`;
+   `<details class="work-help"><summary>경매가 안 보이나요?</summary>${action('work-auctions','다른 업체 연결','secondary')}<a class="help-link" href="tel:01049278600">운영자에게 문의</a></details>`;
  }
  async function openWorkRow(index,section,target,chat=false){
   const row=workRows[index];if(!row)throw Error('경매 목록을 새로고침해 주세요.');
   if(row.kind==='national'){
    if(section==='setup'){await chooseCompany(row.companyId);return;}
-   if(section==='profile'){await navigate('profile',row.companyId);return;}
+   if(section==='profile'){await openProfileFor(row.companyId);return;}
+   if(section==='booking'&&target?.date){
+    const data=await request('select',{id:row.companyId});
+    location.href=window.CreoVendorWork.destination(row,data.token,'booking',target);return;
+   }
    if(target){const data=await request('select',{id:row.companyId});location.href=window.CreoVendorWork.destination(row,data.token,'settlement',target)+(chat?'#chat':'');return;}
    await navigate(section,row.companyId,chat);return;
   }
@@ -190,7 +198,6 @@
  function render(){
   window.OngMobile?.putBack();$('main').classList.remove('ong-flow');
   document.body.classList.toggle('work-screen',screen.startsWith('work'));
-  const promo=document.querySelector('.promo-library-entry');if(promo)promo.hidden=!['directory','register','search','join','pending','owner-setup','owner-pending','profile','channels','companies'].includes(screen);
   $('back').hidden=(screen==='channels'&&state.companies.length<2)||(['login','profile','companies','verify-required','unavailable'].includes(screen));$('account').hidden=!state?.authenticated;$('main').classList.toggle('has-nav',screen==='profile');$('main').classList.toggle('login-screen',screen==='login');document.querySelector('.portal-nav')?.remove();
   if(screen!=='profile')window.CreoVendorShell?.clear();
   const html={
@@ -211,7 +218,7 @@
    directory:()=>heading('전국크레자랑 업체 선택')+finder()+`<label class="field" for="directory-region">지역<select id="directory-region"><option value="">지역 선택</option>${state.regions.map(r=>`<option ${r===directoryRegion?'selected':''}>${esc(r)}</option>`).join('')}</select></label><div id="directory-results" class="result-list" aria-live="polite"></div>`+(state.preregisteredOnly?'':`<div class="register-option"><span>업체가 없나요?</span>${action('new-company','새 업체 등록','text-button')}</div>`),
    unavailable:()=>heading('접속을 준비하고 있어요','잠시 후 다시 열어 주세요.')+action('retry','다시 확인'),
    'panel-account':()=>heading('해치랩 스튜디오','등록된 대표 또는 승인된 직원 계정으로 로그인해 주세요.')+action('filing-switch','다른 계정으로 로그인')+'<a class="help-link" href="/vendor-access.html">내 경매로</a>',
-   login:()=>(q.get('section')==='hatch-lab'?heading('해치랩 스튜디오','전국 크레 대자랑 · 특별 패널 출품'):heading('업체 로그인'))+`<div class="login-actions">${state.kakaoAvailable?`<form id="kakao-form" method="post" action="/api/platform/buyer-account/start"><input type="hidden" name="returnTo" value="vendor"><button class="kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.3 4.8 6.7l-1.1 4 4.6-2.8 1.7.1c5.5 0 10-3.6 10-8S17.5 3 12 3Z"/></svg>카카오로 시작하기</button></form>`:''}${state.smsAvailable?action('phone-login','전화번호로 로그인',state.kakaoAvailable?'secondary':'primary'):'<p class="muted">문자 로그인을 준비 중이에요. 잠시 후 다시 시도해 주세요.</p>'}<label class="check"><input id="remember" type="checkbox" checked>로그인 유지</label></div>`,
+   login:()=>(q.get('section')==='hatch-lab'?heading('해치랩 스튜디오','전국 크레 대자랑 · 특별 패널 출품'):heading('업체 로그인'))+`<div class="login-actions">${state.kakaoAvailable?`<form id="kakao-form" method="post" action="/api/platform/buyer-account/start"><input type="hidden" name="returnTo" value="vendor"><button class="kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.3 4.8 6.7l-1.1 4 4.6-2.8 1.7.1c5.5 0 10-3.6 10-8S17.5 3 12 3Z"/></svg>카카오로 시작하기</button></form>`:''}${state.smsAvailable?action('phone-login','전화번호로 로그인',state.kakaoAvailable?'secondary':'primary'):'<p class="muted">문자 로그인을 준비 중이에요. 잠시 후 다시 시도해 주세요.</p>'}<label class="check"><input id="remember" type="checkbox"${sessionStorage.getItem('vendor-remember')==='false'?'':' checked'}>로그인 유지</label></div>`,
    phone:()=>heading('전화번호로 로그인')+`<form id="phone-form">${field('휴대전화 번호','phone','type="tel" inputmode="tel" autocomplete="tel-national" placeholder="010-0000-0000" maxlength="13" required')}<div class="actions"><button class="primary">인증번호 받기</button></div></form>`,
    verify:()=>heading('인증번호를 입력해 주세요',esc(fmt(otp.phone))+'로 문자를 보냈어요')+`<form id="verify-form">${field('인증번호','otp-code','type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required')}<p class="field-note" id="otp-time"></p><div class="actions"><button class="primary">확인</button>${action('resend','인증번호 다시 받기','text-button')}</div></form>`,
    choice:()=>heading('어떻게 시작할까요?')+`<button id="new-company" class="choice"><span><strong>업체 등록하기</strong><small>처음 참여하는 업체예요</small></span><span class="chevron">›</span></button><button id="find-company" class="choice"><span><strong>직원으로 참여하기</strong><small>등록된 업체와 함께 관리해요</small></span><span class="chevron">›</span></button>`,
@@ -224,7 +231,7 @@
    'owner-pending':()=>heading('대표 번호 연결을 마쳐 주세요')+(state.ownerSetups||[]).map(r=>`<div class="review-request"><strong>${esc(r.companyName)}</strong><small>${esc(fmt(r.phone))}</small><button class="primary" data-complete-setup="${esc(r.id)}" type="button">이 번호로 연결하기</button><button class="text-button" data-cancel-setup="${esc(r.id)}" type="button">연결 신청 취소</button></div>`).join('')+`<div class="actions">${action('check-owner-setup','연결 상태 확인','text-button')}${action('setup-directory','다른 업체 찾기','text-button')}</div>`,
    'request-result':()=>heading(state.requestResults[0].kind==='owner-setup'?'대표 연결 요청을 확인해 주세요':state.requestResults[0].status==='removed'?'업체 연결이 해제됐어요':'참여 요청이 거절됐어요',esc(state.requestResults[0].name))+`<p class="muted">${state.requestResults[0].kind==='owner-setup'?(state.requestResults[0].status==='superseded'?'이미 다른 대표 계정이 연결됐어요. 운영자에게 확인해 주세요.':'연결 요청이 반려됐어요. 대표자 이름과 번호를 운영자에게 확인한 뒤 다시 신청해 주세요.'):state.requestResults[0].status==='removed'?'다시 참여하려면 대표의 승인이 필요해요.':'업체 대표에게 확인한 뒤 다시 요청해 주세요.'}</p>`+action('ack-result','확인'),
    companies:()=>heading('업체를 선택해 주세요')+state.companies.map(c=>`<button class="result" data-company="${esc(c.id)}"><span><strong>${esc(c.name)}${c.profileAttention?dot():''}</strong><small>${esc(c.region)}${c.setupRequired?' · 정보 등록 필요':c.approvalCount?' · 직원 승인 '+c.approvalCount+'건':''}</small></span><span class="chevron">›</span></button>`).join('')+action('other-company','다른 업체 찾기','text-button'),
-    channels:()=>heading('참여 프로그램',esc(state.companies.find(c=>c.id===company)?.name||''))+`<section id="vendor-promo-notice" hidden aria-label="홍보 게시 일정"></section><button type="button" id="open-national" class="choice"><span><strong>전국크레자랑</strong><small>내 방송일과 출품 개체 관리</small></span><span class="chevron" aria-hidden="true">›</span></button>`,
+    channels:()=>heading('참여 프로그램',esc(state.companies.find(c=>c.id===company)?.name||''))+`<button type="button" id="open-national" class="choice"><span><strong>전국크레자랑</strong><small>내 방송일과 출품 개체 관리</small></span><span class="chevron" aria-hidden="true">›</span></button>`,
    profile:()=>profileHtml()
   };
   $('main').innerHTML=(html[screen]||html.login)();
@@ -246,9 +253,7 @@
     };
     permitChecks.push({key,button,request:send,active:()=>screen==='work'&&button.isConnected});
    }
-   if(row.kind==='channel'&&(!row.date||row.date==='2026-12-15')&&/^(?:rtb|rtb-20261215|rtb-preview)$/i.test(row.channelId)){const link=document.createElement('a');link.className='help-link';link.href='/rtb-promo.html';link.textContent='RTB 홍보 원고';card.append(link);}
    if(row.kind==='national'){
-    const link=document.createElement('a');link.className='help-link';link.href='/promo-center.html?company='+encodeURIComponent(row.companyId);link.textContent='전크자 홍보 원고';card.append(link);
     if(row.seasonResponse?.visible){
      const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.seasonCompany=row.companyId;
      button.textContent='시즌3 참가 여부 · '+({accepted:'참가',declined:'불참',pending:'미응답'}[row.seasonResponse.status]||'미응답');
@@ -292,7 +297,6 @@
   bind('auction-back-vendors',()=>selectAuction(joinAuction.id));
   form('auction-join-form',async()=>{const result=await request('auction-join',{channelId:joinAuction.id,vendorId:joinVendor?.id||'',name:joinVendor?.name||$('auction-vendor-name').value,requestId:auctionRequestId,consent:$('auction-owner-consent').checked});await refresh();await finishAuctionJoin(result.vendorId);});
   for(const b of document.querySelectorAll('[data-work]'))b.onclick=()=>run(()=>openWorkRow(Number(b.dataset.work),b.dataset.section));
-  if(screen==='channels')window.CreoVendorShell?.mountPromo($('vendor-promo-notice'),company);
   if(['login','phone','register','join','profile','choice','directory'].includes(screen)){
    const footer=document.createElement('div');footer.className='privacy-links';
    footer.innerHTML='<a href="/vendor-privacy.html" target="_blank" rel="noopener">개인정보처리방침<span class="sr-only"> (새 창)</span></a><a href="tel:01049278600">문의</a>';
@@ -348,8 +352,21 @@
     const profilePage=()=>{
       const u=window.OngMobile;
       const c=state.companies.find(c=>c.id===company);
-      const tools=u.icon('exit','person','로그아웃'),action=cmd=>{
-        if(cmd==='exit')return $('account').click();
+      const tools='',action=cmd=>{
+        if(cmd==='dock:shop'){
+          const choices=state.companies.map((account,i)=>u.row('switch:'+i,'store',account.name,account.region,
+            account.id===company?u.ic('tick',20):u.chevron)).join('');
+          return u.sheet('업체 선택',choices+u.row('link','plus','다른 업체 연결')+
+            u.row('business:more','person','계정 관리')+u.row('exit','person','로그아웃'));
+        }
+        if(cmd.startsWith('switch:')){
+          const account=state.companies[Number(cmd.split(':')[1])];u.closeSheet();
+          if(!account||account.id===company)return;
+          if(account.canClaim||account.setupRequired)return run(()=>chooseCompany(account.id));
+          return run(()=>openProfileFor(account.id));
+        }
+        if(cmd==='link'){u.closeSheet();return run(openAuctions)}
+        if(cmd==='exit'){u.closeSheet();return $('account').click()}
         if(cmd==='dock:me')return;
         if(cmd==='dock:list')return run(()=>navigate('booking',company));
         if(cmd==='dock:sales'||cmd==='dock:chat')return run(()=>navigate('settlement',company,cmd==='dock:chat'));
@@ -360,11 +377,11 @@
         await request('profile',{companyId,action:'instagram',instagramId,previousInstagramId,revision:profile.revision});
         return request('profile',{companyId});
       };
-      if(window.OngProfile?.index({p:profile,name:c?.name,id:company,tools,action,saveInstagram,node:$('main'),portal:true}))return;
+      if(window.OngProfile?.index({p:profile,name:c?.name,id:company,tools,action,saveInstagram,node:$('main'),portal:true,switchShop:true}))return;
       if(u.page({role:'shop',zone:'me',name:c?.name,logo:profile?.logoUrl,body:'<div class="wrap personal-file">'+u.frameLead('업체정보','shop')+'<slot name="native"></slot></div>',tools,action}))u.slot($('main'));
     };
     window.OngAccess({screen,state,opening,knownName,eventHint,openWork,openAuctions,openDirectory,run,request,choose:chooseResult,joinAuctions,selectAuction,
-        workRows,openWorkRow,profilePage,special:q.get('section')==='hatch-lab'});
+        company,workRows,openWorkRow,profilePage,special:q.get('section')==='hatch-lab'});
   }
  }
  function needsContactVerification(phone){return phone!==state.phone&&registration.verifiedPhone!==phone;}
@@ -447,6 +464,10 @@
    transfer.setAttribute('aria-haspopup','dialog');
    const companyId=company;
    window.CreoVendorTransferProfile?.ensure({key:'company:'+companyId,button:transfer,
+    onInquiry:(update,expected)=>{
+      if(screen==='profile'&&company===companyId&&profile.revision===expected)
+       Object.assign(profile,{revision:update.directoryRevision,inquiryPhoneMode:update.inquiryPhoneMode,inquiryPhone:update.inquiryPhone});
+    },
     active:()=>screen==='profile'&&company===companyId,request:body=>request('transfer-profile',{...body,companyId})});
   }
   window.CreoVendorShell?.showSeason(company,profile);

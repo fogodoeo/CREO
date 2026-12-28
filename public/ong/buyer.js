@@ -13,8 +13,8 @@
  let paused=false;
   const radio=on=>`<span class="radio ${on?'checked':''}">${on?ic('tick',14,3):''}</span>`;
  function paymentMotion(type,paused){
-   const art=paymentSymbol(type);
-   if(type==='done')return `<span class="motion-object" aria-hidden="true">${art}</span>`;
+   const art=paymentSymbol(type,paused);
+   if(type==='done'||scope.OngSymbols.reducedData())return `<span class="motion-object" aria-hidden="true">${art}</span>`;
    const label=paused?'움직임 다시 재생':'움직임 멈추기';
    return `<div class="motion-object" data-paused="${!!paused}">${art}${btn('pause-art','<span aria-hidden="true"></span>','motion-switch','aria-label="'+label+'" title="'+label+'"')}</div>`;
  }
@@ -25,11 +25,17 @@
    const l=c.state||{},label=x?.label||c.data.selection?.address||'';
    if(!label)return row('dock:jobs','pin','수령지 선택');
    const home=x?.type==='pickup',name=home?label:l.pargeShop||c.data.selection?.pargeShop||label;
-   const mark=home?logo({name,logo:x?.logoUrl},'pickup-mark'):x?.type==='dodosi'?delivery:ic('pin',24);
+   const mark=home?logo({name,logo:x?.logoUrl},'pickup-mark'):x?.type==='dodosi'?delivery:u.spot('pin');
    const addr=home?x?.pickupAddress||x?.address||'매장 직수령':l.pargeRegion||x?.provider||label;
    const change=editable&&canChange(c);
    const body=mark+cell(e(name),e(addr))+(change?'<span class="endhint">변경</span>':'');
    return change?btn('edit-place',body,'row method'):'<div class="row method">'+body+'</div>';
+ }
+ function broadcastLink(d){
+   const next=d.broadcastCalendar?.events?.[0];
+   if(!next)return '';
+   const sub=[day(next.date),next.name,next.edition?.replace(/^시즌\d+\s*/,'')].filter(Boolean).join(' ');
+   return btn('upcoming',u.spot('cal')+cell('다음 방송',e(sub))+chevron,'row od-row od-next-show','aria-haspopup="dialog"');
  }
  function pick(c){
    const {data:d,state:s}=c;
@@ -37,7 +43,7 @@
    const records=(d.destinations||[]).map((v,i)=>({v,i})).sort((a,b)=>(a.v.type==='pickup')-(b.v.type==='pickup'));
    const list=map(records,({v,i})=>{
      const home=v.type==='pickup',picked=s.destinationId===v.id,status=home?picked:picked&&!!s.pargeShop;
-     const mark=home?logo({name:v.label,logo:v.logoUrl},'pickup-mark'):v.type==='dodosi'?delivery:ic('pin',22);
+     const mark=home?logo({name:v.label,logo:v.logoUrl},'pickup-mark'):v.type==='dodosi'?delivery:u.spot('pin');
      const name=home?v.label:status?s.pargeShop:v.provider||v.label;
      const label=home?'매장 직수령 (무료)':status?s.pargeRegion:'정거샵 검색';
      const extra=home?(v.pickupAddress||v.address):'';
@@ -47,8 +53,8 @@
    });
    const recent=previous?'<section class="surface od-summary"><p class="od-hint">이전에 등록한 수령지</p><h3>'+e(previous.label)+'</h3>'+
      cta('use-place','이 수령지 사용')+btn('new-place','다른 수령지'+chevron,'quietlink frame-all')+'</section>':'';
-   const destinations='<section class="section surface destinations"><div class="sec"><h3>수령 방법'+dot('수령지 선택 필요')+'</h3>'+
-     (d.items?.length>1?small(d.items.length+'마리'):'')+'</div><div class="methods" role="group" aria-label="수령 방법">'+
+   const destinations='<section class="section surface destinations"><div class="sec"><h3>수령 방법'+dot('수령지 선택 필요')+'</h3></div>'+
+     '<div class="methods" role="group" aria-label="수령 방법">'+
      (list||empty('선택할 수 있는 수령처가 없어요'))+'</div></section>';
    const carrier=c.chosen&&c.chosen.type!=='pickup'&&!$('parge').hidden;
    const cancel=c.editing?btn('cancel-place','변경 취소','quietlink frame-all'):'';
@@ -64,16 +70,19 @@
          el.setAttribute('placeholder','지역 또는 정거샵 검색');
        }};
    }
-   const listing=btn('dock:list',cell('낙찰내역')+small(c.current.length+'곳 '+d.items.length+'마리')+chevron,'row od-row');
-   const body='<div class="wrap checkout">'+headline('어디서 받으시나요?','parcel')+(recent||destinations)+cancel+
-     '<section class="surface">'+listing+'</section></div>';
-   return {body,bottom:pair('낙찰가 합계',won(d.totals?.auctionAmount??d.items.reduce((s,x)=>s+x.soldAmount,0)),'sum'),key:'place'};
+   const count=c.current.length+'곳 '+d.items.length+'마리';
+   const total=won(d.totals?.auctionAmount??d.items.reduce((sum,item)=>sum+Number(item.soldAmount||0),0));
+   const listing=btn('dock:list',cell('낙찰가 합계',count)+'<strong class="od-auction-value">'+total+'</strong>'+chevron,
+     'row od-row od-auction-summary','aria-label="낙찰가 합계 '+total+', '+count+', 낙찰내역 보기"');
+   const body='<div class="wrap checkout'+(records.length<=3?' od-first-pick':'')+'">'+headline('어디서 받으시나요?','parcel')+(recent||destinations)+cancel+
+     '<section class="surface od-lot-total">'+listing+'</section>'+(d.broadcastCalendar&&!c.editing?broadcastLink(d):'')+'</div>';
+   return {body,key:'place'};
  }
  function methods(r,c){
    const cur=c.state.payments[r.v.key];
    return '<div class="pay-methods">'+map(methodButtons(r.v),b=>{
      const k=b.dataset.method,on=cur===k,bank=k==='bank_transfer';
-     return btn('method:'+r.id+':'+k,(bank?ic('account'):ic('card'))+cell(bank?'계좌이체':'카드 결제',bank?'':'업체가 결제 링크를 보내요')+
+     return btn('method:'+r.id+':'+k,u.spot(bank?'account':'card')+cell(bank?'계좌이체':'카드 결제',bank?'':'업체가 결제 링크를 보내요')+
        radio(on),'row method','aria-pressed="'+on+'"'+(b.disabled?' disabled':''));
    })+'</div>';
  }
@@ -120,6 +129,9 @@
       (controls||link&&canReport?'<div class="bill-options od-between">'+controls+(link&&canReport?btn('report:'+id,'카드로 결제했어요'+chevron,'quietlink'):'')+'</div>':'');
  }
 
+ function reportHint(notice,key,paid){
+   return !paid&&notice?.warning&&notice.vendorKey===key?notice.hint||'':'';
+ }
  function receipt(c){
    const {data:d,current:a}=c;
    const open=r=>!c.paid(r.v)&&!c.reported(r.v);
@@ -130,27 +142,29 @@
    const bank=(activeRow?[activeRow]:pending).every(r=>r.v.payment?.method==='bank_transfer');
    const title=done?'결제가 완료됐어요':c.pending?'변경 요청 확인 중':d.readOnly?'결제 내역':state==='link'?'카드 결제 안내를 기다려 주세요':
      activeRow?(bank?'계좌로 입금해 주세요':'카드로 결제해 주세요'):bank?'업체가 입금을 확인하고 있어요':'업체가 결제를 확인하고 있어요';
-   const scene=state==='due'?stageArt('bank','due'):paymentMotion(state,paused);
-   const warning=!done&&!activeRow&&pending.length?'<p class="bill-warning">방송 중에는 확인이 늦어질 수 있어요. 다시 결제하지 마세요.</p>':'';
+   const scene=state==='due'?(bank?stageArt('bank','due'):u.spot('card')):paymentMotion(state,paused);
+   const warning=!done&&!activeRow&&pending.length?'<p class="bill-warning">방송 중에는 확인이 늦어질 수 있어요.<br>다시 결제하지 마세요.</p>':'';
    const heading='<div class="bill-head bill-'+state+' app-title" data-scene="bill-'+state+'">'+scene+'<div role="status" aria-atomic="true"><h3 tabindex="-1">'+
      title+'</h3>'+warning+'</div></div>';
+   const notice=!d.readOnly&&$('payment-report-feedback')?c.state.reportNotice:null;
    const others=a.filter(x=>x!==activeRow).sort((a,b)=>Number(c.paid(a.v))-Number(c.paid(b.v)));
    const list=map(others,r=>{
      const cmd=c.reported(r.v)?'wait:':open(r)&&!d.readOnly&&!c.pending?'pay:':'details:';
      const label=c.paid(r.v)?'결제 완료':r.v.payment?.shippingChangedAfterReport?'금액 확인 중':r.label;
+     const hint=reportHint(notice,r.v.key,c.paid(r.v));
      return '<div class="bill-item"><div class="seller-line">'+c.sellerFace(r.v,r.id)+btn(cmd+r.id,cell(won(r.total),e(label))+chevron,'bill-open',
-       'aria-label="'+e(r.v.name)+' '+label+' 내역"')+'</div></div>';
+       'aria-label="'+e(r.v.name)+' '+label+' 내역"')+'</div>'+
+       (hint?'<p class="seller-alert" role="status">'+e(hint)+'</p>':'')+'</div>';
    });
    const bills=list?done&&others.length>1?'<details class="surface bill-group bill-closed" open><summary>'+cell('총 결제 금액')+
      '<strong>'+won(a.reduce((sum,r)=>sum+r.total,0))+'</strong>'+ic('down',18)+'</summary>'+list+'</details>':
      '<section class="surface bill-group" aria-label="업체별 결제 내역">'+list+'</section>':'';
    const hint=incomplete(c)?'<section class="surface personal-file">'+btn('filing','<span class="next-illust">'+stageArt('identity','handoff')+'</span>'+cell('양수인 정보 입력')+dot()+chevron,'row od-row next-step')+'</section>':'';
    const alert=!d.readOnly&&!$('change-banner').hidden?'<p class="pay-guide">'+e($('change-banner').textContent)+'</p>':'';
-   const report=$('payment-report-feedback');
    const deliveryInfo=d.selection?'<section class="section surface final-place"><div class="sec"><h3>수령지</h3></div>'+locationRow(c,true)+
       (!d.readOnly?'<slot name="schedule"></slot>':'')+'</section>':'';
    const body='<div class="wrap checkout shop-bills">'+heading+hint+alert+(activeRow?active(activeRow,c):'')+
-     (report&&!d.readOnly?'<p class="pay-guide" role="status">'+e(report.textContent)+'</p>':'')+bills+deliveryInfo+
+     bills+deliveryInfo+(!activeRow?broadcastLink(d):'')+
      btn('dock:list','전체 낙찰내역'+chevron,'quietlink frame-all')+'</div>';
    return {body,key:'receipt',ready(){if(d.selection&&!d.readOnly)u.slot($('delivery-schedule'),'schedule')}};
  }
@@ -169,7 +183,7 @@
    const name=c.data.buyer.phoneLast4?'010-****-'+e(c.data.buyer.phoneLast4):'';
    const location='<section class="surface final-place"><div class="sec"><h3>수령지</h3><span class="sub">'+day(c.date)+'</span></div>'+locationRow(c,true)+'</section>';
    const documents=canRegister()?'<section class="surface personal-file">'+row('filing','note','양수인 정보','',
-     '<span class="personal-state">'+(saved?'저장 완료':incomplete(c)?'입력하기':'확인')+'</span>'+chevron)+row('documents','receipt','신고 자료','PDF · 엑셀')+'</section>':'';
+     '<span class="personal-state'+(saved?' ready':'')+'">'+(saved?'저장 완료':incomplete(c)?'입력하기':'확인')+'</span>'+chevron)+row('documents','receipt','신고 자료','PDF · 엑셀')+'</section>':'';
    const library='<section data-od-library class="surface personal-file"'+(libraryLink()?'':' hidden')+'>'+row('library','photo','내 보관함','지난 방송 사진')+'</section>';
    return {body:'<div class="wrap frame-personal">'+frameLead('내 정보','profile',name)+location+documents+library+'</div>'};
  }
@@ -190,6 +204,7 @@
    if(type==='library')return libraryLink()?.click();
    if(type==='pause-art'){
      paused=!paused;b.parentElement.dataset.paused=String(paused);
+     scope.OngSymbols.play(b.parentElement,!paused);
      b.setAttribute('aria-label',b.title=paused?'움직임 다시 재생':'움직임 멈추기');return;
    }
    if(type==='pick'){

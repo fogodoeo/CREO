@@ -25,11 +25,16 @@
    return allRooms.get(key(r.d))?.find(room=>r.lines.some(l=>room.items.includes(l.item.id)));
  }
  function badge(){
-   const n=unread(),b=el('.deck-nav [data-cmd="dock:chat"]');
-   if(!b)return;
-   b.querySelector('.frame-counter')?.remove();
-   if(n)b.querySelector('.nav-icon')?.insertAdjacentHTML('beforeend','<span class="frame-counter" aria-hidden="true">'+(n>99?'99+':n)+'</span>');
-   b.setAttribute('aria-label',n?'대화 미확인 '+n+'건':'대화');
+   const n=unread(),text=n>99?'99+':String(n);
+   for(const selector of ['#journey','#drawer']){
+     const b=el(selector+' .deck-nav [data-cmd="dock:chat"]');
+     if(!b)continue;
+     const counter=b.querySelector('.frame-counter');
+     if(!n)counter?.remove();
+     else if(counter)counter.textContent=text;
+     else b.querySelector('.nav-icon')?.insertAdjacentHTML('beforeend','<span class="frame-counter" aria-hidden="true">'+text+'</span>');
+     b.setAttribute('aria-label',n?'대화 미확인 '+n+'건':'대화');
+   }
  }
  function filterLine(){
    return '<div class="activity-filters" role="group" aria-label="대화 필터">'+map(Object.keys(label),k=>
@@ -39,12 +44,14 @@
    const name=e(r.v.name),code=e(r.lines[0]?.code||'')+(r.lines.length>1?' 외 '+(r.lines.length-1):'');
    const where='<span class="activity-meta">'+e(date(r))+' &ensp;'+code+'</span>';
    const avatar=shop?photo(r.lines[0]):logo({name:r.v.name,logo:r.v.logoUrl||r.v.contact?.logoUrl});
-   const wait=v.unread?'<span class="unread-mark" aria-label="안 읽음"></span>':'';
+   const n=Number.isSafeInteger(v.unread)&&v.unread>0?v.unread:0;
+   const wait=n?'<span class="unread-mark" role="img" aria-label="안 읽은 메시지 '+n+'개">'+(n>99?'99+':n)+'</span>':'';
    const text=e(v.preview||u.roundName(r.d.round.name||r.d.channel.name,roundDate(r))||'방송');
-   const time=!v.open?chevron:v.lastAt?'<span class="last-time">'+e(when(v.lastAt))+'</span>':ic('text',21);
+   const time=v.lastAt?'<span class="last-time">'+e(when(v.lastAt))+'</span>':'';
+   const tail=time||wait?'<span class="room-tail">'+time+wait+'</span>':'';
    return btn('chat-open:'+r.id,avatar+'<span class="room-copy"><span class="room-head"><strong>'+name+'</strong>'+where+
-     '</span><span class="room-preview">'+text+'</span></span><span class="room-tail">'+time+wait+'</span>',
-     'activity-room'+(!v.open?' archived-room':'')+(v.unread?' unread':'')+(v.count?'':' new-room'));
+     '</span><span class="room-preview">'+text+'</span></span>'+tail,
+     'activity-room'+(!v.open?' archived-room':'')+(n?' unread':'')+(v.count?'':' new-room'));
  }
  function results(c){
    const find=norm(query.term);
@@ -108,6 +115,8 @@
    }
  }
  function page(c){
+   // A cached home badge can be older than the newest message on entry.
+   if(!isCurrent(context))later.delete(key(c.data));
    context=c;
    if(!c.focusKey)lastFocus='';
    busy=true;
@@ -120,7 +129,7 @@
  }
  const photosPicker=()=>`<input type="file" id="attach-files" accept="image/jpeg,image/png,image/webp,image/avif" aria-label="사진 선택" hidden>
      <div class="picked" hidden></div>`;
- const photoButton=()=>btn('chat-attach',ic('photo',22,1.85),'add-image','aria-label="사진 첨부" title="사진 첨부"');
+ const photoButton=()=>btn('chat-attach',u.spot('photo'),'add-image','aria-label="사진 첨부" title="사진 첨부"');
  const deadlineText=()=> '낙찰 후 7일간';
  const M={MAX_TEXT:500,MIN_TEXT:10};
  const composeBox=(cmd,id,placeholder,label,period)=>`<div class="composer">
@@ -132,7 +141,7 @@
  function pictureButtons(list,room,role){
    let prior;
    return map(list,m=>{
-     const at=when(m.at),thumb=m.photo?'<div class="received-images">'+btn('chat-picture:'+m.no,ic('photo',28)+'<span>사진 보기</span>','chat-image od-chat-photo','aria-label="사진 크게 보기"')+'</div>':'';
+     const at=when(m.at),thumb=m.photo?'<div class="received-images">'+btn('chat-picture:'+m.no,u.spot('photo')+'<span>사진 보기</span>','chat-image od-chat-photo','aria-label="사진 크게 보기"')+'</div>':'';
      const badge=m.mine?'<span class="unread-one" role="img" aria-label="상대방이 아직 읽지 않음" '+(room.readUntil>=m.no?'hidden':'')+'>1</span>':'';
      const start=!prior||prior.mine!==m.mine||m.at-prior.at>180000;prior=m;
      const meta='<span class="chat-time">'+badge+e(at)+'</span>';
@@ -166,18 +175,19 @@
    const i=rooms.findIndex(row=>row.id===v.id);
    if(i>=0)rooms[i]=v;
    x.room=v;x.until=Date.now()+v.wait;
-   badge();refresh(x.c);
+   if(isCurrent(x.c))refresh(x.c);else badge();
  }
  const lastAtBottom=box=>box.scrollHeight-box.clientHeight-box.scrollTop<32;
+ const obscured=()=>!!el('.od-room-receipt[open],.od-big-photo[open]')||!!document.querySelector('dialog[open]');
  function scheduleSeen(x){
-   if(!alive(x)||x.marking||document.hidden||!x.room.unread||!dialog().open||document.querySelector('dialog[open]'))return;
+   if(!alive(x)||x.marking||document.hidden||!x.room.unread||!dialog().open||obscured())return;
    const area=$('.body');if(!area||!lastAtBottom(area))return;
    const last=$('.bubble:last-of-type');
    if(!last||Number(last.dataset.line)!==x.room.count||last.getBoundingClientRect().bottom>area.getBoundingClientRect().bottom+2)return;
    if(x.timer)return;
    x.timer=setTimeout(async()=>{
      x.timer=0;
-     if(!alive(x)||!dialog().open||!last.isConnected||!lastAtBottom(area)||document.hidden||document.querySelector('dialog[open]'))return;
+     if(!alive(x)||!dialog().open||!last.isConnected||!lastAtBottom(area)||document.hidden||obscured())return;
      x.marking=true;
      try{
        const res=await post(x.c,x.r.d,'seen',{id:x.room.id,through:+last.dataset.line});
@@ -281,15 +291,50 @@
  function closed(){
    return '<div class="chat-ended" role="status"><strong>'+ic('clock',18)+'대화가 종료됐어요</strong><span>방송일로부터 30일간 볼 수 있어요.</span></div>';
  }
- function help(x){
-   const {r,c}=x,pay=c.paid(r.v)?'결제 완료':c.reported(r.v)?'방송 중에는 입금 확인이 늦어질 수 있어요. 다시 입금하지 마세요.':
-     r.v.payment?.method==='card'?'업체가 확인한 뒤 결제 링크를 보내요.':'낙찰내역에서 계좌와 금액을 확인해 주세요.';
-   return '<div id="quick-help" hidden>'+u.pair('결제',e(pay))+u.pair('수령지',e(r.stop||'선택 전'))+
-      u.pair('양수인 정보','내 정보에서 확인')+'</div>';
+ function receiptBody(c,r){
+   const {v,lines}=r,p=v.payment||{},paid=c.paid(v);
+   const picked=c.shop?!!v.destination:!!r.d.submittedAt;
+   const state=paid?'결제 완료':!picked?'수령지 선택 전':r.label;
+   const cost=picked||paid?c.prices(r):u.pair('낙찰가 합계',won(r.total),'sum');
+   const method=p.method==='card'?'카드 결제':p.method==='bank_transfer'?'계좌이체':'';
+   const note=!c.shop&&!paid&&!v.changePending&&picked?(
+     p.cardLinkCancellationRequired||p.shippingChangedAfterReport?'금액을 다시 확인하고 있어요.':
+     c.reported(v)?'방송 중에는 업체 확인이 늦어질 수 있어요.':
+     state==='카드 준비 중'?'업체가 확인한 뒤 결제 링크를 보내요.':''):'';
+   const footer=c.shop&&r.stage==='action'?cta('chat-manage','판매내역에서 확인'):'';
+   const single=lines.length===1?lines[0]:null;
+   const noteLine=single?.note&&!single.image?'<p class="note">'+e(single.note)+'</p>':'';
+   return '<section class="room-items">'+c.lots(r,true)+noteLine+'</section>'+
+      '<section class="room-prices">'+cost+'</section>'+
+      '<section class="room-status">'+u.pair('수령지',r.stop||'선택 전')+
+      (method?u.pair('결제 방법',method):'')+
+      (picked&&!paid?u.pair('결제 상태',e(state)):'')+
+      (note?'<p class="od-hint">'+note+'</p>':'')+'</section>'+footer;
+ }
+ function showReceipt(x,b){
+   if(!alive(x)||x.receipt?.open)return;
+   const pane=document.createElement('dialog');
+   pane.className='od-sheet od-room-receipt';
+   pane.setAttribute('aria-labelledby','room-receipt-title');
+   pane.innerHTML='<header class="sheet-rail"><h2 id="room-receipt-title">거래 상세</h2>'+icon('chat-dismiss','x','거래 상세 닫기')+
+     '</header><div class="sheet-main">'+receiptBody(x.c,x.r)+'</div>';
+   pane.addEventListener('click',event=>{
+     if(event.target===pane&&event.clientY<pane.getBoundingClientRect().top)pane.close();
+   });
+   pane.addEventListener('close',()=>{
+     pane.remove();
+     if(!alive(x)||pane!==x.receipt)return;
+     x.receipt=null;
+     if(b?.isConnected)b.focus({preventScroll:true});
+     scheduleSeen(x);
+   },{once:true});
+   el('.ong-root').append(pane);
+   x.receipt=pane;
+   pane.showModal();
  }
  function stop(){
    clearTimeout(liveTimer);clearInterval(clockTimer);
-   if(active){clearTimeout(active.timer);active.messages.clear();active.photo='';active.attempt=null}
+   if(active){active.receipt?.close();clearTimeout(active.timer);active.messages.clear();active.photo='';active.attempt=null}
    serial++;active=null;
  }
  function restoreDrawer(){
@@ -303,25 +348,28 @@
  async function enter(c,r){
    if(!isCurrent(c)||!r)return;
    const room=roomOf(r);if(!room)return u.notify('이 거래의 대화 기간이 끝났어요.');
+   // A delayed index response must not undo a read acknowledgement.
+   clearTimeout(loadTimer);token++;busy=false;
    stop();
    const x=active={c,r,room,seq:serial,messages:new Map(),until:Date.now()+room.wait,photo:''};
    const {shop}=c,v=r.v,l=r.lines[0],who=e(v.name),avatar=!shop&&v.logoUrl?logo({name:v.name,logo:v.logoUrl}):
      '<span class="room-avatar">'+stageArt(shop?'profile':'shop','room')+'</span>';
    const phone=v.phone||v.contact?.phone||l.item?.inquiry?.phone||'';
    const href=scope.CreoCheckoutActions.phoneHref(phone);
-   const call=href?'<a class="call" href="'+e(href)+'" aria-label="전화 걸기">'+ic('phone',21)+'</a>':'';
+   const call=href?'<a class="call" href="'+e(href)+'" aria-label="전화 걸기">'+u.spot('phone')+'</a>':'';
    const identity=avatar+'<span class="room-identity"><span class="msg-who">'+who+'</span>'+
      (shop&&phone?'<span class="room-presence">'+e(tel(phone))+'</span>':'')+'</span>';
-   const action=shop?(r.stage==='action'?btn('chat-deal','결제 확인','room-action'):''):
-     btn('chat-help',stageArt('talk','questions')+'도움말','guides','aria-expanded="false" aria-controls="quick-help"');
-   const lot=btn('chat-lot',photo(l),'room-photo','aria-label="개체 정보 보기"')+'<span class="room-code">'+e(l.code)+(r.lines.length>1?' 외 '+(r.lines.length-1):'')+'</span>';
-   const deal=btn('chat-deal',cell(won(r.total),e(r.label))+chevron,'room-deal');
-   const fixed='<div class="mail-context">'+lot+deal+action+'</div>';
+   const lot=btn('chat-lot',photo(l),'room-photo','aria-label="'+e(l.code)+' 개체 보기" aria-haspopup="dialog"');
+   const codes=e(l.code)+(r.lines.length>1?' 외 '+(r.lines.length-1):'');
+   const label=!shop&&r.label==='수령지 선택'?'수령지 선택 전':e(r.label);
+   const deal=btn('chat-deal',cell(codes,label)+'<strong class="room-total">'+won(r.total)+'</strong>'+chevron,
+      'room-deal','aria-haspopup="dialog" aria-label="'+codes+' '+label+' '+won(r.total)+' 거래 상세"');
+   const fixed='<div class="mail-context">'+lot+deal+'</div>';
    const bottom=room.open?composeBox('chat-send','reply-input',shop?'답변':'메시지','보내기',room):closed();
    const modal=dialog();modal.className='frame-sample od-thread';modal.dataset.page='thread';modal.setAttribute('data-app-page','');modal.dataset.hasKeys='true';
    modal.setAttribute('aria-labelledby','title');
    modal.innerHTML='<div class="drawer"><div class="sheet-top"><h2 id="title" class="sheet-title" tabindex="-1">'+identity+'</h2>'+call+icon('chat-close','x','닫기')+
-      '</div><div class="fixed">'+fixed+'</div><div class="body" tabindex="0">'+(!shop?help(x):'')+
+      '</div><div class="fixed">'+fixed+'</div><div class="body" tabindex="0">'+
       '<div class="od-topic"><div class="room-start">'+stageArt('talk','opening')+'</div></div><div class="thread" role="log" aria-label="대화 내용" aria-relevant="additions"></div>'+
       '<div class="chat-message" role="status"></div></div><footer>'+bottom+'</footer></div>'+el('.frame-nav').outerHTML;
    if(!modal.open)modal.showModal();
@@ -350,17 +398,11 @@
    if(type==='chat-more'){query.limit+=12;return refresh(context)}
    if(type==='chat-older')return c.olderTalk();
    if(!alive(x))return;
-   if(type==='chat-close'){leave();refresh(context);return}
+   if(type==='chat-close'){leave();refresh(context);return list(context,false)}
    if(type==='chat-send'){send(x);return}
    if(type==='chat-before')return read(x,Math.min(...x.messages.keys()));
    if(type==='chat-attach')return $('#attach-files')?.click();
    if(type==='chat-remove')return dropPhoto();
-   if(type==='chat-help'){
-     const help=$('#quick-help');help.hidden=!help.hidden;
-     b.setAttribute('aria-expanded',String(!help.hidden));
-     if(!help.hidden)$('.body').scrollTop=0;else $('.body').scrollTop=$('.body').scrollHeight;
-     return;
-   }
    if(type==='chat-jump'){$('.body').scrollTop=$('.body').scrollHeight;return}
    if(type==='chat-picture'){
      return post(c,x.r.d,'photo',{id:x.room.id,no:+k}).then(res=>{
@@ -372,8 +414,14 @@
        overlay.onclick=()=>overlay.close();overlay.onclose=()=>overlay.remove();overlay.showModal();
      }).catch(()=>feedback('사진을 열 수 없어요'));
    }
-   if(type==='chat-deal'||type==='chat-lot'){
-     leave();return c.follow(type==='chat-deal'?'details':'photo',x.r,b);
+   if(type==='chat-deal')return showReceipt(x,b);
+   if(type==='chat-dismiss')return x.receipt?.close();
+   if(type==='chat-item'||type==='chat-lot'){
+     if(type==='chat-item'&&!x.receipt?.open)return;
+     return x.c.showPhoto(x.r,type==='chat-item'?Number(k):0,b,()=>showReceipt(x,b));
+   }
+   if(type==='chat-manage'&&x.c.shop&&x.r.stage==='action'&&x.receipt?.open){
+     leave();return c.follow('details',x.r,b);
    }
  }
  function reset(){

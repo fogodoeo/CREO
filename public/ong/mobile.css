@@ -622,24 +622,18 @@ details summary{cursor:pointer;line-height:48px;font-size:15px}
 #drawer .sheet-top .call-now{flex:none;margin-right:2px}
 #drawer .mail-context{display:flex;align-items:center;gap:9px;padding:0}
 #drawer:is([data-page=thread],[data-page=contact],[data-page=help]) .fixed{padding-block:0 6px}
-#drawer .room-code{font-size:14px;font-weight:720;line-height:1;flex:none;color:var(--ink);letter-spacing:-.01em}
 #drawer .room-photo{display:grid;place-items:center;width:44px;height:48px;flex:none}
 #drawer .mail-context .photo{width:43px;height:43px;flex:none;border-radius:10px}
-#drawer .room-action{flex:none;color:var(--chat-action);background:var(--chat-fill);min-height:44px;padding:0 14px;font-size:15px;font-weight:660;border-radius:13px}
-#drawer .room-action:hover,#drawer .room-action:active{background:var(--chat-action-hover)}
-#drawer .room-deal .cell{gap:0}
-#drawer .room-deal{display:flex;align-items:center;justify-content:flex-start;gap:1px;min-width:0;text-align:left;flex:1;line-height:1.4}
+#drawer .room-deal{display:flex;align-items:center;gap:7px;min-width:0;min-height:48px;text-align:left;flex:1;line-height:1.4}
+#drawer .room-deal .cell{min-width:0;gap:0}
 #drawer .room-deal .cell strong,#drawer .room-deal .cell .sub{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 #drawer .room-deal .cell strong{font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
-#drawer .room-deal .cell{min-width:0;flex:none;max-width:calc(100% - 18px)}
-#drawer .room-deal svg{color:var(--muted);width:15px}
-#drawer #title:focus{outline:none}
-#drawer .room-deal .cell .sub{font-size:13px;color:var(--muted)}
+#drawer .room-deal svg{color:var(--muted);width:16px;flex:none}
+#drawer .room-deal .room-total{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:18px;letter-spacing:-.025em;font-weight:710}
+#drawer .room-deal .cell .sub{font-size:14px;color:var(--muted)}
 #drawer .room-lots{flex:none;display:flex;align-items:center;min-height:44px;position:relative;color:var(--chat-selector);font-size:15px;font-weight:720}
 #drawer .room-lots select{cursor:pointer;position:absolute;inset:0;width:100%;opacity:0;font-size:16px}
 #drawer .room-lots:focus-within{outline:2px solid var(--keyboard-focus);outline-offset:2px}
-#drawer .guides{flex:none;font-weight:590;gap:4px;font-size:14px;color:var(--chat-guide);letter-spacing:-.02em}
-#drawer .guides[aria-expanded=true]{color:var(--chat-guide-open)}
 #drawer .room-entry{gap:12px}
 #drawer .room-entry .cell{flex:1}
 #drawer .room-entry .cell .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
@@ -650,27 +644,21 @@ details summary{cursor:pointer;line-height:48px;font-size:15px}
 #drawer .thread:empty{display:none}
 #drawer .chat-subject{display:flex;align-items:center;justify-content:center;color:var(--chat-subject);font-size:13px;font-weight:560;line-height:1.42;gap:10px;margin:3px 0}
 #drawer .chat-subject:before,#drawer .chat-subject:after{content:'';height:1px;width:26px;background:var(--border)}
-#drawer #quick-help .chips{display:flex;gap:5px;flex-wrap:nowrap;margin:0;overflow:auto;padding:15px 0 0;scrollbar-width:none;overscroll-behavior-x:contain}
-#drawer #quick-help .chips button{flex:none;min-height:40px}
-#drawer #quick-help .mail-tools{padding:13px 0;justify-content:space-between;border-top:1px solid var(--border)}
 #drawer .thread:not(:empty){padding-block:4px}
 #drawer[data-short=true] .room-photo,#drawer[data-short=true] .room-deal .sub{display:none}
 #drawer[data-flat=true] .mail-context{display:none}
 @media(max-width:450px){
  #drawer .mail-context{gap:8px}
- #drawer .room-action{font-size:14px;padding:0 11px}
- #drawer #quick-help .chips button{padding-inline:10px}
+ #drawer .room-deal{gap:5px}
 }
 @media(max-width:379px){
  #drawer .room-photo{width:var(--od-hit)}
  #drawer .mail-context .photo{height:37px;width:37px}
  #drawer .mail-context{gap:5px}
  #drawer .room-deal .cell strong{font-size:14px}
- #drawer .guides{font-size:13px}
- #drawer #quick-help .chips button{font-size:13px;padding-inline:8px}
+ #drawer .room-deal .room-total{font-size:16px}
 }
 #drawer[data-page=thread] .body{background:var(--chat-canvas);padding-inline:clamp(14px,4.1vw,19px);scrollbar-gutter:auto}
-#drawer[data-page=thread] .body:has(#quick-help:not([hidden])){background:white}
 #drawer .thread{overflow-anchor:none;gap:5px;margin:12px auto 0;max-width:500px}
 #drawer .thread .chat-date{text-align:center;color:var(--chat-date);font-size:13px;letter-spacing:-.01em;font-weight:560}
 #drawer .chat-date+.chat-subject{margin:2px 0 12px}
@@ -738,7 +726,7 @@ details summary{cursor:pointer;line-height:48px;font-size:15px}
 #drawer .room-identity:has(.deal-phone) .msg-who{font-size:17px}
 #drawer .room-identity .deal-phone+.room-presence{font-size:12px}
 #drawer[data-short=true] .room-identity:has(.deal-phone) .room-presence{display:none}
-@media(max-width:359px){#drawer #title .logo,#drawer #title .room-avatar{display:none}#drawer .room-deal svg{display:none}#drawer .room-deal .cell{max-width:100%}}
+@media(max-width:359px){#drawer #title .logo,#drawer #title .room-avatar{display:none}#drawer .room-deal .cell{max-width:100%}}
 .msg-who{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .call-now,.add-image{appearance:none;display:inline-flex;justify-content:center;align-items:center;gap:5px;color:var(--compose-action);font-weight:640;font-size:14px;line-height:1.3;min-width:42px;min-height:44px;flex-shrink:0;border-radius:15px}
 .call-now.compact{border-radius:50%;color:var(--ink)}
@@ -764,9 +752,10 @@ details summary{cursor:pointer;line-height:48px;font-size:15px}
 #drawer .chat-unavailable{justify-content:flex-start;min-height:var(--od-field,50px);color:var(--muted);font-weight:540}
 #drawer[data-short=true] .chat-ended span{display:none}
 .picked:not([hidden]){display:flex;gap:11px;margin:1px 0 8px 1px}
-.picked button{position:relative;isolation:isolate}
-.picked canvas{display:block;width:56px;height:56px;object-fit:cover;border-radius:11px;background:var(--dim)}
-.picked button:after{content:"×";position:absolute;top:-5px;right:-5px;width:22px;height:22px;color:white;background:var(--ink);line-height:21px;font-size:19px;text-align:center;border-radius:50%;border:2px solid white;box-sizing:border-box}
+.picked img{display:block;width:56px;height:56px;object-fit:cover;border-radius:11px;background:var(--dim)}
+.picked button{position:absolute;top:-6px;left:40px;width:44px;height:44px;padding:0;display:grid;place-items:center;color:white}
+.picked button svg{width:24px;height:24px;padding:2px;border:2px solid white;border-radius:50%;background:var(--ink)}
+#drawer.od-thread .compose textarea:focus-visible{outline:2px solid var(--od-focus);outline-offset:-2px}
 .received-images{display:flex;gap:4px;margin-top:5px;align-items:stretch;max-width:100%}
 .received-images button{min-width:0;flex:1;max-width:202px;overflow:hidden;border-radius:14px;background:var(--dim)}
 .received-images canvas{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover}
@@ -803,7 +792,7 @@ details summary{cursor:pointer;line-height:48px;font-size:15px}
 #drawer[data-short=true] .fixed .chips{min-height:38px;padding:0}
 #drawer[data-short=true] .fixed .chips button{min-height:36px}
 #drawer[data-short=true]:not([data-page=stations]) .fixed{padding-block:0 3px}
-#drawer[data-short=true] .picked canvas{width:36px;height:36px}
+#drawer[data-short=true] .picked img{width:36px;height:36px}
 #drawer[data-short=true] .picked:not([hidden]){margin:0 0 5px}
 #drawer[data-short=true] .compose textarea{max-height:50px}
 #drawer[data-short=true] footer{padding-block:4px max(4px,env(safe-area-inset-bottom))}
@@ -874,7 +863,6 @@ details summary{cursor:pointer;line-height:48px;font-size:15px}
 @media(min-width:720px) and (max-width:800px){
  #drawer[data-pair] .mail-context{gap:6px}
  #drawer[data-pair] .room-deal .cell strong{font-size:15px}
- #drawer[data-pair] .guides{padding:4px 0;font-size:13px}
 }
 #drawer[data-pair][data-short=true]{grid-template-rows:36px minmax(0,1fr);--surface:var(--room)}
 #drawer[data-pair][data-short=true] .see-role{min-height:30px}
@@ -1773,35 +1761,9 @@ button.profile:active,.view-orders:active{background:var(--dim)}
 .soft-ui .motion-switch span{display:grid;place-items:center;background:var(--crystal);border-radius:50%;width:24px;height:24px}
 .soft-ui .motion-switch span:after{content:"";width:7px;height:9px;border-inline:2px solid var(--soft-mute);box-sizing:border-box}
 .soft-ui [data-paused=true] .motion-switch span:after{width:0;height:0;margin-left:2px;border:5px solid transparent;border-left:8px solid var(--ink2);border-right:0}
-.soft-ui .money-disc,.soft-ui .money-glass,.soft-ui .money-star,.soft-ui .money-shadow{transform-box:fill-box;transform-origin:center}
-@media (prefers-reduced-motion:no-preference){
- .soft-ui .motion-object[data-paused] .money-disc{animation:bill-float 3.8s ease-in-out infinite}
- .soft-ui .motion-object[data-paused] .money-shadow{animation:bill-shade 3.8s ease-in-out infinite}
- .soft-ui .motion-object[data-paused] .money-glass{animation:bill-scan 3.8s cubic-bezier(.43,.01,.45,1) infinite}
- .soft-ui .bill-link .motion-object .money-glass{animation-name:bill-tick}
- .soft-ui .motion-object[data-paused] .money-star{animation:bill-glint 3.8s ease-in-out infinite}
- .soft-ui .motion-object[data-paused=true] svg :is(.money-disc,.money-glass,.money-star,.money-shadow),
- .soft-ui .ong-body:has(dialog[open]) .motion-object[data-paused] svg :is(.money-disc,.money-glass,.money-star,.money-shadow){animation-play-state:paused}
-}
 @media (prefers-reduced-motion:reduce){
  .soft-ui .motion-switch{display:none}
 }
-@keyframes bill-float{
- 0%,100%{transform:perspective(400px) rotateY(-7deg) translateY(1px)}
- 48%{transform:perspective(400px) rotateY(9deg) translateY(-5px) rotate(3deg)}
-}
-@keyframes bill-scan{
- 0%,10%,100%{transform:translate(0,0) rotate(0)}
- 38%{transform:translate(-19px,-10px) rotate(-8deg)}
- 64%{transform:translate(-13px,5px) rotate(-3deg)}
- 87%{transform:translate(1px,-1px) rotate(1deg)}
-}
-@keyframes bill-tick{
- 0%,74%,100%{transform:translateY(0) rotate(0)}
- 33%{transform:translateY(-7px) rotate(7deg)}
-}
-@keyframes bill-shade{0%,100%{opacity:1;transform:scaleX(1)}50%{opacity:.58;transform:scaleX(.82)}}
-@keyframes bill-glint{0%,15%,76%,100%{opacity:.6;scale:.6}45%{opacity:1;scale:1.12}}
 .soft-ui .pane .method-list{padding-block:2px}
 .soft-ui .pick-method,.soft-ui .choice-seller{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;width:100%;gap:12px}
 .soft-ui .pane .surface .pick-method{min-height:83px;padding:12px 0;text-align:left}
@@ -1935,39 +1897,16 @@ button.profile:active,.view-orders:active{background:var(--dim)}
 .guide-prompt strong{font-size:1.0625rem;letter-spacing:-.03em}
 .guide-prompt .row>svg:last-child{margin-left:auto}
 .guide-art{display:block;flex:none;perspective:490px;user-select:none;pointer-events:none;width:92px}
-.guide-icon{display:block;width:100%;height:auto;overflow:visible}
 .guide-intro .guide-art{order:1;width:clamp(78px,23cqi,109px)}
 :is(.guide-won,.guide-permit) .guide-art{order:-1;width:clamp(144px,min(52cqi,27vh),220px)}
 .guide-art.art-camera{width:120px;margin:13px auto 18px}
 .guide-prompt .guide-art{width:42px}
-.guide-icon :is(.guide-rise,.guide-prize,.guide-medallion,.guide-ground,.guide-awning,.guide-map-pin,.guide-glint){transform-box:fill-box;transform-origin:center}
 @media(prefers-reduced-motion:no-preference){
- .guide-art>.guide-icon{animation:guide-tilt var(--od-enter) var(--od-easing) both}
- .guide-rise{animation:guide-out var(--od-finish) var(--od-easing) both}
- .guide-prize{animation:guide-flip var(--od-finish) var(--od-easing) both}
- .guide-medallion{animation:guide-pop var(--od-enter) .18s cubic-bezier(.3,1.35,.55,1) both}
- .guide-map-pin{animation:guide-bob var(--od-finish) var(--od-easing) both}
- .guide-glint{animation:guide-glow var(--od-finish) ease-out both}
- .guide-ground{animation:guide-anchor var(--od-enter) ease-out both}
- .guide-awning{transform-origin:top;animation:guide-spring var(--od-finish) var(--od-easing) both}
- .guide-icon :is(.album-back,.calendar-days){transform-box:fill-box;transform-origin:50% 75%}
- .guide-icon .album-back{animation:album-slide var(--od-finish) var(--od-easing) both}
- .guide-icon .calendar-days{animation:calendar-set var(--od-enter) .1s var(--od-easing) both}
- @keyframes album-slide{from{transform:translate(7px,5px) rotate(9deg)}58%{transform:translate(-1px,-2px) rotate(-2deg)}to{transform:none}}
- @keyframes calendar-set{from{transform:translateY(-3px);opacity:.5}68%{transform:translateY(1px)}to{transform:none;opacity:1}}
  .guide-pane[data-settled] .guide-intro *,.guide-prompt .guide-art *{animation:none}
  .guide-pane .guide-content{animation:guide-enter var(--dur-short) cubic-bezier(.2,.7,.2,1) both}
  .guide-pane :is(.cta,.guide-choice):active{transform:scale(.984)}
 }
 @keyframes guide-enter{from{opacity:.2;transform:translateY(5px)}}
-@keyframes guide-tilt{from{transform:translateY(7px) rotateX(13deg) rotateY(-18deg) scale(.89)}55%{transform:translateY(-2px) rotateX(-3deg) rotateY(5deg) scale(1.015)}to{transform:none}}
-@keyframes guide-out{0%,12%{transform:translateY(43px) scale(.87)}57%{transform:translateY(-5px)}80%{transform:translateY(2px)}100%{transform:none}}
-@keyframes guide-flip{0%,14%{transform:scaleX(.12) rotate(-17deg)}45%{transform:scaleX(1.03) rotate(4deg)}74%{transform:scaleX(.97) rotate(-3deg)}to{transform:none}}
-@keyframes guide-pop{from{opacity:.2;transform:translate(-2px,4px) scale(.55) rotate(-24deg)}to{opacity:1;transform:none}}
-@keyframes guide-bob{0%{transform:translateY(-14px)}36%{transform:translateY(3px) scaleY(.94)}61%{transform:translateY(-6px)}82%{transform:translateY(1px)}to{transform:none}}
-@keyframes guide-glow{0%{opacity:.1}42%{opacity:1}58%{opacity:.45}84%,100%{opacity:1}}
-@keyframes guide-anchor{from{opacity:.35;transform:scaleX(.55)}to{opacity:1;transform:none}}
-@keyframes guide-spring{from{transform:scaleY(.67)}50%{transform:scaleY(1.07)}78%{transform:scaleY(.98)}to{transform:none}}
 @media(max-height:680px){
  .guide-won .guide-content,.guide-permit .guide-content{padding-block:12px 20px}
  :is(.guide-won,.guide-permit) .guide-art{width:clamp(99px,24vh,152px)}
@@ -2008,23 +1947,6 @@ button.profile:active,.view-orders:active{background:var(--dim)}
 .soft-ui .pane .summary[data-scene]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .summary[data-scene] .guide-art{width:clamp(58px,20cqi,88px);margin-block:-8px}
 .pane .guide-prompt+.bundle{margin-top:var(--gap)}
-[data-settled] .guide-art :is(svg,g,ellipse,path){animation:none!important}
-.ong-handle,.ong-badge,.ong-play{transform-origin:center;transform-box:fill-box}
-@media(prefers-reduced-motion:no-preference){
- .guide-art.art-ong>.guide-icon{animation:ong-roll 1.22s cubic-bezier(.21,.65,.23,1) both}
- .ong-handle{transform-origin:50% 96%;animation:ong-lift 1s .06s cubic-bezier(.24,.67,.25,1) both}
- .ong-badge{animation:ong-two .72s .26s cubic-bezier(.19,.67,.25,1) both}
- .ong-play{animation:ong-inlay .7s .19s ease-out both}
-}
-@keyframes ong-roll{
- 0%{transform:translate3d(-4px,5px,-20px) rotateX(10deg) rotateY(-52deg) rotateZ(-7deg) scale(.85)}
- 48%{transform:translate3d(1px,-3px,1px) rotateX(-3deg) rotateY(12deg) rotateZ(3deg)}
- 75%{transform:translateY(1px) rotateY(-4deg)}
- 100%{transform:none}
-}
-@keyframes ong-two{0%{transform:translate(-5px,6px) scale(.5)}48%{transform:translate(1px,-2px) scale(1.1)}76%{transform:scale(.96)}100%{transform:none}}
-@keyframes ong-lift{0%{transform:scaleY(.48)}49%{transform:scaleY(1.08)}72%{transform:scaleY(.97)}100%{transform:none}}
-@keyframes ong-inlay{0%{transform:translate(-3px,3px) scaleX(.76)}64%{transform:translate(2px,-1px) scaleX(1.05)}100%{transform:none}}
 .frame-strip{display:flex;align-items:center;gap:12px}
 .teststrip.clean.frame-strip [aria-pressed=true]{color:var(--active);box-shadow:inset 0 -2px var(--active);font-weight:720}
 .frame-sample .inside>.frame-head{display:flex;gap:12px;min-height:68px;padding-block:7px;justify-content:space-between;align-items:center}
@@ -2355,26 +2277,11 @@ button.profile:active,.view-orders:active{background:var(--dim)}
   display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .soft-ui .receipt-heading .lot-count{white-space:nowrap}
 .soft-ui .all-search,.soft-ui .activity-title .quietlink{display:flex;align-items:center;flex:none;gap:5px;min-height:45px;font-size:.95rem;font-weight:600;color:var(--ink2);padding-inline:5px}
-.guide-icon :is(.guide-say,.guide-pass,.guide-reply,.guide-syllable){transform-box:fill-box;transform-origin:center}
-.soft-ui #drawer .guides .guide-art{width:31px;margin:-1px -1px 0 -3px}
 .soft-ui #drawer .room-avatar:has(.guide-art){background:transparent}
 .soft-ui #drawer .room-avatar .guide-art{width:44px}
 .soft-ui #drawer .room-start .guide-art{width:82px}
 .soft-ui #drawer[data-short=true] .room-start .guide-art{display:none}
-@media(max-width:359px){.soft-ui #drawer .guides .guide-art{width:24px}}
 @media(max-height:550px){.soft-ui #drawer .room-start{margin:14px 0}}
-@media(prefers-reduced-motion:no-preference){
- .guide-icon .guide-reply{animation:reply-slip var(--od-enter) var(--od-easing) both}
- .guide-icon .guide-say{animation:say-pop var(--od-enter) .09s var(--od-easing) both}
- .guide-icon .guide-syllable{animation:talk-dot .36s .26s ease-in-out}
- .guide-icon .guide-syllable:nth-last-child(2){animation-delay:.34s}
- .guide-icon .guide-syllable:last-child{animation-delay:.42s}
- .guide-icon .guide-pass{transform-origin:50% 8%;animation:pass-sway var(--od-finish) var(--od-easing) both}
-}
-@keyframes reply-slip{from{transform:translate(-13px,14px) scale(.76)}72%{transform:translate(2px,-2px) scale(1.025)}to{transform:none}}
-@keyframes say-pop{from{transform:translate(14px,12px) scale(.72)}70%{transform:translate(-2px,-2px) scale(1.055)}to{transform:none}}
-@keyframes talk-dot{0%,100%{transform:translateY(0)}46%{transform:translateY(-8px)}}
-@keyframes pass-sway{0%{transform:rotate(-13deg)}38%{transform:rotate(9deg)}66%{transform:rotate(-3.5deg)}86%{transform:rotate(1.3deg)}100%{transform:rotate(0)}}
 .soft-ui .activity-list .query{min-height:51px;border-radius:16px;background:var(--milk);border:1px solid var(--border)}
 .soft-ui .activity-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 0}
 .soft-ui .activity-filters button{min-height:44px;padding:3px 14px;font-size:.975rem;color:var(--ink2);font-weight:610;border-radius:20px;white-space:nowrap}
@@ -2396,9 +2303,12 @@ button.profile:active,.view-orders:active{background:var(--dim)}
 .soft-ui .activity-meta,.soft-ui .room-tail{font-size:.86rem;color:var(--muted);font-weight:540;line-height:1.4}
 .soft-ui .room-preview{display:block;margin-top:4px;font-size:.97rem;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .soft-ui .activity-room.unread .room-preview{font-weight:635;color:var(--ink)}
-.soft-ui .room-tail{display:flex;flex-direction:column;align-items:flex-end;gap:9px;flex:none}
+.soft-ui .room-tail{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
 .soft-ui .last-time{font-variant-numeric:tabular-nums}
-.soft-ui .room-tail .unread-mark{height:10px;width:10px;border-radius:50%;background:var(--active)}
+.soft-ui .room-tail .unread-mark{
+ display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+ color:white;background:var(--od-key-ink,#bf1c3c);font-size:14px;font-weight:690;letter-spacing:0;line-height:1;font-variant-numeric:tabular-nums
+}
 @media(max-width:355px){
  .soft-ui .activity-filters{gap:2px}
  .soft-ui .activity-filters button{padding-inline:9px;font-size:.9rem}

@@ -203,3 +203,52 @@ test('direct storage only changes rows whose signed payload is still current and
  assert.equal(changes,1);
  await assert.rejects(repo.expireTransferRow(key.replace('profile','document'),input.value,{key,delete:true}));
 });
+
+test('existing approval stays national only until an explicit Ongdong2 promotion review, including after restart',async t=>{
+ const f=await setup(t);
+ let api=f.service();
+ const context={...directory,vendorSubject:'vendor:shop'};
+ const form=async args=>(await api.preparePreferences(args))(context);
+ const state=await form(),license={...party,permitNumber:'제2026-456호'};
+ const before={action:'register',permitStatus:'held',preferences:license,requestId:'permit-prior-program-only',
+  expectedRevision:0,registrationVersion:state.registrationVersion,provisionNotice:state.provisionNotice};
+ const first=await form(before);
+ assert.equal(first.businessComplete,true);
+ assert.equal(first.nationalOnly,true);
+ api=f.restart();
+ assert.deepEqual(await api.operatorPermitStatuses([context]),['held']);
+ assert.deepEqual(await api.promotionalPermits([context],{national:true}),[license]);
+ assert.deepEqual(await api.promotionalPermits([context],{national:false}),[null]);
+ const review=await form();
+ const submit={...before,expectedRevision:review.revision,requestId:'permit-general-review',
+  preferences:{name:'비공개 이름',phone:'01000000111'},permitProfile:license,promotionNotice:review.promotionNotice};
+ assert.ok(submit.promotionNotice);
+ await assert.rejects(form({...submit,promotionNotice:'previous-media-agreement'}),{status:409});
+ const scoped=await api.preparePreferences(submit);
+ await assert.rejects(scoped({...context,clabPreset:true}),{status:403});
+ const saved=await form(submit);
+ assert.equal(saved.nationalOnly,undefined);
+ assert.equal(saved.profile.phone,'01000000111');
+ assert.equal((await form(submit)).duplicate,true);
+ const {promotionNotice,...retry}=submit;
+ await assert.rejects(form(retry),{status:409});
+ api=f.restart();
+ assert.deepEqual(await api.promotionalPermits([context]),[license]);
+ assert.deepEqual(await api.promotionalPermits([context],{national:true}),[license]);
+ assert.deepEqual(await api.promotionalPermits([{...context,clabPreset:true},another]),[null,null]);
+ const remove=await form({...before,permitStatus:'none',preferences:party,requestId:'remove-general-permit',expectedRevision:saved.revision});
+ assert.equal(remove.businessComplete,true);
+ assert.deepEqual(await api.promotionalPermits([context]),[null]);
+ assert.deepEqual(await api.promotionalPermits([context],{national:true}),[null]);
+});
+test('no employee or shared link can change the public phone when submitting transfer data',async t=>{
+ const f=await setup(t),api=f.service(),state=await (await api.preparePreferences())(directory);
+ const body={action:'register',permitStatus:'none',preferences:party,requestId:'forbid-portal-contact-01',
+  expectedRevision:0,registrationVersion:state.registrationVersion,provisionNotice:state.provisionNotice,
+  inquiryChoice:{mode:'report',directoryRevision:1}};
+ await assert.rejects(api.preparePreferences(body,{staff:true}),{status:403});
+ const update=await api.preparePreferences(body);
+ await assert.rejects(update({...directory,clabPreset:true}),{status:403});
+ await assert.rejects(update(directory),{status:403});
+ assert.equal((await (await api.preparePreferences())(directory)).revision,0);
+});

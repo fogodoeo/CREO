@@ -24,7 +24,7 @@
  }
  function field(value=''){
    const handle=normalize(value);
-   return '<label class="field od-instagram" for="profile-instagram"><span>인스타그램 아이디 <small>선택</small></span>'+
+   return '<label class="field od-instagram" for="profile-instagram"><span>홍보용 인스타그램 아이디 <small>선택</small></span>'+
     '<input id="profile-instagram" type="text" value="'+(handle?'@'+handle:'')+'" placeholder="@아이디 또는 프로필 링크" maxlength="2048" autocorrect="off" autocapitalize="none" autocomplete="off" enterkeyhint="done" spellcheck="false" aria-describedby="profile-instagram-error">'+
     '<span class="field-error" id="profile-instagram-error" role="alert" hidden></span></label>';
  }

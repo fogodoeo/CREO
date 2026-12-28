@@ -35,6 +35,17 @@
 .od-compact .od-write :is(.entry-thumb,.entry-photo-trigger) img,.od-compact .od-write canvas{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .od-compact .od-write :is(.entry-thumb,.entry-photo-trigger):has(img,canvas){border:0}
 .od-compact .od-write button svg{width:24px;height:24px}
+/* Keep decorative icons out of the uploaded-photo selectors and gallery. */
+html[data-ong-ui] :is(.entry-photo-trigger,.entry-photo-thumb-add)>svg{display:none}
+html[data-ong-ui] :is(.entry-photo-trigger,.entry-photo-thumb-add):has(>svg)::before{
+  content:"";display:block;flex:none;width:44px;height:37px;margin:0 auto;
+  background:center / contain no-repeat url("media/3d/camera.webp");pointer-events:none;
+}
+html[data-ong-ui] .entry-photo-thumb-add:has(>svg)::before{margin:auto}
+@media(forced-colors:active){
+  html[data-ong-ui] :is(.entry-photo-trigger,.entry-photo-thumb-add)>svg{display:inline-block}
+  html[data-ong-ui] :is(.entry-photo-trigger,.entry-photo-thumb-add):has(>svg)::before{display:none}
+}
 .od-compact .od-family>summary{display:flex;align-items:center;gap:9px;list-style:none;font-size:17px;min-height:38px;font-weight:700;cursor:pointer;padding:0;margin:0;border:0}
 .od-compact .od-family>summary>span{margin-left:auto;color:var(--entry-muted);font-size:14px;font-weight:530}
 .od-compact .od-family>summary::-webkit-details-marker{display:none}
@@ -67,7 +78,55 @@
 :is(#content,#sheet) .od-compact #entry-photos .entry-photo-add small{display:none}
 :is(#content,#sheet) .od-compact #entry-photos:has(.photo-tile) .entry-photo-slot{display:none}
 :is(#content,#sheet) .od-compact #entry-parents{padding:0;margin:0;display:grid;gap:12px}
-:is(#content,#sheet) .od-compact .photo-access{border:0;padding:10px 0 0;background:transparent}
+/* Leave the active role and its switch visible when suggestions open. */
+:is(#content,#sheet) .od-compact .od-family{position:relative;--family-top:16px}
+#sheet .od-compact .od-family{--family-top:10px}
+#content .od-compact .od-family>summary{min-height:44px}
+@media(max-width:380px){#content .od-compact .od-family{--family-top:13px}}
+.od-compact .od-family[open]:has(.photo-access:not([hidden]))>summary>span{visibility:hidden;min-width:93px}
+:is(#content,#sheet) .od-compact .od-family .photo-access{position:absolute;top:var(--family-top);right:47px;width:max-content;max-width:100%}
+:is(#content,#sheet) .od-family .entry-photo-trigger>span{display:none}
+:is(#content,#sheet) .od-family .entry-photo-trigger>img{height:100%}
+:is(#content,#sheet) .od-family .entry-photo-trigger:has(img)::before{display:none}
+:is(#content,#sheet) .od-family .entry-photo-count{font-size:13px;line-height:16px}
+:is(#content,#sheet) .od-compact .photo-access{border:0;padding:0;margin:0;background:transparent}
+.photo-access legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.od-family .photo-role{display:none}
+:is(#sheet,#content) .od-family .photo-access>div{display:flex;justify-content:flex-end}
+:is(#sheet,#content) .od-family .photo-access label,#assigned-edit label.relative-privacy{
+  display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-start;gap:9px;
+  margin:0;padding:0 2px;min-height:44px;cursor:pointer;color:var(--entry-ink);font-size:15px;font-weight:620;background:none
+}
+:is(#sheet,#content,#assigned-edit) :is(.photo-access,.relative-privacy) input[role=switch]{
+  appearance:none;box-sizing:border-box;flex:none;width:42px;height:26px;min-height:0;margin:0;
+  border:0;border-radius:16px;padding:3px;background:#778397;cursor:pointer
+}
+:is(#sheet,#content,#assigned-edit) :is(.photo-access,.relative-privacy) input[role=switch]::after{
+  content:"";display:block;width:20px;height:20px;background:white;border-radius:50%;margin:0
+}
+:is(#sheet,#content,#assigned-edit) :is(.photo-access,.relative-privacy) input[role=switch]:checked{background:var(--entry-accent,#cf2140)}
+:is(#sheet,#content,#assigned-edit) :is(.photo-access,.relative-privacy) input[role=switch]:checked::after{transform:translateX(16px)}
+@media(prefers-reduced-motion:no-preference){
+  :is(.photo-access,.relative-privacy) input[role=switch]::after{transition:transform .16s ease-out}
+}
+@media(forced-colors:active){
+  :is(#sheet,#content,#assigned-edit) :is(.photo-access,.relative-privacy) input[role=switch]{appearance:auto}
+  :is(#sheet,#content,#assigned-edit) :is(.photo-access,.relative-privacy) input[role=switch]::after{display:none}
+}
+.od-parent-matches{
+  grid-column:1/-1;min-width:0;max-height:202px;max-height:clamp(122px,24dvh,222px);overflow:auto;overscroll-behavior:contain;
+  background:white;border:1px solid var(--entry-line,#e5eaf0);border-radius:14px;margin:4px 0 6px;
+  box-shadow:0 5px 14px #2332410b;scrollbar-width:thin;scroll-margin-block:8px 78px
+}
+.od-parent-matches .parent-picker-row{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 11px;cursor:pointer;color:var(--entry-ink,#191f2b)}
+.od-parent-matches .parent-picker-pics:empty{display:none}
+.od-parent-matches .parent-picker-pics img{width:46px;height:46px;object-fit:cover}
+.od-parent-matches .parent-picker-pics img+img{width:34px;height:34px;margin:14px 0 0 -18px}
+.od-parent-matches .parent-picker-row small{color:var(--entry-muted,#526077);margin:1px 0 0;font-size:14px;line-height:1.35}
+.od-parent-matches .parent-picker-row:is([aria-selected=true],:active){background:#fff0f3;box-shadow:inset 3px 0 var(--entry-accent,#cf2140)}
+@media(hover:hover){.od-parent-matches .parent-picker-row:hover{background:#f4f6fa}}
+:is(#sheet,#content,#assigned-edit) input[role=combobox]:focus-visible{outline:2px solid var(--entry-accent,#cf2140);outline-offset:1px}
+:is(#sheet,#content,#assigned-edit) input[role=combobox]{scroll-margin-block:12px 225px}
 :is(#content,#sheet) .od-compact .form-actions{display:grid;grid-template-columns:.95fr 1.5fr;position:static;background:none;box-shadow:none;padding:4px 0 16px;gap:9px}
 :is(#content,#sheet) .od-compact .form-actions button{border:0;height:54px;border-radius:17px;margin:0;font-size:17px;font-weight:700}
 :is(#content,#sheet) .od-compact .form-actions .primary{background:#ca213e;color:white}

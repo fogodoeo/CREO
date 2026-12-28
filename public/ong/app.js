@@ -2,8 +2,8 @@
 // Rendering only. Each page owns its authenticated API and allowed actions.
 (function(scope){
  if(!scope.OngSymbols||!Element.prototype.attachShadow)return;
- const {ic,guideSymbol,paymentSymbol}=scope.OngSymbols;
- const base='/ong/',version='20261228.7';
+ const {ic,spot,guideSymbol,paymentSymbol}=scope.OngSymbols;
+ const base='/ong/',version='20261229.13';
  const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
  const norm=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
  const daegu=value=>['크레용대구본점','대구크레용본점','크레용대구','대구크레용','크대본'].includes(norm(value).replace(/^(?:\[대구\]|대구\/)|직수령$/g,''));
@@ -94,7 +94,33 @@
      '<div class="app-title-text"><h2 tabindex="-1">'+title+'</h2>'+small(desc)+'</div>'+
      (action||(scene?stageArt(scene,'frame'):''))+'</div>';
  }
- const row=(cmd,sym,text,sub='',suffix=chevron)=>btn(cmd,(sym?ic(sym,23,1.9):'')+cell(e(text),e(sub))+suffix,'row od-row');
+ const row=(cmd,sym,text,sub='',suffix=chevron)=>btn(cmd,(sym?spot(sym):'')+cell(e(text),e(sub))+suffix,'row od-row');
+ const promoLink=(label='홍보 자료')=>btn('promo',spot('mic')+'<span>'+e(label)+'</span>'+chevron,'od-promo-link','aria-haspopup="dialog"');
+ async function openPromo(options){
+   const available=options.filter(option=>/^\d{4}-\d{2}-\d{2}$/.test(option?.date));
+   if(!available.length)return notify('방송일이 정해지면 홍보 자료를 볼 수 있어요.');
+   sheet('홍보 자료','<div class="od-promo" role="region" aria-label="회차별 홍보 자료"><p class="muted" role="status">자료를 불러오고 있어요</p></div>');
+   const panel=el('.od-promo');
+   try{
+     await import(base+'promo.js?v='+version);
+     if(panel?.isConnected&&drawer.open)scope.OngPromo.open(panel,available);
+   }catch{
+     if(panel?.isConnected)panel.textContent='홍보 자료를 열지 못했어요. 다시 열어 주세요.';
+   }
+ }
+ function scheduleLink(){
+  return '<section class="surface schedule-link">'+row('calendar','cal','방송 일정과 발송 안내')+'</section>';
+ }
+ async function openSchedule(events,preferred='',today=''){
+  sheet('방송 일정과 발송 안내','<div class="od-calendar od-send"><p role="status">일정을 불러오고 있어요</p></div>');
+  const panel=el('.od-send');
+  try{
+   await Promise.all([import(base+'calendar.js?v='+version),import('/dodosi-inbound.js?v='+version)]);
+   if(panel?.isConnected&&drawer.open)scope.OngCalendar.shipping(panel,events,preferred,today);
+  }catch{
+   if(panel?.isConnected&&drawer.open)panel.innerHTML='<p role="status">일정을 열지 못했어요.</p>'+btn('calendar','다시 시도','quietlink');
+  }
+ }
  const day=d=>{
    const match=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(d||''));
    if(!match)return '';
@@ -164,12 +190,14 @@
  function activate(){
    if(!usable||!view||!host.isConnected)return;
    host.hidden=false;document.documentElement.dataset.ongUi=view.role;
+   document.documentElement.removeAttribute('data-ong-boot');
    resize();
  }
  function reset(){
    view?.dispose?.();   putBack();serial++;view=null;
    if(drawer.open)drawer.close();drawer.replaceChildren();
    delete document.documentElement.dataset.ongUi;host.hidden=true;content.replaceChildren();el('#notice').textContent='';
+   document.documentElement.removeAttribute('data-ong-boot');
  }
  const styled=styles.then(()=>{usable=true;activate()}).catch(()=>{failed=true;reset()});
  function onActive(fn){
@@ -213,7 +241,7 @@
  function gate(o){
    const login=o.screen==='login',back=login?'':'<div class="guide-bar">'+(o.back?icon('gate:back','back','이전 화면'):'')+'<span>옹동2</span>'+
      (o.logout?btn('gate:logout','로그아웃','guide-later'):'')+'</div>';
-   const intro='<div class="guide-intro">'+(o.art?stageArt(o.art,'entrance'):'')+'<div><h1 id="door-title" tabindex="-1">'+e(o.title)+'</h1>'+
+   const intro='<div class="guide-intro">'+(o.introArt||(o.art?stageArt(o.art,'entrance'):''))+'<div><h1 id="door-title" tabindex="-1">'+e(o.title)+'</h1>'+
     (o.desc?'<p class="guide-sub">'+e(o.desc)+'</p>':'')+'</div></div>';
    return render(o,'<div class="workspace '+o.role+'"><section class="pane guide-pane door-view door-'+o.screen+'" aria-labelledby="door-title">'+back+
     '<div class="inside guide-scroll" tabindex="0"><div class="guide-content">'+intro+'<div class="guide-fields">'+(o.body||'')+'</div></div></div>'+
@@ -223,8 +251,10 @@
    const shop=o.role==='shop',zone=o.zone||'jobs';
    const avatar=shop?logo(o):'<span class="frame-avatar">'+ic('person',22,1.9)+'</span>';
    const label=avatar+'<span class="frame-who"><strong>'+e(o.name||(shop?'업체':'낙찰자'))+'</strong></span>';
-   const profile=btn('dock:me',label,'frame-user','aria-label="'+e(o.name)+' '+(shop?'업체정보':'내 정보')+'"');
-   const stamp=o.tools??(o.date?btn('dock:dates',ic('cal',18,1.9)+'<span>'+e(o.date)+'</span>'+ic('down',15),'date','aria-label="방송 선택"'):'');
+   const profile=o.switchShop?
+     btn('dock:shop',label+ic('down',15),'frame-user','aria-label="'+e(o.name||'업체')+' 업체 선택" aria-haspopup="dialog"'):
+     btn('dock:me',label,'frame-user','aria-label="'+e(o.name)+' '+(shop?'업체정보':'내 정보')+'"');
+   const stamp=o.tools??(o.date?btn('dock:dates',ic('cal',18,1.9)+'<span>'+e(o.date)+'</span>'+ic('down',15),'date','aria-haspopup="dialog" aria-label="'+(shop?'방송 선택':'내 낙찰과 방송 일정')+'"'):'');
    const head='<div class="ptop merchant-head frame-head deck-head">'+profile+'<div class="screen-tools">'+stamp+'</div></div>';
    const tabs=frameNav({frame:'five',zone},{shop,profile:o.profile,messages:o.messages||0,todo:o.todo||0});
    return render({...o,key:o.key||o.role+':'+zone},'<div class="workspace '+o.role+' frame-sample">'+nav({},o.role,head+o.body,o.bottom||'',false,tabs)+'</div>');
@@ -249,6 +279,7 @@
  root.addEventListener('load',evt=>{if(evt.target.tagName==='IMG')evt.target.dataset.loaded=''},true);
  root.addEventListener('error',evt=>{
    const img=evt.target;if(img.tagName!=='IMG')return;
+   if(scope.OngSymbols.retryStill(img))return;
    if(img.dataset.alt){const next=img.dataset.alt;delete img.dataset.alt;img.src=next}else img.remove();
  },true);
  if(scope.visualViewport)scope.visualViewport.addEventListener('resize',resize);
@@ -258,6 +289,7 @@
  function island(host,html,onCommand){
    const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
    if(!shadow.firstChild){
+     shadow.addEventListener('error',event=>scope.OngSymbols.retryStill(event.target),true);
      const shell=document.createElement('div');shell.className='ong-root soft-ui ong-body od-island';
      shadow.append(shell);
      if(root.adoptedStyleSheets?.length)shadow.adoptedStyleSheets=[...root.adoptedStyleSheets];
@@ -289,5 +321,5 @@
    });
  }
  scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,active:()=>!!view&&!host.hidden,state:()=>view,
-  base,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,kakao,local};
+  base,scheduleLink,openSchedule,promoLink,openPromo,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,spot,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,kakao,local};
 })(window);

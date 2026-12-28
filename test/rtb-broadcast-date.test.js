@@ -152,6 +152,9 @@ test('RTB panel exclusivity is local to one member in one show and applies to dr
     for(const type of ['save','submit','import']){
         const blocked=await a.send(type,{...entry,sourceId:randomUUID()});
         assert.equal(blocked.status,403,blocked.body);
+        const noSlot=await b.send(type,{...entry,id:randomUUID(),auctionKind:'event',sourceId:randomUUID()});
+        assert.equal(noSlot.status,403,noSlot.body);
+        assert.match(noSlot.json().error,/패널/);
         assert.match(blocked.json().error,/패널/);
     }
     assert.equal((await a.read()).entries.length,0);
@@ -164,6 +167,23 @@ test('RTB panel exclusivity is local to one member in one show and applies to dr
     const imported=await a.send('import',{...special,id:randomUUID(),sourceId:randomUUID()});
     assert.equal(imported.status,200,imported.body);
     assert.deepEqual((await a.read()).entries.map(x=>x.auctionKind),['event','event']);
+    for(const value of ['regular',['unknown'],['regular','regular'],[null],['panel']])
+        assert.equal((await change({panelVendorIds:value,expectedRevision:3})).status,422);
+    const assigned=await change({panelVendorIds:['regular'],expectedRevision:3});
+    assert.equal(assigned.status,200,assigned.body);
+    assert.deepEqual(assigned.json().panelOnlyVendorIds,['panel']);
+    const retained=await change({expectedRevision:4});
+    assert.deepEqual(retained.json().panelVendorIds,['regular']);
+    f.restart();
+    assert.deepEqual((await b.read()).entryRules,{morphStandard:'rtb-v1',panelAssigned:true});
+    const extra={...special,id:randomUUID()},request=randomUUID();
+    assert.equal((await b.send('save',extra,0,request)).status,200);
+    assert.equal((await b.send('save',{...entry,id:randomUUID()})).status,200);
+    assert.equal((await change({panelVendorIds:[],expectedRevision:5})).status,200);
+    assert.equal((await b.send('save',extra,0,request)).json().duplicate,true);
+    assert.equal((await b.send('submit',{...extra,auctionKind:'regular'},1)).status,403);
+    assert.equal((await b.read()).entryRules.panelAssigned,undefined);
+    assert.equal((await a.read()).entryRules.panelOnly,true);
 });
 
 test('one channel date covers existing members including vendors without entries; existing links, entries and policy survive restart', async t => {
@@ -212,7 +232,8 @@ test('one channel date covers existing members including vendors without entries
 });
 
 test('unenrolled inactive and deleted vendors cannot join from a link; previously enrolled inactive accounts are read only', async t => {
-    const { repo, call, review, save, version } = await fixture(t);
+    const { f, repo, call, review, save, version } = await fixture(t);
+    f.advance(99*86400000); // KST Dec 31, the opening date for the Jan 8 intake.
     const directory = createVendorDirectory(repo);
     assert.equal((await save(await version())).status, 200);
     const vendorLink = async vendorId => {
