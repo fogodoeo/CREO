@@ -235,6 +235,18 @@ test('a real login is separate from the public mock carousel and the persistence
  assert.match(access,/bottom:remember\+\(kakaoReady/);
  assert.match(access,/gate:login'[\s\S]*?gate:phone'/);
 });
+test('entering login animates the new content without fading or sliding the shared mark again',()=>{
+ const css=read('ong/mobile.css');
+ const enter=css.match(/([^{}]+)\{animation:guide-enter\b/)[1].trim();
+ const {document}=require('linkedom').parseHTML('<html><body></body></html>');
+ const pane=document.createElement('section');
+ pane.className='guide-pane door-login';
+ pane.innerHTML='<div class="guide-content"><div class="od-ribbon"></div><span class="art-ong"></span><h1>옹동2</h1><p class="guide-sub">업체 로그인</p></div>';
+ document.body.append(pane);
+ assert.deepEqual([...pane.querySelectorAll(enter)].map(el=>el.className),['od-ribbon','guide-sub']);
+ pane.classList.remove('door-login');
+ assert.deepEqual([...pane.querySelectorAll(enter)].map(el=>el.className),['guide-content']);
+});
 test('a checkout warning is limited to the affected seller for the current report',()=>{
  const hint=snippet(read('ong/buyer.js'),'function reportHint(','function receipt(','reportHint');
  const state={warning:true,vendorKey:'one',hint:'알림이 보류됐어요.'};

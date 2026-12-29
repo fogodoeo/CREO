@@ -1903,7 +1903,7 @@ button.profile:active,.view-orders:active{background:var(--dim)}
 .guide-prompt .guide-art{width:42px}
 @media(prefers-reduced-motion:no-preference){
  .guide-pane[data-settled] .guide-intro *,.guide-prompt .guide-art *{animation:none}
- .guide-pane .guide-content{animation:guide-enter var(--dur-short) cubic-bezier(.2,.7,.2,1) both}
+ .guide-pane:not(.door-login) .guide-content,.guide-pane.door-login :is(.od-ribbon,.guide-sub){animation:guide-enter var(--dur-short) cubic-bezier(.2,.7,.2,1) both}
  .guide-pane :is(.cta,.guide-choice):active{transform:scale(.984)}
 }
 @keyframes guide-enter{from{opacity:.2;transform:translateY(5px)}}

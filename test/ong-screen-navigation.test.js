@@ -186,8 +186,15 @@ test('only a slow first visit shows the Ongdong2 lockup and it never blocks the 
     assert.equal(splash.querySelector('img').getAttribute('src'),'/ong/media/3d/ong.webp');
     assert.equal(splash.querySelector('img').getAttribute('fetchpriority'),'low');
     assert.equal(splash.querySelector('img').getAttribute('loading'),'lazy');
-    splash.querySelector('img').onerror();
-    assert.ok(!splash.querySelector('img'));
+    const img=splash.querySelector('img');
+    if(state==='slow'){
+      img.onload();
+      assert.equal(root.style.getPropertyValue('--od-entry-still'),'url(/ong/media/3d/ong.webp)');
+    }else{
+      img.onerror();
+      assert.ok(!splash.querySelector('img'));
+      assert.ok(!root.style.getPropertyValue('--od-entry-still'));
+    }
     assert.match(splash.textContent,/불러오는 중/);
     if(state==='slow')root.removeAttribute('data-ong-boot');
     else root.setAttribute('data-ong-unavailable','');

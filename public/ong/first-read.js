@@ -21,9 +21,11 @@
       mark.innerHTML='<span class="od-launch-symbol" aria-hidden="true"><img alt="" width="326" height="273" decoding="async" loading="lazy" fetchpriority="low"></span>'+
         '<strong>옹동2</strong><span class="od-launch-by"><b>IN</b> 하이딩플레이스</span>'+
         '<span class="od-launch-progress"><span>불러오는 중</span></span>';
-      const image=mark.querySelector('img');
+      const image=mark.querySelector('img'),still='/ong/media/3d/ong.webp';
+      // Use only an already displayed local still while login decodes its animated WebP.
+      image.onload=()=>{if(mark.isConnected)root.style.setProperty('--od-entry-still','url('+still+')')};
       image.onerror=()=>image.parentElement?.remove();
-      image.src='/ong/media/3d/ong.webp';
+      image.src=still;
       document.body.append(mark);
       if(scope.MutationObserver){
         const done=new scope.MutationObserver(()=>{
