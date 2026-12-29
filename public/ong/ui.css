@@ -10,6 +10,23 @@
 .ong-root .od-error{font-size:16px;font-weight:560;color:var(--signal-ink);line-height:1.45;margin:0 18px;padding:8px 0}
 .ong-root .od-error:empty,.ong-root #notice:empty{display:none}
 .ong-root [aria-busy=true] button{cursor:progress}
+/* The real header and five tabs keep their footprint while a different
+   document authenticates. No customer names or totals in this handoff. */
+.ong-root.soft-ui #journey .frame-head.od-opening{display:flex;justify-content:flex-start;gap:10px}
+.od-opening span,.od-opening i{display:block;background:rgba(255,255,255,.62);border-radius:24px;width:38px;height:38px}
+.od-opening i{width:88px;height:17px}
+.od-opening-status{padding:52px 16px;text-align:center;color:var(--muted);font-size:16px;animation:od-late .24s step-end}
+.ong-root.soft-ui #journey[data-going] .frame-nav [data-waiting]{color:var(--signal-ink);background:var(--blush);border-radius:18px}
+#journey[data-going] .pane::after,#journey .pane:has(.od-opening)::after{
+ content:"";position:absolute;inset:0 0 auto;height:3px;z-index:5;pointer-events:none;
+ background:var(--signal-ink);transform-origin:left;transform:scaleX(.35);
+ animation:od-late .14s step-end,od-wait 1.25s ease-in-out infinite alternate
+}
+@keyframes od-late{from{opacity:0}to{opacity:1}}
+@keyframes od-wait{from{transform:scaleX(.18)}to{transform:scaleX(.75)}}
+@media(prefers-reduced-motion:reduce){
+ #journey[data-going] .pane::after,#journey .pane:has(.od-opening)::after,.od-opening-status{animation:none}
+}
 .ong-root .gate-results{margin-top:12px}
 .ong-root .gate-results .row{text-align:left}
 .ong-root .gate-results .row+.row{border-top:1px solid var(--hairline)}

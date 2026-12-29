@@ -1,4 +1,5 @@
 'use strict';
+const {orderedReads}=require('./ordered-reads');
 
 const crypto = require('node:crypto');
 const LegacySale = require('./legacy-sale');
@@ -1406,7 +1407,7 @@ function createPlatformApi({
             const context=await vendorCheckoutContext({channelId:p.channelId,vendorKey:p.vendorId});
             if(!context)throw buyerInputError('업체 연결을 다시 확인해 주세요.',403);
             const intake=await vendorEntries.summary(context);
-            const finance=await require('./vendor-work-summary').summarize(context,{resolve:vendorCheckoutContext,bundles:vendorBuyerBundles,settlement:organizerShippingSettlement,publicBuyer:vendorBuyerPublicPayload,pendingChange:pendingCheckoutChange,canReport:totals=>Boolean(totals.bank?.bankAccount&&normalizePhone(totals.bank.notificationPhone))});
+            const finance=await vendorWorkFinance(context);
             const workflow=require('./auction-workflow').fromPolicy(await vendorEntries.policy(p.channelId),context.channel);
             return {...intake,...finance,workflow,logoUrl:context.vendor.logoUrl||'',promotionMissing:Instagram.promotionMissing(context.vendor),
                 date:context.channel.nationalRound?.date||context.channel.shippingDefaults?.deliverySchedule?.auctionDate||context.round.date||'',defaultSection:finance.settlementAttention||finance.hasSales?'settlement':'entries'};
@@ -1417,7 +1418,7 @@ function createPlatformApi({
             const vendors=await vendorDirectory.list(channel.id);
             const summary=profile?await booking.summary({channel,vendor,profile,catalog,vendors}):null;
             const context=await vendorCheckoutContext({channelId:channel.id,vendorKey:id});
-            const finance=context?await require('./vendor-work-summary').summarize(context,{resolve:vendorCheckoutContext,bundles:vendorBuyerBundles,settlement:organizerShippingSettlement,publicBuyer:vendorBuyerPublicPayload,pendingChange:pendingCheckoutChange,canReport:totals=>Boolean(totals.bank?.bankAccount&&normalizePhone(totals.bank.notificationPhone))}):{settlementAttention:false,settlementCount:0,hasSales:false};
+            const finance=context?await vendorWorkFinance(context):{settlementAttention:false,settlementCount:0,hasSales:false};
             const bookingCount=Math.max(0,Number(summary?.attentionCount??summary?.pendingCount)||0);
             const tasks={...finance,logoUrl:vendor?.logoUrl||'',promotionMissing:Instagram.promotionMissing(vendor),
                 workflow:require('./auction-workflow').fromPolicy(await vendorEntries.policy(channel.id),channel),agenda:summary?.agenda||[],broadcasts:summary?.broadcasts||[],bookingCount,bookingAttention:bookingCount>0,defaultSection:finance.settlementAttention||!bookingCount&&(finance.hasSales||summary?.hasPastBroadcast)?'settlement':'booking'};
@@ -1919,10 +1920,11 @@ function createPlatformApi({
         const catalog = await loadCatalog();
         const channel = catalog.channels.find((entry) => entry.id === token.channelId && CheckoutRounds.open(entry));
         if (!channel || channel.features?.shipping === false || channel.dataAdapter !== 'platform') return null;
-        const [storedItems, shipments, vendors] = await Promise.all([
+        const [storedItems, shipments, vendors, archives] = await Promise.all([
             repository.listRecords(channel.id, 'item'),
             repository.listRecords(channel.id, 'shipment'),
-            vendorDirectory.list(channel.id)
+            vendorDirectory.list(channel.id),
+            repository.listRecords(channel.id, 'archive')
         ]);
         // Only the internal sold transition supplies this candidate before its atomic commit.
         const items = prospectiveItem ? storedItems.map(item=>item.id===prospectiveItem.id?prospectiveItem:item) : storedItems;
@@ -1942,7 +1944,7 @@ function createPlatformApi({
         })));
         const matching=resolved.filter(entry=>entry.phone&&sessionKey(entry.phone)===token.phoneHash);
         const ownedIds=new Set(matching.map(e=>e.item.id));
-        let rounds=CheckoutRounds.groups(channel,items,shipments,await repository.listRecords(channel.id,'archive'),i=>ownedIds.has(i.id));
+        let rounds=CheckoutRounds.groups(channel,items,shipments,archives,i=>ownedIds.has(i.id));
         if(!operatorAccess&&!token.itemId){
             // Legacy identity links may select history, but cannot bypass a later
             // round's revocation or replacement generation.
@@ -2011,9 +2013,9 @@ function createPlatformApi({
         };
     }
 
-    async function checkoutSnapshot(context) {
+    async function checkoutSnapshot(context,readRates=pargeRates) {
         const latest = latestBundleShipment(context);
-        const rates = await pargeRates(latest?.destinationType || ({'파르게':'parge','도도시':'dodosi'})[latest?.carrier],context.channel);
+        const rates = await readRates(latest?.destinationType || ({'파르게':'parge','도도시':'dodosi'})[latest?.carrier],context.channel);
         const selection = shipmentSelection(latest,context.channel,rates);
         const combinedShipping = await pargeDelay.bundle(context);
         const shipping = Checkout.allocateShipping(context.bundleItems, selection, {...context.channel,combinedShipping}, rates, context.shipments);
@@ -2097,13 +2099,17 @@ function createPlatformApi({
 
     async function buyerShippingPayload(context) {
         const readOnly = !CheckoutRounds.open(context.channel);
-        const snapshot = await checkoutSnapshot(context);
-        const displayItems = await withCapturePhotos(repository,context.channel.id,await vendorEntries.hydrateItems(context.channel.id, context.bundleItems));
+        const [snapshot,displayItems,fixedDestinations,carrierRequest,changes]=await Promise.all([
+            checkoutSnapshot(context),
+            vendorEntries.hydrateItems(context.channel.id,context.bundleItems).then(items=>withCapturePhotos(repository,context.channel.id,items)),
+            roundPickup.merge(context.channel,pickupDestinations(context.channel),context),
+            carrierRequests.status(context),
+            checkoutChanges(context)
+        ]);
+        const pendingChange=changes.find(row=>row.state==='pending');
         const displayById = new Map(displayItems.map(item => [item.id,item]));
-        const fixedDestinations = await roundPickup.merge(context.channel,pickupDestinations(context.channel),context);
         const carriers = {};
         const availableCarriers = new Set(context.channel.shippingDefaults?.enabledCarriers || ['parge']);
-        const carrierRequest=await carrierRequests.status(context);
         if(availableCarriers.has('parge'))availableCarriers.delete('dodosi');
         if(carrierRequest.canUseDodosi)availableCarriers.add('dodosi');
         if (['parge', 'dodosi'].includes(snapshot.selection?.destinationType)) availableCarriers.add(snapshot.selection.destinationType);
@@ -2173,10 +2179,10 @@ function createPlatformApi({
             shippingQuotes: ownCheckoutShipments(context).filter(row=>row.buyerSubmittedAt).map(({itemId,cost,shippingSupportDate,shippingSupportAmount,buyerSubmittedAt,updatedAt})=>({itemId,cost,shippingSupportDate,shippingSupportAmount,buyerSubmittedAt,updatedAt})),
             readOnly,
             testDeliveryEnabled: testDeliveryChannels.has(context.channel.id),
-            changeRequest: publicChange((await checkoutChanges(context))[0]),
+            changeRequest: publicChange(changes[0]),
             carrierRequest,
             canRequestChange: !readOnly && Boolean(submittedAt) && !ownCheckoutShipments(context).some(checkoutChangeLocked),
-            canEditDestination: !readOnly && !ownCheckoutShipments(context).some(destinationChangeLocked) && !(await pendingCheckoutChange(context) && checkoutRequestChangesPayment(await pendingCheckoutChange(context))),
+            canEditDestination: !readOnly && !ownCheckoutShipments(context).some(destinationChangeLocked) && !(pendingChange && checkoutRequestChangesPayment(pendingChange)),
             buyer: { name: maskBuyerName(buyerDisplayName(context.bundleItems[0])), phoneLast4: context.anchorPhone.slice(-4) },
             items,
             vendors: groups,
@@ -2253,12 +2259,12 @@ function createPlatformApi({
         const ids = new Set(context.bundleItems.map(item => item.id));
         return context.shipments.filter(row => ids.has(row.itemId));
     }
-    async function checkoutChanges(context) {
-        return (await repository.listRecords(context.channel.id, 'checkoutchange'))
+    async function checkoutChanges(context,records) {
+        return (records||await repository.listRecords(context.channel.id, 'checkoutchange'))
             .filter(row => row.phoneHash === context.token.phoneHash && row.itemIds?.some(id=>context.bundleItems.some(item=>item.id===id)))
             .sort((a,b) => (a.state!=='pending')-(b.state!=='pending') || String(b.createdAt).localeCompare(String(a.createdAt)));
     }
-    async function pendingCheckoutChange(context) { return (await checkoutChanges(context)).find(row => row.state === 'pending'); }
+    async function pendingCheckoutChange(context,records) { return (await checkoutChanges(context,records)).find(row => row.state === 'pending'); }
     async function assertNoCheckoutChange(context) {
         if (await pendingCheckoutChange(context)) throw buyerInputError('변경 요청을 운영자가 확인 중입니다. 승인·반려 후 진행해 주세요.', 409);
     }
@@ -2312,16 +2318,20 @@ function createPlatformApi({
     }
     async function destinationHistory(phones,catalog,currentChannelId,currentShipments) {
         const history=new Map([...phones].map(ShippingHistory.fullPhone).filter(Boolean).map(phone=>[phone,[]])),unavailable=new Set();
-        for(const channel of catalog.channels.filter(c=>c.dataAdapter==='platform'&&!c.id.startsWith('checkout-test-'))){
+        const sources=catalog.channels.filter(c=>c.dataAdapter==='platform'&&!c.id.startsWith('checkout-test-'));
+        const empty=await repository.emptyShipmentHistory?.(sources.filter(c=>c.id!==currentChannelId).map(c=>c.id));
+        const groups=await orderedReads(sources,async channel=>{
+            if(empty?.has(channel.id))return [];
             try {
                 const rows=channel.id===currentChannelId?currentShipments:await repository.listRecords(channel.id,'shipment'),latest=new Map();
                 for(const row of rows){
                     const key=row.itemId||row.id,prior=latest.get(key);
                     if(!prior||ShippingHistory.timestamp(row.updatedAt)>=ShippingHistory.timestamp(prior.updatedAt))latest.set(key,row);
                 }
-                for(const row of latest.values())history.get(ShippingHistory.fullPhone(row.recipientPhone))?.push({...row,sourceChannelId:channel.id});
-            }catch(error){unavailable.add(channel.id);logger.warn?.('[checkout] shipping history source unavailable',channel.id);}
-        }
+                return [...latest.values()].filter(row=>history.has(ShippingHistory.fullPhone(row.recipientPhone))).map(row=>({...row,sourceChannelId:channel.id}));
+            }catch(error){unavailable.add(channel.id);logger.warn?.('[checkout] shipping history source unavailable',channel.id);return [];}
+        });
+        for(const rows of groups)for(const row of rows)history.get(ShippingHistory.fullPhone(row.recipientPhone)).push(row);
         if(legacyShippingHistory){
             try{for(const row of await legacyShippingHistory(new Set(history.keys())))history.get(ShippingHistory.fullPhone(row.recipientPhone))?.push(row);}
             catch(error){logger.warn?.('[checkout] legacy shipping history unavailable');}
@@ -2909,7 +2919,7 @@ function createPlatformApi({
         return { duplicate: false, payload: await buyerShippingPayload(context), group, notification };
     }
 
-    async function vendorCheckoutContext(tokenOrPayload, event = '', { preferTodayEntry = false } = {}) {
+    async function vendorCheckoutContext(tokenOrPayload, event = '', { preferTodayEntry = false, identityOnly = false } = {}) {
         let token = typeof tokenOrPayload === 'string' ? verifyVendorCheckoutToken(tokenOrPayload) : tokenOrPayload;
         if (!token) return null;
         const catalog = await loadCatalog();
@@ -2958,19 +2968,21 @@ function createPlatformApi({
         }
         const channel = catalog.channels.find((entry) => entry.id === token.channelId);
         if (!channel || channel.features?.shipping === false || channel.dataAdapter !== 'platform') return null;
-        const [items, shipments, vendors] = await Promise.all([
-            repository.listRecords(channel.id, 'item'),
-            repository.listRecords(channel.id, 'shipment'),
-            vendorDirectory.list(channel.id)
+        const [items, shipments, vendors, archives] = await Promise.all([
+            identityOnly?[]:repository.listRecords(channel.id, 'item'),
+            identityOnly?[]:repository.listRecords(channel.id, 'shipment'),
+            vendorDirectory.list(channel.id),
+            identityOnly?[]:repository.listRecords(channel.id,'archive')
         ]);
         const vendor = vendors.find((entry) => entry.id === token.vendorKey)
             || vendors.find((entry) => entry.name === token.vendorKey);
         if (!vendor) return null;
         if(access&&vendor.active===false)return null;
-        const rounds=CheckoutRounds.groups(channel,items,shipments,await repository.listRecords(channel.id,'archive'),i=>vendorKeyForItem(i)===token.vendorKey);
+        if(identityOnly)return {token,catalog,channel,vendors,vendor,profile,access,vendorKey:token.vendorKey};
+        const rounds=CheckoutRounds.groups(channel,items,shipments,archives,i=>vendorKeyForItem(i)===token.vendorKey);
         const round=CheckoutRounds.select(rounds,token.checkoutRound||'');
         const ids=new Set(round.items.map(i=>i.id));
-        return { token:{...token,checkoutRound:round.key}, catalog, channel, round:CheckoutRounds.publicRound(round),rounds:rounds.map(CheckoutRounds.publicRound),financialRounds:rounds,roundShipments:shipments, items:round.items, shipments:shipments.filter(s=>ids.has(s.itemId)), vendors, vendor, profile, access, vendorKey: token.vendorKey };
+        return { token:{...token,checkoutRound:round.key}, catalog, channel, round:CheckoutRounds.publicRound(round),rounds:rounds.map(CheckoutRounds.publicRound),financialRounds:rounds,roundShipments:shipments, archives,items:round.items, shipments:shipments.filter(s=>ids.has(s.itemId)), vendors, vendor, profile, access, vendorKey: token.vendorKey };
     }
 
     async function vendorIntakeContext(context) {
@@ -2986,7 +2998,32 @@ function createPlatformApi({
         return {...summary,...(summary.enabled?{channelId:intake.channel.id}:{})};
     }
 
-    async function vendorBuyerBundles(context) {
+    // Restrict reuse to one response. A new request always rechecks the grant,
+    // rates, payment state and settlement ledger, including after a write.
+    function vendorSummaryReads() {
+        const reads=new Map();
+        function once(key,load) {
+            if(!reads.has(key))reads.set(key,load());
+            return reads.get(key);
+        }
+        return {
+            rates:(provider,channel)=>once('rates:'+channel.id+':'+(provider||'parge'),()=>pargeRates(provider,channel)),
+            changes:id=>once('changes:'+id,()=>repository.listRecords(id,'checkoutchange')),
+            ledger:(id,keys)=>once('ledger:'+id,()=>repository.getRowsByKeys(keys))
+        };
+    }
+    function vendorWorkFinance(context) {
+        const reads=vendorSummaryReads();
+        return require('./vendor-work-summary').summarize(context,{
+            resolve:vendorCheckoutContext,
+            bundles:scope=>vendorBuyerBundles(scope,reads.rates),
+            settlement:(id,items,shipments,vendors,archives)=>organizerShippingSettlement(id,items,shipments,vendors,undefined,{reads,archives}),
+            publicBuyer:vendorBuyerPublicPayload,
+            pendingChange:async scope=>pendingCheckoutChange(scope,await reads.changes(scope.channel.id)),
+            canReport:totals=>Boolean(totals.bank?.bankAccount&&normalizePhone(totals.bank.notificationPhone))
+        });
+    }
+    async function vendorBuyerBundles(context,readRates=vendorSummaryReads().rates) {
         const resolved = await Promise.all(context.items.filter(isSoldItem).map(async (item) => ({
             item,
             phone: storedWinnerPhone(item) || (context.channel.status==='archived'||item.auctionArchiveId?'':await resolveWinnerPhone(item, bandMembership))
@@ -3013,7 +3050,7 @@ function createPlatformApi({
                 anchorPhone: row.phone,
                 bundleItems
             };
-            const snapshot = await checkoutSnapshot(buyerContext);
+            const snapshot = await checkoutSnapshot(buyerContext,readRates);
             const group = snapshot.groups.find((entry) => entry.key === context.vendorKey);
             if (!group) continue;
             bundles.push({
@@ -3092,18 +3129,20 @@ function createPlatformApi({
 
     const organizerWaiver = require('./organizer-waiver');
     const organizerCommission = require('./organizer-commission-only');
-    async function organizerShippingSettlement(channelId, items, shipments, vendors, scopedLedger) {
+    async function organizerShippingSettlement(channelId, items, shipments, vendors, scopedLedger, {reads,archives}={}) {
         const channel=(await loadCatalog()).channels.find(row=>row.id===channelId)||{};
         const fees=channel.vendorSettlement?.enabled?require('./auction-settlement').summarize(items,shipments,vendors,channel):[];
         const key = `creo_organizer_shipping_bank::${channelId}`;
         const ledgerKey = `creo_organizer_shipping_ledger::${channelId}`;
-        const rows = await repository.getRowsByKeys([key,organizerCommission.key(channelId),...(scopedLedger ? [] : [ledgerKey])]);
+        const keys=[key,organizerCommission.key(channelId),...(scopedLedger ? [] : [ledgerKey])];
+        const rows=reads&&!scopedLedger?await reads.ledger(channelId,keys):await repository.getRowsByKeys(keys);
         const agreements = organizerCommission.read(rows,channelId);
         let bank = {};
         try { bank = JSON.parse(rows.find(row => row.key === key)?.value || '{}'); } catch (_) {}
         // Financial history must fail closed if stored data is damaged.
         const allLedger = scopedLedger ?? JSON.parse(rows.find(row => row.key === ledgerKey)?.value || '[]');
-        const archives=await repository.listRecords(channelId,'archive'),hasHistory=archives.some(a=>a.closedAt),itemIds=new Set(items.map(i=>i.id));
+        archives??=await repository.listRecords(channelId,'archive');
+        const hasHistory=archives.some(a=>a.closedAt),itemIds=new Set(items.map(i=>i.id));
         const ledger=allLedger.filter(r=>r.itemIds?.length?r.itemIds.every(id=>itemIds.has(id)):!hasHistory);
         const unassignedReceiptCount=hasHistory?allLedger.filter(r=>vendors.some(v=>v.id===r.vendorId)&&!r.itemIds?.length&&['confirmed','pending'].includes(r.status)).length:0;
         const shippingFeeByVendor = new Map(require('./shipping-settlement').shippingFeeDetails(items, shipments, vendors, channel).map(row => [row.vendorId, row.shippingFeeItems]));
@@ -3162,22 +3201,53 @@ function createPlatformApi({
         return {duplicate:false,notification:{status:prepared.record.status}};
     }
 
+    function vendorProfilePayload(context) {
+        return {
+            id: context.vendor.id,
+            directoryRevision: context.vendor.directoryRevision || 0,
+            ...(!canManageTransfer(context)?{transferRestricted:true,transferProfileEditable:canEditTransferProfile(context)}:{}),
+            name: context.vendor.name,
+            logoUrl: context.vendor.logoUrl || '',
+            instagramId: context.vendor.instagramId || '',
+            ...(context.access?.kind==='phone'&&context.access.role==='owner'?{
+                businessRegistrationNumber:context.vendor.businessRegistrationNumber||''
+            }:{}),
+            manager: context.vendor.manager || '',
+            phone: context.vendor.phone || '',
+            inquiryPhone: Inquiry.inquiryPhone(context.vendor),
+            inquiryPhoneMode: context.vendor.inquiryPhoneMode,
+            kakaoUrl: Inquiry.kakaoUrl(context.vendor.kakaoUrl),
+            bankName: context.vendor.bankName || '',
+            bankAccount: context.vendor.bankAccount || '',
+            bankHolder: context.vendor.bankHolder || '',
+            bankRegistered: Boolean(context.vendor.bankName || context.vendor.bankAccount || context.vendor.bankHolder),
+            paymentMethods: Checkout.normalizeVendorPaymentMethods(context.vendor)
+        };
+    }
+
     async function vendorCheckoutPayload(context) {
-        const bundles = await vendorBuyerBundles(context);
-        const settlements=new Map(await Promise.all((context.financialRounds||[]).map(async round=>{
-            const ids=new Set(round.items.map(i=>i.id));
-            return [round.key,await organizerShippingSettlement(context.channel.id,round.items,context.roundShipments.filter(s=>ids.has(s.itemId)),[context.vendor])];
-        })));
+        const reads=vendorSummaryReads(),settlementSource={reads,archives:context.archives};
+        const [bundles,totals,entrySummary,bookingSummary]=await Promise.all([
+            vendorBuyerBundles(context,reads.rates),
+            Promise.all((context.financialRounds||[]).map(async round=>{
+                const ids=new Set(round.items.map(i=>i.id));
+                return [round.key,await organizerShippingSettlement(context.channel.id,round.items,context.roundShipments.filter(s=>ids.has(s.itemId)),[context.vendor],undefined,settlementSource)];
+            })),
+            vendorEntries.summary(context).catch(()=>null),
+            vendorBookingSummary(context)
+        ]);
+        const settlements=new Map(totals);
         const vendorItems = bundles.flatMap(bundle=>bundle.group.items);
-        const displayItems = await withCapturePhotos(repository, context.channel.id,
-            await vendorEntries.hydrateItems(context.channel.id, vendorItems));
+        const [displayItems,changes]=await Promise.all([
+            vendorEntries.hydrateItems(context.channel.id,vendorItems).then(items=>withCapturePhotos(repository,context.channel.id,items)),
+            bundles.length?reads.changes(context.channel.id):[]
+        ]);
         const displayById = new Map(displayItems.map(item=>[item.id,item]));
-        const buyers = await Promise.all(bundles.map(async bundle => ({...vendorBuyerPublicPayload({...bundle,group:{...bundle.group,items:bundle.group.items.map(item=>displayById.get(item.id)||item)}}),changePending:Boolean(await pendingCheckoutChange(bundle.context))})));
+        const buyers = await Promise.all(bundles.map(async bundle => ({...vendorBuyerPublicPayload({...bundle,group:{...bundle.group,items:bundle.group.items.map(item=>displayById.get(item.id)||item)}}),changePending:Boolean(await pendingCheckoutChange(bundle.context,changes))})));
         return {
             revision: checkoutRevision(context.channel.id),
             // Navigation needs counts only; do not resolve/download entry photos.
-            entrySummary: await vendorEntries.summary(context).catch(() => null),
-            bookingSummary: await vendorBookingSummary(context),
+            entrySummary,bookingSummary,
             vendorContacts: context.vendors.filter(v => v.id !== context.vendor.id).map(v => ({name:cleanText(v.name,80),phone:Inquiry.vendorContact(v)?.phone || ''})).sort((a,b) => a.name.localeCompare(b.name,'ko')),
             testDeliveryEnabled: testDeliveryChannels.has(context.channel.id),
             channel: { id: context.channel.id, name: context.channel.name, status: context.channel.status, checkoutOpen:CheckoutRounds.open(context.channel) },
@@ -3186,27 +3256,7 @@ function createPlatformApi({
                 const channel=context.catalog.channels.find(row=>row.id===member.channelId);
                 return channel ? {id:channel.id,name:channel.name,status:channel.status} : null;
             }).filter(Boolean),
-            vendor: {
-                id: context.vendor.id,
-                directoryRevision: context.vendor.directoryRevision || 0,
-                ...(!canManageTransfer(context)?{transferRestricted:true,transferProfileEditable:canEditTransferProfile(context)}:{}),
-                name: context.vendor.name,
-                logoUrl: context.vendor.logoUrl || '',
-                instagramId: context.vendor.instagramId || '',
-                ...(context.access?.kind==='phone'&&context.access.role==='owner'?{
-                    businessRegistrationNumber:context.vendor.businessRegistrationNumber||''
-                }:{}),
-                manager: context.vendor.manager || '',
-                phone: context.vendor.phone || '',
-                inquiryPhone: Inquiry.inquiryPhone(context.vendor),
-                inquiryPhoneMode: context.vendor.inquiryPhoneMode,
-                kakaoUrl: Inquiry.kakaoUrl(context.vendor.kakaoUrl),
-                bankName: context.vendor.bankName || '',
-                bankAccount: context.vendor.bankAccount || '',
-                bankHolder: context.vendor.bankHolder || '',
-                bankRegistered: Boolean(context.vendor.bankName || context.vendor.bankAccount || context.vendor.bankHolder),
-                paymentMethods: Checkout.normalizeVendorPaymentMethods(context.vendor)
-            },
+            vendor:vendorProfilePayload(context),
             summary: {
                 buyerCount: buyers.length,
                 itemCount: buyers.reduce((sum, buyer) => sum + buyer.items.length, 0),
@@ -3214,7 +3264,7 @@ function createPlatformApi({
                 reportedCount: buyers.filter((buyer) => ['bank_transfer_reported', 'card_payment_reported'].includes(buyer.payment.status)).length
             },
             shippingSettlement: await (async () => {
-                const settlement = settlements.get(context.round?.key)||await organizerShippingSettlement(context.channel.id, context.items, context.shipments, [context.vendor]);
+                const settlement = settlements.get(context.round?.key)||await organizerShippingSettlement(context.channel.id, context.items, context.shipments, [context.vendor],undefined,settlementSource);
                 const {notificationPhone,...bank} = settlement.bank;
                 const vendors=settlement.vendors.map(v=>({...v,history:v.history.map(({memo,depositSignature,depositRequestId,waiverBatch,...receipt})=>receipt)}));
                 return {...settlement,vendors,bank,notificationReady:Boolean(normalizePhone(notificationPhone))};
@@ -4836,7 +4886,7 @@ function createPlatformApi({
             if (segments.length === 1 && segments[0] === 'vendor-entries' && ['GET','POST'].includes(method)) {
                 const body=method==='POST'?await readJson(req):Object.fromEntries(url.searchParams);
                 const credential=await resolveVendorCheckoutCredential(body);
-                const initial=await vendorCheckoutContext(credential,body.event||'',{preferTodayEntry:method==='GET'});
+                const initial=await vendorCheckoutContext(credential,body.event||'',{preferTodayEntry:method==='GET',identityOnly:method==='GET'});
                 if(!initial)throw buyerInputError('업체 전용 링크를 다시 확인해 주세요.',401);
                 await withMutationLock(`channel:${initial.channel.id}`,async()=>{
                     let context=await vendorCheckoutContext(initial.token,initial.channel.id);
@@ -4865,7 +4915,7 @@ function createPlatformApi({
                     token: url.searchParams.get('token'),
                     code: url.searchParams.get('code'), round:url.searchParams.get('round')
                 });
-                const context = await vendorCheckoutContext(credential, method === 'GET' ? (url.searchParams.get('event') || '') : (body.event || ''));
+                const context = await vendorCheckoutContext(credential,url.searchParams.get('event')||'');
                 if (!context) {
                     replyJson(res, 401, { error: '업체 확인 링크가 만료되었거나 올바르지 않습니다.' });
                     return true;
@@ -4908,12 +4958,13 @@ function createPlatformApi({
                     token: url.searchParams.get('token'),
                     code: url.searchParams.get('code'), round:url.searchParams.get('round')
                 });
-                const context = await vendorCheckoutContext(credential, method === 'GET' ? (url.searchParams.get('event') || '') : (body.event || ''));
+                const profileOnly=url.searchParams.get('panel')==='profile';
+                const context = await vendorCheckoutContext(credential,url.searchParams.get('event')||'',{identityOnly:profileOnly});
                 if (!context) {
                     replyJson(res, 401, { error: '업체 확인 링크가 만료되었거나 올바르지 않습니다.' });
                     return true;
                 }
-                replyJson(res, 200, await vendorCheckoutPayload(context));
+                replyJson(res, 200, profileOnly?{vendor:vendorProfilePayload(context)}:await vendorCheckoutPayload(context));
                 return true;
             }
 

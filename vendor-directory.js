@@ -41,9 +41,9 @@ function createVendorDirectory(repository) {
     // The shared profile is authoritative even when a legacy profile has no mode.
     // A channel-row write from a failed save must not change contact visibility.
     function hydrate(record,profile) { return profile?{...record,...profile.info,...(profile.deletedAt?{active:false}:{}),businessRegistrationNumber:profile.info.businessRegistrationNumber||'',inquiryPhoneMode:profile.info.inquiryPhoneMode==='shared'?'shared':'separate',directoryId:profile.id,directoryRevision:profile.revision}:record; }
-    async function list(channelId,{verifiedDirectory=false}={}) {
+    async function list(channelId,{verifiedDirectory=false,snapshot}={}) {
         const [records,directory,cycle]=await Promise.all([
-            repository.listRecords(channelId,'vendor'),read(),
+            repository.listRecords(channelId,'vendor'),snapshot||read(),
             channelId==='national-cre'?Promise.all([
                 repository.getRecord(channelId,'setting','national-cycle-config'),
                 repository.getRecord(channelId,'setting','national-broadcasts')
@@ -62,7 +62,7 @@ function createVendorDirectory(repository) {
         });
     }
     async function find(channelId,vendorId) { return (await list(channelId)).find(v=>v.id===vendorId)||null; }
-    async function profileFor(channelId,vendorId) { return (await read()).profiles.find(p=>member(p,channelId,vendorId))||null; }
+    async function profileFor(channelId,vendorId,snapshot) { return (snapshot||await read()).profiles.find(p=>member(p,channelId,vendorId))||null; }
     async function enroll(channelId,vendorId) {
         return mutate(async directory=>{
             const existing=directory.profiles.find(p=>member(p,channelId,vendorId));if(existing)return existing;

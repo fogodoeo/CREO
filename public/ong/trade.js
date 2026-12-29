@@ -194,19 +194,32 @@
      if(pending)return;
      const tasks=(chat?chatRounds():nextRounds()).slice(0,3),id=revision;
      pending=true;failed=false;refreshList();
-     for(const r of tasks){
-       if(id!==revision)break;
+     const more=el('[data-cmd="chat-older"]');
+     if(more){more.disabled=true;more.textContent='불러오는 중…'}
+     const results=await Promise.allSettled(tasks.map(async r=>{
        const api=scope.CreoCheckoutClient.createClient({location,apiOrigin:o.client.apiOrigin,endpoint:'/api/platform/'+(shop?'vendor-checkout':'buyer-shipping'),shortPrefix:shop?'v':'s',retries:1});
        api.setRound(r.key);
-       try{
-         const data=await api.request(shop?'?event='+encodeURIComponent(r.channelId):'');
-         if(id!==revision)return;
-         if(roundId(selected(data))!==roundId(r))throw Error('회차를 다시 선택해 주세요.');
-         cache.set(roundId(r),data);
-       }catch{failed=true;break}
-     }
+       const data=await api.request(shop?'?event='+encodeURIComponent(r.channelId):'');
+       if(roundId(selected(data))!==roundId(r))throw Error('회차를 다시 선택해 주세요.');
+       return data;
+     }));
      if(id!==revision)return;
-     pending=false;compose();if(zone==="chat"&&chat)draw();else refreshList();
+     // Commit the contiguous prefix in menu order. A failed middle round is
+     // the first retry, regardless of which response arrived first.
+     for(const [index,result] of results.entries()){
+       if(result.status!=='fulfilled'){failed=true;break}
+       cache.set(roundId(tasks[index]),result.value);
+     }
+     pending=false;compose();
+     if(more?.isConnected){more.disabled=false;more.textContent=failed?'지난 방송 다시 불러오기':'지난 방송 더 보기'}
+     if(zone==="chat"&&!scope.OngTalk?.busy?.()&&!el('#drawer')?.open)draw();else refreshList();
+   }
+   function loadOlder(chat=false){
+     const id=revision;
+     void older(chat).catch(()=>{
+       if(id!==revision)return;
+       pending=false;failed=true;notify('지난 방송을 다시 불러와 주세요.');
+     });
    }
    function refreshList(){
      const box=el('#activity-results');
@@ -234,7 +247,7 @@
      return nextRounds().filter(r=>!date(r)||Date.parse(date(r)+'T00:00:00+09:00')>=Date.now()-30*86400000);
    }
    function ctx(){
-     return {...o,shop,zone,olderTalk:()=>older(true),moreTalk:()=>chatRounds().length>0,follow:(type,r,b)=>action(type+":"+r.id+":0",b),current,all,focusKey,groups,go,draw,refreshList,receipt,details,prices,lots,showPhoto,contact,sellerFace,settlement,owes,paid,reported,place,date:date(groups[0].round)};
+     return {...o,shop,zone,olderTalk:()=>loadOlder(true),moreTalk:()=>chatRounds().length>0,follow:(type,r,b)=>action(type+":"+r.id+":0",b),current,all,focusKey,groups,go,draw,refreshList,receipt,details,prices,lots,showPhoto,contact,sellerFace,settlement,owes,paid,reported,place,date:date(groups[0].round)};
    }
    function draw(){
      const d=o.data,v=d.vendor||d.buyer,model=ctx(),view=currentView(),count=current.filter(r=>r.stage===(shop?'action':'open')).length;
@@ -295,7 +308,7 @@
        return go(k);
      }
      if(type==='date'){const it=options()[k];if(!it)return;u.closeSheet();return choose(it)}
-     if(type==='older')return older();
+     if(type==='older')return loadOlder();
      if(type==='pets-more'){q.pets+=10;return refreshList()}
      if(type==='filter'){q.only=k;return draw()}
      if(type==='more'||type==='fold'){

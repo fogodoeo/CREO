@@ -1,6 +1,7 @@
 'use strict';
 const {HATCH_LAB,GRAND,isPanelOnly}=require('./national-special');
 const crypto=require('node:crypto');
+const {orderedReads}=require('./ordered-reads');
 const {channelKey}=require('./platform-core');
 const {REGIONS,regionIndex,regionForVendor,participatesOn}=require('./national-broadcast');
 const {profileStatus}=require('./vendor-profile-status');
@@ -119,7 +120,7 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   if(!s||s.revoked||s.expiresAt<=now()||s.actorId!==token.accessActor)return null;
   if(token.accessKind==='phone'){
    if(!phone(s.verifiedPhone)||!existingVendorsFor)return null;
-   const matches=await existingVendorsFor(phone(s.verifiedPhone));
+   const matches=await existingVendorsFor(phone(s.verifiedPhone),token.channelId);
    return matches.some(m=>m.channelId===token.channelId&&m.vendorId===token.vendorKey)?{role:'owner',kind:'phone',actorId:s.actorId}:null;
   }
    if(token.channelId!=='national-cre')return null;
@@ -180,8 +181,8 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
     r.status=status;r.updatedAt=now();return {status};
    }));
   }
- async function view(req){
-  const s=await session(req),state=(await read(STATE)).value||fresh(),actor=s&&actorOf(state,s);
+ async function view(req,{includeWork=false,verifiedSession}={}){
+  const s=verifiedSession||await session(req),state=s&&((await read(STATE)).value||fresh()),actor=s&&actorOf(state,s);
   const ready=Boolean(configured&&(existingVendorsFor||await channelFor()));
   const base={available:ready,preregisteredOnly:!await selfRegistrationAllowed(),channelLogin:!!existingVendorsFor,smsAvailable:ready&&smsProvider?.readiness('vendor_otp','sms').ready===true&&!smsProvider.testMode,kakaoAvailable:ready&&buyerAccount?.enabled===true,regions:REGIONS};
   if(!actor)return {...base,authenticated:false};
@@ -194,7 +195,35 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
    const requestResults=state.requests.filter(r=>r.actorId===actor.id&&['rejected','removed'].includes(r.status)&&!r.acknowledgedAt).slice(-20).reverse().map(r=>({id:r.id,name:records.find(v=>v.id===r.companyId)?.name||'업체',status:r.status}));
    requestResults.push(...(state.ownerSetups||[]).filter(r=>r.actorId===actor.id&&['rejected','superseded'].includes(r.status)&&!r.acknowledgedAt).slice(-20).reverse().map(r=>({id:r.id,name:r.companyName,status:r.status,kind:'owner-setup'})));
    const ownerSetups=(state.ownerSetups||[]).filter(r=>r.actorId===actor.id&&r.status==='pending').map(({id,companyId,companyName,phone})=>({id,companyId,companyName,phone}));
-   return {...base,authenticated:true,phone:s.verifiedPhone||actor.phone,phoneVerificationRequired:!!existingVendorsFor&&!phone(s.verifiedPhone),participations,csrfToken:s.csrfToken,companies,requests,requestResults,ownerSetups};
+   const current={...base,authenticated:true,phone:s.verifiedPhone||actor.phone,phoneVerificationRequired:!!existingVendorsFor&&!phone(s.verifiedPhone),participations,csrfToken:s.csrfToken,companies,requests,requestResults,ownerSetups};
+   if(includeWork&&phone(s.verifiedPhone))current.work=await workFor(current,s,state);
+   return current;
+ }
+ async function workFor(current,s,seasonDirectory){
+    const rows=[];
+    // A read-only inbox. No claims, identity matching or registration as a side effect.
+    // Failures remain visible on the affected card, never masquerading as completion.
+    for(const c of current.companies||[]){
+     let tasks={};
+     if(!c.canClaim&&!c.setupRequired&&taskSummary)try{tasks=await taskSummary(c.id);}catch{tasks={unavailable:true};}
+     const registered=member(seasonDirectory,s.actorId,c.id);
+     // First login has no claimed profile yet. Show the actual assignment
+     // without fetching sales, granting membership or creating a reservation.
+     if(isPanelOnly(c.id)&&new Date(now()+9*3600000).toISOString().slice(0,10)<=GRAND.date){
+      const schedule=await repository.getRecord(GRAND.familyId,'setting','national-broadcasts');
+      if(schedule&&participatesOn(c,schedule,GRAND.date,{panel:true})){
+       tasks.specialPanel=true;tasks.date=GRAND.date;tasks.name=GRAND.name;
+      }
+     }
+     rows.push({kind:'national',companyId:c.id,name:'전국크레자랑',vendorName:c.name,region:c.region,setupRequired:c.setupRequired,canClaim:c.canClaim,...tasks,seasonResponse:registered?SeasonResponse.summary(registered,now(),registered.ownerId===s.actorId?'owner':'staff'):null});
+    }
+    const nationalIds=new Set((current.companies||[]).map(c=>c.id));
+    const remaining=(current.participations||[]).filter(p=>!(p.nationalCompanyId&&nationalIds.has(p.nationalCompanyId)));
+    rows.push(...await orderedReads(remaining,async p=>{
+     let tasks={};try{tasks=participationSummary?await participationSummary(p):{};}catch{tasks={unavailable:true};}
+     return {kind:'channel',channelId:p.channelId,vendorId:p.vendorId,name:p.channelName,vendorName:p.vendorName,...tasks};
+    }));
+    return {rows,now:new Date(now()).toISOString()};
  }
  async function proofFor(token,s,target,purpose){
   if(!valid(token))throw fail('연락처를 인증해 주세요.',422);
@@ -239,7 +268,7 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
   try{
    if(!configured)throw fail('업체 접속 설정을 확인 중이에요.',503);
    if(route==='/session'&&method==='GET'){
-    const flow=valid(cookies(req)[flowName])?cookies(req)[flowName]:random(),data=await view(req);
+    const flow=valid(cookies(req)[flowName])?cookies(req)[flowName]:random(),data=await view(req,{includeWork:url.searchParams.get('home')==='1'});
     json(res,200,{...data,...(!data.authenticated?{csrfToken:digest('flow:'+flow)}:{})},{'Set-Cookie':[cookie(flowName,flow,86400)]});return true;
    }
    const s=await session(req);
@@ -250,30 +279,8 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
    }
    if(route==='/work'&&method==='GET'){
     if(!s||!phone(s.verifiedPhone))throw fail('전화번호 인증 후 다시 로그인해 주세요.',401);
-    const current=await view(req),rows=[],seasonDirectory=(await read(STATE)).value||fresh();
-    // A read-only inbox. No claims, identity matching or registration as a side effect.
-    // Failures remain visible on the affected card, never masquerading as completion.
-    for(const c of current.companies||[]){
-     let tasks={};
-     if(!c.canClaim&&!c.setupRequired&&taskSummary)try{tasks=await taskSummary(c.id);}catch{tasks={unavailable:true};}
-     const registered=member(seasonDirectory,s.actorId,c.id);
-     // First login has no claimed profile yet. Show the actual assignment
-     // without fetching sales, granting membership or creating a reservation.
-     if(isPanelOnly(c.id)&&new Date(now()+9*3600000).toISOString().slice(0,10)<=GRAND.date){
-      const schedule=await repository.getRecord(GRAND.familyId,'setting','national-broadcasts');
-      if(schedule&&participatesOn(c,schedule,GRAND.date,{panel:true})){
-       tasks.specialPanel=true;tasks.date=GRAND.date;tasks.name=GRAND.name;
-      }
-     }
-     rows.push({kind:'national',companyId:c.id,name:'전국크레자랑',vendorName:c.name,region:c.region,setupRequired:c.setupRequired,canClaim:c.canClaim,...tasks,seasonResponse:registered?SeasonResponse.summary(registered,now(),registered.ownerId===s.actorId?'owner':'staff'):null});
-    }
-    const nationalIds=new Set((current.companies||[]).map(c=>c.id));
-    for(const p of current.participations||[]){
-     if(p.nationalCompanyId&&nationalIds.has(p.nationalCompanyId))continue;
-     let tasks={};try{tasks=participationSummary?await participationSummary(p):{};}catch{tasks={unavailable:true};}
-     rows.push({kind:'channel',channelId:p.channelId,vendorId:p.vendorId,name:p.channelName,vendorName:p.vendorName,...tasks});
-    }
-    json(res,200,{rows,now:new Date(now()).toISOString()});return true;
+    const current=await view(req,{includeWork:true,verifiedSession:s});
+    json(res,200,current.work||{rows:[],now:new Date(now()).toISOString()});return true;
    }
    if(route==='/tasks'&&method==='GET'){
     if(!s)throw fail('다시 로그인해 주세요.',401);
@@ -366,7 +373,7 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
    if(route==='/select'){
     if(body.channelId){
      if(!existingVendorsFor||!phone(s.verifiedPhone))throw fail('업체에 등록된 번호로 다시 로그인해 주세요.',403);
-     const matches=await existingVendorsFor(phone(s.verifiedPhone));
+     const matches=await existingVendorsFor(phone(s.verifiedPhone),body.channelId);
      const selected=matches.find(m=>m.channelId===body.channelId&&m.vendorId===body.vendorId);
      if(!selected)throw fail('연결된 채널을 다시 선택해 주세요.',403);
      const token=signAccess({channelId:selected.channelId,vendorKey:selected.vendorId,accessKind:'phone',accessActor:s.actorId,accessSession:s.id});

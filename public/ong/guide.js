@@ -405,9 +405,11 @@
      if(!active||!dialog.open||isBusy())return;
      const [group,action,key]=command.split(':');
      if(group==='dock'||action==='skip'){
-       const tab=group==='dock'&&u.el('[data-cmd="dock:'+action+'"]');
+       const tab=group==='dock'&&'.frame-nav [data-cmd="dock:'+action+'"]';
        prior('[data-close]').click();
-       if(!dialog.open&&tab)setTimeout(()=>tab.isConnected&&tab.click(),0);
+       if(!dialog.open&&tab)setTimeout(()=>{
+         if(!dialog.open&&!document.querySelector('dialog[open]'))u.el(tab)?.click();
+       },0);
        return;
      }
      if(action==='next')return next();

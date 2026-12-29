@@ -116,12 +116,10 @@
     });
     window.CreoVendorNavigation.updateStatus({entriesRequired:currentEvent()?.entriesOpen === true && entries().length === 0});
   }
-  // Entries and the event profile share an authenticated page. During an
-  // interrupted setup, switch these two tabs without unloading its controls.
+  // These two tabs share the same authorized event. Leave the editor guard
+  // and the live profile refresh in place without reloading all entry assets.
   function continueTab(target,resume=false){
-    if(portal||draft||!profile||profileEventId!==eventId||!['profile','entries'].includes(target))return false;
-    const g=window.OngGuide;
-    if(!g?.paused?.(filingKey(profile))&&!g?.paused?.(payKey(profile)))return false;
+    if(portal||draft||role!=='vendor'||!currentEvent()||!['profile','entries'].includes(target))return false;
     const url=new URL(location.href);
     const dest=new URL(pageUrl(target),url);
     if(dest.origin!==url.origin||dest.pathname!==url.pathname)return false;
@@ -132,9 +130,9 @@
     },section==='profile');
     return true;
   }
-  function mobileEntries(items=[],zone='list',edit=false){
+  function mobileEntries(items=[],zone='list',edit=false,refreshing=false){
     if(!Store.live||role!=='vendor'||!window.OngEntries)return;
-    const known=profile&&profileEventId===eventId?profile:null;
+    const known=!refreshing&&profile&&profileEventId===eventId?profile:null;
     window.OngEntries.regular({current:currentEvent(),state,resetProfile:renderProfile,leave,items,profile:known,panel:panelOnly(),pageUrl,zone,edit,
       setup:()=>{if(profile&&profileEventId===eventId&&!profileReady(profile))openProfilePopup();else renderProfile()},
       filingKey,payKey,continueTab,resumeFiling:()=>loadProfileSummary(true),
@@ -361,7 +359,9 @@
     window.OngMobile?.putBack();
     section = 'profile'; draft = null; dirty = profileDirty = false; eventControls(); editorNavigation(false);
     $('content').innerHTML = '<div class="entry-title"><h1>업체 정보</h1></div><p class="muted" role="status">불러오는 중…</p>';
-    mobileEntries([],'me');
+    // Do not mount editable controls for an old profile while its refresh can
+    // still replace the fields underneath a user's keyboard.
+    mobileEntries([],'me',false,true);
     const selectedEvent = eventId, sequence = ++profileSequence;
     try {
       const loaded = await profileApi(); if (section !== 'profile' || eventId !== selectedEvent || sequence !== profileSequence) return;

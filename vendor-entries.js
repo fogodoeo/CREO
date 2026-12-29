@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { orderedReads } = require('./ordered-reads');
 const AuctionRounds = require('./auction-rounds');
 const { cleanText, channelKey } = require('./platform-core');
 const { normalizePhone } = require('./band-membership');
@@ -276,8 +277,10 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
             settings?.panelVendorIds?.includes(context.vendor.id)===true;
     }
     async function summary(context) {
-        const currentPolicy = await policy(context.channel);
-        const state = context.profile ? await readOwner(owner(context)) : null;
+        const [currentPolicy,state] = await Promise.all([
+            policy(context.channel),
+            context.profile ? readOwner(owner(context)) : null
+        ]);
         const opensOn=Intake.pending(currentPolicy.endsOn,now());
         return {...(opensOn?{opensOn}:{}),entriesOpen:entriesOpen(context,currentPolicy),entryCount:state ? state.entries.filter(entry => entry.status !== 'deleted' && entry.channelId === context.channel.id && entry.channelVendorId === context.vendor.id).length : 0};
     }
@@ -1049,23 +1052,27 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
     }
     async function auctionPhotos(context) {
         const state = await readOwner(owner(context));
-        const contexts = [context];
-        if(context.channel.id==='national-cre')for(const membership of context.profile.members){
-            const channel=context.catalog.channels.find(c=>c.id===membership.channelId&&c.nationalRound?.parentId==='national-cre');
-            if(!channel)continue;
+        const memberships=context.channel.id==='national-cre'?context.profile.members:[];
+        const channels=new Map(context.catalog?.channels?.filter(c=>c.nationalRound?.parentId==='national-cre').map(c=>[c.id,c]));
+        const groups=await orderedReads([null,...memberships],async membership=>{
+            if(membership===null)return auctionPhotosFor(context,state);
+            const channel=channels.get(membership.channelId);
+            if(!channel)return [];
             const vendor=await repository.getRecord(channel.id,'vendor',membership.vendorId);
-            if(vendor&&vendor.active!==false)contexts.push({...context,channel,vendor});
-        }
-        const result=[];
-        for(const scoped of contexts)result.push(...await auctionPhotosFor(scoped,state));
-        return result.sort((a,b)=>a.date.localeCompare(b.date)||a.lotNumber-b.lotNumber);
+            if(!vendor||vendor.active===false)return [];
+            return auctionPhotosFor({...context,channel,vendor},state);
+        });
+        return groups.flat().sort((a,b)=>a.date.localeCompare(b.date)||a.lotNumber-b.lotNumber);
     }
     async function auctionPhotosFor(context,state) {
         const items = (await repository.listRecords(context.channel.id,'item')).filter(item => item.vendorId === context.vendor.id && item.attributes?.broadcastDate && !item.attributes?.roundTargetChannelId);
-        const hydrated = await hydrateItems(context.channel.id,items);
-        const broadcast=items.some(item=>item.status==='waiting')?await repository.getRecord(context.channel.id,'broadcast','state'):null;
+        const [hydrated,broadcast]=await Promise.all([
+            hydrateItems(context.channel.id,items),
+            items.some(item=>item.status==='waiting')?repository.getRecord(context.channel.id,'broadcast','state'):null
+        ]);
+        const byId=new Map(items.map(item=>[item.id,item]));
         return hydrated.sort((a,b)=>a.lotNumber-b.lotNumber).map(item => {
-            const raw = items.find(row=>row.id===item.id);
+            const raw = byId.get(item.id);
             const assigned = correctionTarget(context,state,raw,broadcast);
             const entry = state.entries.find(e=>e.itemId===item.id && (e.auctionChannelId||e.channelId)===context.channel.id && e.channelVendorId===context.vendor.id && e.approved);
             let parents = raw.attributes?.parents || [];

@@ -33,6 +33,7 @@ const { CheckoutNotificationService } = require('./checkout-notifications');
 const PORT = Number(process.env.PORT || 10000);
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
+const ongStatic = require('./ong-static').createOngStatic(PUBLIC_DIR);
 const siteMedia = require('./disk-media-source').createSiteMedia({ r2: r2MediaStorage, directory: PUBLIC_DIR });
 // Optional UI split. Leave unset until the web gateway has passed the rollout checks.
 const frontendOrigin = process.env.CREO_FRONTEND_ORIGIN ? new URL(process.env.CREO_FRONTEND_ORIGIN) : null;
@@ -227,7 +228,7 @@ async function serveStatic(req, res, url) {
 
     let stat;
     try {
-        stat = await fsp.stat(filePath);
+        stat = ongStatic.bundle(filePath) || await fsp.stat(filePath);
         if (stat.isDirectory()) {
             filePath = path.join(filePath, 'index.html');
             stat = await fsp.stat(filePath);
@@ -249,17 +250,19 @@ async function serveStatic(req, res, url) {
         return true;
     }
 
-    const mediaLocation = await siteMedia.view(filePath, stat, req.method);
+    const mediaLocation = !ongStatic.bundle(filePath) && await siteMedia.view(filePath, stat, req.method);
     if (mediaLocation) {
         writeHeaders(res, 307, { Location: mediaLocation, 'Cache-Control': 'private, max-age=60', 'Referrer-Policy': 'no-referrer' });
         res.end();
         return true;
     }
 
-    const etag = `W/\"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}\"`;
+    const page = ongStatic.page(filePath);
+    const size = page ? page.body.length : stat.size;
+    const etag = page?.etag || `W/\"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}\"`;
     const commonHeaders = {
         'Accept-Ranges': 'bytes',
-        'Cache-Control': cacheControlFor(filePath),
+        'Cache-Control': ongStatic.assetCache(url) || cacheControlFor(filePath),
         'Content-Type': CONTENT_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
         ETag: etag,
         'Last-Modified': stat.mtime.toUTCString()
@@ -276,18 +279,18 @@ async function serveStatic(req, res, url) {
     }
 
     let start = 0;
-    let end = stat.size - 1;
+    let end = size - 1;
     let status = 200;
     if (req.headers.range) {
-        const range = parseRange(req.headers.range, stat.size);
+        const range = parseRange(req.headers.range, size);
         if (!range) {
-            writeHeaders(res, 416, { ...commonHeaders, 'Content-Range': `bytes */${stat.size}` });
+            writeHeaders(res, 416, { ...commonHeaders, 'Content-Range': `bytes */${size}` });
             res.end();
             return true;
         }
         ({ start, end } = range);
         status = 206;
-        commonHeaders['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
+        commonHeaders['Content-Range'] = `bytes ${start}-${end}/${size}`;
     }
     commonHeaders['Content-Length'] = end - start + 1;
     writeHeaders(res, status, commonHeaders);
@@ -296,6 +299,10 @@ async function serveStatic(req, res, url) {
         return true;
     }
 
+    if (page) {
+        res.end(page.body.subarray(start, end + 1));
+        return true;
+    }
     await new Promise((resolve, reject) => {
         const stream = fs.createReadStream(filePath, { start, end });
         stream.once('error', reject);

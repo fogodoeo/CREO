@@ -112,7 +112,7 @@
     '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p></div>'+
     '<div class="vtp-actions"><button type="button" data-refresh hidden>다시 불러오기</button>'+
     '<button type="submit" data-save aria-describedby="vtp-terms" hidden>동의하고 저장</button></div>';
-  function open({opener,scopeKey,following,request,onSaved,onInquiry,onClosed,onStatus,auto=false}) {
+  function open({opener,scopeKey,following,request,onSaved,onInquiry,onClosed,onStatus,auto=false,initial}) {
     if (typeof request !== 'function' || document.querySelector('dialog.vendor-transfer-profile')) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'vendor-transfer-profile';
@@ -363,7 +363,8 @@
       status.textContent = saving?'':'신고 정보를 불러오는 중…';
       problem.hidden = true;
       try {
-        const data = await request(payload);
+        const data = initial&&action==='read'?initial:await request(payload);
+        initial=null;
         if (!dialog.open) return;
         pending = null;
         const guided=auto||dialog.hasAttribute("data-onboard");
@@ -512,10 +513,29 @@
       if(s.businessComplete){row.deferred=false;window.OngGuide?.clearPause?.(key)}
       reflect();
     }
-    function launch(auto){
+    async function launch(auto){
       if(!valid()||row.auth||document.querySelector('dialog.vendor-transfer-profile'))return;
+      const mobile=window.OngMobile;
+      const canInterrupt=()=>resume||mobile?.canAutoGuide?.()!==false;
+      if(auto&&!canInterrupt())return;
       row.prompted=true;
-      return new Promise(resolve=>open({opener:button||document.activeElement,scopeKey:key,following,request,onInquiry,onStatus:update,auto,
+      const generation=row.generation=(row.generation||0)+1;
+      let initial;
+      if(auto&&mobile?.active?.()&&window.OngGuide){
+        // Present one ready guide. Never interrupt a different tab, an edit
+        // or a manual open with a late automatic response.
+        try{initial=await request({action:'read'})}
+        catch(err){
+          if(generation===row.generation&&valid()){
+            row.failed=true;row.auth=err.status===403||err.status===401;
+            row.task=null;row.prompted=false;reflect();
+          }
+          return;
+        }
+        if(generation!==row.generation||current!==key||!valid()||!canInterrupt()||document.querySelector('dialog[open],dialog.vendor-transfer-profile'))return;
+        if(initial?.businessComplete){update(initial);return true}
+      }
+      return new Promise(resolve=>open({opener:button||document.activeElement,scopeKey:key,following,request,onInquiry,onStatus:update,auto,initial,
         onClosed:()=>{
           row.deferred=row.state?.businessComplete===false;
           reflect();resolve(current===key&&valid()&&row.state?.businessComplete===true)

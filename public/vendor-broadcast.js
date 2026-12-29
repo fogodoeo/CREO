@@ -102,7 +102,8 @@
   if(body){payload=JSON.stringify(body);let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}
    requestId=saved?.payload===payload?saved.id:uid();sessionStorage.setItem(storageKey,JSON.stringify({payload,id:requestId}));
   }
-  let response;try{response=await fetch('/api/platform/vendor-bookings'+(body?'':'?'+new URLSearchParams(params())),{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},cache:'no-store',...(body?{body:JSON.stringify({...body,requestId,...params()})}:{}),signal:AbortSignal.timeout(30000)})}catch{throw Error('연결하지 못했어요. 작성 내용은 유지돼요. 다시 시도해 주세요.')}
+  const url='/api/platform/vendor-bookings'+(body?'':'?'+new URLSearchParams(params()));
+  let response;try{response=await ((!body&&window.OngFirstRead?.(url))||fetch(url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},cache:'no-store',...(body?{body:JSON.stringify({...body,requestId,...params()})}:{}),signal:AbortSignal.timeout(30000)}))}catch{throw Error('연결하지 못했어요. 작성 내용은 유지돼요. 다시 시도해 주세요.')}
   const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:response.status});
   if(body)sessionStorage.removeItem(storageKey);
   if(body?.type==='save-panels'&&body.submit||['delete-panel','reopen-panel'].includes(body?.type)){

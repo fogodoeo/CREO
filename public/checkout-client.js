@@ -87,12 +87,14 @@
             for (let attempt = 0; attempt < retryCount; attempt += 1) {
                 try {
                     const suffix = body ? '' : `${path.includes('?') ? '&' : '?'}${new URLSearchParams(scopedCredential)}`;
-                    const response = await fetchImpl(`${apiOrigin}${endpoint}${path}${suffix}`, {
+                    const url=`${apiOrigin}${endpoint}${path}${suffix}`;
+                    const early=!body&&!options.fetch&&typeof window!=='undefined'&&window.OngFirstRead?.(url);
+                    const response = await (early||fetchImpl(url, {
                         method: body ? 'POST' : 'GET',
                         headers: body ? { 'Content-Type': 'application/json' } : {},
                         body: body ? JSON.stringify({ ...scopedCredential, ...body }) : undefined,
                         cache: 'no-store'
-                    });
+                    }));
                     const payload = await response.json().catch(() => ({}));
                     if (!response.ok) {
                         const error = new Error(payload.error || `연결 오류 ${response.status}`);

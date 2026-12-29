@@ -27,6 +27,33 @@ test('verified business number finds existing channels without registration, dup
  assert.equal((await f.post(inquiry,'select',{channelId:'new-round',vendorId:'owner'})).status,403);
  assert.equal((await f.post(owner,'select',{channelId:'new-round',vendorId:'other'})).status,403);
 });
+test('home combines one verified listing with the same inbox and keeps the signed-out path empty',async t=>{
+ const f=await fixture(t),owner=await f.login('01000000001'),anon=f.client();
+ const get=(client,path)=>f.call(client,'GET','/api/platform/vendor-access/'+path);
+ assert.equal((await get(anon,'session?home=1')).json().work,undefined);
+ const plain=(await get(owner,'session')).json();
+ const expected=(await get(owner,'work')).json();
+ const home=(await get(owner,'session?home=1')).json();
+ assert.equal(plain.work,undefined);assert.deepEqual(home.participations,plain.participations);
+ assert.deepEqual(home.work.rows,expected.rows);assert.ok(home.work.rows.length>=2);
+});
+test('profile reads skip the auction ledger and unrelated events but recheck the current phone grant each time',async t=>{
+ const f=await fixture(t),owner=await f.login('01000000001');
+ const calls=[],list=f.repository.listRecords.bind(f.repository);
+ f.repository.listRecords=(id,kind)=>{calls.push([id,kind]);return list(id,kind)};
+ const token=(await f.post(owner,'select',{channelId:'new-round',vendorId:'owner'})).json().token;
+ const url='/api/platform/vendor-checkout?event=new-round&token='+token,profile=url+'&panel=profile';
+ const response=await f.call(owner,'GET',profile);
+ assert.equal(response.status,200);assert.deepEqual(Object.keys(response.json()),['vendor']);
+ assert.ok(calls.some(([id,kind])=>id==='new-round'&&kind==='vendor'));
+ assert.ok(calls.every(([id,kind])=>id!=='old-round'&&kind==='vendor'),JSON.stringify(calls));
+ const full=await f.call(owner,'GET',url);
+ assert.deepEqual(response.json().vendor,full.json().vendor);
+ assert.equal((await f.call(owner,'GET',profile.replace('event=new-round','event=old-round'))).status,401);
+ const existing=await f.repository.getRecord('new-round','vendor','owner');
+ await f.repository.upsertRecord('new-round','vendor',{...existing,active:false});
+ assert.equal((await f.call(owner,'GET',profile)).status,401);
+});
 test('selected channel token authorizes actual entries and profile saving; tampering, other channels and logout fail closed',async t=>{
  const f=await fixture(t),owner=await f.login('01000000001');
  const token=(await f.post(owner,'select',{channelId:'new-round',vendorId:'owner'})).json().token;

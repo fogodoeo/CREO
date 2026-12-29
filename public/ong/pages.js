@@ -6,7 +6,9 @@
  if(root.hasAttribute('data-ong-boot')){
    // Keep native pages usable on unsupported devices and on slow or failed startup.
    const reveal=()=>root.removeAttribute('data-ong-boot');
-   if(!u)reveal();else setTimeout(reveal,3500);
+   // A slow authenticated response must not expose the legacy layout for
+   // one frame. Native errors and dialogs remain immediately usable.
+   if(!u)reveal();else setTimeout(reveal,12000);
  }
  if(kind==='promo-center'){
    if(new URLSearchParams(location.search).get('admin')==='1')return;

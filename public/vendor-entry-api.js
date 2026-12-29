@@ -34,10 +34,11 @@
     if (!code && !token) throw Error('업체 전용 링크로 다시 열어 주세요.');
     let response;
     try {
-      response = await fetch('/api/platform/' + path, body ? {
+      const url='/api/platform/' + path;
+      response = await ((!body&&window.OngFirstRead?.(url))||fetch(url, body ? {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, ...credential(), event: selected }), signal: AbortSignal.timeout(timeout)
-      } : { signal: AbortSignal.timeout(timeout), cache: 'no-store' });
+      } : { signal: AbortSignal.timeout(timeout), cache: 'no-store' }));
     } catch { throw Error('연결하지 못했어요. 작성 내용은 유지돼요. 다시 시도해 주세요.'); }
     if (binary && response.ok) return response.blob();
     const data = await response.json().catch(() => ({}));
@@ -151,6 +152,7 @@
     transferProfile(body) { return request('vendor-checkout/transfer-profile',body); },
     async profile(body) {
       const query = new URLSearchParams({ ...credential(), event: selected });
+      if(!body)query.set('panel','profile');
       const result = await request('vendor-checkout' + (body ? '/settings' : '') + '?' + query, body);
       return result.vendor;
     },

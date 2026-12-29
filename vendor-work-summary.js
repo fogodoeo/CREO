@@ -16,7 +16,7 @@ async function summarize(root,{resolve,bundles,settlement,publicBuyer,pendingCha
     const itemIds=new Set(round.items.map(i=>i.id)),shipments=context.roundShipments.filter(s=>itemIds.has(s.itemId));
     const scoped={...context,items:round.items,shipments,round:{...round,items:undefined}};
     const buyers=await bundles(scoped),stages=await Promise.all(buyers.map(async b=>settlementStage({...publicBuyer(b),changePending:Boolean(await pendingChange(b.context))},{...context.channel,checkoutOpen:['active','archived'].includes(context.channel.status)})));
-    const totals=await settlement(channelId,round.items,shipments,[context.vendor]),money=totals.vendors.find(v=>v.vendorId===context.vendor.id);
+    const totals=await settlement(channelId,round.items,shipments,[context.vendor],context.archives),money=totals.vendors.find(v=>v.vendorId===context.vendor.id);
     const paymentCount=stages.filter(s=>s==='action').length;
     const organizerCount=Number(Boolean(money?.remainingAmount>0&&money.remittance?.ready&&!money.pendingReport&&!totals.unassignedReceiptCount&&canReport(totals)));
     rounds.push({channelId,round:round.key,key:round.key,date:round.date||'',paymentCount,organizerCount,actionCount:paymentCount+organizerCount,waitingCount:stages.filter(s=>s==='waiting').length+Number(Boolean(money?.pendingReport)),openCount:round.openCount||0,settlementRemaining:money?.remainingAmount||0,settlementPending:!!money?.pendingReport,settlementNeedsReview:!!totals.unassignedReceiptCount});

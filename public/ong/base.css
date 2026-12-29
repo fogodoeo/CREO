@@ -6,6 +6,11 @@ html:root:is([data-ong-boot],[data-ong-ui]){scrollbar-gutter:auto}
 [data-ong-ui] body{overflow:hidden!important;margin:0!important}
 [data-ong-ui] body> :not(ong-mobile,dialog,script,style,link,noscript,[popover],[data-ong-keep]):not(:has(dialog[open])){display:none!important}
 [data-ong-ui] body>ong-mobile{display:block!important;position:fixed;inset:0;z-index:50;min-width:0}
+html[data-ong-boot]:not([data-ong-ui]) body>ong-mobile:not([hidden]){
+ display:block;position:fixed;inset:var(--ong-top,0px) 0 var(--ong-bottom,0px);z-index:50;pointer-events:none
+}
+html:not([data-ong-boot]):not([data-ong-ui]) body>ong-mobile,
+html[data-ong-boot]:not([data-ong-ui]):has(#error:not([hidden]):not(:empty),#load-error:not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open]) body>ong-mobile{display:none!important}
 ong-mobile[hidden]{display:none!important}
 [data-ong-ui] :is(dialog,.transfer-dialog){font-family:Compact,CompactExtra,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.025em;color:#191f28}
 [data-ong-ui] dialog[open]:not([data-fullscreen]){border:0;border-radius:24px;max-width:min(414px,calc(100vw - 24px));box-shadow:0 14px 64px #0f1c3430}

@@ -31,6 +31,7 @@ function createGateway(options = {}) {
     if (!['http:', 'https:'].includes(upstream.protocol) || upstream.username || upstream.password
         || upstream.search || upstream.hash || upstream.pathname !== '/') throw new Error('CREO_BACKEND_URL must be an origin');
     const publicDir = path.resolve(options.publicDir || path.join(__dirname, 'public'));
+    const ongStatic = require('./ong-static').createOngStatic(publicDir);
     const client = upstream.protocol === 'https:' ? https : http;
 
     function proxy(req, res) {
@@ -90,7 +91,7 @@ function createGateway(options = {}) {
             if (!file.startsWith(publicDir + path.sep)) { res.writeHead(400); return res.end('Invalid path'); }
             let stat;
             try {
-                stat = await fsp.stat(file);
+                stat = ongStatic.bundle(file) || await fsp.stat(file);
                 if (stat.isDirectory()) { file = path.join(file, 'index.html'); stat = await fsp.stat(file); }
             } catch (error) {
                 if (['ENOENT', 'ENOTDIR'].includes(error.code)) return proxy(req, res);
@@ -98,29 +99,32 @@ function createGateway(options = {}) {
             }
             if (!stat.isFile()) { res.writeHead(404); return res.end('Not found'); }
             const extension = path.extname(file).toLowerCase();
-            const etag = `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
+            const page = ongStatic.page(file);
+            const size = page ? page.body.length : stat.size;
+            const etag = page?.etag || `W/"${stat.size.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
             const headers = { 'Content-Type': TYPES[extension] || 'application/octet-stream',
                 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'SAMEORIGIN',
                 'Permissions-Policy': ['cam.html', 'cam/index.html'].includes(path.relative(publicDir, file).split(path.sep).join('/'))
                     ? 'camera=(self), microphone=(self), geolocation=()' : 'camera=(), microphone=(), geolocation=()',
-                'Cache-Control': ['.html', '.js', '.css', '.json'].includes(extension) ? 'no-cache' : 'public, max-age=3600',
+                'Cache-Control': ongStatic.assetCache(url) || (['.html', '.js', '.css', '.json'].includes(extension) ? 'no-cache' : 'public, max-age=3600'),
                 'Accept-Ranges': 'bytes', ETag: etag };
             if (!req.headers.range && req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
-            let start = 0, end = stat.size - 1, status = 200;
+            let start = 0, end = size - 1, status = 200;
             if (req.headers.range) {
                 const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
                 if (match && (match[1] || match[2])) {
-                    start = match[1] ? Number(match[1]) : Math.max(0, stat.size - Number(match[2]));
+                    start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
                     end = match[1] && match[2] ? Math.min(Number(match[2]), end) : end;
                 } else { start = -1; }
-                if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= stat.size) {
-                    res.writeHead(416, { ...headers, 'Content-Range': `bytes */${stat.size}` }); return res.end();
+                if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= size) {
+                    res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` }); return res.end();
                 }
-                status = 206; headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
+                status = 206; headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
             }
-            headers['Content-Length'] = stat.size ? end - start + 1 : 0;
+            headers['Content-Length'] = size ? end - start + 1 : 0;
             res.writeHead(status, headers);
-            if (req.method === 'HEAD' || !stat.size) return res.end();
+            if (req.method === 'HEAD' || !size) return res.end();
+            if (page) return res.end(page.body.subarray(start, end + 1));
             const stream = fs.createReadStream(file, { start, end });
             stream.on('error', () => res.destroy()); stream.pipe(res);
             res.on('close', () => stream.destroy());

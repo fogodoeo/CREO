@@ -3,7 +3,7 @@
 (function(scope){
  if(!scope.OngSymbols||!Element.prototype.attachShadow)return;
  const {ic,spot,guideSymbol,paymentSymbol}=scope.OngSymbols;
- const base='/ong/',version='20261229.16';
+ const base='/ong/',version='20261229.17';
  const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
  const norm=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
  const daegu=value=>['크레용대구본점','대구크레용본점','크레용대구','대구크레용','크대본'].includes(norm(value).replace(/^(?:\[대구\]|대구\/)|직수령$/g,''));
@@ -147,8 +147,20 @@
  const el=selector=>root.querySelector(selector),content=el('#journey'),drawer=el('#drawer');
  // The guide and the page each own an isolated shadow tree. Share the
  // parsed theme within this document, never user data or a cross-page cache.
- const themeFiles=['mobile','ui'].map(name=>base+name+'.css?v='+version);
+ const themeFiles=['mobile','ui'].map(name=>{
+   const url=base+name+'.css?v='+version;
+   // Match the exact preload URL, including its per-file revision.
+   return scope.document?.querySelector('link[rel="preload"][as="fetch"][href^="'+url+'&rev="]')?.getAttribute('href')||url;
+ });
  let sharedTheme;
+ const extraStyles=new Map();
+ function extraStyle(href,request){
+   if(href.startsWith('/ong-signature.css?')){
+     href=scope.document?.querySelector('link[rel="stylesheet"][href^="/ong-signature.css?"]')?.getAttribute('href')||href;
+   }
+   if(!extraStyles.has(href))extraStyles.set(href,request(href).catch(err=>{extraStyles.delete(href);throw err}));
+   return extraStyles.get(href);
+ }
  function applyStyles(tree,links=[]){
    const fallback=files=>Promise.all(files.map(href=>new Promise((resolve,reject)=>{
      const css=document.createElement('link');
@@ -163,7 +175,7 @@
      return new CSSStyleSheet().replace(await res.text());
    };
    sharedTheme||=Promise.all(themeFiles.map(request));
-   return Promise.all([sharedTheme,...links.map(request)]).then(([theme,...extra])=>{
+   return Promise.all([sharedTheme,...links.map(href=>extraStyle(href,request))]).then(([theme,...extra])=>{
      tree.adoptedStyleSheets=[...theme,...extra];
    }).catch(()=>fallback([...themeFiles,...links]));
  }
@@ -194,12 +206,13 @@
    resize();
  }
  function reset(){
+   clearTab();
    view?.dispose?.();   putBack();serial++;view=null;
    if(drawer.open)drawer.close();drawer.replaceChildren();
    delete document.documentElement.dataset.ongUi;host.hidden=true;content.replaceChildren();el('#notice').textContent='';
    document.documentElement.removeAttribute('data-ong-boot');
  }
- const styled=styles.then(()=>{usable=true;activate()}).catch(()=>{failed=true;reset()});
+ const styled=styles.then(()=>{usable=true;activate();if(!view)previewTab(openingTab)}).catch(()=>{failed=true;reset()});
  function onActive(fn){
    const id=serial;
    if(usable&&view&&!host.hidden)return fn();
@@ -290,8 +303,55 @@
  function closeSheet(){if(drawer.open)drawer.close()}
  drawer.addEventListener('close',()=>{if(!drawer.open){drawer.replaceChildren();view?.onDismiss?.()}});
  drawer.addEventListener('click',evt=>{if(evt.target===drawer&&evt.clientY<drawer.getBoundingClientRect().top)closeSheet()});
+ // Cross-document links keep their independent permission checks. Only the
+ // destination tab survives the handoff, never shop, token or transaction data.
+ const tabKey='ong.tab.intent',routes={
+   'vendor-access':['jobs','me','list','sales','chat'],
+   'vendor-entries':['list','me'],'vendor-broadcast':['list'],'vendor-checkout':['sales','chat']
+ };
+ // Consume the hand-off before a fast response can render and remove boot.
+ // A later reload must not inherit this navigation or suppress its own guide.
+ const openingTab=takeTab();
+ let intent=null,tabTimer,interacted=!!openingTab;
+ const markInteraction=()=>{if(view?.role==='shop'&&view.zone)interacted=true};
+ for(const type of ['pointerdown','keydown'])scope.addEventListener(type,markInteraction,{capture:true});
+ function clearTab(){
+   clearTimeout(tabTimer);intent=null;
+   content.removeAttribute('data-going');
+   el('.frame-nav [data-waiting]')?.removeAttribute('data-waiting');
+ }
+ function signalTab(cmd){
+   const match=/^(?:dock|pick):(jobs|me|list|sales|chat)(?::|$)/.exec(cmd);
+   if(!match||view?.role!=='shop'||(cmd.startsWith('dock:')&&view.zone===match[1]))return;
+   clearTab();intent=match[1];
+   content.dataset.going=intent;
+   el('.frame-nav [data-cmd="dock:'+intent+'"]')?.setAttribute('data-waiting','');
+   tabTimer=setTimeout(clearTab,12000);
+ }
+ scope.addEventListener('pagehide',()=>{
+   try{if(intent)sessionStorage.setItem(tabKey,Date.now()+'|'+intent)}catch{}
+   clearTab();
+ });
+ scope.addEventListener('pageshow',ev=>{if(ev.persisted)clearTab()});
+ function takeTab(){
+   let value;
+   try{value=sessionStorage.getItem(tabKey);sessionStorage.removeItem(tabKey)}catch{return}
+   const [stamp,zone]=String(value||'').split('|'),age=Date.now()-Number(stamp);
+   if(routes[pageRoot.dataset?.ongRoute]?.includes(zone)&&age>=0&&age<6000)return zone;
+ }
+ function previewTab(zone){
+   if(!zone||!pageRoot.hasAttribute('data-ong-boot')||!host.isConnected)return;
+   const title={jobs:'홈',list:'출품',sales:'판매내역',chat:'대화',me:'업체정보'}[zone];
+   const head='<div class="ptop merchant-head frame-head deck-head od-opening"><span></span><i></i></div>';
+   const loading='<div class="od-opening-status" role="status">'+title+' 불러오는 중…</div>';
+   const menu=frameNav({zone},{shop:true}).replace('<nav ','<nav inert aria-hidden="true" ');
+   content.innerHTML='<div class="workspace shop frame-sample">'+nav({},'shop',head+loading,'',false,menu)+'</div>';
+   content.querySelector('.inside').removeAttribute('tabindex');
+   host.hidden=false;resize();
+ }
  function render(next,html){
    if(failed)return false;
+   clearTab();
    if(!host.isConnected)document.body.append(host);
    view?.dispose?.();
    if(!next.retainSlots)putBack();
@@ -329,10 +389,16 @@
    const id=serial;
    try{
      content.setAttribute('aria-busy','true');notify('');
+      signalTab(command);
      await view.action(command,control,evt);
    }catch(err){
-     if(id===serial)notify(err?.message||'다시 시도해 주세요.');
-   }finally{if(id===serial)content.removeAttribute('aria-busy')}
+      if(id===serial){clearTab();notify(err?.message||'다시 시도해 주세요.')}
+    }finally{
+      if(id===serial){
+        content.removeAttribute('aria-busy');
+        if(intent&&(drawer.open||document.querySelector('dialog[open]')||el('#notice')?.textContent||el('.od-error')?.textContent))clearTab();
+      }
+    }
  }
  root.addEventListener('click',evt=>{
     const b=evt.target.closest('[data-cmd]');if(b&&!b.disabled){evt.preventDefault();invoke(b.dataset.cmd,b,evt)}
@@ -386,5 +452,6 @@
    });
  }
  scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,active:()=>!!view&&!host.hidden,state:()=>view,
+  canAutoGuide:()=>!interacted&&!intent&&!drawer.open,
   base,scheduleLink,openSchedule,promoLink,openPromo,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,spot,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,kakao,local};
 })(window);

@@ -66,6 +66,30 @@ test('API writes, authentication and public origin survive the gateway exactly o
     assert.equal(received[0].url, '/api/platform/channels/qa/items/one?version=2');
 });
 
+test('gateway serves fingerprinted mobile pages and dependency bundles locally', async t => {
+    const { root, options, received } = await fixture(t);
+    await fs.writeFile(path.join(root,'vendor-access.html'),'<html data-ong-boot data-ong-route="vendor-access"><script src="/part-a.js"></script><script src="/part-b.js"></script></html>');
+    await fs.writeFile(path.join(root,'part-a.js'),'window.partA=1');
+    await fs.writeFile(path.join(root,'part-b.js'),'window.partB=2');
+    const sample=createGateway(options); t.after(()=>close(sample));
+    const origin=await listen(sample);
+    const page=await fetch(origin+'/vendor-access.html');
+    const html=await page.text();
+    const url=origin+html.match(/src="([^"]+)"/)[1];
+    assert.match(url,/ong-vendor-access-1\.js\?rev=/);
+    assert.doesNotMatch(page.headers.get('cache-control'),/immutable/);
+    const asset=await fetch(url);
+    assert.equal(asset.status,200);
+    assert.match(asset.headers.get('cache-control'),/immutable/);
+    const bytes=Buffer.from(await asset.arrayBuffer());
+    assert.match(bytes.toString(),/partA=1[\s\S]*partB=2/);
+    const part=await fetch(url,{headers:{range:'bytes=2-9'}});
+    assert.equal(part.status,206);
+    assert.deepEqual(Buffer.from(await part.arrayBuffer()),bytes.subarray(2,10));
+    assert.equal((await fetch(url,{headers:{'if-none-match':asset.headers.get('etag')}})).status,304);
+    assert.equal(received.length,0);
+});
+
 test('web-only restart leaves the core running and new UI reuses the same API records', async t => {
     const { root, gateway, options, url, core, received } = await fixture(t);
     await fetch(url + '/api/qa/result', { method: 'POST', body: 'first' });

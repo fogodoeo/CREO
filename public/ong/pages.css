@@ -17,16 +17,18 @@ html.ong-page body{
 /* Hide legacy chrome during the initial paint only. Never cover an error, dialog,
    already mounted app, or a page that fell back to the original controls. */
 @media screen and (scripting:enabled){
-  html[data-ong-boot]:not([data-ong-ui]):not(:has(#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body>:not(ong-mobile,dialog,script,style,link,noscript,[data-ong-keep]){
-    visibility:hidden;animation:od-native-ready 0s 4s both
+  html[data-ong-boot]:not([data-ong-ui]) body:has(>ong-mobile:not([hidden])):not(:has([role=alert]:not([hidden]):not(:empty),#error:not([hidden]):not(:empty),#load-error:not(:empty),dialog[open])){overflow:hidden}
+  html[data-ong-boot]:not([data-ong-ui]) body:has(>ong-mobile:not([hidden]))::after{display:none!important}
+  html[data-ong-boot]:not([data-ong-ui]):not(:has(#load-error:not(:empty),#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body>:not(ong-mobile,dialog,script,style,link,noscript,[data-ong-keep]){
+    visibility:hidden;animation:od-native-ready 0s 12s both
   }
-  html[data-ong-boot]:not([data-ong-ui]):not(:has(#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body::after{
+  html[data-ong-boot]:not([data-ong-ui]):not(:has(#load-error:not(:empty),#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body::after{
     content:"불러오는 중…";position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;
-    color:var(--od-mute);font-size:16px;animation:od-boot-hint 4s step-end both
+    color:var(--od-mute);font-size:16px;animation:od-boot-hint 12s step-end both
   }
 }
 @keyframes od-native-ready{from{visibility:hidden}to{visibility:visible}}
-@keyframes od-boot-hint{0%{visibility:hidden}9%{visibility:visible}100%{visibility:hidden}}
+@keyframes od-boot-hint{0%{visibility:hidden}3%{visibility:visible}100%{visibility:hidden}}
 .ong-page :where(a,button,input,select,textarea,summary){-webkit-tap-highlight-color:transparent;accent-color:var(--od-key-ink)}
 html.ong-page body :is(button,input,select,textarea,summary){font-family:var(--od-family);letter-spacing:-.025em}
 .ong-page :where(button,a,summary,label:has(input)){touch-action:manipulation;transition:background-color .16s var(--od-easing),scale .14s var(--od-easing)}

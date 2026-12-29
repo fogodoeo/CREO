@@ -77,6 +77,29 @@ test('HTTP server separates the public home and protected hub while preserving s
     assert.equal(health.ok, true);
     assert.equal(health.service, 'creo');
     assert.equal(health.publicSiteReady, true);
+
+    const mobileBase='http://127.0.0.1:'+port;
+    const mobilePage=await fetch(mobileBase+'/vendor-checkout.html');
+    assert.equal(mobilePage.status,200);
+    const mobileHtml=await mobilePage.text();
+    const builtFiles=[...mobileHtml.matchAll(/(?:src|href)="(\/ong-vendor-checkout-\d+\.(css|js)\?rev=[0-9a-f]+)"/g)];
+    assert.ok(builtFiles.some(m=>m[2]==='css')&&builtFiles.some(m=>m[2]==='js'));
+    for(const extension of ['css','js']){
+        const resource=mobileBase+builtFiles.find(m=>m[2]===extension)[1];
+        const response=await fetch(resource,{headers:{'accept-encoding':'identity'}});
+        assert.equal(response.status,200);
+        assert.match(response.headers.get('content-type'),extension==='js'?/javascript/:/css/);
+        assert.match(response.headers.get('cache-control'),/immutable/);
+        const bytes=Buffer.from(await response.arrayBuffer());
+        assert.ok(bytes.length>50);
+        const revalidated=await fetch(resource,{headers:{'if-none-match':response.headers.get('etag'),'accept-encoding':'identity'}});
+        assert.equal(revalidated.status,304);
+        const stale=await fetch(resource+'0',{method:'HEAD'});
+        assert.doesNotMatch(stale.headers.get('cache-control')||'',/immutable/);
+        const range=await fetch(resource,{headers:{range:'bytes=5-12','accept-encoding':'identity'}});
+        assert.equal(range.status,206);
+        assert.deepEqual(Buffer.from(await range.arrayBuffer()),bytes.subarray(5,13));
+    }
     assert.equal(health.bandMonitor.state, 'CONNECTED');
     assert.equal(health.bandMonitor.applications.queued, 2);
 

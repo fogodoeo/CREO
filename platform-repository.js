@@ -201,6 +201,19 @@ class SupabaseConfigRepository {
         return id;
     }
 
+    // Probe only for the existence of a shipment, without fetching personal
+    // fields. A nonempty or uncertain answer uses the ordinary signed reads.
+    async hasShipmentRows(channels) {
+        if (!channels.length || channels.length > 20) throw new Error('Invalid shipment scope count');
+        const filters = channels.map(id => {
+            if (!id || normalizeChannelId(id) !== id) throw new Error('Invalid shipment scope');
+            return 'key.like.' + encodeURIComponent(channelKey(id, 'shipment') + '::%');
+        });
+        const rows = await this.request('config?select=key&or=(' + filters.join(',') + ')&limit=1');
+        if (!Array.isArray(rows)) throw new Error('Invalid shipment lookup');
+        return rows.length > 0;
+    }
+
     async listRecords(channelId, type) {
         const channel = normalizeChannelId(channelId);
         if (!channel || !ALLOWED_RECORD_TYPES.has(type)) throw new Error('Invalid record scope');

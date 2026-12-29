@@ -13,10 +13,11 @@
  const heading=(title,sub='')=>`<div class="intro"><h1>${title}</h1>${sub?`<p class="muted">${sub}</p>`:''}</div>`;
  const action=(id,text,cls='primary')=>`<button type="button" id="${id}" class="${cls}">${text}</button>`;
  function error(message){if(window.OngMobile?.active())window.OngMobile.notify(message);const el=$($('editor').open?'editor-error':$('register-error')?'register-error':$('setup-error')?'setup-error':'page-error');el.textContent=message||'';el.hidden=!message;if(!message&&$('page-error'))$('page-error').hidden=true;}
- async function request(route,body){const res=await fetch('/api/platform/vendor-access/'+route,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json','x-vendor-csrf':state?.csrfToken||''},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:res.status,existingCompany:data.existingCompany});return data;}
+ async function request(route,body){const url='/api/platform/vendor-access/'+route;
+  const res=await ((!body&&window.OngFirstRead?.(url))||fetch(url,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json','x-vendor-csrf':state?.csrfToken||''},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)}));const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:res.status,existingCompany:data.existingCompany});return data;}
  async function run(work){if(busy)return;busy=true;error('');document.body.setAttribute('aria-busy','true');document.querySelectorAll('button,input,select').forEach(el=>{el.dataset.wasDisabled=String(el.disabled);el.disabled=true;});let invalid;try{await work();}catch(e){if(!state){state={};go('unavailable');}error(e.name==='TimeoutError'||e instanceof TypeError?'연결을 확인하고 다시 시도해 주세요.':e.message);if(e.status===422&&['phone','verify'].includes(screen)){invalid=$(screen==='phone'?'phone':'otp-code');invalid?.setAttribute('aria-invalid','true');invalid?.setAttribute('aria-describedby','page-error');}}finally{busy=false;document.body.removeAttribute('aria-busy');document.querySelectorAll('[data-was-disabled]').forEach(el=>{el.disabled=el.dataset.wasDisabled==='true';delete el.dataset.wasDisabled;});invalid?.focus();}}
  function go(next){screen=next;error('');render();$(next==='verify'?'otp-code':next==='phone'?'phone':'main')?.focus({preventScroll:true});window.scrollTo(0,0);}
- async function refresh(){state=await request('session');return state;}
+ async function refresh(withWork=false){state=await request(withWork?'session?home=1':'session');return state;}
  async function resumeFiling(){
   if(q.get('section')!=='filing'&&q.get('from')!=='kakao')return false;
   const key='creo-filing-return';
@@ -58,17 +59,18 @@
   if(section==='profile'){location.href='/vendor-access.html?section=profile&company='+encodeURIComponent(id);return;}
   let target=null;
   if(section==='home'&&q.get('section')==='hatch-lab'&&state.companies?.some(c=>c.id===id&&c.panelPage==='hatch-lab'))section='booking';
-  if(section==='home'||section==='settlement'){const tasks=await request('tasks?company='+encodeURIComponent(id));if(section==='home')section=tasks.defaultSection==='settlement'?'settlement':'booking';if(section==='settlement')target=tasks.settlementTarget;}
-  const data=await request('select',{id}),params=new URLSearchParams({event:target?.channelId||'national-cre',token:data.token,portal:id});
+  const [data,tasks]=await Promise.all([request('select',{id}),section==='home'||section==='settlement'?request('tasks?company='+encodeURIComponent(id)):null]);
+  if(tasks){if(section==='home')section=tasks.defaultSection==='settlement'?'settlement':'booking';if(section==='settlement')target=tasks.settlementTarget;}
+  const params=new URLSearchParams({event:target?.channelId||'national-cre',token:data.token,portal:id});
   if(target?.round)params.set('round',target.round);if(section==='entries')params.set('section','entries');
   location.href=(section==='booking'?'/vendor-broadcast.html':section==='settlement'?'/vendor-checkout.html':'/vendor-entries.html')+'?'+params+(chat?'#chat':'');
  }
- async function enter(){await refresh();if(!state.available){go('unavailable');return;}if(!state.authenticated){go('login');return;}if(state.phoneVerificationRequired){go('verify-required');return;}if(q.get('section')==='hatch-lab'){
+ async function enter(){await refresh(!q.get('section')&&!q.get('company')&&!company);const initial=state.work;delete state.work;if(!state.available){go('unavailable');return;}if(!state.authenticated){go('login');return;}if(state.phoneVerificationRequired){go('verify-required');return;}if(q.get('section')==='hatch-lab'){
    const linked=state.companies.find(c=>c.panelPage==='hatch-lab');
    if(!linked){go('panel-account');return;}
    await chooseCompany(linked.id);return;
   }
-  if(await resumeFiling())return;if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork();return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
+  if(await resumeFiling())return;if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork(initial);return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
  async function loadProfile(){return openProfileFor(company)}
  async function openProfileFor(id){
   const fresh=await request('profile',{companyId:id});
@@ -86,9 +88,9 @@
  }
  function bind(id,fn){if($(id))$(id).onclick=()=>run(fn);}
  function form(id,fn){if($(id))$(id).onsubmit=e=>{e.preventDefault();run(fn);};}
- async function openWork(){
-  go('work-loading');
-  try{const data=await request('work'),today=new Date(Date.parse(data.now)+9*3600000).toISOString().slice(0,10);workRows=data.rows.map(r=>({...r,today,finished:!!r.date&&r.date<today}));go('work');}
+ async function openWork(initial){
+  if(!initial?.rows)go('work-loading');
+  try{const data=initial?.rows?initial:await request('work'),today=new Date(Date.parse(data.now)+9*3600000).toISOString().slice(0,10);workRows=data.rows.map(r=>({...r,today,finished:!!r.date&&r.date<today}));go('work');}
   catch(e){go('work-error');throw e;}
  }
  function workHtml(){
@@ -112,6 +114,7 @@
     const data=await request('select',{id:row.companyId});
     location.href=window.CreoVendorWork.destination(row,data.token,'booking',target);return;
    }
+   if(section==='settlement'&&!target)target=row.settlementTarget;
    if(target){const data=await request('select',{id:row.companyId});location.href=window.CreoVendorWork.destination(row,data.token,'settlement',target)+(chat?'#chat':'');return;}
    await navigate(section,row.companyId,chat);return;
   }

@@ -66,7 +66,11 @@ class SQLitePlatformRepository {
             deleted: this.db.prepare('SELECT key FROM platform_deleted_keys WHERE key = ?'),
             markDeleted: this.db.prepare('INSERT OR IGNORE INTO platform_deleted_keys(key) VALUES(?)'),
             clearDeleted: this.db.prepare('DELETE FROM platform_deleted_keys WHERE key = ?'),
-            listPrefix: this.db.prepare('SELECT key,value FROM platform_kv WHERE key LIKE ? ORDER BY key ASC'),
+            // Canonical scopes contain only lowercase letters, digits, '-' and
+            // delimiters. GLOB treats the '_' in creo_v2 literally and uses
+            // the existing binary primary-key index even on a large media DB.
+            listPrefix: this.db.prepare('SELECT key,value FROM platform_kv WHERE key GLOB ? ORDER BY key ASC'),
+            hasScope: this.db.prepare('SELECT 1 FROM platform_kv WHERE key GLOB ? LIMIT 1'),
             enqueue: this.db.prepare(`INSERT INTO platform_outbox(key,operation,value,attempts,next_attempt_at,last_error,created_at,updated_at)
                 VALUES(?,?,?,0,0,'',?,?) ON CONFLICT(key) DO UPDATE SET operation=excluded.operation,value=excluded.value,
                 attempts=0,next_attempt_at=0,last_error='',updated_at=excluded.updated_at,revision=platform_outbox.revision+1`),
@@ -283,19 +287,39 @@ class SQLitePlatformRepository {
         return id;
     }
 
+    // Only an advisory shortcut for history. Never cache an empty scope or
+    // use it for authorization, payment decisions, writes or current orders.
+    async emptyShipmentHistory(channels) {
+        const empty=new Set();
+        if (!this.mirror?.hasShipmentRows) return empty;
+        const local=id=>this.statements.hasScope.get(channelKey(id,'shipment')+'::*');
+        const missing=channels.filter(id=>!local(id));
+        if(missing.length<2)return empty;
+        for(let at=0;at<missing.length;at+=20){
+            const batch=missing.slice(at,at+20);
+            try{
+                if(await this.mirror.hasShipmentRows(batch)===false){
+                    // A local save may have raced the remote probe.
+                    for(const id of batch)if(!local(id))empty.add(id);
+                }
+            }catch{break} // Fall back to listRecords for unverified channels.
+        }
+        return empty;
+    }
+
     async listRecords(channelId, type) {
         const channel = normalizeChannelId(channelId);
         if (!channel || !RECORD_TYPES.has(type)) throw new Error('Invalid record scope');
         const prefix = `${channelKey(channel, type)}::`;
-        const local = this.statements.listPrefix.all(`${prefix}%`).map((row) => parseJson(row.value, null)).filter(Boolean);
+        const local = this.statements.listPrefix.all(`${prefix}*`).map((row) => parseJson(row.value, null)).filter(Boolean);
         if (local.length || !this.mirror?.listRecords) return local;
         try {
             const remote = await this.mirror.listRecords(channel, type);
             this.cacheRows(remote.map((record) => ({ key: channelKey(channel, type, record.id), value: JSON.stringify(record) })));
-            return this.statements.listPrefix.all(`${prefix}%`).map(row => parseJson(row.value, null)).filter(Boolean);
+            return this.statements.listPrefix.all(`${prefix}*`).map(row => parseJson(row.value, null)).filter(Boolean);
         } catch (error) {
             this.lastMirrorError = String(error.message || error).slice(0, 200);
-            return this.statements.listPrefix.all(`${prefix}%`).map(row => parseJson(row.value, null)).filter(Boolean);
+            return this.statements.listPrefix.all(`${prefix}*`).map(row => parseJson(row.value, null)).filter(Boolean);
         }
     }
 

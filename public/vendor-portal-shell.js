@@ -171,13 +171,26 @@
   catch{ /* The persistent banner remains usable when the one-time claim fails. */ }
   finally{seasonClaiming=false;}
  }
- const refreshVersions=new WeakMap();
- async function refreshAttention(nav){
+ const pendingTasks=new WeakMap();
+ function refreshAttention(nav,{reuse=false}={}){
   const q=new URLSearchParams(location.search),company=q.get('company')||q.get('portal')||nav.dataset.company;
   if(!company)return;
-  const version=(refreshVersions.get(nav)||0)+1;refreshVersions.set(nav,version);
-  const current=()=>nav.isConnected&&refreshVersions.get(nav)===version;
-  try{const response=await fetch('/api/platform/vendor-access/tasks?company='+encodeURIComponent(company),{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('unavailable');const data=await response.json();if(current())applyAttention(nav,data);}catch{if(current())showTaskFailure(nav);}
+  // A single return from the camera or keyboard can raise both focus and
+  // visibilitychange. Explicit changes always supersede the in-flight read.
+  const old=pendingTasks.get(nav);
+  if(reuse&&old?.company===company)return old.promise;
+  const job={company};pendingTasks.set(nav,job);
+  const current=()=>nav.isConnected&&pendingTasks.get(nav)===job;
+  job.promise=(async()=>{
+   try{
+    const response=await fetch('/api/platform/vendor-access/tasks?company='+encodeURIComponent(company),{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error('unavailable');
+    const data=await response.json();
+    if(current())applyAttention(nav,data);
+   }catch{if(current())showTaskFailure(nav);}
+   finally{if(pendingTasks.get(nav)===job)pendingTasks.delete(nav)}
+  })();
+  return job.promise;
  }
  function showTaskFailure(nav){
   let message=document.getElementById('vendor-task-error');
@@ -185,11 +198,16 @@
   message.innerHTML='할 일을 불러오지 못했어요. <button type="button">다시 확인</button>';message.hidden=false;
   message.querySelector('button').onclick=()=>refreshAttention(nav);
  }
- function clear(nav){clearSeason();nav?.classList.remove('vendor-portal-nav');document.documentElement.classList.remove('vendor-shell-pending');document.body.classList.remove('national-vendor-shell','has-vendor-header');document.getElementById('vendor-shared-header')?.remove();}
- function refreshTasks(){const nav=document.querySelector('.vendor-portal-nav');if(nav)refreshAttention(nav)}
+ function clear(nav){pendingTasks.delete(nav);clearSeason();nav?.classList.remove('vendor-portal-nav');document.documentElement.classList.remove('vendor-shell-pending');document.body.classList.remove('national-vendor-shell','has-vendor-header');document.getElementById('vendor-shared-header')?.remove();}
+ function refreshTasks(event){
+  const reuse=event?.type!=='vendor-tasks-changed';
+  if(reuse&&document.hidden)return;
+  const nav=document.querySelector('.vendor-portal-nav');
+  if(nav)return refreshAttention(nav,{reuse});
+ }
  global.addEventListener('vendor-tasks-changed',refreshTasks);
  global.addEventListener('focus',refreshTasks);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTasks();});
+ document.addEventListener('visibilitychange',refreshTasks);
  global.CreoVendorShell={mount,clear,header,applyAttention,refreshAttention,showSeason,openSeason};
  // Keep the same header and page width before and after the first API response.
  function boot(){if(document.documentElement.classList.contains('vendor-shell-pending')){document.body.classList.add('national-vendor-shell');header();}}
