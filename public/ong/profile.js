@@ -54,6 +54,7 @@
    const required=p.required||[];
    const setup=portal&&p.setupRequired&&owner;
    const account=!!(p.bankRegistered||p.bankAccount)&&!setupSteps(p).includes('bankReview');
+   const accessLabel=()=>permit?.dataset.permitStatus==='login'?'로그인 필요':permit?.dataset.permitStatus==='unavailable'?'권한 확인':'';
    const filingDue=()=>!!(permit&&!['held','none'].includes(permit.dataset.permitStatus));
    const missing=()=>!!(filingDue()||required.length||owner&&(!contact||!account));
    let which='',reader;
@@ -82,6 +83,7 @@
    }
    function identity(){
      if(!permit)return '';
+     if(accessLabel())return line('permit','',accessLabel());
      const value=permit.dataset.permitStatus,complete=value==='held'||value==='none';
      const retry=value==='retry',step=permit.dataset.permitStep;
      return line('permit',step?(scope.OngGuide?.cue(step)?.title||''):'',
@@ -135,9 +137,9 @@
      u.sheet('연락처','<div class="shop-settings">'+
        option('contact',portal?'낙찰·예약 알림':'낙찰·결제 알림','',phoneView(contact)||'등록',owner)+
        (owner?option('inquiry','낙찰자 문의','',inquiry):'')+
-       (permit?option('permit','양도 신고','','확인 중'):'')+
+       (permit?option('permit','양도 신고','',accessLabel()||'확인 중'):'')+
        '</div>');
-     if(!permit)return;
+     if(!permit||accessLabel())return;
      const field=el('#drawer [data-cmd="change:permit"] .pref-value');
      field.setAttribute('aria-live','polite');
      // Never block the two local actions while the approved contact loads.
@@ -262,7 +264,7 @@
      // The native registration form remains authoritative. Do not interrupt
      // editing or focus a different field when a delayed check comes back.
      if(due){
-       const title=permit.dataset.permitStatus==='retry'?'양도인 정보 다시 확인':
+       const title=accessLabel()?'양도인 정보 '+accessLabel():permit.dataset.permitStatus==='retry'?'양도인 정보 다시 확인':
           step?'양도인 정보 이어서 입력':'영업허가 여부와 양도인 정보 등록';
        permit.textContent=title;
        if(step){

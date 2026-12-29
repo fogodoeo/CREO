@@ -112,7 +112,22 @@
     '<p role="status" class="vtp-status" tabindex="-1"></p><p role="alert" class="vtp-error" tabindex="-1" hidden></p></div>'+
     '<div class="vtp-actions"><button type="button" data-refresh hidden>다시 불러오기</button>'+
     '<button type="submit" data-save aria-describedby="vtp-terms" hidden>동의하고 저장</button></div>';
-  function open({opener,scopeKey,following,request,onSaved,onInquiry,onClosed,onStatus,auto=false,initial}) {
+  // Only carry the server's company reference through sign-in, never the shared
+  // link, an entered value or a signature. The portal verifies membership again.
+  function signIn(company){
+    let href='/vendor-access.html';
+    if(company)try{
+      sessionStorage.setItem('creo-filing-return',JSON.stringify({company,profile:true,until:Date.now()+600000}));
+      href+='?section=filing'+(typeof company==='string'?'&company='+encodeURIComponent(company):'');
+    }catch{ /* Restricted storage still permits a regular sign-in. */ }
+    if(!window.OngScreens?.embedded||!window.OngScreens.depart(href))location.assign(href);
+  }
+  function accessState(error){
+    if(error.status===401)return 'login';
+    if(error.status===403)return error.filingLogin?'login':'unavailable';
+    return '';
+  }
+  function open({opener,scopeKey,following,request,onSaved,onInquiry,onClosed,onStatus,onReadError,auto=false,initial}) {
     if (typeof request !== 'function' || document.querySelector('dialog.vendor-transfer-profile')) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'vendor-transfer-profile';
@@ -360,6 +375,7 @@
       }
       busy = action;
       sync();
+      dialog.removeAttribute('data-login-required');
       status.textContent = saving?'':'신고 정보를 불러오는 중…';
       problem.hidden = true;
       try {
@@ -381,29 +397,28 @@
         else if (document.activeElement === reload) cancel.focus();
       } catch (error) {
         if (!dialog.open) return;
+        if(!loaded)onReadError?.(error);
         status.textContent = '';
         const stale = error.status===409;
         problem.textContent = (!error.status && (error.name==='TimeoutError'||error.name==='TypeError')
           ? '연결하지 못했어요. 다시 시도해 주세요.' : error.message) +
           (stale&&loaded?' 다시 불러오면 편집한 내용은 사라져요.':'');
-        if (error.status===403 && error.filingLogin) {
+        const needLogin=accessState(error)==='login';
+        if (needLogin) {
+          if(!loaded){
+            dialog.setAttribute('data-login-required','');
+            if(error.status===401)problem.textContent='로그인 시간이 만료됐어요.';
+            else if(typeof error.filingLogin==='string')
+              problem.textContent='업체 대표와 승인된 직원만 확인할 수 있어요.';
+          }
           const login=document.createElement('button');
           login.type='button';
-          login.textContent='대표 계정으로 로그인';
-          login.onclick=()=>{
-            const company=error.filingLogin;
-            if(typeof company==='string'){
-              location.assign('/vendor-access.html?section=profile&company='+encodeURIComponent(company));
-              return;
-            }
-            try {
-              sessionStorage.setItem('creo-filing-return',JSON.stringify({company,profile:true,until:Date.now()+600000}));
-              location.assign('/vendor-access.html?section=filing');
-            } catch { location.assign('/vendor-access.html'); }
-          };
+          login.setAttribute('data-filing-login','');
+          login.textContent=error.status===401?'다시 로그인':'업체 로그인';
+          login.onclick=()=>signIn(error.filingLogin);
           problem.append(login);
         }
-        reload.hidden = saving&&!stale;
+        reload.hidden = needLogin||saving&&!stale;
         problem.hidden = false;
         problem.focus();
       } finally {
@@ -451,7 +466,7 @@
   function progress(key){
     const row=checks.get(key);
     if(!row)return;
-    if(row.auth)return {unavailable:true};
+    if(row.auth)return {unavailable:true,loginRequired:row.auth==='login'};
     if(row.failed)return {retry:true};
     if(!row.state)return;
     return {...row.state,continued:!!row.continued,deferred:!!row.deferred,step:row.state.businessComplete?'':window.OngGuide?.paused?.(key)||''};
@@ -480,15 +495,16 @@
   function describe(button,state){
     if(!button)return;
     const held=state?.permitStatus==='held',ready=state?.businessComplete;
-    const message=ready?(held?' · 보유 · 등록 완료':' 해당사항 없음 · 취득 후 등록'):state?.retry?' · 다시 확인':' · 보유 여부 확인';
-    button.dataset.permitStatus=ready?state.permitStatus:state?.retry?'retry':'pending';
+    const access=state?.unavailable?(state.loginRequired?'로그인 필요':'권한 확인'):'';
+    const message=access?' · '+access:ready?(held?' · 보유 · 등록 완료':' 해당사항 없음 · 취득 후 등록'):state?.retry?' · 다시 확인':' · 보유 여부 확인';
+    button.dataset.permitStatus=access?(state.loginRequired?'login':'unavailable'):ready?state.permitStatus:state?.retry?'retry':'pending';
     button.dataset.permitStep=state?.step||'';
     button.dataset.permitFollowup=ready&&state.continued?'yes':'no';
     button.dataset.permitDeferred=state?.deferred&&!ready?'yes':'no';
     const summary=button.closest?.('.profile-row')?.querySelector('[data-permit-summary]');
     if(summary){
-      summary.textContent=ready?(held?'보유 · 등록 완료':'허가 해당사항 없음'):'보유 여부 확인';
-      button.textContent=ready?'수정':'설정';
+      summary.textContent=access||(ready?(held?'보유 · 등록 완료':'허가 해당사항 없음'):'보유 여부 확인');
+      button.textContent=access?'확인':ready?'수정':'설정';
     }else button.textContent='야생동물 영업허가'+message;
     button.setAttribute('aria-label','야생동물 영업허가'+message+' · 양도·양수 신고 정보 '+(summary&&ready?'수정':'설정'));
     button.setAttribute('aria-haspopup','dialog');
@@ -513,8 +529,14 @@
       if(s.businessComplete){row.deferred=false;window.OngGuide?.clearPause?.(key)}
       reflect();
     }
+    function failed(err){
+      row.failed=true;row.auth=accessState(err);row.state=undefined;
+      row.task=null;row.prompted=false;
+    }
     async function launch(auto){
-      if(!valid()||row.auth||document.querySelector('dialog.vendor-transfer-profile'))return;
+      // A denied status silences only automatic prompts. An explicit tap
+      // must still open the dialog and re-check the current session.
+      if(!valid()||(auto&&row.auth)||document.querySelector('dialog.vendor-transfer-profile'))return;
       const mobile=window.OngMobile;
       const canInterrupt=()=>resume||mobile?.canAutoGuide?.()!==false;
       if(auto&&!canInterrupt())return;
@@ -527,8 +549,7 @@
         try{initial=await request({action:'read'})}
         catch(err){
           if(generation===row.generation&&valid()){
-            row.failed=true;row.auth=err.status===403||err.status===401;
-            row.task=null;row.prompted=false;reflect();
+            failed(err);reflect();
           }
           return;
         }
@@ -536,6 +557,7 @@
         if(initial?.businessComplete){update(initial);return true}
       }
       return new Promise(resolve=>open({opener:button||document.activeElement,scopeKey:key,following,request,onInquiry,onStatus:update,auto,initial,
+        onReadError:err=>{if(generation===row.generation&&valid()){failed(err);reflect()}},
         onClosed:()=>{
           row.deferred=row.state?.businessComplete===false;
           reflect();resolve(current===key&&valid()&&row.state?.businessComplete===true)
@@ -557,8 +579,7 @@
         if(s.businessComplete)window.OngGuide?.clearPause?.(key);
       }).catch(err=>{
         if(probe!==row.task)return;
-        row.auth=err.status===403||err.status===401;
-        row.failed=true;row.state=undefined;row.task=null;
+        failed(err);
       });
       row.task=probe;
     }

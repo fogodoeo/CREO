@@ -29,7 +29,8 @@
   try { target=JSON.parse(sessionStorage.getItem(key)||'null'); } catch { return false; }
   if(!target)return false;
   const channelOnly=!!target.company&&typeof target.company==='object';
-  const profileOnly=channelOnly&&target.profile===true;
+  const profileOnly=target.profile===true&&!target.code&&!target.register&&!target.itemId&&
+   (channelOnly?!!(target.company.channelId&&target.company.vendorId):typeof target.company==='string'&&!!target.company);
   if(!(target.until>Date.now())||(!profileOnly&&!/^[-\w]{8,24}$/.test(target.code||''))){
    sessionStorage.removeItem(key);return false;
   }
@@ -41,12 +42,24 @@
    if(profileOnly){
     const session=await request('select',{channelId,vendorId});
     sessionStorage.removeItem(key);
-    location.replace(window.CreoVendorWork.destination(selected,session.token,'profile'));
+    location.replace(window.CreoVendorWork.destination(selected,session.token,'profile')+'#filing');
     return true;
    }
   }else{
    if(company!==target.company)return false;
    const selected=state.companies?.find(c=>c.id===company);
+   // Editing an assigned company's profile is distinct from signing or
+   // retrieving a transaction document. Keep the latter owner-only.
+   if(profileOnly){
+    if(!['owner','staff'].includes(selected?.role)){go('filing-member');return true;}
+    if(selected.role==='owner'&&selected.canClaim)await request('claim',{id:company});
+    await loadProfile();
+    if(company===target.company&&screen==='profile'){
+     sessionStorage.removeItem(key);
+     $('edit-transfer-profile')?.click();
+    }
+    return true;
+   }
    if(selected?.role!=='owner'){go('filing-owner');return true;}
    if(selected.canClaim)await request('claim',{id:company});
   }
@@ -236,6 +249,7 @@
    'auction-protected':()=>heading('대표 번호를 확인해 주세요',esc(joinVendor.name))+'<p class="muted">등록된 대표 번호로 로그인하거나 운영자에게 연결을 요청해 주세요.</p><a class="help-link" href="tel:01049278600">운영자에게 문의</a>'+action('auction-back-vendors','업체 목록으로','secondary'),
    'work-loading':()=>heading('내 경매')+'<p role="status">출품·낙찰·정산 상태를 확인하고 있어요…</p>',
    'filing-owner':()=>heading('대표 계정으로 로그인해 주세요','이 계정에서는 해당 업체의 신고 정보와 서명을 볼 수 없어요.')+action('filing-switch','다른 계정으로 로그인')+action('filing-exit','내 경매로 이동','text-button'),
+   'filing-member':()=>heading('업체 계정으로 로그인해 주세요','해당 업체의 대표와 승인된 직원만 양도인 정보를 확인할 수 있어요.')+action('filing-switch','다른 계정으로 로그인')+action('filing-exit','내 경매로 이동','text-button'),
    'work-error':()=>heading('내 경매를 불러오지 못했어요','연결을 확인하고 다시 시도해 주세요.')+action('reload-work','다시 불러오기'),
    work:workHtml,
    directory:()=>heading('전국크레자랑 업체 선택')+finder()+`<label class="field" for="directory-region">지역<select id="directory-region"><option value="">지역 선택</option>${state.regions.map(r=>`<option ${r===directoryRegion?'selected':''}>${esc(r)}</option>`).join('')}</select></label><div id="directory-results" class="result-list" aria-live="polite"></div>`+(state.preregisteredOnly?'':`<div class="register-option"><span>업체가 없나요?</span>${action('new-company','새 업체 등록','text-button')}</div>`),
@@ -346,7 +360,7 @@
   };
   form('phone-form',async()=>{await sendOtp($('phone').value,'login');});
   bind('filing-switch',async()=>{await request('logout',{});await refresh();go('login');});
-  bind('filing-exit',async()=>{sessionStorage.removeItem('creo-filing-return');await openWork();});
+  bind('filing-exit',async()=>{sessionStorage.removeItem('creo-filing-return');sessionStorage.removeItem('vendor-setup-company');await openWork();});
   form('verify-form',async()=>{const data=await request('verify',{challenge:otp.challenge,code:$('otp-code').value,remember:sessionStorage.getItem('vendor-remember')!=='false'});if(otp.purpose==='login'){await enter();}else{registration.proof=data.proof;registration.verifiedPhone=otp.phone;go('register');}});
   bind('resend',()=>sendOtp(otp.phone,otp.purpose));bind('new-company',()=>{registration={region:directoryRegion,requestId:crypto.randomUUID()};go('register');});bind('find-company',()=>go('search'));
   if($('contact')){$('contact').oninput=()=>{$('register-submit').textContent=needsContactVerification($('contact').value.replace(/[\s-]/g,''))?'연락처 인증':'등록하기';};$('contact').oninput();}

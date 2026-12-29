@@ -5,7 +5,7 @@ const {parseHTML}=require('linkedom');
 const {registeredFixture}=require('../tools/transfer-cycle-fixture.cjs');
 const controller=fs.readFileSync(require.resolve('../public/vendor-transfer-profile.js'),'utf8');
 
-function screen(){
+function screen(globals={}){
  const {window,document}=parseHTML('<html><body><button id="status"></button></body></html>');
  const one=s=>document.querySelector(s),create=document.createElement.bind(document);
  document.createElement=tag=>{
@@ -22,14 +22,14 @@ function screen(){
    return ![...this.querySelectorAll('input,textarea')].some(e=>!e.disabled&&e.type!=='radio'&&e.error);
  };
  window.CreoContactNumber=require('../public/contact-number.js');
- vm.runInNewContext(controller,{document,window,crypto:require('node:crypto'),confirm:()=>true});
+ vm.runInNewContext(controller,{document,window,crypto:require('node:crypto'),confirm:()=>true,...globals});
  const select=value=>{
   for(const radio of document.querySelectorAll('input[name=permitStatus]'))radio.checked=radio.value===value;
   one('input[value="'+value+'"]').onchange();
  };
  const set=(field,value)=>{const input=one('#vtp-'+field);input.value=value;input.oninput();};
  const save=()=>one('[data-save]').onclick({preventDefault(){}});
- return {one,select,set,save,button:one('#status'),ui:window.CreoVendorTransferProfile};
+ return {one,select,set,save,window,button:one('#status'),ui:window.CreoVendorTransferProfile};
 }
 async function ready(check){
  for(let i=0;i<120;i++){
@@ -38,6 +38,72 @@ async function ready(check){
  }
  assert.fail('form did not reach its expected state');
 }
+test('a denied status on a shared link stays quiet until a tap, then offers a scoped vendor login',async()=>{
+ for(const company of ['sample / shop',{channelId:'sample',vendorId:'shop'}]){
+  const calls=[],dest=[],storage=new Map(),key='event:shared';
+  const {ui,one,button}=screen({location:{assign:u=>dest.push(u)},sessionStorage:{setItem:(k,v)=>storage.set(k,v)}});
+  const request=async b=>{calls.push(b.action);throw Object.assign(Error('업체 로그인이 필요해요.'),{status:403,filingLogin:company})};
+  await ui.ensure({key,button,request});
+  assert.deepEqual(calls,['status']);
+  assert.ok(!one('dialog'));
+  assert.equal(button.dataset.permitStatus,'login');
+  assert.equal(ui.progress(key).unavailable,true);
+  assert.doesNotMatch(JSON.stringify(ui.progress(key)),/sample/);
+  button.click();button.click();
+  await ready(()=>one('dialog [data-filing-login]'));
+  assert.deepEqual(calls,['status','read']);
+  assert.equal(one('dialog form').hidden,true);
+  assert.equal(one('dialog [data-save]').hidden,true);
+  assert.equal(one('dialog [data-refresh]').hidden,true);
+  assert.equal(dest.length,0);
+  one('[data-filing-login]').click();
+  const route=new URL(dest[0],'https://unit.test');
+  assert.equal(route.pathname,'/vendor-access.html');
+  assert.equal(route.searchParams.get('section'),'filing');
+  assert.equal(route.searchParams.get('company'),typeof company==='string'?company:null);
+  const target=JSON.parse(storage.get('creo-filing-return'));
+  assert.deepEqual(target.company,company);
+  assert.deepEqual(Object.keys(target).sort(),['company','profile','until']);
+  assert.ok(target.profile&&target.until>Date.now()&&target.until<=Date.now()+600000);
+  one('dialog').close();
+ }
+});
+test('an expired vendor session in an embedded tab sends login to the top page once',async()=>{
+ const opened=[],key='event:expired';
+ const {window,ui,one,button}=screen({location:{assign:()=>assert.fail('must not navigate inside the tab')}});
+ window.OngScreens={embedded:true,depart:href=>{opened.push(href);return true}};
+ try{
+  await ui.ensure({key,button,request:async()=>{throw Object.assign(Error('expired'),{status:401})}});
+  assert.equal(button.dataset.permitStatus,'login');
+  button.click();
+  await ready(()=>one('dialog [data-filing-login]'));
+  assert.match(one('.vtp-error').textContent,/로그인 시간이 만료/);
+  one('[data-filing-login]').click();
+  assert.deepEqual(opened,['/vendor-access.html']);
+ }finally{delete window.OngScreens}
+});
+test('a manual retry after sign-in can read the verified profile without reloading the old page',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());await f.settings();
+ const {ui,one,button}=screen(),calls=[],key='event:again';
+ let authorized=false;
+ const request=async b=>{
+  calls.push(b.action);
+  if(!authorized)throw Object.assign(Error('업체 연결을 확인해 주세요.'),{status:403});
+  return f.ownerPost('transfer-profile',b);
+ };
+ await ui.ensure({key,button,request});
+ assert.equal(button.dataset.permitStatus,'unavailable');
+ button.click();
+ await ready(()=>one('.vtp-error')?.hidden===false);
+ assert.match(one('.vtp-error').textContent,/업체 연결/);
+ assert.ok(!one('[data-filing-login]'));
+ assert.equal(one('[data-refresh]').hidden,false);
+ authorized=true;one('[data-refresh]').click();
+ await ready(()=>one('dialog form')?.hidden===false);
+ assert.equal(ui.progress(key).unavailable,undefined);
+ assert.deepEqual(calls,['status','read','read']);
+ one('dialog').close();
+});
 test('vendor prompt asks only for status first, remembers none and accepts a permit later without changing login',async t=>{
  const f=await registeredFixture();t.after(()=>f.close());
  await f.settings();

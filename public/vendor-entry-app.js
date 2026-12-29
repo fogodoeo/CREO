@@ -373,6 +373,10 @@
       $('content').innerHTML = `<div class="entry-title"><h1>업체 정보</h1><p class="muted">${esc(profile.name)}</p></div>` + profileFormMarkup(profile);
       bindProfileForm();
       window.OngMobile?.putBack();mobileEntries([],'me');
+      if (Store.live && location.hash === '#filing' && new URLSearchParams(location.search).has('token')) {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        $('profile-form')?.querySelector('[data-transfer-preferences]')?.click();
+      }
     } catch (e) {
       if (section !== 'profile' || eventId !== selectedEvent || sequence !== profileSequence) return;
       $('content').innerHTML = `<div class="entry-title"><h1>업체 정보</h1><p class="inline-error" role="alert">${esc(e.message)}</p><button type="button" class="secondary" id="profile-retry">다시 시도</button></div>`;

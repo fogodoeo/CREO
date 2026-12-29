@@ -24,6 +24,39 @@ test('filing login resumes only an unexpired vendor item for the same owner at a
  assert.deepEqual(await resumeAs('owner',{company:'other'}),[]);
  assert.deepEqual(await resumeAs('owner',{until:1}),['cleared']);
 });
+test('transfer profile sign-in returns to the requested company for an owner or approved staff only',async()=>{
+ async function attempt(role,extra={},search='from=kakao'){
+  const calls=[];
+  await vm.runInNewContext(resume+'\nresumeFiling()',{
+   URLSearchParams,q:new URLSearchParams(search),company:'c',screen:'profile',
+   state:{companies:[{id:'different',role:'owner'},...role?[{id:'c',role,canClaim:role==='owner'}]:[]]},
+   sessionStorage:{getItem:()=>JSON.stringify({company:'c',profile:true,until:Date.now()+60000,...extra}),removeItem:k=>calls.push(k)},
+   go:v=>calls.push(v),request:async(route,body)=>calls.push(route+' '+body.id),
+   loadProfile:async()=>calls.push('profile'),$:id=>({click:()=>calls.push(id)})
+  });
+  return calls;
+ }
+ const opened=['profile','creo-filing-return','edit-transfer-profile'];
+ assert.deepEqual(await attempt('owner'),['claim c',...opened]);
+ assert.deepEqual(await attempt('staff',{},'section=filing&company=c'),opened);
+ assert.deepEqual(await attempt('pending'),['filing-member']);
+ assert.deepEqual(await attempt(null),['filing-member']);
+ assert.deepEqual(await attempt('staff',{company:'different'}),[]);
+ assert.deepEqual(await attempt('staff',{until:1}),['creo-filing-return']);
+ assert.deepEqual(await attempt('staff',{code:'fixture-code',itemId:'item'}),['filing-owner']);
+});
+test('channel-only transfer login uses the matching participation and opens the editor once',async()=>{
+ const calls=[];
+ await vm.runInNewContext(resume+'\nresumeFiling()',{
+  URLSearchParams,q:new URLSearchParams('from=kakao'),state:{participations:[
+   {channelId:'other',vendorId:'a'},{channelId:'rtb',vendorId:'b'},{channelId:'rtb',vendorId:'a'}]},
+  sessionStorage:{getItem:()=>JSON.stringify({company:{channelId:'rtb',vendorId:'a'},profile:true,until:Date.now()+60000}),removeItem:()=>calls.push('clear')},
+  request:async(route,{channelId,vendorId})=>{calls.push([route,channelId,vendorId]);return {token:'selected'};},
+  window:{CreoVendorWork:{destination:(p,token,section)=>'/vendor-entries.html?'+[p.channelId,p.vendorId,token,section].join('-')}},
+  location:{replace:url=>calls.push(url)}
+ });
+ assert.deepEqual(calls,[['select','rtb','a'],'clear','/vendor-entries.html?rtb-a-selected-profile#filing']);
+});
 test('common login opens the only authorized company broadcast directly',async()=>{
   assert.deepEqual(await landing({companies:[{id:'national-vendor'}]}),['broadcast:national-vendor']);
  assert.deepEqual(await landing(),['auctions']);
