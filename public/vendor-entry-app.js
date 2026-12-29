@@ -177,8 +177,10 @@
       const title=$('content').querySelector('.entry-title');
       const tools=document.createElement('div');
       tools.className='rtb-list-tools';
-      if(!currentEvent()?.date||currentEvent().date==='2026-12-15')
-        tools.innerHTML='<a href="/rtb-promo.html" target="_blank" rel="noopener" aria-label="RTB 홍보 자료 새 창에서 열기">홍보 자료 <span aria-hidden="true">↗</span></a>';
+      const event=currentEvent(),date=event?.date;
+      const promo=date==='2027-01-05'&&/^rtb(?:-\d{8})?$/.test(event.id)?'/rtb-promo.html':
+        !date||date==='2026-12-15'?'/rtb-promo-20261215.html':'';
+      if(promo)tools.innerHTML='<a href="'+promo+'" target="_blank" rel="noopener" aria-label="RTB 홍보 자료 새 창에서 열기">홍보 자료 <span aria-hidden="true">↗</span></a>';
       if($('manage-parents')) tools.prepend($('manage-parents'));
       title.querySelector('.title-row').append(tools);
       if($('add-entry')){

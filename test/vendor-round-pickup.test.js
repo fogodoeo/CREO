@@ -18,7 +18,9 @@ test('buyer calendar uses the public Korean date, deduplicates confirmed shows a
    regional('2027-01-27',{status:'draft'}),regional('2027-01-11',{status:'draft'}),regional('2027-01-13',{status:'archived'}),regional('2027-01-18',{features:{broadcast:false}})];
  const result=broadcastCalendar({channels},now()),events=result.events;
  assert.equal(result.today,'2026-12-28');
- assert.deepEqual(events.map(r=>[r.date,r.brand,r.time]),[[day,'national','밤 8시'],['2027-01-05','rtb',''],[later,'national','밤 8시'],['2027-01-11','national','밤 8시'],['2027-01-20','clab',''],['2027-01-20','national','밤 8시']]);
+ assert.deepEqual(events.map(r=>[r.date,r.brand,r.time]),[[day,'national','밤 8시'],['2027-01-05','rtb','밤 8시'],[later,'national','밤 8시'],['2027-01-11','national','밤 8시'],['2027-01-20','clab',''],['2027-01-20','national','밤 8시']]);
+ assert.equal(events[1].poster,'/promo-assets/rtb/rtb-20270105.jpg');
+ assert.equal(events[1].campaign,undefined);
  assert.match(events[0].edition,/서울.*인천/);assert.match(events[2].edition,/경기/);
  assert.doesNotMatch(JSON.stringify(events),/비공개|임시수령처|personal|vendor|channelId|directory|profile|permit|code|token|address|instagram/i);
  assert.deepEqual(broadcastCalendar({channels:[root,regional(day,{status:'draft'})]},now()).events.map(r=>r.date),[day,later,'2027-01-11','2027-01-13','2027-01-18','2027-01-20']);

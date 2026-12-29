@@ -4,17 +4,23 @@ const Home=require('../public/operator-home-model'),Shell=require('../public/ope
 const channels=[{id:'national-cre',name:'전크자',status:'active',dataAdapter:'platform'},{id:'national-cre-20261021',name:'전라·충청',status:'draft',dataAdapter:'platform',nationalRound:{parentId:'national-cre',date:'2026-10-21'}},{id:'clab-1015',name:'씨랩',status:'active',dataAdapter:'platform'}];
 const rounds=channels.map(c=>({channelId:c.id,name:c.name,status:c.status,familyId:Home.family(c),date:c.nationalRound?.date||''})).concat({channelId:'national-cre',archiveId:'old',familyId:'national-cre',name:'지난 회차'});
 const state=query=>Home.selection({channels},rounds,'national-cre',query);
-test('only the RTB launch keeps its dated copy. Retired posting routes are excluded',()=>{
+test('only published RTB rounds expose their own promo copy. Retired posting routes are excluded',()=>{
  const next={id:'rtb-20270105',name:'RTB · 1월 5일',status:'active',dataAdapter:'platform'};
  const january=Home.selection({channels:[...channels,next]},[...rounds,{channelId:next.id,familyId:'rtb',date:'2027-01-05'}],'national-cre','?channel='+next.id);
- assert.ok(!Shell.entry(january,'promo'));
+ assert.equal(Shell.entry(january,'promo').href,'/rtb-promo.html');
+ assert.equal(Shell.frame(january,'promo'),'/rtb-promo.html?embedded=1&adminShell=1');
+ assert.equal(Shell.resolve('/rtb-promo.html',january).key,'promo');
+ assert.ok(!Shell.entry({...january,round:{...january.round,date:'2027-01-12'}},'promo'));
  for(const id of ['rtb','rtb-20261215','rtb-preview']){
   const channel={id,name:'RTB',status:'active',dataAdapter:'platform'};
   const s=Home.selection({channels:[...channels,channel]},[...rounds,{channelId:id,familyId:Home.family(channel)}],'national-cre','?channel='+id+'&view=promo');
-  assert.deepEqual(Shell.entry(s,'promo'),{key:'promo',group:'schedule',scope:'program',label:'RTB 홍보 원고',href:'/rtb-promo.html'});
+  assert.deepEqual(Shell.entry(s,'promo'),{key:'promo',group:'schedule',scope:'program',label:'RTB 홍보 원고',href:'/rtb-promo-20261215.html'});
   assert.equal(Shell.home(s,'promo'),'/main?channel='+id+'&view=promo');
-  assert.equal(Shell.frame(s,'promo'),'/rtb-promo.html?embedded=1&adminShell=1');
-  assert.equal(Shell.resolve('/rtb-promo.html',s).key,'promo');
+  assert.equal(Shell.frame(s,'promo'),'/rtb-promo-20261215.html?embedded=1&adminShell=1');
+  assert.equal(Shell.resolve('/rtb-promo-20261215.html',s).key,'promo');
+  const current={...s,round:{...s.round,date:'2027-01-05'}};
+  assert.equal(Shell.entry(current,'promo')?.href,id==='rtb-preview'?undefined:'/rtb-promo.html');
+  assert.equal(Shell.entry({...s,round:{...s.round,date:'2026-12-15'}},'promo').href,'/rtb-promo-20261215.html');
   assert.equal(Shell.resolve('/promo-center.html?admin=1',s),null);
  }
  for(const id of ['national-cre','national-cre-20261021','clab-1015']){

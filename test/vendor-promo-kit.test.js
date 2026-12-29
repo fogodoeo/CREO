@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
-const {createVendorPromoKit}=require('../vendor-promo-kit');
+const {createVendorPromoKit,programInfo}=require('../vendor-promo-kit');
 const {HATCH_LAB}=require('../national-special');
 const {registeredFixture,ok}=require('../tools/transfer-cycle-fixture.cjs');
 
@@ -71,15 +71,28 @@ test('no cross-date access through national rounds, malformed dates, inactive ve
  const closed=fake({rows,archived:true});await assert.rejects(closed.kit(closed.context,DATE));
  assert.match((await kit(context,'2026-12-23')).poster,/20261223-v2\.jpg$/);
 });
-test('RTB posters use the correct band and day. No unconfirmed time, cancelled company, panel, duplicate tag or private data',async()=>{
+test('RTB Jan 5 kit is one confirmed poster without roster details in its public drafts',async()=>{
  const rows=[fixture('rtb1'),fixture('rtb2'),fixture('rtb3'),{...fixture('disabled'),active:false},fixture('rtb4',null,'@rtb1')];
  const {kit,context}=fake({root:rtb,rows,policy:{panelOnlyVendorIds:['rtb2']}});
  const result=await kit(context,RTB);
- assert.equal(result.band,'열성가락');assert.equal(result.time,'');assert.equal(result.poster,'');
+ assert.equal(result.band,'RTB');assert.equal(result.time,'밤 8시');
+ assert.equal(result.poster,'/promo-assets/rtb/rtb-20270105.jpg');assert.equal(result.posterLayout,'wide');
+ assert.equal(result.campaign.drafts.length,3);
+ assert.doesNotMatch(JSON.stringify(result.campaign),/rtb[1-4]|disabled|PRIVATE|01000000000|@|12월 15일|첫 방송|5천 원/);
  assert.equal(result.day,'1월 5일 화요일');assert.deepEqual(result.instagram.map(v=>v.username),['rtb1','rtb3']);
  assert.deepEqual(result.permits,[]);
  await assert.rejects(kit({...context,vendor:fixture('missing')},RTB),{status:403});
  await assert.rejects(kit(context,'2026-12-15'),{status:409});
+});
+test('RTB uses its configured broadcast date, including a reused launch ID, never a preview or another round',()=>{
+ for(const id of ['rtb','rtb-20261215','rtb-20270105']){
+   const c=channel(id,RTB),current=programInfo(c,RTB,false);
+   assert.equal(current.time,'밤 8시');assert.equal(current.poster,'/promo-assets/rtb/rtb-20270105.jpg');
+   const next=programInfo(c,'2027-01-12',false);
+   assert.equal(next.time,'');assert.equal(next.poster,undefined);assert.equal(next.band,'열성가락');
+ }
+ for(const id of ['rtb-preview','other','clab'])assert.equal(programInfo(channel(id,RTB),RTB,false).poster,undefined);
+ assert.equal(programInfo(national,RTB,true).poster,undefined);
 });
 
 test('vendor endpoint respects authentication, origin, linked date, changing permit grants and no-store',async t=>{

@@ -12,7 +12,7 @@
  function saveDate(d,host){
    // Never invent an event time. Use an all-day event when no hour is public.
    const date=tag(d),stamp=new Date().toISOString().slice(0,19).replace(/[-:]/g,'')+'Z';
-   const timed=d.brand==='national'&&d.time==='밤 8시';
+   const timed=['national','rtb'].includes(d.brand)&&d.time==='밤 8시';
    const summary=[d.name,d.edition].filter(Boolean).join(' ');
    const file=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ongdong2//Live//KO','BEGIN:VEVENT',
      'UID:'+d.brand+'-'+date+'@ongdong2','DTSTAMP:'+stamp,timed?'DTSTART:'+date+'T110000Z':'DTSTART;VALUE=DATE:'+date,

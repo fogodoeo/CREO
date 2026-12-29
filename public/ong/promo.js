@@ -1,9 +1,10 @@
 'use strict';
-// Loaded from the vendor pages only after a tap. All credentials stay inside
-// the existing first-party POST. Never put session URLs in shared material.
+// The public campaign uses the same poster and copy controls as the vendor sheet.
+// All credentials stay inside the vendor POST. Never share session URLs.
 (function(scope){
  const u=scope.OngMobile;if(!u)return;
  const {e,ic,day,map}=u;
+ const posterPath=/^\/promo-assets\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/;
  function copyFor(d){
    const name=[d.name,d.edition].filter(Boolean).join(' ');
    const tags=d.instagram.map(v=>'@'+v.username).join(' ');
@@ -31,14 +32,17 @@
       '<span class="kit-preview">'+e(preview)+'</span></summary><div class="kit-text">'+body+'</div></details>'+
       '<button type="button" class="kit-copy" data-copy="'+type+'" aria-label="'+title+' 복사">'+ic('copy',17)+'복사</button></section>';
  }
- function markup(data,copy){
+ function publicationBlocks(data,copy){
    const instagram=copyBlock('tags','인스타그램',data.instagram.length,copy.tags,
      map(data.instagram,v=>'<p><b>'+e(v.name)+'</b> <span>@'+e(v.username)+'</span></p>'));
    const permits=copyBlock('permits','영업허가 정보',data.permits.length,data.permits.map(v=>v.name).join(', '),
      map(data.permits,v=>'<p><b>'+e(v.name)+'</b><br>허가번호 '+e(v.permitNumber)+'<br>'+e(v.address)+'<br>'+e(v.phone)+'</p>'));
+   return instagram+permits;
+ }
+ function markup(data,copy){
    return '<div class="kit-head"><div class="kit-cover" aria-busy="true">'+u.stageArt('announce','promo')+'</div>'+
      '<div class="kit-info"><h3>'+e(data.name)+(data.edition?'<br>'+e(data.edition):'')+'</h3><p>'+e([data.day,data.time].filter(Boolean).join(' '))+'</p><div class="kit-save"></div></div></div>'+
-     instagram+permits+
+     publicationBlocks(data,copy)+
      '<details class="kit-preview-text"><summary>원고 미리보기'+ic('down',17)+'</summary><p>'+e(copy.all)+'</p></details>'+
      '<button type="button" class="cta kit-all" data-copy="all">'+ic('copy',20)+'원고 전체 복사</button>'+
      '<div class="kit-note" role="status" aria-live="polite"></div><div class="kit-fallback"></div>';
@@ -64,15 +68,17 @@
  }
  async function mountPoster(host,data,copy,valid){
    const holder=host.querySelector('.kit-cover'),actions=host.querySelector('.kit-save');
+   holder.setAttribute('aria-busy','true');
+   if(data.posterLayout==='wide')holder.classList.add('kit-wide');
    try{
      let url=data.poster;
      if(!url){
        await import(u.base+'promo-art.js?v='+u.version);
        if(!valid())return;
        url=await scope.OngPoster.draw(data);
-     }else if(!/^\/promo-assets\/[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp)$/.test(url))throw Error('poster');
+     }else if(!posterPath.test(url))throw Error('poster');
      if(!valid())return;
-     const image=new Image();image.alt=copy.name+' 포스터 크게 보기';image.src=url;
+     const image=new Image();image.alt=(data.posterAlt||copy.name)+' 포스터 크게 보기';image.src=url;
      await image.decode();
      if(!valid())return;
      const zoom=document.createElement('button');zoom.type='button';zoom.setAttribute('aria-haspopup','dialog');zoom.append(image);
@@ -84,8 +90,66 @@
    }catch{
      if(!valid())return;
      holder.innerHTML='<button type="button" data-art-retry>'+ic('refresh',21)+'다시 불러오기</button>';
-     holder.firstChild.onclick=()=>{holder.firstChild.disabled=true;mountPoster(host,{...data,poster:''},copy,valid)};
+     holder.firstChild.onclick=()=>{holder.firstChild.disabled=true;mountPoster(host,data.posterLayout==='wide'?data:{...data,poster:''},copy,valid)};
    }finally{if(valid())holder.setAttribute('aria-busy','false')}
+ }
+ // Only the selected public draft and approved artwork may enter rich text.
+ // The vendor's optional tag and permit blocks have their own copy actions.
+ function renderCampaign(panel,data,valid){
+   const {invite,drafts}=data.campaign,extra=copyFor(data);
+   if(!posterPath.test(data.poster)||!/^https:\/\/band\.us\/n\/[a-zA-Z0-9]+$/.test(invite))throw Error('자료를 다시 불러와 주세요.');
+   const poster=new URL(data.poster,location.origin).href;
+   panel.innerHTML='<div class="kit-campaign">'+
+     '<div class="kit-cover" aria-busy="true"><span role="status">포스터 준비 중</span></div>'+
+     '<div class="kit-line"><strong>'+e(data.day+' '+data.time)+'</strong><div class="kit-save"></div></div>'+
+     '<div class="kit-choices" role="group" aria-label="원고 선택">'+
+       map(drafts,(v,i)=>'<button type="button" data-draft="'+i+'" aria-pressed="'+(i===0)+'">'+e(v.label)+'</button>')+'</div>'+
+     '<div class="kit-subject"><h3></h3><button type="button" data-copy="title">'+ic('copy',16)+'제목 복사</button></div>'+
+     '<div class="kit-actions"><button type="button" class="cta kit-all" data-copy="post">'+ic('copy',18)+'본문과 포스터 복사</button>'+
+       '<button type="button" data-copy="text">글만 복사</button></div>'+
+     '<div class="kit-note" role="status"></div><div class="kit-fallback"></div>'+
+     '<article aria-label="홍보 본문"></article></div>'+publicationBlocks(data,extra);
+   const $=s=>panel.querySelector(s),note=$('.kit-note'),fallback=$('.kit-fallback');
+   let index=0,revision=0,text,html;
+   function choose(i){
+     ++revision;index=i;
+     const draft=drafts[i],tail='RTB 열성형질 방송 바로가기';
+     for(const b of panel.querySelectorAll('[data-draft]'))b.setAttribute('aria-pressed',String(Number(b.dataset.draft)===i));
+     $('.kit-subject h3').textContent=draft.title;
+     text=[...draft.body,tail+'\n'+invite].join('\n\n');
+     const paragraphs=draft.body.map(p=>e(p).replaceAll('\n','<br>'));
+     paragraphs.push(tail+'<br><a href="'+e(invite)+'" target="_blank" rel="noopener noreferrer">'+e(invite)+'</a>');
+     $('article').innerHTML=paragraphs.map(p=>'<p>'+p+'</p>').join('');
+     html='<p align="center"><img src="'+e(poster)+'" alt="'+e(data.posterAlt)+'" width="900" style="max-width:100%;height:auto"></p>'+
+       paragraphs.map(p=>'<p align="center" style="font-family:sans-serif;font-size:17px;line-height:1.65;word-break:keep-all">'+p+'</p>').join('');
+     note.textContent='';fallback.replaceChildren();
+   }
+   choose(0);
+   mountPoster(panel,data,extra,valid);
+   panel.onclick=async ev=>{
+     const b=ev.target.closest('button[data-draft],button[data-copy]');if(!b||!valid())return;
+     if(b.hasAttribute('data-draft')){choose(Number(b.dataset.draft));return}
+     const type=b.dataset.copy,parts={post:text,text,title:drafts[index].title,tags:extra.tags,permits:extra.permits};
+     const value=parts[type];if(!value)return;
+     const key=++revision,current=()=>key===revision&&valid();
+     fallback.replaceChildren();note.textContent='';
+     if(type==='post'&&navigator.clipboard?.write&&scope.ClipboardItem&&$('.kit-cover img')){
+       try{
+         await navigator.clipboard.write([new scope.ClipboardItem({
+           'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([value],{type:'text/plain'})
+         })]);
+         if(current())note.textContent='본문과 포스터를 복사했어요. 사진이 빠지면 포스터를 따로 첨부해 주세요.';
+         return;
+       }catch{if(!current())return}
+     }
+     let copied=true;
+     try{await navigator.clipboard.writeText(value)}
+     catch{if(!current())return;copied=manualCopy(panel,value)}
+     if(!current())return;
+     const labels={title:'제목을',text:'본문을',tags:'인스타 아이디를',permits:'영업허가 정보를'};
+     note.textContent=copied?(type==='post'?'글만 복사했어요. 포스터를 저장해 따로 첨부해 주세요.':labels[type]+' 복사했어요.'):
+       '선택된 글을 직접 복사해 주세요.'+(type==='post'?' 포스터는 따로 첨부해 주세요.':'');
+   };
  }
  function open(panel,options){
    let generation=0;
@@ -102,6 +166,7 @@
        const data=await request(option);
        if(!current())return;
        if(data.date!==option.date)throw Error('방송일을 다시 확인해 주세요.');
+       if(data.campaign)return renderCampaign(content,data,current);
        const copy=copyFor(data);
        content.innerHTML=markup(data,copy);
        mountPoster(content,data,copy,current);
@@ -137,5 +202,5 @@
    if(select)select.onchange=render;
    render();
  }
- scope.OngPromo=Object.freeze({open,mountPoster});
+ scope.OngPromo=Object.freeze({open,mountPoster,renderCampaign});
 })(window);

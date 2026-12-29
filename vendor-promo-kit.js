@@ -3,6 +3,7 @@ const National=require('./national-broadcast');
 const {createRoundRoster,plain,ROOT}=require('./vendor-round-roster');
 const Instagram=require('./public/ong/instagram');
 const {isRtb}=require('./rtb-broadcast-date');
+const januaryRtb=require('./public/ong/rtb-20270105');
 const {format,valid}=require('./public/contact-number');
 const {start}=require('./broadcast-booking');
 
@@ -29,6 +30,9 @@ function publicTitle(channel,date,national){
  return {brand:'live',name:label||'옹동2',edition:''};
 }
 function programInfo(channel,date,national){
+   // RTB keeps its original channel ID when the scheduled broadcast changes.
+   if(!national&&date===januaryRtb.broadcast.date&&isRtb(channel)&&channel.id!=='rtb-preview')
+     return {...januaryRtb.broadcast};
    const hour=national?new Date(start(date)+9*3600000).getUTCHours():null;
    const time=hour==null?'':(hour>=18?'밤 ':hour>=12?'오후 ':'오전 ')+(hour%12||12)+'시';
    return {date,time,day:dayLabel(date),...publicTitle(channel,date,national)};
@@ -76,8 +80,9 @@ function createVendorPromoKit({directory,booking,entries,access,documents,subjec
    // The same explicit publication grant as the broadcast and promo library.
    // Missing or revoked grants never fall back to shipping or filing addresses.
    const records=contexts.length?await documents.promotionalPermits(contexts,{national}):[];
-   return {...programInfo(channel,date,national),
-     poster:artwork.get(scope+'/'+date)||'',...publish(rows,records)};
+   const info=programInfo(channel,date,national);
+   return {...info,poster:info.poster||artwork.get(scope+'/'+date)||'',
+     ...(info.poster===januaryRtb.broadcast.poster?{campaign:januaryRtb.campaign}:{}),...publish(rows,records)};
  };
 }
 module.exports={createVendorPromoKit,programInfo};

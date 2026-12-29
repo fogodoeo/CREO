@@ -10,20 +10,24 @@
   ['settings','설정',[['settings','채널 설정'],['desktopApp','밴드 모니터 설치','global'],['rates','배송 요금·거점','global'],['monitor','BAND 회원·자동승인','global'],['archives','지난 결과·보관 자료'],['survey','참여자 설문']]]
  ];
  const origin='https://operator.invalid';
- const rtbPromo={label:'RTB 홍보 원고',scope:'program',href:'/rtb-promo.html'};
+ const rtbPromo={label:'RTB 홍보 원고',scope:'program'};
  const usesRtbPromo=state=>Home.family(state.channel)==='rtb'||state.channel.id==='rtb-preview';
- // The launch poster advertises December-only prizes and shipping support.
- const hasLaunchCopy=state=>/^(?:rtb|rtb-20261215|rtb-preview)$/.test(state.channel.id)&&
-   (!state.round?.date||state.round.date==='2026-12-15');
+ function promoHref(state){
+   if(!usesRtbPromo(state))return '';
+   const date=state.round?.date,id=state.channel.id;
+   if(date==='2027-01-05'&&id!=='rtb-preview')return '/rtb-promo.html';
+   if(date==='2026-12-15'||(!date&&/^(?:rtb|rtb-20261215|rtb-preview)$/.test(id)))return '/rtb-promo-20261215.html';
+   return '';
+ }
  function routes(state){const links=Home.links(state),q=new URLSearchParams({channel:state.channel.id,...(state.archiveId?{archive:state.archiveId}:{})});return {...links,
-  vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:hasLaunchCopy(state)?rtbPromo.href:'',
+  vendors:'/operator-vendors.html?'+new URLSearchParams({program:Home.family(state.channel)}),regions:Home.national(state.channel)?'/organizer-bookings.html?channel=national-cre&action=region':'',access:'/national-vendors.html',rates:'/shipping-rates.html',promo:promoHref(state),
   captureSetup:'/capture-setup.html',monitor:'/band-members.html',drive:'/operator-drive.html',desktopApp:'/monitor-download.html',
   intake:links.intake||(links.workspace&&state.channel.dataAdapter==='platform'?'/vendor-entry-review.html?'+new URLSearchParams({channel:state.channel.id}):''),
   items:links.workspace?links.workspace+'&tab=items':'',members:links.workspace?links.workspace+'&tab=vendors':'',
   numberLabels:state.channel.dataAdapter==='platform'&&state.channel.features?.auction!==false?'/number-labels.html?'+new URLSearchParams({channel:state.channel.id,...(state.round?.date?{date:state.round.date}:{}),...(state.archiveId?{archive:state.archiveId}:{})}):'',
   changes:links.shipping?'/checkout-changes.html?'+q:''};}
  function menu(state){const links=routes(state);return groups.map(([id,label,entries])=>({id,label,entries:entries.map(([key,label,scope='round'])=>{
-   if(key==='promo'&&usesRtbPromo(state))return {key,group:id,...rtbPromo,href:hasLaunchCopy(state)?rtbPromo.href:''};
+   if(key==='promo'&&usesRtbPromo(state))return {key,group:id,...rtbPromo,href:links.promo};
    if(state.finished&&key==='items')label='출품 내역 확인';
    if(state.finished&&key==='parge')label='기존 파르게 접수 내역';
    return {key,label,scope,href:links[key]||'',group:id};
