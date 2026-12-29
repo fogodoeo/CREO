@@ -126,6 +126,7 @@
     leave(()=>{
       url.searchParams.set('section',target);
       history.replaceState(history.state,'',url);
+      window.OngScreens?.sync?.();
       if(target==='profile')renderProfile();else renderList(resume);
     },section==='profile');
     return true;
@@ -1366,24 +1367,38 @@
   }
   $('navigation').addEventListener('click', event => {
     const link = event.target.closest('a'); if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault(); leave(() => { location.href = link.href; });
+    event.preventDefault(); leave(() => { if(!window.OngScreens?.visit(link.href))location.href = link.href; });
   });
   $('entry-event').onchange = event => {
     const requested = event.target.value, selected = entryProgramId(eventId); event.target.value = selected;
     if (requested === selected) return;
     leave(() => {
-      if (Store.live) { location.href = pageUrl(section === 'profile' ? 'profile' : 'entries', requested); return; }
+      if (Store.live) {
+        const url=pageUrl(section === 'profile' ? 'profile' : 'entries', requested);
+        if(!window.OngScreens?.visit(url))location.href=url;
+        return;
+      }
       eventId = requested;
       const url = new URL(location.href); url.searchParams.set('event', eventId); url.searchParams.delete('edit'); history.replaceState(null, '', url);
       eventControls(); if (section === 'profile') renderProfile(); else renderList();
     });
   };
-  window.addEventListener('beforeunload', event => { if (dirty || profileDirty || parentDirty || uploading) { event.preventDefault(); event.returnValue = ''; } });
+  let detachedScreen=false;
+  window.addEventListener('beforeunload', event => { if (!detachedScreen&&(dirty || profileDirty || parentDirty || uploading)) { event.preventDefault(); event.returnValue = ''; } });
+  window.addEventListener('vendor-before-history',event=>{if(busy||dirty||profileDirty||parentDirty||uploading)event.preventDefault()});
+  window.addEventListener('ong-retire',()=>{
+    detachedScreen=true;
+    window.removeEventListener('focus',refreshParentInformation);
+    for(const url of urls.values())URL.revokeObjectURL(url);
+    updates?.close();
+  },{once:true});
   window.addEventListener('pagehide', () => { for (const url of urls.values()) URL.revokeObjectURL(url); updates?.close(); });
-  async function refreshParentInformation() {
-    if (!state || busy || uploading) return;
+  async function refreshParentInformation(event) {
+    if (detachedScreen || !state || busy || uploading || window.OngScreens?.openingFocus?.(event)) return;
     try {
-      state = await Store.read();
+      const fresh = await Store.read();
+      if(detachedScreen || busy || uploading)return;
+      state = fresh;
       if (Store.live) setContext();
       window.CreoVendorNavigation.updateStatus({entriesRequired:currentEvent()?.entriesOpen === true && entries().length === 0});
       if (!draft && section === 'entries' && !document.querySelector('dialog[open]')) {

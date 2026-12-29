@@ -67,8 +67,11 @@
     if(k==='dates')return u.sheet('출품할 방송',rounds.map((x,i)=>row('date:'+i,'cal',nameOf(x),day(x.date),x===r?ic('tick',20):chevron)).join('')+row('work','store','내 방송 전체'));
     if(k==='list')return;
     if(k==='me')return $('nav-profile')?.click();
-    if(k==='jobs')return location.assign('/vendor-access.html');
-    if(k==='sales'||k==='chat')return location.assign($('nav-settlement').href+(k==='chat'?'#chat':''));
+    if(k==='jobs'||k==='sales'||k==='chat'){
+     const target=k==='jobs'?'/vendor-access.html':$('nav-settlement').href+(k==='chat'?'#chat':'');
+     if(!window.OngScreens?.visit(target))location.assign(target);
+     return;
+    }
    }
    if(type==='work')return $('channel-picker')?.click();
    if(type==='date'){u.closeSheet();if(rounds[k]){dateInView=rounds[k].date;show(api)}return}

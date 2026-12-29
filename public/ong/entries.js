@@ -220,7 +220,7 @@
    const title=/^rtb(?:-|$)/i.test(event.id)?'RTB':code(event.name||event.title)||'출품';
    const controls=[$('open-import')&&row('import','link','피들에서 가져오기'),$('manage-parents')&&row('parents','photo','부모·혈통 관리'),
      !panel&&state.entryRules?.panelAssigned===true&&$('add-panel-entry')&&row('panel','plus','패널 개체 등록')].filter(Boolean).join('');
-   const jump=url=>leave(()=>location.assign(url),zone==='me');
+   const jump=url=>leave(()=>{if(!window.OngScreens?.visit(url))location.assign(url)},zone==='me');
    async function action(cmd){
      const [type,k]=cmd.split(':');
      if(type==='dock'){

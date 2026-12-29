@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ko" data-ong-route="buyer-shipping" class="ong-page" data-ong-boot>
-<head><script async src="/ong/first-read.js?v=20261229.17"></script><link rel="preload" href="/ong/media/compact.woff2" as="font" type="font/woff2" crossorigin>
+<head><script async src="/ong/first-read.js?v=20261229.18"></script><link rel="preload" href="/ong/media/compact.woff2" as="font" type="font/woff2" crossorigin>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
-    <title>옹동2 · 배송·결제</title><link rel="preload" href="/ong/mobile.css?v=20261229.17" as="fetch" crossorigin><link rel="preload" href="/ong/ui.css?v=20261229.17" as="fetch" crossorigin>
+    <title>옹동2 · 배송·결제</title><link rel="preload" href="/ong/mobile.css?v=20261229.18" as="fetch" crossorigin><link rel="preload" href="/ong/ui.css?v=20261229.18" as="fetch" crossorigin>
     <link rel="stylesheet" href="/buyer-delivery-notice.css?v=20261117">
     <link rel="stylesheet" href="/delivery-schedule.css?v=20261113-care">
     <link rel="stylesheet" href="/checkout-ui.css?v=20260902-checkout-shell-v1">
@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="/ongdong-brand.css?v=20261229.13">
     <link rel="stylesheet" href="/checkout-pages.css?v=20261113-craft">
     <link rel="stylesheet" href="/checkout-round-picker.css?v=20261229.13">
-<link rel="stylesheet" href="/buyer-item-list.css?v=20261212-details"><script src="/buyer-item-list.js?v=20261213-share" defer></script><link rel="stylesheet" href="/ong/base.css?v=20261229.17"><link rel="stylesheet" href="/ong/pages.css?v=20261229.17"><script defer src="/ong/pages.js?v=20261229.13"></script></head>
+<link rel="stylesheet" href="/buyer-item-list.css?v=20261212-details"><script src="/buyer-item-list.js?v=20261213-share" defer></script><link rel="stylesheet" href="/ong/base.css?v=20261229.18"><link rel="stylesheet" href="/ong/pages.css?v=20261229.18"><script defer src="/ong/pages.js?v=20261229.13"></script></head>
 <body class="buyer-page"><div class="shell">
     <div class="loading checkout-skeleton" id="loading" role="status" aria-live="polite"><b class="sr-only">불러오는 중…</b><div class="skeleton-top" aria-hidden="true"><div class="skeleton-brand"><span class="skeleton-mark"></span><span class="skeleton-word"></span></div><span class="skeleton-line skeleton-kicker"></span><span class="skeleton-line skeleton-title"></span></div><div class="skeleton-body" aria-hidden="true"><div class="skeleton-card"><span class="skeleton-thumb"></span><div class="skeleton-meta"><span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line price"></span></div></div><div class="skeleton-card"><span class="skeleton-thumb"></span><div class="skeleton-meta"><span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line price"></span></div></div></div></div>
     <div class="error" id="error" hidden><b data-ongdong-brand>옹동2</b><h1>페이지를 열 수 없어요</h1><span id="error-message" role="alert"></span><p id="error-link-help" hidden>링크 재발급은 운영자에게 요청해 주세요.</p><div class="error-actions"><a id="error-round-recovery" class="btn checkout-round-recovery" hidden>낙찰 내역 다시 열기</a><button id="retry" type="button">다시 시도</button><a id="error-library" href="/buyer-library.html" hidden>내 보관함</a></div></div>
@@ -61,7 +61,7 @@
 <script src="/checkout-actions.js?v=20261229.13"></script>
 <script src="/ongdong-brand.js?v=20261229.13"></script>
 <script src="/checkout-round-picker.js?v=20261229.13"></script>
-<script src="/ong/symbols.js?v=20261229.13"></script><script src="/ong/app.js?v=20261229.17"></script><script src="/ong/guide.js?v=20261229.17"></script><script src="/ong/talk.js?v=20261229.17"></script><script src="/ong/trade.js?v=20261229.15"></script><script src="/ong/buyer.js?v=20261229.15"></script>
+<script src="/ong/symbols.js?v=20261229.13"></script><script src="/ong/app.js?v=20261229.18"></script><script src="/ong/guide.js?v=20261229.18"></script><script src="/ong/talk.js?v=20261229.18"></script><script src="/ong/trade.js?v=20261229.15"></script><script src="/ong/buyer.js?v=20261229.15"></script>
 <script>
 (()=>{'use strict';
  const Checkout=window.CreoCheckoutClient,Rules=window.CreoCheckoutRules,params=new URLSearchParams(location.search),client=Checkout.createClient({location,endpoint:'/api/platform/buyer-shipping',shortPrefix:'s',apiOrigin:params.get('apiOrigin')||''});

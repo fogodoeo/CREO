@@ -55,6 +55,7 @@
     const query = new URLSearchParams({ ...credential(), ...(selected ? { event: selected } : {}) });
     const result = prefetched || await request('vendor-entries?' + query);
     if(!prefetched&&result.state.bookingSummary?.mode==='regional-cycle-v1'&&params.get('section')!=='profile'&&(/\/vendor-entries\.html$/.test(location.pathname)||/^\/w\//.test(location.pathname))){
+      if(globalThis.OngScreens)globalThis.OngScreens.redirecting=true;
       location.replace('/vendor-broadcast.html?'+new URLSearchParams({...credential(),event:result.state.bookingSummary.channelId||result.state.channelId,...(params.get('portal')?{portal:params.get('portal')}:{})}));
     }
     if (selected && result.state.channelId !== selected) throw Error('경매가 일치하지 않아요. 업체 링크를 다시 열어 주세요.');

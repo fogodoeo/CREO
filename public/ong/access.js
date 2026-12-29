@@ -98,7 +98,7 @@
    const title=heading.innerText||heading.textContent;
    main.classList.add('ong-flow');main.querySelector('.intro h1').hidden=true;
    const art=screen==='verify'||screen==='phone'?'identity':screen==='directory'||screen==='register'?'shop':'review';
-   if(show({screen:'step',title,art,body:'<slot name="native"></slot>'}))u.slot(main);
+   if(show({screen:'step',step:screen,title,art,body:'<slot name="native"></slot>'}))u.slot(main);
    else heading.hidden=false;
  }
  function desk(o){
@@ -168,6 +168,7 @@
      if(what==='link'){u.closeSheet();return o.run(o.openAuctions)}
      if(what==='exit'){u.closeSheet();return native('account')}
      if(what!=='dock')return;
+     if(key===zone)return;
      if(key==='shop'){
        return sheet('업체 선택',map(list,r=>pick(r,'me'))+row('link','plus','다른 업체 연결')+row('exit','person','로그아웃'));
      }

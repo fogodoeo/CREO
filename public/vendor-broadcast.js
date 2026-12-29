@@ -822,6 +822,9 @@
   }
   if(e.target.id!=='entry-step-form')return;e.preventDefault();if(!e.target.reportValidity())return;run(async()=>{if(!await commit(true))return;const r=reservation(),missing=r.entries.slice(0,entryLimit(r)).findIndex(pending);openDate(selected,CreoVendorTasks.broadcastRegistrationComplete(r)||missing<0?undefined:missing);renderCalendar()})});
   $('#close').onclick=close;sheet.addEventListener('cancel',e=>{e.preventDefault();close()});sheet.addEventListener('close',()=>{draft=null;bulkDrafts=null;panelMode=false;auctionPhotoItem=null;dirty=false;editingSubmitted.clear();(lastTrigger?.isConnected?lastTrigger:$('#refresh')).focus()});
+ const preventLeaving=e=>{if(busy||photoBusy||auctionNameDrafts.size)e.preventDefault()};
+ window.addEventListener('vendor-before-history',preventLeaving);
+ window.addEventListener('vendor-before-screen',preventLeaving);
  $('#refresh').onclick=load;window.addEventListener('beforeunload',e=>{if(busy||photoBusy||auctionNameDrafts.size){e.preventDefault();e.returnValue=''}});
  load();
 })();

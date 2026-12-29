@@ -474,5 +474,6 @@
    if(alive(active))read(active);else if(context&&isCurrent(context))list(context,false,true);
  });
  scope.addEventListener('pagehide',reset);
+ scope.addEventListener('ong-retire',reset);
  scope.OngTalk={page,input,action,unread,background,leave,reset,handles:cmd=>cmd.startsWith('chat-'),busy:()=>!!active};
 })(window);

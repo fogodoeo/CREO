@@ -3,7 +3,7 @@
 (function(scope){
  if(!scope.OngSymbols||!Element.prototype.attachShadow)return;
  const {ic,spot,guideSymbol,paymentSymbol}=scope.OngSymbols;
- const base='/ong/',version='20261229.17';
+ const base='/ong/',version='20261229.18';
  const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
  const norm=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
  const daegu=value=>['크레용대구본점','대구크레용본점','크레용대구','대구크레용','크대본'].includes(norm(value).replace(/^(?:\[대구\]|대구\/)|직수령$/g,''));
@@ -180,7 +180,10 @@
    }).catch(()=>fallback([...themeFiles,...links]));
  }
  const styles=applyStyles(root);
- let view,serial=0,toastTimer,usable=false,failed=false;
+ let view,serial=0,toastTimer,usable=false,failed=false,retired=false;
+ let embedded=false;
+ try{embedded=!!scope.frameElement?.hasAttribute('data-ong-screen')}catch{}
+ const keyboardViewport=embedded?scope.parent.visualViewport:scope.visualViewport;
  if(document.body)document.body.append(host);
  else document.addEventListener('DOMContentLoaded',()=>{if(!host.isConnected)document.body.append(host)},{once:true});
  const homes=new Map();
@@ -200,17 +203,27 @@
    }
  }
  function activate(){
-   if(!usable||!view||!host.isConnected)return;
+   if(retired||!usable||!view||!host.isConnected)return;
+   if(embedded&&view.screen==='login')scope.OngScreens?.signIn?.();
    host.hidden=false;document.documentElement.dataset.ongUi=view.role;
    document.documentElement.removeAttribute('data-ong-boot');
    resize();
  }
  function reset(){
+   if(retired)return;
    clearTab();
    view?.dispose?.();   putBack();serial++;view=null;
    if(drawer.open)drawer.close();drawer.replaceChildren();
    delete document.documentElement.dataset.ongUi;host.hidden=true;content.replaceChildren();el('#notice').textContent='';
    document.documentElement.removeAttribute('data-ong-boot');
+ }
+ function retire(){
+   if(retired)return;
+   retired=true;serial++;clearTab();clearTimeout(toastTimer);
+   scope.dispatchEvent(new Event('ong-retire'));
+   view?.dispose?.();view=null;putBack();
+   host.hidden=true;host.remove();content.replaceChildren();
+   for(const type of ['resize','scroll'])keyboardViewport?.removeEventListener(type,queueResize);
  }
  const styled=styles.then(()=>{usable=true;activate();if(!view)previewTab(openingTab)}).catch(()=>{failed=true;reset()});
  function onActive(fn){
@@ -267,7 +280,8 @@
    }
  }
  function resize(){
-   const field=typingField(),viewport=scope.visualViewport;
+   if(retired)return;
+   const field=typingField(),viewport=keyboardViewport;
    // A postcode search has focus inside its own frame. The parent still
    // needs to size the dialog when the keyboard resizes the layout viewport.
    const editing=!!field||!!document.activeElement?.matches('dialog.tf-address-dialog[open] iframe');
@@ -311,25 +325,27 @@
  };
  // Consume the hand-off before a fast response can render and remove boot.
  // A later reload must not inherit this navigation or suppress its own guide.
- const openingTab=takeTab();
- let intent=null,tabTimer,interacted=!!openingTab;
+ const openingTab=embedded?'':takeTab();
+ let intent=null,tabTimer,interacted=embedded||!!openingTab;
  const markInteraction=()=>{if(view?.role==='shop'&&view.zone)interacted=true};
  for(const type of ['pointerdown','keydown'])scope.addEventListener(type,markInteraction,{capture:true});
  function clearTab(){
    clearTimeout(tabTimer);intent=null;
    content.removeAttribute('data-going');
-   el('.frame-nav [data-waiting]')?.removeAttribute('data-waiting');
+   const waiting=el('.frame-nav [data-waiting]');
+   waiting?.removeAttribute('data-waiting');waiting?.removeAttribute('aria-busy');
  }
  function signalTab(cmd){
    const match=/^(?:dock|pick):(jobs|me|list|sales|chat)(?::|$)/.exec(cmd);
    if(!match||view?.role!=='shop'||(cmd.startsWith('dock:')&&view.zone===match[1]))return;
    clearTab();intent=match[1];
    content.dataset.going=intent;
-   el('.frame-nav [data-cmd="dock:'+intent+'"]')?.setAttribute('data-waiting','');
+   const waiting=el('.frame-nav [data-cmd="dock:'+intent+'"]');
+   waiting?.setAttribute('data-waiting','');waiting?.setAttribute('aria-busy','true');
    tabTimer=setTimeout(clearTab,12000);
  }
  scope.addEventListener('pagehide',()=>{
-   try{if(intent)sessionStorage.setItem(tabKey,Date.now()+'|'+intent)}catch{}
+   try{if(intent&&!embedded&&!retired)sessionStorage.setItem(tabKey,Date.now()+'|'+intent)}catch{}
    clearTab();
  });
  scope.addEventListener('pageshow',ev=>{if(ev.persisted)clearTab()});
@@ -340,7 +356,7 @@
    if(routes[pageRoot.dataset?.ongRoute]?.includes(zone)&&age>=0&&age<6000)return zone;
  }
  function previewTab(zone){
-   if(!zone||!pageRoot.hasAttribute('data-ong-boot')||!host.isConnected)return;
+   if(retired||!zone||!pageRoot.hasAttribute('data-ong-boot')||!host.isConnected)return;
    const title={jobs:'홈',list:'출품',sales:'판매내역',chat:'대화',me:'업체정보'}[zone];
    const head='<div class="ptop merchant-head frame-head deck-head od-opening"><span></span><i></i></div>';
    const loading='<div class="od-opening-status" role="status">'+title+' 불러오는 중…</div>';
@@ -349,8 +365,51 @@
    content.querySelector('.inside').removeAttribute('tabindex');
    host.hidden=false;resize();
  }
+ // Keep the real pane, scroller, identity, and tab controls mounted. The old
+ // approach detached even focused controls and decoded the same logo again
+ // every time an unread count or a setup flag changed.
+ function syncAttrs(node,next){
+   for(const attr of [...node.attributes])if(!next.hasAttribute(attr.name))node.removeAttribute(attr.name);
+   for(const attr of next.attributes)if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
+ }
+ function updateFrame(html,role){
+   const workspace=content.firstElementChild;
+   if(!workspace?.matches('.workspace.frame-sample.'+role))return false;
+   const template=document.createElement('template');
+   template.innerHTML=html;
+   const pane=workspace.firstElementChild,incoming=template.content.firstElementChild?.firstElementChild;
+   const inside=pane?.firstElementChild,fresh=incoming?.firstElementChild;
+   const head=inside?.firstElementChild,header=fresh?.firstElementChild;
+   const tabs=pane?.lastElementChild,menu=incoming?.lastElementChild;
+   if(!inside?.matches('.inside')||!fresh?.matches('.inside')||!head?.matches('.frame-head')||
+      !header?.matches('.frame-head')||!tabs?.matches('.frame-nav')||!menu?.matches('.frame-nav'))return false;
+   const buttons=[...tabs.children],nextButtons=[...menu.children];
+   if(buttons.length!==nextButtons.length||buttons.some((b,i)=>b.dataset.cmd!==nextButtons[i].dataset.cmd))return false;
+   const user=head.querySelector('.frame-user'),who=header.querySelector('.frame-user');
+   if(user&&who){
+     const a=user.querySelector('.logo img'),b=who.querySelector('.logo img');
+     const samePhoto=a?.getAttribute('src')===b?.getAttribute('src')&&a?.getAttribute('data-alt')===b?.getAttribute('data-alt');
+     if(!samePhoto||user.textContent!==who.textContent||user.dataset.cmd!==who.dataset.cmd)user.replaceWith(who);
+     else syncAttrs(user,who);
+     const tools=head.querySelector('.screen-tools'),nextTools=header.querySelector('.screen-tools');
+     if(tools&&nextTools&&!tools.isEqualNode(nextTools))tools.replaceWith(nextTools);
+   }else head.replaceChildren(...header.childNodes);
+   syncAttrs(head,header);syncAttrs(inside,fresh);
+   while(inside.lastChild&&inside.lastChild!==head)inside.lastChild.remove();
+   header.remove();inside.append(...fresh.childNodes);
+   const bottom=pane.querySelector(':scope > footer'),nextBottom=incoming.querySelector(':scope > footer');
+   if(!nextBottom)bottom?.remove();
+   else if(!bottom)pane.insertBefore(nextBottom,tabs);
+   else if(!bottom.isEqualNode(nextBottom))bottom.replaceWith(nextBottom);
+   syncAttrs(tabs,menu);
+   buttons.forEach((button,i)=>{
+     const next=nextButtons[i];syncAttrs(button,next);
+     if(!button.isEqualNode(next))button.replaceChildren(...next.childNodes);
+   });
+   return true;
+ }
  function render(next,html){
-   if(failed)return false;
+   if(failed||retired||scope.OngScreens?.redirecting)return false;
    clearTab();
    if(!host.isConnected)document.body.append(host);
    view?.dispose?.();
@@ -359,7 +418,8 @@
    if(!next.keepSheet){closeSheet();drawer.replaceChildren()}
    view=next;serial++;
    el('#notice').textContent='';content.removeAttribute('aria-busy');
-   content.innerHTML=html;el('.inside').scrollTop=top;
+   if(!next.zone||!updateFrame(html,next.role))content.innerHTML=html;
+   el('.inside').scrollTop=top;
    activate();return true;
  }
  function gate(o){
@@ -383,17 +443,40 @@
    const tabs=frameNav({frame:'five',zone},{shop,profile:o.profile,messages:o.messages||0,todo:o.todo||0});
    return render({...o,key:o.key||o.role+':'+zone},'<div class="workspace '+o.role+' frame-sample">'+nav({},o.role,head+o.body,o.bottom||'',false,tabs)+'</div>');
  }
+ // Selection on the vendor desk can itself require a server round trip.
+ // Coalesce only plain menu destinations. Never queue a save or payment.
+ let routing;
+ function deskTab(command){
+   return pageRoot.dataset.ongRoute==='vendor-access'&&view?.role==='shop'&&view.zone&&
+     /^dock:(?:jobs|list|sales|chat|me)$/.test(command)&&!drawer.open&&!document.querySelector('dialog[open]');
+ }
  async function invoke(command,control,evt){
    if(command==='sheet:close'){closeSheet();return}
-   if(!view||content.getAttribute('aria-busy')==='true')return;
+   if(!view||retired)return;
+   if(content.getAttribute('aria-busy')==='true'){
+     if(routing&&deskTab(command)){
+       routing.next=command===routing.command?'':command;
+       clearTab();signalTab(command);
+     }
+     return;
+   }
    const id=serial;
+   const task=routing=deskTab(command)?{command}:null;
    try{
      content.setAttribute('aria-busy','true');notify('');
       signalTab(command);
      await view.action(command,control,evt);
    }catch(err){
-      if(id===serial){clearTab();notify(err?.message||'다시 시도해 주세요.')}
+      if(id===serial&&!task?.next){clearTab();notify(err?.message||'다시 시도해 주세요.')}
     }finally{
+      if(task&&task===routing){
+        routing=null;
+        if(task.next&&deskTab(task.next)&&!retired){
+          clearTab();content.removeAttribute('aria-busy');
+          const control=el('.frame-nav [data-cmd="'+task.next+'"]');
+          if(control&&!control.disabled)return invoke(task.next,control);
+        }
+      }
       if(id===serial){
         content.removeAttribute('aria-busy');
         if(intent&&(drawer.open||document.querySelector('dialog[open]')||el('#notice')?.textContent||el('.od-error')?.textContent))clearTab();
@@ -412,7 +495,11 @@
    if(scope.OngSymbols.retryStill(img))return;
    if(img.dataset.alt){const next=img.dataset.alt;delete img.dataset.alt;img.src=next}else img.remove();
  },true);
- for(const type of ['resize','scroll'])scope.visualViewport?.addEventListener(type,queueResize,{passive:true});
+ for(const type of ['resize','scroll'])keyboardViewport?.addEventListener(type,queueResize,{passive:true});
+ if(embedded)scope.addEventListener('pagehide',event=>{
+   if(event.persisted)return;
+   for(const type of ['resize','scroll'])keyboardViewport?.removeEventListener(type,queueResize);
+ });
  for(const type of ['pageshow','resize','focusin','focusout'])scope.addEventListener(type,queueResize);
  queueResize();
  const kakao='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.3 4.8 6.7l-1.1 4 4.6-2.8 1.7.1c5.5 0 10-3.6 10-8S17.5 3 12 3Z"/></svg>';
@@ -451,7 +538,7 @@
      if(!dialog.open&&cmd!=='dock:list')await invoke(cmd);
    });
  }
- scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,active:()=>!!view&&!host.hidden,state:()=>view,
-  canAutoGuide:()=>!interacted&&!intent&&!drawer.open,
+ scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,clearTab,retire,active:()=>!!view&&!host.hidden,state:()=>view,
+  tabSuperseded:()=>!!routing?.next,canAutoGuide:()=>!retired&&!interacted&&!intent&&!drawer.open,
   base,scheduleLink,openSchedule,promoLink,openPromo,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,spot,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,kakao,local};
 })(window);

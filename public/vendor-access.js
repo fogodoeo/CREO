@@ -55,15 +55,18 @@
   location.replace('/transfer-document.html?'+new URLSearchParams({role:'vendor',code,itemId,event,round}));
   return true;
  }
+ function openVendorScreen(href){
+  if(!window.OngScreens?.visit(href))location.href=href;
+ }
  async function navigate(section='home',id=company,chat=false){
-  if(section==='profile'){location.href='/vendor-access.html?section=profile&company='+encodeURIComponent(id);return;}
+  if(section==='profile'){openVendorScreen('/vendor-access.html?section=profile&company='+encodeURIComponent(id));return;}
   let target=null;
   if(section==='home'&&q.get('section')==='hatch-lab'&&state.companies?.some(c=>c.id===id&&c.panelPage==='hatch-lab'))section='booking';
   const [data,tasks]=await Promise.all([request('select',{id}),section==='home'||section==='settlement'?request('tasks?company='+encodeURIComponent(id)):null]);
   if(tasks){if(section==='home')section=tasks.defaultSection==='settlement'?'settlement':'booking';if(section==='settlement')target=tasks.settlementTarget;}
   const params=new URLSearchParams({event:target?.channelId||'national-cre',token:data.token,portal:id});
   if(target?.round)params.set('round',target.round);if(section==='entries')params.set('section','entries');
-  location.href=(section==='booking'?'/vendor-broadcast.html':section==='settlement'?'/vendor-checkout.html':'/vendor-entries.html')+'?'+params+(chat?'#chat':'');
+  openVendorScreen((section==='booking'?'/vendor-broadcast.html':section==='settlement'?'/vendor-checkout.html':'/vendor-entries.html')+'?'+params+(chat?'#chat':''));
  }
  async function enter(){await refresh(!q.get('section')&&!q.get('company')&&!company);const initial=state.work;delete state.work;if(!state.available){go('unavailable');return;}if(!state.authenticated){go('login');return;}if(state.phoneVerificationRequired){go('verify-required');return;}if(q.get('section')==='hatch-lab'){
    const linked=state.companies.find(c=>c.panelPage==='hatch-lab');
@@ -74,6 +77,7 @@
  async function loadProfile(){return openProfileFor(company)}
  async function openProfileFor(id){
   const fresh=await request('profile',{companyId:id});
+  if(globalThis.OngMobile?.tabSuperseded?.())return;
   sessionStorage.removeItem('vendor-setup-company');
   company=id;profile=fresh;go('profile');
  }
@@ -112,14 +116,14 @@
    if(section==='profile'){await openProfileFor(row.companyId);return;}
    if(section==='booking'&&target?.date){
     const data=await request('select',{id:row.companyId});
-    location.href=window.CreoVendorWork.destination(row,data.token,'booking',target);return;
+    openVendorScreen(window.CreoVendorWork.destination(row,data.token,'booking',target));return;
    }
    if(section==='settlement'&&!target)target=row.settlementTarget;
-   if(target){const data=await request('select',{id:row.companyId});location.href=window.CreoVendorWork.destination(row,data.token,'settlement',target)+(chat?'#chat':'');return;}
+   if(target){const data=await request('select',{id:row.companyId});openVendorScreen(window.CreoVendorWork.destination(row,data.token,'settlement',target)+(chat?'#chat':''));return;}
    await navigate(section,row.companyId,chat);return;
   }
   const data=await request('select',{channelId:row.channelId,vendorId:row.vendorId});
-  location.href=window.CreoVendorWork.destination(row,data.token,section,section==='settlement'?(target||row.settlementTarget):null)+(chat?'#chat':'');
+  openVendorScreen(window.CreoVendorWork.destination(row,data.token,section,section==='settlement'?(target||row.settlementTarget):null)+(chat?'#chat':''));
  }
  // Every result is an existing selection flow, never a grant by typed text.
  let opening=null,knownName='',searchTimer;
@@ -196,7 +200,8 @@
  }
  async function finishAuctionJoin(vendorId){
   const data=await request('select',{channelId:joinAuction.id,vendorId});
-  location.href='/vendor-entries.html?'+new URLSearchParams({event:joinAuction.id,token:data.token,section:'entries'});
+  const href='/vendor-entries.html?'+new URLSearchParams({event:joinAuction.id,token:data.token,section:'entries'});
+  if(!window.OngScreens?.embedded||!window.OngScreens.depart(href))location.href=href;
  }
  function render(){
   window.OngMobile?.putBack();$('main').classList.remove('ong-flow');
@@ -407,7 +412,6 @@
  }
  async function sendOtp(phone,purpose){const data=await request('otp',{phone,purpose});otp={...data,phone:phone.replace(/[\s-]/g,''),purpose,sentAt:Date.now()};go('verify');}
  function tick(){if(screen!=='verify'||!$('otp-time'))return;const seconds=Math.max(0,180-Math.floor((Date.now()-otp.sentAt)/1000));$('otp-time').textContent=seconds?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} 안에 입력해 주세요`:'인증번호가 만료됐어요. 다시 받아 주세요.';$('resend').disabled=Date.now()-otp.sentAt<60000||busy;}
- setInterval(tick,1000);
  const dot=()=>'<i class="attention-dot" aria-hidden="true"></i>';
  function inquiryEditor(source,host,contact){
   const shared=source.inquiryPhoneMode!=='separate',phone=shared?'':source.inquiryPhone||'';
@@ -560,6 +564,8 @@
  }
  $('back').onclick=()=>{if(busy)return;if(['opening','known-vendor'].includes(screen)){run(openAuctions);return;}if(screen==='directory'){run(openAuctions);return;}if(['auctions','auctions-error'].includes(screen)){run(openWork);return;}if(screen.startsWith('auction-')){run(()=>screen==='auction-vendors'||screen==='auction-vendors-loading'?openAuctions():selectAuction(joinAuction.id));return;}if(['register','join','pending','search','owner-setup','owner-pending'].includes(screen)){run(()=>openDirectory());return;}go(previousScreen());};
  $('account').onclick=()=>run(async()=>{await request('logout',{});company='';sessionStorage.removeItem('vendor-setup-company');await refresh();go('login');});
+ const verifyTimer=setInterval(tick,1000);
+ window.addEventListener('ong-retire',()=>clearInterval(verifyTimer),{once:true});
  window.addEventListener('vendor-season-changed',event=>{
   const {companyId,seasonResponse}=event.detail||{},row=workRows.find(r=>r.kind==='national'&&r.companyId===companyId);
   if(row)row.seasonResponse=seasonResponse;

@@ -53,9 +53,10 @@
      const active=currentSection();
      // A fresh server selection checks membership even when this chooser was left open.
      const data=await access('select',session,{id:selected.id});
-     if(active==='profile'||selected.setupRequired){location.href='/vendor-access.html?section=profile&company='+encodeURIComponent(selected.id);return;}
+     const change=url=>{if(!global.OngScreens?.embedded||!global.OngScreens.depart(url))location.href=url};
+     if(active==='profile'||selected.setupRequired){change('/vendor-access.html?section=profile&company='+encodeURIComponent(selected.id));return;}
      const params=new URLSearchParams({event:'national-cre',token:data.token,portal:selected.id});
-     location.href=(active==='settlement'?'/vendor-checkout.html':'/vendor-broadcast.html')+'?'+params;
+     change((active==='settlement'?'/vendor-checkout.html':'/vendor-broadcast.html')+'?'+params);
     }catch(e){failed(e.name==='TimeoutError'||e instanceof TypeError?'연결을 확인하고 다시 선택해 주세요.':e.message);}
     finally{switching=false;switchDialog.removeAttribute('aria-busy');switchDialog.querySelectorAll('button').forEach(b=>b.disabled=false);}
    };
@@ -200,11 +201,18 @@
  }
  function clear(nav){pendingTasks.delete(nav);clearSeason();nav?.classList.remove('vendor-portal-nav');document.documentElement.classList.remove('vendor-shell-pending');document.body.classList.remove('national-vendor-shell','has-vendor-header');document.getElementById('vendor-shared-header')?.remove();}
  function refreshTasks(event){
+  if(global.OngScreens?.openingFocus?.(event))return;
   const reuse=event?.type!=='vendor-tasks-changed';
   if(reuse&&document.hidden)return;
   const nav=document.querySelector('.vendor-portal-nav');
   if(nav)return refreshAttention(nav,{reuse});
  }
+ global.addEventListener('ong-retire',()=>{
+  clear(document.querySelector('.vendor-portal-nav'));
+  global.removeEventListener('vendor-tasks-changed',refreshTasks);
+  global.removeEventListener('focus',refreshTasks);
+  document.removeEventListener('visibilitychange',refreshTasks);
+ },{once:true});
  global.addEventListener('vendor-tasks-changed',refreshTasks);
  global.addEventListener('focus',refreshTasks);
  document.addEventListener('visibilitychange',refreshTasks);

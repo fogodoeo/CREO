@@ -5,8 +5,14 @@
  const $=id=>document.getElementById(id);
  function route(zone,c){
    if(zone==='jobs'&&new URLSearchParams(location.search).has('portal')){
-     if(scope.dispatchEvent(new Event('vendor-before-navigation',{cancelable:true})))location.assign('/vendor-access.html');
+     if(scope.dispatchEvent(new Event('vendor-before-navigation',{cancelable:true}))&&!scope.OngScreens?.visit('/vendor-access.html'))location.assign('/vendor-access.html');
      return;
+   }
+   // The regional cycle keeps a hidden legacy entries link for old clients.
+   // Opening it would briefly mount an editor before redirecting to booking.
+   if(zone==='list'){
+     const cycle=document.querySelector('.vendor-bottom-nav.national-cycle-nav a[data-vendor-section="booking"]');
+     if(cycle)return cycle.click();
    }
    const section=zone==='me'?'profile':zone==='list'?'entries':'';
    const link=section&&document.querySelector('.vendor-bottom-nav a[data-vendor-section="'+section+'"]');

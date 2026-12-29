@@ -67,6 +67,7 @@
   function update(value){
    data=value;client.setRound(data.round?.key||'');
    const url=new URL(location.href);url.searchParams.set('event',data.channel.id);url.searchParams.set('round',data.round?.key||'current');history.replaceState(null,'',url);
+   root.OngScreens?.sync?.();
    choices=choices.map(r=>r.channelId===data.channel.id?{...r,...(data.rounds||[]).find(own=>own.key===r.key),name:r.name}:r);
    render();if(!loaded&&!pending&&!error)refresh();
   }

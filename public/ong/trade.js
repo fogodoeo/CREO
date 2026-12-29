@@ -85,6 +85,36 @@
    });
    return '<div class="feed-purchase">'+head+items+(stop&&!shared?btn(open,stop,'feed-place','aria-label="'+e(v.name)+' 수령 정보 보기"'):'')+'</div>';
  }
+ // Only these non-editable lists use delegated events. Reconcile by round
+ // and action, so typing in search never flashes every unchanged photo.
+ function syncResults(box,fresh){
+   const key=node=>node.classList.contains('pet-grid')?'grid':node.dataset.receipt!=null?'round:'+node.dataset.receipt:
+     node.className+'|'+(node.dataset.cmd||node.querySelector('[data-cmd]')?.dataset.cmd||'');
+   const stale=new Set(box.children),live=new Map([...stale].map(node=>[key(node),node]));
+   const wanted=new Set([...fresh.children].map(key));
+   for(const node of stale)if(!wanted.has(key(node))||live.get(key(node))!==node)node.remove();
+   let after=null;
+   for(const node of [...fresh.children]){
+     const id=key(node),old=live.get(id);
+     let use=node;
+     if(old){
+       live.delete(id);
+       if(old.matches('.receipt-feed,.pet-grid')&&old.className===node.className&&old.getAttribute('aria-label')===node.getAttribute('aria-label')){
+         syncResults(old,node);use=old;
+       }else{
+         const images=old.querySelectorAll('img');
+         node.querySelectorAll('img').forEach((img,i)=>{
+           if(images[i]?.hasAttribute('data-loaded')&&images[i].getAttribute('src')===img.getAttribute('src'))img.dataset.loaded='';
+         });
+         if(old.isEqualNode(node))use=old;
+       }
+       if(use!==old)old.remove();
+     }
+     const position=after?after.nextElementSibling:box.firstElementChild;
+     if(use!==position)box.insertBefore(use,position);
+     after=use;
+   }
+ }
  function groupCard(g,shop,q){
    const {round:r,rows,index,d}=g,at=day(date(r)),program=e(title(r)),count=q.limit.get(roundId(r))||3;
    const remaining=rows.length-count,shown=rows.slice(0,count);
@@ -224,7 +254,9 @@
    function refreshList(){
      const box=el('#activity-results');
      if(!box)return;
-     box.innerHTML=results();
+     const template=document.createElement('template');
+     template.innerHTML=results();
+     syncResults(box,template.content);
      const badge=el('.feed-count');if(badge)badge.textContent=all.filter(r=>r.stage===(shop?'action':'open')).length||'';
    }
    function input(node){
@@ -302,6 +334,7 @@
      const [type,k,extra]=cmd.split(':'),r=all.find(row=>row.id===k);
      if(type==='upcoming'&&!shop)return openDates(true);
      if(type==='dock'){
+       if(k===zone&&!scope.OngTalk?.busy?.()&&!el('#drawer')?.open)return;
        if(scope.OngTalk?.busy?.())scope.OngTalk.leave();
        if(k==='dates')return openDates(false);
        if(shop&&['jobs','list','me'].includes(k))return currentView().route(k,ctx());
