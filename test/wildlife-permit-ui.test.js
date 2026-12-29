@@ -79,7 +79,9 @@ test('vendor prompt asks only for status first, remembers none and accepts a per
  await ready(()=>next.one('dialog form')?.hidden===false);
  assert.equal(next.one('#vtp-phone').value,'010-0000-0008');
  next.select('held');
- assert.match(next.one('#vtp-terms').textContent,/홍보 이미지.*공개/);
+ assert.match(next.one('#vtp-terms').textContent,/허가증 정보는 옹동2 홍보에 활용돼요/);
+ assert.match(next.one('#vtp-public-fields').textContent,/옹동2 홍보 이미지.*상호, 허가번호, 영업장 주소와 전화번호만 공개/);
+ assert.doesNotMatch(next.one('#vtp-terms').textContent,/전국크레자랑|전크자|씨랩|RTB/);
  next.set('permitNumber','제2026-055호');
  next.save();
  await ready(()=>next.button.dataset.permitStatus==='held');
@@ -142,4 +144,87 @@ test('a late status from a former work view cannot read another company or show 
  assert.equal(one('dialog'),null);
  assert.deepEqual(calls,['status']);
  assert.equal(button.dataset.permitStatus,'held');
+});
+
+test('leaving a vendor guide keeps the task but only an explicit resume reopens the same business',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());await f.settings();
+ const {ui,one,button,select,set,save}=screen(),calls=[],seen=[];
+ const key='company:paused',request=b=>{calls.push(b.action);return f.ownerPost('transfer-profile',b)};
+ const stop=ui.watch(key,state=>seen.push(state));
+ const first=ui.ensure({key,request,button});
+ await ready(()=>one('dialog form')?.hidden===false);
+ one('[data-close]').onclick();assert.equal(await first,false);
+ assert.equal(ui.progress(key).businessComplete,false);
+ await ui.ensure({key,request,button});assert.equal(one('dialog'),null);
+ const again=ui.ensure({key,request,button,resume:true});
+ await ready(()=>one('dialog form')?.hidden===false);
+ await ui.ensure({key,request,button,resume:true});
+ assert.deepEqual(calls,['status','read','read']);
+ select('none');set('address','가상시 가상구 새길 6');save();
+ await ready(()=>one('dialog')===null);
+ assert.equal(await again,true);
+ assert.equal(ui.progress(key).continued,true);
+ assert.equal(ui.progress(key).businessComplete,true);
+ assert.equal(seen.at(-1).businessComplete,true);
+ assert.doesNotMatch(JSON.stringify(seen),/가상시|name|registeredProfile|signature|phone/);
+ stop();const total=seen.length;
+ assert.equal(await ui.ensure({key,request,button,resume:true}),true);
+ assert.equal(one('dialog'),null);assert.equal(seen.length,total);
+});
+test('a failed probe can be retried without opening a private form over an editor',async()=>{
+ const {ui,one,button}=screen(),calls=[],key='event:retry';
+ const request=async b=>{
+   calls.push(b.action);assert.equal(b.action,'status');
+   if(calls.length===1)throw new TypeError('offline');
+   return {businessComplete:false,permitStatus:''};
+ };
+ await ui.ensure({key,request,button});
+ assert.equal(ui.progress(key).retry,true);assert.equal(button.dataset.permitStatus,'retry');
+ const editor=button.ownerDocument.createElement('dialog');button.after(editor);editor.showModal();
+ await ui.ensure({key,button,request,resume:true});
+ assert.deepEqual(calls,['status','status']);assert.equal(ui.progress(key).businessComplete,false);
+ assert.equal(one('dialog.vendor-transfer-profile'),null);
+ editor.remove();await ui.ensure({key,request,button,resume:true,active:()=>false});
+ assert.deepEqual(calls,['status','status']);assert.equal(one('dialog'),null);
+});
+test('a slow incomplete status cannot undo a more recent manual registration',async t=>{
+ const f=await registeredFixture();t.after(()=>f.close());await f.settings();
+ const {ui,one,button,select,set,save}=screen();
+ let finish;
+ const key='owner:slow',request=b=>b.action==='status'?new Promise(r=>{finish=r}):f.ownerPost('transfer-profile',b);
+ const check=ui.ensure({key,request,button});
+ button.onclick();await ready(()=>one('dialog form')?.hidden===false);
+ select('none');set('address','가상동 나무로 2');save();
+ await ready(()=>button.dataset.permitStatus==='none');
+ one('[data-close]').onclick();
+ finish({businessComplete:false,permitStatus:''});await check;
+ assert.equal(ui.progress(key).businessComplete,true);
+ assert.equal(button.dataset.permitStatus,'none');
+ assert.equal(one('dialog'),null);
+});
+test('initially empty permit fields automatically clear the mirrored report errors before submitting the mobile guide',async()=>{
+ const {ui,one,button,select,set}=screen();
+ const data={businessComplete:false,permitStatus:'',profileOverrides:[],registeredProfile:{},profile:{},canSign:false};
+ const started=ui.ensure({key:'new-company',button,request:async()=>data});
+ await ready(()=>one('dialog form')?.hidden===false);
+ select('held');
+ assert.ok(one('#vtp-partyAddress').error);
+ set('name','체험 업체');set('phone','01000000033');set('permitNumber','제2027-015호');
+ set('address','가상시 양도로 34 2층');
+ for(const field of ['Name','Phone','Address']){
+  const source=one('#vtp-'+field.toLowerCase()),mirror=one('#vtp-party'+field);
+  assert.equal(mirror.value,source.value);
+  assert.equal(mirror.error,'',field+' must be valid before the submit event');
+ }
+ set('partyPhone','01000000077');set('phone','01000000088');
+ assert.equal(one('#vtp-partyPhone').value,'01000000077');
+ assert.equal(one('[data-report-state]').textContent,'별도 입력');
+ one('[data-report-reset]').onclick();
+ assert.equal(one('#vtp-partyPhone').value,'01000000088');
+ assert.equal(one('[data-report-state]').textContent,'허가 정보와 같음');
+ assert.match(one('#vtp-terms').textContent,/옹동2 홍보에 활용돼요/);
+ select('none');
+ assert.ok(one('#vtp-public-fields').hidden);
+ assert.equal(one('#vtp-public-fields').textContent,'');
+ one('[data-close]').onclick();await started;
 });

@@ -131,6 +131,19 @@ function createBuyerCollection({repository,auth,linkAccess,resolveProof,resolveR
   const bundleItems=context.items.filter(i=>currentSales.has(saleIdentity(grant.channelId,i)));
   return {grant,record,current:record.recordState==='current'?current:null,channel:context.channel,bundleItems};
  }
- return {preview:async(account,code)=>publicPreview(await preview(account,code)),connect,list,detail,transferProof};
+ // Resolve existing purchases by their frozen sale identities, never by
+ // vendor, display name, lot number or number of winners.
+ async function previewLink(account,code){
+  const proof=await preview(account,code),result=publicPreview(proof);
+  const grant=(await load(account.accountId)).grants.find(g=>g.id===proof.id);
+  if(!grant||grant.schema!==2||grant.phoneHash!==account.phoneHash||
+      grant.items.length!==proof.items.length||!await accessible(grant))return result;
+  const ids=new Set(proof.items.map(item=>saleIdentity(proof.context.channel.id,item)));
+  if(ids.size===proof.items.length&&grant.items.every(item=>ids.delete(item.identity))&&!ids.size){
+   result.alreadyLinked=true;
+  }
+  return result;
+ }
+ return {preview:previewLink,connect,list,detail,transferProof};
 }
 module.exports={createBuyerCollection,saleIdentity};

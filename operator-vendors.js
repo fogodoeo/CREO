@@ -48,7 +48,7 @@ async function listOperatorPermitStatuses({vendorDirectory,vendorAccess,transfer
  for(const v of all){
   if(onlyCompanyId&&v.id!==onlyCompanyId)continue;
   if(!v.id||v.deletedAt||v.active===false||eligible.has(v.id)!==(scope==='participating'))continue;
-  const subject=transferVendorSubject(channel,v);
+  const subject=transferVendorSubject(channel,v,profiles.get(v.directoryId));
   if(seen.has(subject))continue;
   seen.add(subject);
   const profile=profiles.get(v.directoryId);

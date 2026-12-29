@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {randomUUID}=require('node:crypto'),{createFixture}=require('../tools/vendor-portal-preview.cjs');
 async function fixture(t){
  const f=await createFixture();t.after(f.close);const owner=await f.login('01000000001'),other=await f.login('01000000002');
@@ -8,73 +8,45 @@ async function fixture(t){
  const promo=()=>f.call(owner,'GET','/api/platform/promo-center?month=2026-09',undefined,{'x-creo-admin':f.secret});
  const change=async(body,admin=true)=>f.call(owner,'POST','/api/platform/promo-center',{requestId:randomUUID(),...(admin?{revision:(await promo()).json().revision}:{company:id}),...body},admin?{'x-creo-admin':f.secret}:{});
  const assign=async(date)=>change({action:'assign',date,slot:'afternoon',vendorId:id,templateId:'a6c7e2ec-e54b-4cdd-a4c7-0b23bc347ade'});
- return {...f,id,owner,other,tasks,change,assign};
+ return {...f,id,owner,other,tasks,promo,change,assign};
 }
-test('vendor summary requires own live membership and includes no private vendor fields',async t=>{
+function noAssignments(body){
+ assert.doesNotMatch(JSON.stringify(body),/promoAttention|promoSummary|promoUnavailable|templateId|assignmentId|01000000001|bankAccount|actorId|loginPhone/);
+}
+test('vendor task feed still requires live membership; never sends archived assignments or signer fields',async t=>{
  const f=await fixture(t);assert.equal((await f.tasks(f.client())).status,401);assert.equal((await f.tasks(f.other)).status,403);
- const empty=(await f.tasks()).json();assert.equal(empty.promoAttention,false);assert.deepEqual(empty.promoSummary,{pendingCount:0,next:null});
- const a=(await f.assign('2026-09-23')).json();const status=(await f.tasks()).json();
- assert.equal(status.promoAttention,true);assert.equal(status.promoSummary.next.id,a.id);assert.equal(status.promoSummary.next.isToday,true);
- assert.equal(status.promoSummary.next.start,'13:30');assert.equal(status.promoSummary.next.end,'14:55');
- assert.doesNotMatch(JSON.stringify(status.promoSummary),/01000000001|bankAccount|actorId|loginPhone/);
+ noAssignments((await f.tasks()).json());
+ const a=(await f.assign('2026-09-23')).json();assert.ok(a.id);
+ const status=await f.tasks();assert.equal(status.status,200);noAssignments(status.json());assert.ok(!status.body.includes(a.id));
  await f.post(f.owner,'logout',{});assert.equal((await f.tasks()).status,401);
 });
-test('today has priority over old missed dates; completion, cancellation, cross-month and restart stay accurate',async t=>{
+test('archived assignments survive completion, cancellation and restart without returning to the task list',async t=>{
  const f=await fixture(t),old=(await f.assign('2026-09-23')).json(),today=(await f.assign('2026-09-24')).json(),future=(await f.assign('2026-10-14')).json();
- f.advance(24*3600000);let status=(await f.tasks()).json();assert.equal(status.promoSummary.pendingCount,3);assert.equal(status.promoSummary.next.id,today.id);
+ f.advance(24*3600000);noAssignments((await f.tasks()).json());
  f.advance(5*3600000);
  const complete={action:'complete',id:today.id,templateId:'a6c7e2ec-e54b-4cdd-a4c7-0b23bc347ade',version:1,url:'https://cafe.naver.com/reptilia/8765432',requestId:randomUUID()};
  const done=await f.change(complete,false);assert.equal(done.status,200,done.body);assert.equal((await f.change(complete,false)).json().duplicate,true);
- assert.equal((await f.tasks()).json().promoSummary.next.id,old.id);assert.equal((await f.tasks()).json().promoSummary.next.status,'overdue');
- await f.change({action:'cancel',id:old.id});f.restart();status=(await f.tasks()).json();assert.equal(status.promoSummary.pendingCount,1);assert.equal(status.promoSummary.next.id,future.id);assert.equal(status.promoSummary.next.isToday,false);
- await f.change({action:'cancel',id:future.id});assert.equal((await f.tasks()).json().promoAttention,false);
+ noAssignments((await f.tasks()).json());
+ assert.ok((await f.promo()).json().assignments.some(a=>a.id===old.id));
+ await f.change({action:'cancel',id:old.id});f.restart();noAssignments((await f.tasks()).json());
+ const saved=(await f.promo()).json().assignments;
+ assert.ok(saved.some(a=>a.id===today.id&&a.status==='completed'));
+ await f.change({action:'cancel',id:future.id});noAssignments((await f.tasks()).json());
 });
-test('failed promo read leaves other vendor task summaries usable and reports a retry state',async t=>{
+test('the primary workflow never blocks on legacy manuscripts or reads their rows',async t=>{
  const f=await fixture(t),normal=f.repository.getRowsByKeys.bind(f.repository),key=require('../platform-core').channelKey('national-cre','setting','promo-center');
- f.repository.getRowsByKeys=async keys=>{if(keys.includes(key))throw Error('isolated promo read failure');return normal(keys);};
- const response=await f.tasks();assert.equal(response.status,200,response.body);const s=response.json();assert.equal(s.promoUnavailable,true);assert.equal(typeof s.bookingAttention,'boolean');assert.equal(typeof s.settlementAttention,'boolean');
- f.repository.getRowsByKeys=normal;assert.equal((await f.tasks()).json().promoUnavailable,undefined);
+ let reads=0;f.repository.getRowsByKeys=async keys=>{if(keys.includes(key)){reads++;throw Error('isolated promo read failure')}return normal(keys);};
+ const response=await f.tasks();assert.equal(response.status,200,response.body);const s=response.json();assert.equal(reads,0);noAssignments(s);assert.equal(typeof s.bookingAttention,'boolean');assert.equal(typeof s.settlementAttention,'boolean');
+ f.repository.getRowsByKeys=normal;
 });
-const source=fs.readFileSync(require.resolve('../public/vendor-portal-shell.js'),'utf8');
-function ui(){
- const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),calls=[];
- const host={dataset:{},isConnected:true,hidden:true,innerHTML:'',setAttribute(){},removeAttribute(){},querySelector(){return null;}};
- const ctx=vm.createContext({esc,AbortSignal,fetch:url=>new Promise((resolve,reject)=>calls.push({url,resolve,reject}))});
- vm.runInContext(source.slice(source.indexOf(' function promoMarkup('),source.indexOf(' const refreshVersions=')),ctx);return {ctx,host,calls};
-}
-test('notice shows exact time, escaped title, clear deadline state, direct assignment link and safe empty state',()=>{
- const f=ui(),s={promoSummary:{pendingCount:2,next:{id:'a&b',date:'2026-10-14',slotLabel:'오후',start:'13:30',end:'14:55',status:'assigned',isToday:true,title:'<img onerror=attack()>'}}};
- const html=f.ctx.promoMarkup('company&other',s);assert.match(html,/오늘 홍보글 게시 대상/);assert.match(html,/10월 14일 · 오후 13:30–14:55/);assert.match(html,/assignment=a%26b/);assert.match(html,/company=company%26other/);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img/);assert.match(html,/미완료 일정 2건/);
- s.promoSummary.next.status='overdue';assert.match(f.ctx.promoMarkup('x',s),/이미 게시했다면 글 링크/);
- const empty=f.ctx.promoMarkup('x',{promoSummary:{pendingCount:0,next:null}});assert.equal(empty,'');assert.equal(f.ctx.promoMarkup('',{}),'');assert.match(f.ctx.promoMarkup('x',{promoUnavailable:true}),/다시 확인/);
-});
-test('empty promo notices stay out of the primary workflow, while failed results retain a recovery link',async()=>{
- const f=ui(),pending=f.ctx.mountPromo(f.host,'company&other');
- assert.equal(f.host.hidden,true);assert.equal(f.host.innerHTML,'');
- f.calls[0].resolve({ok:true,json:async()=>({promoSummary:{pendingCount:0,next:null}})});await pending;
- assert.equal(f.host.hidden,true);assert.equal(f.host.innerHTML,'');
- const refresh=f.ctx.mountPromo(f.host,'company&other');f.calls[1].reject(Error('unavailable'));await refresh;
- assert.equal(f.host.hidden,false);assert.match(f.host.innerHTML,/홍보 관리 열기/);assert.match(f.host.innerHTML,/다시 확인/);
-});
-test('switching vendors clears the previous assignment before loading the new vendor tasks',async()=>{
- const f=ui();f.ctx.renderPromo(f.host,'old',{promoSummary:{pendingCount:1,next:{id:'old-assignment',date:'2026-10-08',slotLabel:'오후',start:'13:30',end:'14:55',status:'assigned',isToday:true,title:'이전 업체 원고'}}});
- const pending=f.ctx.mountPromo(f.host,'new');assert.equal(f.host.hidden,true);assert.doesNotMatch(f.host.innerHTML,/old-assignment|이전 업체 원고/);
- f.calls[0].resolve({ok:true,json:async()=>({promoSummary:{pendingCount:0,next:null}})});await pending;assert.equal(f.host.hidden,true);
-});
-test('late or disconnected responses cannot replace another company notice; failure has a retry state',async()=>{
- const f=ui(),first=f.ctx.mountPromo(f.host,'old'),second=f.ctx.mountPromo(f.host,'new');
- f.calls[1].resolve({ok:true,json:async()=>({promoUnavailable:true})});await second;const current=f.host.innerHTML;
- f.calls[0].resolve({ok:true,json:async()=>({promoSummary:{pendingCount:0,next:null}})});await first;assert.equal(f.host.dataset.company,'new');assert.equal(f.host.innerHTML,current);
- const disconnected=f.ctx.mountPromo(f.host,'third'),beforeDisconnect=f.host.innerHTML;f.host.isConnected=false;f.calls[2].reject(Error('timeout'));await disconnected;assert.equal(f.host.innerHTML,beforeDisconnect);
- f.host.isConnected=true;const fail=f.ctx.mountPromo(f.host,'fourth');f.calls[3].reject(Error('timeout'));await fail;assert.match(f.host.innerHTML,/불러오지 못했어요/);assert.equal(f.host.hidden,false);
-});
-function deepLink(id,pending,admin=false){
- const status={textContent:''},calls=[];const ctx=vm.createContext({query:new URLSearchParams({assignment:id}),admin,assignmentOpened:false,company:'mine',state:{pending},month:'2026-10',selected:'2026-10-08',$:()=>status,render:()=>calls.push('render'),refresh:async()=>calls.push('refresh'),preview:tid=>calls.push(tid)});
- const code=fs.readFileSync(require.resolve('../public/promo-center.js'),'utf8');vm.runInContext(code.slice(code.indexOf(' async function openAssignedPreview('),code.indexOf(' async function start()')),ctx);return {ctx,calls,status};
-}
-test('assignment entry opens only own pending manuscript once and switches to the assigned month',async()=>{
- const f=deepLink('wanted',[{id:'wanted',vendorId:'mine',date:'2026-11-01',templateId:'taste'}]);await f.ctx.openAssignedPreview();assert.equal(f.ctx.month,'2026-11');assert.equal(f.ctx.selected,'2026-11-01');assert.deepEqual(f.calls,['refresh','taste']);await f.ctx.openAssignedPreview();assert.equal(f.calls.length,2);
- for(const pending of [[],[{id:'wanted',vendorId:'other',date:'2026-11-01',templateId:'private'}]]){const x=deepLink('wanted',pending);await x.ctx.openAssignedPreview();assert.equal(x.calls.length,0);assert.match(x.status.textContent,/완료되었거나 변경/);}
- const changed=deepLink('wanted',[{id:'wanted',vendorId:'mine',date:'2026-11-01',templateId:'taste'}]);changed.ctx.refresh=async()=>{changed.ctx.state.pending=[];};await changed.ctx.openAssignedPreview();assert.match(changed.status.textContent,/변경/);assert.equal(changed.calls.length,0);
- const a=deepLink('wanted',[],true);await a.ctx.openAssignedPreview();assert.equal(a.ctx.assignmentOpened,false);
+test('obsolete schedule, upload prompts and completion forms are absent from vendor and operator navigation',()=>{
+ const source=path=>fs.readFileSync(require.resolve('../public/'+path),'utf8');
+ for(const path of ['vendor-portal-shell.js','vendor-access.js','vendor-access.html','booking-workspace-link.js','operator-shell-model.js','operator-embed.js']){
+   assert.doesNotMatch(source(path),/promo-center\.html|promoAttention|promoSummary|promo-library-entry|게시 일정|홍보 일정·원고/,path);
+ }
+ assert.doesNotMatch(source('promo-center.html'),/calendar-view|capacity-form|assign"|form-dialog|게시 일정/);
+ assert.doesNotMatch(source('promo-center.js'),/api\/platform\/promo-center|openAssignedPreview|data-template-edit|renderCalendar/);
+ assert.match(source('promo-center.js'),/api\/platform\/promo-library/);
+ assert.match(source('ong/entries.js'),/promoLink/);
+ assert.doesNotMatch(source('ong/seller.js'),/promoLink/);
 });

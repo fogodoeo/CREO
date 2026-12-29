@@ -105,10 +105,13 @@ button[data-permit-status="none"] {color:#87490a}
 .vendor-transfer-profile p.vtp-change {color:#904407; font-size:14px;}
 .vendor-transfer-profile .vtp-status:focus {outline-offset:1px;}
 .vendor-transfer-profile input[type="checkbox"],.vtp-inquiry-choice input[type="checkbox"] {width:20px; height:20px; margin:0; accent-color:#214f79; flex-shrink:0; appearance:auto;}
-.vendor-transfer-profile input:is([type="text"],[type="tel"]),.vendor-transfer-profile textarea {
+.vendor-transfer-profile input:is([type="text"],[type="tel"]),.vendor-transfer-profile textarea,.vendor-transfer-profile select {
   box-sizing:border-box; font:inherit; font-size:16px; line-height:1.45; color:inherit; width:100%; min-height:48px;
   border-radius:9px; padding:10px 12px; border:1px solid #838c98; background:#fff; margin:7px 0 0; resize:vertical;
 }
+.vendor-transfer-profile :is([data-inquiry],[data-custom-inquiry]):not([hidden]){display:block;font-weight:650;font-size:15px}
+.vendor-transfer-profile [data-report] summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:10px;cursor:pointer}
+.vendor-transfer-profile [data-report-state]{color:var(--vtp-action);font-size:15px}
 .vendor-transfer-profile p.vtp-status:not(:empty),
 .vendor-transfer-profile p.vtp-error {margin-block-start:16px; font-size:14px; color:var(--vtp-action);}
 .vendor-transfer-profile p.vtp-error {color:#a12222;}

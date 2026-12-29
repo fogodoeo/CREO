@@ -16,6 +16,7 @@ function createVendorLogo(storage) {
    if (!['jpeg','png','webp'].includes(meta.format)) throw fail('JPG·PNG·WebP 사진을 선택해 주세요.');
    const output = await source.rotate().resize(320,320,{fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();
    const result = await storage.put('vendor-logos', id + '-' + crypto.randomUUID() + '.webp', output, 'image/webp');
+   if(typeof result?.url!=='string'||!result.url.trim())throw fail('로고를 저장하지 못했어요. 다시 시도해 주세요.',503);
    return result.url;
   } catch (e) {
    if (e.status) throw e;

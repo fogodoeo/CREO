@@ -5,6 +5,7 @@ const {channelKey}=require('./platform-core');
 const {REGIONS,regionIndex,regionForVendor,participatesOn}=require('./national-broadcast');
 const {profileStatus}=require('./vendor-profile-status');
 const {normalizeBusinessRegistrationNumber}=require('./vendor-business-registration');
+const Instagram=require('./public/ong/instagram');
 const SeasonResponse=require('./vendor-season-response');
 const {inquiryPhone}=require('./public/checkout-inquiry');
 const ContactNumber=require('./public/contact-number');
@@ -19,7 +20,7 @@ function inquirySettings(body,contact){
  if(mode==='separate'&&body.inquiryPhone.trim()&&!ContactNumber.valid(target))throw fail('지역번호를 포함한 문의 번호를 확인해 주세요.',422);
  return {inquiryPhoneMode:mode,inquiryPhone:mode==='shared'?contact:target};
 }
-function createVendorAccess({repository,secret,origin='https://creok.onrender.com',now=Date.now,smsProvider,buyerAccount,channelFor,vendorsFor,profileFor,transferPreferences,saveProfile,saveLogo,deletionContext,reviewDeletion,taskSummary,participationSummary,notificationService,existingVendorsFor,withOwnerSetup,withRegistration,auctionOnboarding}={}){
+function createVendorAccess({repository,secret,origin='https://creok.onrender.com',now=Date.now,smsProvider,buyerAccount,channelFor,vendorsFor,profileFor,transferPreferences,saveProfile,saveLogo,deletionContext,reviewDeletion,taskSummary,participationSummary,notificationService,existingVendorsFor,withOwnerSetup,withRegistration,auctionOnboarding,vendorOpenings}={}){
  const configured=String(secret||'').length>=32&&typeof repository.compareAndSwapRows==='function';
  const key=crypto.createHash('sha256').update('vendor-access:'+String(secret||'unconfigured')).digest();
  const digest=v=>crypto.createHmac('sha256',key).update(String(v)).digest('base64url');
@@ -289,11 +290,20 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
      const c=state.companies.find(c=>c.id===v.id);
      return {id:v.id,name:v.name,region:REGIONS[regionForVendor(v)]||'',connected:!!member(state,s.actorId,v.id),canClaim:!!c&&!c.ownerId&&!!phone(s.verifiedPhone)&&c.loginPhone===phone(s.verifiedPhone),canJoin:!!c?.ownerId,ownerSetup:!c&&withOwnerSetup?'direct':''};
     }):[];
+    if(url.searchParams.get('include')==='names'&&vendorOpenings&&phone(s.verifiedPhone)&&!selectedId&&!selectedRegion&&companyName(query)){
+      const term=companyName(query);
+      const [names,slots]=await Promise.all([vendorOpenings.names(term),
+        term.length>=2?vendorOpenings.offers(phone(s.verifiedPhone),term):[]]);
+      const rank=v=>companyName(v.name)===term?0:companyName(v.name).startsWith(term)?1:2;
+      const choices=[...slots.map(slot=>({name:slot.name,slot})),...list,...names.filter(n=>!list.some(c=>companyName(c.name)===companyName(n.name)))];
+      choices.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name,'ko'));
+      json(res,200,{companies:choices.slice(0,10)});return true;
+    }
     json(res,200,{companies:list});return true;
    }
    if(method!=='POST')throw fail('요청을 찾을 수 없어요.',404);
    guard(req,s?.csrfToken||digest('flow:'+cookies(req)[flowName]));
-   const body=await bodyOf(req,route==='/logo'&&s?7100000:12000);
+   const body=await bodyOf(req,route==='/logo'&&s?7100000:route==='/transfer-profile'&&s?380000:12000);
    if(!existingVendorsFor&&!await channelFor())throw fail('접속을 준비 중이에요. 잠시 후 다시 시도해 주세요.',503);
    if(route==='/otp'){json(res,200,await beginOtp(req,body,s));return true;}
    if(route==='/verify'){
@@ -307,6 +317,10 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
     const actor=await actorFor('kakao:'+account.accountId,phone(account.verifiedPhone));await issueSession(req,res,actor,body.remember===true,account.verifiedPhone);return true;
    }
    if(!s)throw fail('다시 로그인해 주세요.',401);
+   if(route==='/opening-request'){
+    if(!vendorOpenings||!phone(s.verifiedPhone))throw fail('전화번호 인증 후 다시 로그인해 주세요.',403);
+    json(res,200,await vendorOpenings.request(body,phone(s.verifiedPhone)));return true;
+   }
    if(route==='/auction-join'){
     if(!auctionOnboarding)throw fail('참가 접수를 준비 중이에요.',503);
     json(res,200,await auctionOnboarding.join(body,phone(s.verifiedPhone)));return true;
@@ -453,14 +467,16 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
      const changes={};
      if(body.action==='contact'){const target=phone(body.phone);if(!target)throw fail('연락처를 확인해 주세요.',422);await proofFor(body.proof,s,target,'contact');changes.phone=target;}
      else if(body.action==='bank'){for(const key of ['bankName','bankAccount','bankHolder'])changes[key]=String(body[key]||'').trim();if(!changes.bankName||changes.bankName.length>60||!changes.bankHolder||changes.bankHolder.length>40||!/^\d[\d -]{3,38}\d$/.test(changes.bankAccount))throw fail('은행·계좌번호·예금주를 확인해 주세요.',422);}
+     else if(body.action==='instagram')changes.instagramId=Instagram.normalize(body.instagramId);
      else if(body.action==='address'){changes.address=String(body.address||'').trim();if(changes.address.length>240||/[\x00-\x1f\x7f]/.test(changes.address))throw fail('사업장 주소를 240자 이내로 입력해 주세요.',422);}
      else if(body.action==='inquiry')Object.assign(changes,inquirySettings(body,vendor.phone));
      else if(body.action==='business-registration'){changes.businessRegistrationNumber=normalizeBusinessRegistrationNumber(body.businessRegistrationNumber);}
      else throw fail('변경할 항목을 확인해 주세요.',422);
+     if(body.action==='bank'&&body.instagramId!==undefined)changes.instagramId=Instagram.normalize(body.instagramId);
      await saveProfile(company.id,changes,body.revision);json(res,200,{saved:true});return true;
     }
     const requests=state.requests.filter(r=>r.companyId===company.id&&r.status==='pending');
-    json(res,200,{id:vendor.id,name:vendor.name,region:REGIONS[regionForVendor(vendor)]||REGIONS[company.region],phone:vendor.phone,address:vendor.address||'',logoUrl:vendor.logoUrl||'',...profileStatus(vendor,owner?'owner':'staff',requests),seasonResponse:SeasonResponse.summary(company,now(),owner?'owner':'staff'),revision:vendor.directoryRevision||0,role:owner?'owner':'staff',...(owner?{inquiryPhone:inquiryPhone(vendor),inquiryPhoneMode:vendor.inquiryPhoneMode==='shared'?'shared':'separate',deletion:(state.deletions||[]).filter(r=>r.companyId===company.id).at(-1)||null,bankName:vendor.bankName||'',bankAccount:vendor.bankAccount||'',bankHolder:vendor.bankHolder||'',businessRegistrationNumber:vendor.businessRegistrationNumber||'',members:company.members.map(m=>({id:membershipId(company,m),name:m.name,owner:m.actorId===company.ownerId})),requests:requests.map(r=>({id:r.id,name:r.name,phone:state.actors.find(a=>a.id===r.actorId)?.phone||''}))}:{})});return true;
+    json(res,200,{id:vendor.id,name:vendor.name,region:REGIONS[regionForVendor(vendor)]||REGIONS[company.region],phone:vendor.phone,instagramId:vendor.instagramId||'',address:vendor.address||'',logoUrl:vendor.logoUrl||'',...profileStatus(vendor,owner?'owner':'staff',requests),seasonResponse:SeasonResponse.summary(company,now(),owner?'owner':'staff'),revision:vendor.directoryRevision||0,role:owner?'owner':'staff',...(owner?{inquiryPhone:inquiryPhone(vendor),inquiryPhoneMode:vendor.inquiryPhoneMode==='shared'?'shared':'separate',deletion:(state.deletions||[]).filter(r=>r.companyId===company.id).at(-1)||null,bankName:vendor.bankName||'',bankAccount:vendor.bankAccount||'',bankHolder:vendor.bankHolder||'',businessRegistrationNumber:vendor.businessRegistrationNumber||'',members:company.members.map(m=>({id:membershipId(company,m),name:m.name,owner:m.actorId===company.ownerId})),requests:requests.map(r=>({id:r.id,name:r.name,phone:state.actors.find(a=>a.id===r.actorId)?.phone||''}))}:{})});return true;
    }
    throw fail('요청을 찾을 수 없어요.',404);
   }catch(e){json(res,e.status||503,{error:e.status?e.message:'처리하지 못했어요. 잠시 후 다시 시도해 주세요.',...(e.existingCompany?{existingCompany:e.existingCompany}:{})});return true;}

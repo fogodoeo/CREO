@@ -10,7 +10,8 @@ test('assigned auction lots stay together in the spreadsheet view with inline pa
  for(const row of rows)assert.ok(html.includes('aria-label="'+row.displayNumber+'"'));
  assert.equal((html.match(/type="file"/g)||[]).length,12,'each editable item has its own sire/dam/sibling/hatchling upload');
  assert.equal((html.match(/data-auction-name=/g)||[]).length,12,'each reference can be named without uploading a photo');
- assert.equal((html.match(/<legend>방송 중 송출<\/legend>/g)||[]).length,4);
+ assert.equal((html.match(/<legend>송출<\/legend>/g)||[]).length,4);
+ assert.doesNotMatch(html,/방송 중 송출|끄면 낙찰자만/);
  assert.equal((html.match(/role="switch"[^>]+checked/g)||[]).length,8);
  assert.match(html,/<fieldset class="photo-access" disabled>/);
  assert.ok(html.includes('data-item="item-0"'));assert.ok(!html.includes('data-item="item-2"'),'sold rows cannot upload or delete');
@@ -45,15 +46,35 @@ test('unlimited registration remains editable and needs attention after the form
  reservation.session.entriesDueAt='2026-10-18T11:00:00.000Z';vm.runInContext('result=registrationOpen(r)',context);assert.equal(context.result,false);
 });
 test('photo redraw replaces only the assigned-item table and preserves the bulk registration form',()=>{
- const table={outerHTML:''},active={id:'item-0'},context={panelMode:false,$:selector=>{assert.equal(selector,'#auction-photo-table');return table},auctionPhotoList:items=>'<table>'+items.length+'</table>',auctionPhotoItem:active,auctionItems:()=>rows};
+ const bound=[],table={outerHTML:''},active={id:'item-0'},context={panelMode:false,bindParentInputs:root=>bound.push(root),$:selector=>{assert.equal(selector,'#auction-photo-table');return table},auctionPhotoList:items=>'<table>'+items.length+'</table>',auctionPhotoItem:active,auctionItems:()=>rows};
  vm.createContext(context);vm.runInContext(fn('refreshAuctionPhotos','auctionPhotoError').split(' async function saveAuctionPhoto(')[0],context);context.refreshAuctionPhotos();
  assert.equal(table.outerHTML,'<table>4</table>');assert.equal(context.auctionPhotoItem,rows[0]);
  context.panelMode=true;context.auctionItems=()=>[...rows,{id:'panel-1',auctionKind:'event'}];
  context.refreshAuctionPhotos();assert.equal(table.outerHTML,'<table>1</table>');
+ assert.deepEqual(bound,[table,table],'rebind saved name suggestions on each replacement table');
 });
-test('new and partially approved reservations still open the existing bulk editor',()=>{
+test('only unassigned reservations open the bulk editor',()=>{
  for(const assigned of [[],rows.slice(0,1)]){
   let opened='';const context={selected:'',state:{dates:[{date:'2026-10-14'}]},reservation:()=>({}),entryLimit:()=>4,auctionItems:()=>assigned,auctionPhotoItem:null,openBulk:()=>{opened='bulk'},openAuctionList:()=>{opened='assigned'}};
-  vm.createContext(context);vm.runInContext(fn('openDate','bulkEditable'),context);context.openDate('2026-10-14');assert.equal(opened,'bulk');
+  vm.createContext(context);vm.runInContext(fn('openDate','bulkEditable'),context);context.openDate('2026-10-14');assert.equal(opened,assigned.length?'assigned':'bulk');
  }
+});
+
+test('assigned lots offer name lookup only for editable sires and dams while the same draft is active',()=>{
+ const {parseHTML}=require('linkedom'),bound=[],selections=[];
+ const scope={parents:[],media:[]};
+ const context={auctionItems:()=>rows,auctionPhotoUndo:new Map(),auctionNameDrafts:new Map(),auctionPhotoPending:null,
+   esc:s=>String(s),state:{entryState:scope},Store:{VENDOR:'vendor'},window:{CreoParentPicker:{bindName:o=>bound.push(o)}},
+   busy:false,photoBusy:false,applyPhotoSelection:(input,parent)=>selections.push([input.dataset.item,parent.id])};
+ vm.createContext(context);
+ vm.runInContext(fn('auctionPhotoList','openAuctionList')+source.slice(source.indexOf(' function bindParentName('),source.indexOf(' let directUpload=')),context);
+ const {document}=parseHTML('<dialog>'+context.auctionPhotoList()+'</dialog>');
+ const dialog=document.querySelector('dialog');dialog.open=true;
+ context.bindParentInputs(dialog);
+ assert.deepEqual(bound.map(b=>b.role),['sire','dam','sire','dam','sire','dam']);
+ for(const b of bound){assert.equal(b.source().ownerId,'vendor');assert.ok(b.isCurrent());assert.notEqual(b.input.dataset.item,'item-2')}
+ bound[2].onPick({id:'parent'});assert.deepEqual(selections,[['item-1','parent']]);
+ context.photoBusy=true;assert.equal(bound[0].isCurrent(),false);context.photoBusy=false;
+ dialog.open=false;assert.equal(bound[0].isCurrent(),false);dialog.open=true;
+ context.state.entryState={...scope};assert.equal(bound[0].isCurrent(),false);
 });

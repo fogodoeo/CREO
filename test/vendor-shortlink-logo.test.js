@@ -44,6 +44,13 @@ test('invalid files, missing revisions, expired access and storage failures pres
  f.storage.put=async()=>{throw Error('storage unavailable');};
  assert.equal((await f.save({data:f.image,directoryRevision:before.directoryRevision})).status,503);
  assert.deepEqual((await f.read()).json().vendor,before);
+ // A storage adapter that returned a bare path used to report success
+ // without a URL. Keep the last logo and revision intact in this case.
+ for(const value of ['/missing/contract.webp',{}, {url:'  '}]){
+   f.storage.put=async()=>value;
+   assert.equal((await f.save({data:f.image,directoryRevision:before.directoryRevision})).status,503);
+   assert.deepEqual((await f.read()).json().vendor,before);
+ }
  await f.repository.upsertRecord('national-cre','vendor',{...await f.directory.find('national-cre','legacy-vendor'),active:false});
  assert.equal((await f.save({remove:true,directoryRevision:before.directoryRevision})).status,401);
 });
