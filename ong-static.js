@@ -15,9 +15,9 @@ const asset = /(<(?:script|link)\b[^>]*?\s(?:src|href)=["'])(\/(?:ong\/)?[\w.-]+
 
 // The old checkout pages used dozens of blocking script and stylesheet
 // requests. Merge only contiguous runs of plain first-party dependencies.
-// Shared /ong/ assets, inline code, integrity attributes, async scripts and
-// links that are referenced by the signature editor keep their own URLs.
-const dependency = /<script(?: defer)? src="\/[\w.-]+\.js(?:\?v=[\w.-]+)?"(?: defer)?><\/script>|<link rel="stylesheet" href="\/(?!ong-signature\.)[\w.-]+\.css(?:\?v=[\w.-]+)?"\s*\/?>/g;
+// Keep the shared shell, inline code, integrity attributes, async scripts
+// and links referenced by the signature editor outside the bundles.
+const dependency = /<script(?: defer)? src="\/(?:[\w.-]+|ong\/(?:instagram|profile|access))\.js(?:\?v=[\w.-]+)?"(?: defer)?><\/script>|<link rel="stylesheet" href="\/(?!ong-signature\.)[\w.-]+\.css(?:\?v=[\w.-]+)?"\s*\/?>/g;
 const run = new RegExp('(?:(?:'+dependency.source+')\\s*){2,}','g');
 function packDependencies(source,route,dir,bundles,urls) {
     if(!source.includes('data-ong-boot'))return source;
@@ -25,14 +25,17 @@ function packDependencies(source,route,dir,bundles,urls) {
     return source.replace(run,block=>{
         const css=[],js=[];
         for(const tag of block.match(dependency)){
-            const name=tag.match(/(?:href|src)="\/([\w.-]+\.(?:js|css))/)[1];
+            const name=tag.match(/(?:href|src)="\/((?:ong\/)?[\w.-]+\.(?:js|css))/)[1];
             const file=path.join(dir,name);
             if(!fs.existsSync(file))return block;
             const text=fs.readFileSync(file,'utf8');
             if(/document\.(?:currentScript|write|styleSheets)\b|@(?:import|charset)\b|sourceMappingURL/.test(text))return block;
             (name.endsWith('.js')?js:css).push({name,text,tag,defer:tag.includes(' defer')});
         }
-        if(js.some(s=>s.defer!==js[0].defer))return block;
+        const mixed=js.some(s=>s.defer!==js[0].defer);
+        // Only the two known entry heads mix deferred clients with a
+        // synchronous helper. Do not reorder arbitrary page dependencies.
+        if(mixed&&!['vendor-access','vendor-entries'].includes(route))return block;
         const emit=(files,kind)=>{
             if(files.length<2)return files[0]?.tag||'';
             const body=Buffer.from(files.map(f=>'/* '+f.name+' */\n'+f.text).join(kind==='js'?'\n;\n':'\n'));
@@ -42,19 +45,32 @@ function packDependencies(source,route,dir,bundles,urls) {
             return kind==='css'?'<link rel="stylesheet" href="'+url+'">':
                 '<script'+(files[0].defer?' defer':'')+' src="'+url+'"></script>';
         };
-        // Keep CSS order and classic-script order; styles are available first.
+        // Native classic scripts run before deferred scripts. Keep the original
+        // order within both groups, including all DOM-ready registrations.
+        if(mixed)return emit(css,'css')+emit(js.filter(s=>!s.defer),'js')+emit(js.filter(s=>s.defer),'js')+'\n';
         return emit(css,'css')+emit(js,'js')+'\n';
     });
 }
 
 function createOngStatic(dir) {
     const pages = new Map(), files = new Map(), urls = new Set(), bundles=new Map();
+    const bootFile=path.join(dir,'ong','first-read.js');
+    const boot=fs.existsSync(bootFile)?fs.readFileSync(bootFile,'utf8'):'';
     for (const route of routes) {
         const file = path.join(dir, route + '.html');
         if (!fs.existsSync(file)) continue;
         const source = fs.readFileSync(file, 'utf8');
         if (!source.includes('data-ong-route=')) continue;
-        const html = packDependencies(source,route,dir,bundles,urls).replace(asset, (match, prefix, name, version = '') => {
+        // Run the small shipped read ahead of blocking styles and scripts.
+        // Only static repository bytes are inlined. No request or query data.
+        let entry=source;
+        const firstRead=/<script async src="\/ong\/first-read\.js\?v=[\w.-]+"><\/script>/;
+        if(boot&&!/<\/script/i.test(boot)&&firstRead.test(source)){
+            // Leave the encoding declaration inside the first 1024 bytes.
+            entry=source.replace('<meta charset="utf-8">','').replace('<head>','<head><meta charset="utf-8">')
+                .replace(firstRead,()=>'<script data-ong-first-read>'+boot+'</script>');
+        }
+        const html = packDependencies(entry,route,dir,bundles,urls).replace(asset, (match, prefix, name, version = '') => {
             if (!files.has(name)) {
                 const file = path.join(dir, name.slice(1));
                 if (!fs.existsSync(file)) return match;

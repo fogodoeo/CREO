@@ -35,13 +35,35 @@ test('only shipped fingerprinted site assets can skip revalidation, across all m
      url.searchParams.append('token','test');assert.equal(index.assetCache(url),null);
    }
    if(html.includes('data-ong-boot')){
-     assert.equal((html.match(/src="\/ong\/first-read\.js/g)||[]).length,1);
-     assert.ok(html.indexOf('/ong/first-read.js')<html.indexOf('/ong/app.js'));
+     assert.equal((html.match(/<script data-ong-first-read>/g)||[]).length,1);
+     assert.ok(html.slice(0,1024).includes('<meta charset="utf-8">'));
+     assert.equal((html.match(/<meta charset=/g)||[]).length,1);
+     assert.ok(html.indexOf('data-ong-first-read')<html.indexOf('/ong/app.js'));
+     assert.equal(html.match(/<script data-ong-first-read>([\s\S]*?)<\/script>/)[1],read('ong/first-read.js'));
+     assert.ok(!html.includes('/ong/first-read.js'));
    }
  }
  for(const url of ['/ong/app.js','/ong/app.js?v=1','/api/platform/vendor-entries?rev=x','/vendor-access.html','/ong/media/photo.jpg?rev=abcd','/admin.html'])
    assert.equal(index.assetCache(new URL(url,base)),null,url);
  assert.equal(index.page(path.join(publicDir,'index.html')),undefined);
+});
+test('login head keeps parser helpers ahead of deferred clients, then runs each once in source order',t=>{
+ const dir=temporary(t),name=path.join(dir,'vendor-access.html');
+ const original=['a','b','c','d','e'].map((n,i)=>{
+    fs.writeFileSync(path.join(dir,n+'.js'),'log.push("'+n+'")');
+    return '<script'+(i%2===0?' defer':'')+' src="/'+n+'.js"></script>';
+ });
+ fs.writeFileSync(name,'<html data-ong-route="vendor-access" data-ong-boot><head>'+original.join('')+'</head></html>');
+ const index=createOngStatic(dir);
+ const scripts=[...index.page(name).body.toString().matchAll(/<script( defer)? src="([^"]+)"><\/script>/g)];
+ assert.equal(scripts.length,2);
+ assert.ok(!scripts[0][1]&&scripts[1][1]);
+ const log=[];
+ for(const script of scripts){
+    const url=new URL(script[2],base);
+    vm.runInNewContext(index.bundle(path.join(dir,url.pathname)).body.toString(),{log});
+ }
+ assert.deepEqual(log,['b','d','a','c','e']);
 });
 test('same version and same byte length after release still invalidate the page and asset URL',t=>{
  const dir=temporary(t),html=path.join(dir,'vendor-access.html'),file=path.join(dir,'a.js');

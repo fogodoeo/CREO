@@ -37,7 +37,7 @@
     }else return;
   }
   const target=origin+'/api/platform/'+url;
-  const initial=fetch(target,{cache:'no-store',credentials:'same-origin',headers,signal:AbortSignal.timeout(20000)});
+  const initial=fetch(target,{cache:'no-store',credentials:'same-origin',priority:'high',headers,signal:AbortSignal.timeout(20000)});
   initial.catch(()=>{}); // The regular client reports failures and handles retries.
   function release(){
     if(scope.OngFirstRead===take)delete scope.OngFirstRead;
