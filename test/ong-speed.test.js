@@ -38,7 +38,14 @@ test('only shipped fingerprinted site assets can skip revalidation, across all m
      assert.equal((html.match(/<script data-ong-first-read>/g)||[]).length,1);
      assert.ok(html.slice(0,1024).includes('<meta charset="utf-8">'));
      assert.equal((html.match(/<meta charset=/g)||[]).length,1);
-     assert.ok(html.indexOf('data-ong-first-read')<html.indexOf('/ong/app.js'));
+     const shell=html.includes('id="ong-routes"')?'/ong-workspace-tab.js':route==='buyer-shipping'?
+       tags.map(([,v])=>v.split('?')[0]).find(name=>name.endsWith('.js')&&index.bundle(path.join(publicDir,name))?.body.includes(read('ong/app.js'))):'/ong/app.js';
+     assert.ok(shell,route);
+     assert.ok(html.indexOf('data-ong-first-read')<html.indexOf('src="'+shell));
+     if(shell==='/ong-workspace-tab.js'){
+       const core=index.bundle(path.join(publicDir,shell)).body.toString('utf8');
+       assert.ok(core.includes(read('ong/app.js'))&&core.includes(read('ong/workspace.js')));
+     }
      assert.equal(html.match(/<script data-ong-first-read>([\s\S]*?)<\/script>/)[1],read('ong/first-read.js'));
      assert.ok(!html.includes('/ong/first-read.js'));
    }
@@ -46,6 +53,28 @@ test('only shipped fingerprinted site assets can skip revalidation, across all m
  for(const url of ['/ong/app.js','/ong/app.js?v=1','/api/platform/vendor-entries?rev=x','/vendor-access.html','/ong/media/photo.jpg?rev=abcd','/admin.html'])
    assert.equal(index.assetCache(new URL(url,base)),null,url);
  assert.equal(index.page(path.join(publicDir,'index.html')),undefined);
+});
+test('buyer checkout batches first-party scripts while retaining the original eager and deferred order',()=>{
+ const index=createOngStatic(publicDir);
+ const built=index.page(path.join(publicDir,'buyer-shipping.html')).body.toString('utf8');
+ const tags=html=>[...html.matchAll(/<script\b([^>]*?)src="\/([^"?]+\.js)[^"]*"([^>]*)><\/script>/g)]
+   .map(([,before,file,after])=>({file,defer:/\bdefer\b/.test(before+after)}))
+   .filter(x=>x.file!=='ong/first-read.js');
+ const actual=tags(built);
+ assert.ok(actual.length<=6,actual.length+' blocking or deferred scripts');
+ assert.match(built,/href="\/ong-signature\.css\?(?:v=[\w.-]+&amp;)?rev=[\da-f]+"/);
+ assert.ok(actual.some(x=>x.defer&&x.file==='buyer-library-link.js'));
+ for(const defer of [false,true]){
+   const ordered=rows=>rows.filter(t=>t.defer===defer).map(t=>t.file);
+   const assembled=ordered(actual).map(file=>
+     index.bundle(path.join(publicDir,file))?.body.toString('utf8')||read(file)).join('\n');
+   let i=0;
+   for(const name of ordered(tags(read('buyer-shipping.html')))){
+     const source=read(name),p=assembled.indexOf(source,i);
+     assert.ok(p>=i,name);i=p+source.length;
+     assert.equal(assembled.indexOf(source,i),-1,'duplicate '+name);
+   }
+ }
 });
 test('login head keeps parser helpers ahead of deferred clients, then runs each once in source order',t=>{
  const dir=temporary(t),name=path.join(dir,'vendor-access.html');
@@ -193,7 +222,11 @@ test('tab focus and visibility share only pending work, never a mutation or deta
  assert.equal(calls.length,1);
  const changed=handlers['vendor-tasks-changed']({type:'vendor-tasks-changed'});
  assert.equal(calls.length,2);
+ const destination=window.CreoVendorShell.settlementRoute('a');
+ assert.equal(await window.CreoVendorShell.settlementRoute('b'),null);
  calls[1].done(4);await changed;calls[0].done(2);await initial;
+ assert.deepEqual(Object.keys(await destination),['settlementTarget']);
+ assert.equal(calls.length,2);
  assert.equal(count(),'4');
  const next=handlers.focus({type:'focus'});
  nav.dataset.company='b';
@@ -203,6 +236,7 @@ test('tab focus and visibility share only pending work, never a mutation or deta
  window.CreoVendorShell.clear(nav);
  calls[3].done(9);await other;
  assert.equal(count(),'4');
+ assert.equal(await window.CreoVendorShell.settlementRoute('b'),null);
 });
 test('independent reads stay bounded and preserve source order even with reversed completions',async()=>{
  let active=0,peak=0;

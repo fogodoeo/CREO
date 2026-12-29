@@ -8,16 +8,20 @@
  const fmt=p=>window.CreoContactNumber?.format(p)||String(p||'');
  const businessFmt=value=>String(value||'').replace(/^(\d{3})(\d{2})(\d{5})$/,'$1-$2-$3');
  let state,screen='login',busy=false,company=q.get('company')||sessionStorage.getItem('vendor-setup-company')||'',profile,otp,registration={},joinCompany,setupCompany,setupRequestId,searchSequence=0,directoryRegion='',workRows=[],joinAuctions=[],joinAuction,joinVendors=[],joinVendor,auctionRequestId='';
- if(q.get('company'))sessionStorage.setItem('vendor-setup-company',company);
+ if(q.get('company')&&!window.OngScreens?.staging?.())sessionStorage.setItem('vendor-setup-company',company);
  const field=(label,id,attrs='')=>`<label class="field" for="${id}">${label}<input id="${id}" ${attrs}></label>`;
  const heading=(title,sub='')=>`<div class="intro"><h1>${title}</h1>${sub?`<p class="muted">${sub}</p>`:''}</div>`;
  const action=(id,text,cls='primary')=>`<button type="button" id="${id}" class="${cls}">${text}</button>`;
  function error(message){if(window.OngMobile?.active())window.OngMobile.notify(message);const el=$($('editor').open?'editor-error':$('register-error')?'register-error':$('setup-error')?'setup-error':'page-error');el.textContent=message||'';el.hidden=!message;if(!message&&$('page-error'))$('page-error').hidden=true;}
- async function request(route,body){const url='/api/platform/vendor-access/'+route;
+ async function request(route,body,direct=false){const url='/api/platform/vendor-access/'+route;
+  if(!direct&&route==='select'&&window.OngScreens?.select)return window.OngScreens.select(body,()=>request('select',body,true));
   const res=await ((!body&&window.OngFirstRead?.(url))||fetch(url,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json','x-vendor-csrf':state?.csrfToken||''},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)}));const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'다시 시도해 주세요.'),{status:res.status,existingCompany:data.existingCompany});return data;}
  async function run(work){if(busy)return;busy=true;error('');document.body.setAttribute('aria-busy','true');document.querySelectorAll('button,input,select').forEach(el=>{el.dataset.wasDisabled=String(el.disabled);el.disabled=true;});let invalid;try{await work();}catch(e){if(!state){state={};go('unavailable');}error(e.name==='TimeoutError'||e instanceof TypeError?'연결을 확인하고 다시 시도해 주세요.':e.message);if(e.status===422&&['phone','verify'].includes(screen)){invalid=$(screen==='phone'?'phone':'otp-code');invalid?.setAttribute('aria-invalid','true');invalid?.setAttribute('aria-describedby','page-error');}}finally{busy=false;document.body.removeAttribute('aria-busy');document.querySelectorAll('[data-was-disabled]').forEach(el=>{el.disabled=el.dataset.wasDisabled==='true';delete el.dataset.wasDisabled;});invalid?.focus();}}
  function go(next){screen=next;error('');render();$(next==='verify'?'otp-code':next==='phone'?'phone':'main')?.focus({preventScroll:true});window.scrollTo(0,0);}
- async function refresh(withWork=false){state=await request(withWork?'session?home=1':'session');return state;}
+ async function refresh(withWork=false){
+  state=(!withWork&&window.OngScreens?.takeSession?.())||await request(withWork?'session?home=1':'session');
+  return state;
+ }
  async function resumeFiling(){
   if(q.get('section')!=='filing'&&q.get('from')!=='kakao')return false;
   const key='creo-filing-return';
@@ -62,7 +66,15 @@
   if(section==='profile'){openVendorScreen('/vendor-access.html?section=profile&company='+encodeURIComponent(id));return;}
   let target=null;
   if(section==='home'&&q.get('section')==='hatch-lab'&&state.companies?.some(c=>c.id===id&&c.panelPage==='hatch-lab'))section='booking';
-  const [data,tasks]=await Promise.all([request('select',{id}),section==='home'||section==='settlement'?request('tasks?company='+encodeURIComponent(id)):null]);
+  const tasksForTab=async()=>{
+   if(section!=='home'&&section!=='settlement')return null;
+   if(section==='settlement'){
+    const current=await window.CreoVendorShell?.settlementRoute?.(id);
+    if(current)return current;
+   }
+   return request('tasks?company='+encodeURIComponent(id));
+  };
+  const [data,tasks]=await Promise.all([request('select',{id}),tasksForTab()]);
   if(tasks){if(section==='home')section=tasks.defaultSection==='settlement'?'settlement':'booking';if(section==='settlement')target=tasks.settlementTarget;}
   const params=new URLSearchParams({event:target?.channelId||'national-cre',token:data.token,portal:id});
   if(target?.round)params.set('round',target.round);if(section==='entries')params.set('section','entries');
@@ -76,6 +88,9 @@
   if(await resumeFiling())return;if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork(initial);return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
  async function loadProfile(){return openProfileFor(company)}
  async function openProfileFor(id){
+  if(globalThis.OngScreens?.profile&&globalThis.OngMobile?.state()?.zone&&
+     (screen==='work'||screen==='profile'&&company!==id)&&
+     globalThis.OngScreens.profile('/vendor-access.html?section=profile&company='+encodeURIComponent(id),state))return;
   const fresh=await request('profile',{companyId:id});
   if(globalThis.OngMobile?.tabSuperseded?.())return;
   sessionStorage.removeItem('vendor-setup-company');
@@ -93,7 +108,7 @@
  function bind(id,fn){if($(id))$(id).onclick=()=>run(fn);}
  function form(id,fn){if($(id))$(id).onsubmit=e=>{e.preventDefault();run(fn);};}
  async function openWork(initial){
-  if(!initial?.rows)go('work-loading');
+  if(!initial?.rows&&!window.OngMobile?.state()?.zone)go('work-loading');
   try{const data=initial?.rows?initial:await request('work'),today=new Date(Date.parse(data.now)+9*3600000).toISOString().slice(0,10);workRows=data.rows.map(r=>({...r,today,finished:!!r.date&&r.date<today}));go('work');}
   catch(e){go('work-error');throw e;}
  }
@@ -380,6 +395,7 @@
         if(cmd==='dock:me')return;
         if(cmd==='dock:list')return run(()=>navigate('booking',company));
         if(cmd==='dock:sales'||cmd==='dock:chat')return run(()=>navigate('settlement',company,cmd==='dock:chat'));
+        if(cmd==='dock:jobs'&&window.OngScreens?.staging&&window.OngScreens.visit('/vendor-access.html'))return;
         return run(openWork);
       };
       const saveInstagram=async (instagramId,previousInstagramId)=>{

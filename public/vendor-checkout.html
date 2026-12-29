@@ -117,7 +117,7 @@ function renderShippingSettlement(){
  if(needsReview)panel.querySelector('.settlement-status.done')?.remove();
  if(row.overpaidAmount||row.missingDestinationItems?.length){const notice=document.createElement('p');notice.className='settlement-muted';notice.textContent=row.overpaidAmount?'초과 입금 '+money(row.overpaidAmount)+' · 주관사 확인이 필요해요.':'배송지 입력을 기다리고 있어요. 배송비가 추가될 수 있습니다.';panel.prepend(notice);}
  if(settlement.includesVendorFees){panel.querySelector('.settlement-pair>b').textContent=row.commissionOnly?row.organizerName+' 정산':'주관사 전체 정산';const detail=panel.querySelector('details');if(row.commissionOnly)detail.open=true;detail?.querySelector('summary')?.insertAdjacentHTML('afterend',CreoSettlementDetail.fees(row));const total=detail?detail.querySelectorAll('.settlement-pair'):[];for(const node of total){if(node.querySelector('span')?.textContent==='전체 배송비')node.querySelector('span').textContent='전체 정산금';}if(!pending&&ready&&row.remainingAmount)$('report-organizer-shipping').textContent='전체 금액 입금했어요';}else if(row.shippingFeeItems?.length&&typeof CreoSettlementDetail!=='undefined'){panel.querySelector('details')?.querySelector('summary')?.insertAdjacentHTML('afterend',CreoSettlementDetail.fees(row));} const copy=$('copy-organizer-bank');if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(bank.bankAccount);copy.textContent='복사 완료'}catch(_){copy.textContent='위 계좌번호를 복사해 주세요'}};
- $('report-organizer-shipping').onclick=async()=>{if(busy||pending||!ready)return;busy=true;try{if(!await confirmShippingSettlement('이번 회차 전체 금액을 입금하셨나요?',money(row.remainingAmount),'전체 금액 입금했어요'))return;$('report-organizer-shipping').disabled=true;await api('/report-shipping',{requestId:uuid(),expectedAmount:row.remainingAmount,expectedBankUpdatedAt:bank.updatedAt});await load()}catch(e){$('shipping-feedback').textContent=e.message;$('report-organizer-shipping').disabled=false}finally{busy=false}};
+ $('report-organizer-shipping').onclick=async()=>{if(busy||pending||!ready)return;busy=true;try{if(!await window.confirmShippingSettlement('이번 회차 전체 금액을 입금하셨나요?',money(row.remainingAmount),'전체 금액 입금했어요'))return;$('report-organizer-shipping').disabled=true;await api('/report-shipping',{requestId:uuid(),expectedAmount:row.remainingAmount,expectedBankUpdatedAt:bank.updatedAt});await load()}catch(e){$('shipping-feedback').textContent=e.message;$('report-organizer-shipping').disabled=false}finally{busy=false}};
 }
 function renderWorkFilters(){
  if(new URLSearchParams(location.search).get('portal')){
@@ -211,6 +211,12 @@ const paymentWork=CreoVendorPaymentWork.create({document,getData:()=>data,isBusy
 }});
 function hasDraft(){return CreoVendorItemView.isOpen()||settingsDirty||paymentWork.hasDraft()}
 let detachedScreen=false;
+window.addEventListener('ong-suspend',()=>{loadSequence++;poller.stop();revisionSync.stop()});
+window.addEventListener('ong-resume',event=>{
+ if(detachedScreen)return;
+ window.OngTrades?.resume(event.detail.zone);
+ poller.start(0);
+});
 window.addEventListener('vendor-before-history',event=>{if(busy||hasDraft())event.preventDefault()});
 window.addEventListener('ong-retire',()=>{detachedScreen=true;loadSequence++;poller.stop();revisionSync.stop()},{once:true});
 window.addEventListener('beforeunload',event=>{if(!detachedScreen&&(busy||hasDraft())){event.preventDefault();event.returnValue='';}});

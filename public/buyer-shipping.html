@@ -64,6 +64,7 @@
 <script src="/ong/symbols.js?v=20261229.13"></script><script src="/ong/app.js?v=20261229.18"></script><script src="/ong/guide.js?v=20261229.18"></script><script src="/ong/talk.js?v=20261229.18"></script><script src="/ong/trade.js?v=20261229.15"></script><script src="/ong/buyer.js?v=20261229.15"></script>
 <script>
 (()=>{'use strict';
+ if(document.documentElement.hasAttribute('data-ong-unavailable'))return;
  const Checkout=window.CreoCheckoutClient,Rules=window.CreoCheckoutRules,params=new URLSearchParams(location.search),client=Checkout.createClient({location,endpoint:'/api/platform/buyer-shipping',shortPrefix:'s',apiOrigin:params.get('apiOrigin')||''});
  const $=Checkout.byId,esc=Checkout.escapeHtml,money=Checkout.money,uuid=Checkout.requestId,phone=Checkout.formatPhone;
 const state={data:null,destinationId:'',pargeRegion:'',pargeShop:'',query:'',region:'전체',payments:{},saving:false,saved:false,dirty:false};

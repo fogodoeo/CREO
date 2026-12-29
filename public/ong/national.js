@@ -19,7 +19,9 @@
     dateInView=new URLSearchParams(location.search).get('date')||'';
     lastOwner=owner.id;
   }
-  const r=rounds.find(x=>x.date===dateInView)||rounds.find(x=>!x.past);
+  const upcoming=rounds.find(x=>!x.past);
+  const r=rounds.find(x=>x.date===dateInView)||upcoming;
+  window.OngScreens?.bookingDate?.(r?.date,!!r&&r===upcoming);
   if(!r){
     const note=agenda.length?'방송 8일 전부터 출품할 수 있어요.':'아직 배정된 방송이 없어요.';
     const old=rounds.length?'<section class="surface">'+row('dates','list','지난 출품 보기')+'</section>':'';

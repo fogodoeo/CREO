@@ -155,6 +155,31 @@ test('back honors edits, a successful back does not push another history entry',
   assert.equal(t.location.href,previous);assert.equal(w.meta.retired,1);
 });
 
+test('a missing startup bundle offers one explicit retry, never reloads by itself or on a late asset failure',()=>{
+  for(const name of ['ong-workspace-tab','ong-vendor-broadcast-tab','ong-buyer-shipping-4','icon']){
+    const w=mobile('/vendor-broadcast.html?preview=1'),d=w.document;
+    delete w.OngMobile;
+    d.documentElement.dataset.ongRoute='vendor-broadcast';
+    d.documentElement.setAttribute('data-ong-boot','');
+    let attempts=0;
+    w.location.reload=()=>attempts++;
+    vm.runInNewContext(read('first-read'),{window:w,document:d,location:w.location,URL});
+    const error=file=>{
+      const node=d.createElement('script');
+      node.src='/'+file+'.js?rev=abc';
+      d.head.append(node);
+      node.dispatchEvent(new d.defaultView.Event('error',{bubbles:true}));
+    };
+    error(name);error(name);
+    d.dispatchEvent(new d.defaultView.Event('DOMContentLoaded'));
+    error('ong-workspace-tab');
+    const retry=d.querySelectorAll('[data-ong-retry] button');
+    assert.equal(retry.length,name==='icon'?0:1);
+    assert.equal(attempts,0);
+    if(retry.length){retry[0].click();assert.equal(attempts,1)}
+  }
+});
+
 test('a staged first GET is bound to the exact event and can be claimed only once or aborted',async()=>{
   const t=mobile('/vendor-access.html?from=kakao'),calls=[];
   const install=(w,route)=>{
@@ -212,6 +237,27 @@ test('a tab change preserves shell, scroll container, logo, buttons, focus targe
   assert.equal(content.querySelector('footer').textContent,'new');
   assert.equal(context.updateFrame(ui('list','a'),'shop'),false);
 });
+test('parking a vendor keeps the header and restores completed images without forcing lazy thumbnails',()=>{
+  const {document}=parseHTML('<html><body><main><div><section><div class="inside"><div class="frame-head"><div>owner</div></div>'+
+    '<div id="feed"><img id="done"><img id="later" loading="lazy"></div></div><nav class="frame-nav"><button>Chat</button></nav>'+
+    '</section></div><span id="notice"></span></main></body></html>');
+  const el=s=>document.querySelector(s),head=el('.frame-head'),inside=el('.inside'),photo=el('#done'),later=el('#later');
+  const script=read('app'),context={document,content:el('main'),el,view:{role:'shop',zone:'list'},serial:0,
+    drawer:{open:false},clearTab(){},homes:new Map(),activate(){},toastTimer:0,clearTimeout};
+  vm.runInNewContext(script.slice(script.indexOf(' function syncAttrs('),script.indexOf(' function render(')),context);
+  inside.scrollTop=82;
+  const saved=context.park();
+  assert.equal(el('.frame-head'),head);
+  assert.ok(!photo.isConnected);
+  Object.defineProperties(photo,{complete:{value:true},naturalWidth:{value:800}});
+  Object.defineProperties(later,{complete:{value:false},naturalWidth:{value:0}});
+  inside.scrollTop=0;
+  context.restore(saved);
+  assert.equal(el('.inside'),inside);assert.equal(inside.scrollTop,82);
+  assert.equal(el('.frame-head'),head);assert.equal(el('#done'),photo);
+  assert.ok(photo.hasAttribute('data-loaded'));
+  assert.ok(!later.hasAttribute('data-loaded'));
+});
 test('search and paging keep equal photos while removing stale results and replacing changed data',()=>{
   const {document}=parseHTML('<html><body><main></main></body></html>');
   const box=document.querySelector('main'),script=read('trade'),context={};
@@ -225,6 +271,44 @@ test('search and paging keep equal photos while removing stale results and repla
     refresh(['a','b','c']);assert.equal(box.querySelectorAll('img')[1],img);assert.equal(box.textContent,'abc');
     refresh(['d']);assert.equal(img.isConnected,false);assert.equal(box.textContent,'d');
   }
+});
+
+test('buyer history and album keep their own search, nodes and position only within the authorized round',async()=>{
+  const {document}=parseHTML('<html><body><div class="inside"></div></body></html>');
+  const inside=document.querySelector('.inside');
+  let screen;
+  const empty=()=>'';
+  const mobile={
+    page(next){
+      screen=next;inside.scrollTop=0;
+      if(next.retained)inside.replaceChildren(next.retained);else inside.innerHTML=next.body;
+      return true;
+    },
+    el:selector=>document.querySelector(selector),
+    map:(v,fn)=>v.map(fn).join(''),btn:empty,norm:String,ic:empty,
+    day:empty,empty,frameLead:empty,roundDate:empty,
+    field:(id,label,value)=>'<input data-search="'+id+'" value="'+value+'">'
+  };
+  const w={OngMobile:mobile,OngBuyer:{page:()=>({body:'account'})}};
+  vm.runInNewContext(read('trade'),{window:w,document,location:new URL(base+'/#items')});
+  const update=key=>w.OngTrades.update({data:{buyer:{name:'test'},channel:{id:'event'},round:{key},vendors:[]},
+    roundPicker:{choices:()=>[]}});
+  const search=()=>inside.querySelector('input');
+  const enter=(v,y)=>{const input=search();input.value=v;screen.input(input);inside.scrollTop=y;return input};
+  update('sale');
+  const list=enter('A01',93);
+  await screen.action('dock:pets');
+  assert.equal(search().value,'');
+  const album=enter('B12',175);
+  await screen.action('dock:me');
+  await screen.action('dock:list');
+  assert.equal(search(),list);assert.equal(list.value,'A01');assert.equal(inside.scrollTop,93);
+  await screen.action('dock:pets');
+  assert.equal(search(),album);assert.equal(album.value,'B12');assert.equal(inside.scrollTop,175);
+  update('another-sale');
+  assert.equal(search().value,'');assert.notEqual(search(),album);
+  await screen.action('dock:list');
+  assert.equal(search().value,'');assert.notEqual(search(),list);assert.equal(inside.scrollTop,0);
 });
 
 test('a slow vendor selection honors the last tab without queuing other clicks or financial actions',async()=>{

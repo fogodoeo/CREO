@@ -3,6 +3,31 @@
 // request alongside its document, never before the user's navigation.
 (function(scope){
   if(scope.OngMobile||scope.OngFirstRead||document.readyState==='complete')return;
+  // Only a failed transfer of a required entry script can replace startup.
+  // Later tab errors stay inside the working view. Never retry a transaction.
+  const root=document.documentElement;
+  if(scope===scope.top&&root.hasAttribute?.('data-ong-boot')){
+    const failed=event=>{
+      const node=event.target;
+      if(node?.tagName!=='SCRIPT'||node.async||!node.src)return;
+      const url=new URL(node.src,location.href);
+      if(url.origin===location.origin&&/^\/ong-(?:(?:workspace|vendor-(?:access|broadcast|entries|checkout))-tab|buyer-shipping-\d+)\.js$/.test(url.pathname))
+        root.setAttribute('data-ong-unavailable','');
+    };
+    document.addEventListener('error',failed,true);
+    document.addEventListener('DOMContentLoaded',()=>{
+      document.removeEventListener('error',failed,true);
+      if(!root.hasAttribute('data-ong-unavailable'))return;
+      root.removeAttribute('data-ong-boot');
+      const main=document.createElement('main'),title=document.createElement('h1'),retry=document.createElement('button');
+      main.setAttribute('data-ong-retry','');
+      title.textContent='화면을 불러오지 못했어요';
+      retry.type='button';retry.textContent='다시 열기';
+      retry.onclick=()=>location.reload();
+      main.append(title,retry);document.body.replaceChildren(main);
+      retry.focus({preventScroll:true});
+    },{once:true});
+  }
   // Older in-app browsers may install the regular client's timeout shim later.
   if(typeof AbortSignal==='undefined'||typeof AbortSignal.timeout!=='function'||typeof fetch!=='function')return;
   function plan(address,page){
@@ -60,6 +85,7 @@
       initial.then(done,done);
       let claimed=false;
       return {
+        ready:initial.then(response=>response.status,()=>0),
         take(target){
           if(claimed||controller.signal.aborted||target!==expected.target)return null;
           claimed=true;return initial;

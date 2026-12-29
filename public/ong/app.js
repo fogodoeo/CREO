@@ -3,7 +3,7 @@
 (function(scope){
  if(!scope.OngSymbols||!Element.prototype.attachShadow)return;
  const {ic,spot,guideSymbol,paymentSymbol}=scope.OngSymbols;
- const base='/ong/',version='20261229.18';
+ const base='/ong/',version='20261229.19';
  const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
  const norm=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
  const daegu=value=>['크레용대구본점','대구크레용본점','크레용대구','대구크레용','크대본'].includes(norm(value).replace(/^(?:\[대구\]|대구\/)|직수령$/g,''));
@@ -150,7 +150,7 @@
  const themeFiles=['mobile','ui'].map(name=>{
    const url=base+name+'.css?v='+version;
    // Match the exact preload URL, including its per-file revision.
-   return scope.document?.querySelector('link[rel="preload"][as="fetch"][href^="'+url+'&rev="]')?.getAttribute('href')||url;
+   return scope.document?.querySelector('link[rel="preload"][as="fetch"][href^="'+base+name+'.css?v="]')?.getAttribute('href')||url;
  });
  let sharedTheme;
  const extraStyles=new Map();
@@ -372,6 +372,63 @@
    for(const attr of [...node.attributes])if(!next.hasAttribute(attr.name))node.removeAttribute(attr.name);
    for(const attr of next.attributes)if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
  }
+ function syncMenu(tabs,menu){
+   syncAttrs(tabs,menu);
+   [...tabs.children].forEach((button,i)=>{
+     const next=menu.children[i];syncAttrs(button,next);
+     if(!button.isEqualNode(next))button.replaceChildren(...next.childNodes);
+   });
+ }
+ // Loading may finish while a list lives in a detached fragment. That event
+ // never reaches the shadow root, and reconnecting a decoded image need not
+ // fire it again. Do not wake up lazy images below the fold.
+ function revealReadyImages(area){
+   for(const img of area.querySelectorAll('img:not([data-loaded])')){
+     if(img.complete&&img.naturalWidth>0)img.dataset.loaded='';
+   }
+ }
+ function syncHead(head,header){
+   const user=head.querySelector('.frame-user'),who=header.querySelector('.frame-user');
+   if(user&&who){
+     const a=user.querySelector('.logo img'),b=who.querySelector('.logo img');
+     const samePhoto=a?.getAttribute('src')===b?.getAttribute('src')&&a?.getAttribute('data-alt')===b?.getAttribute('data-alt');
+     if(!samePhoto||user.textContent!==who.textContent||user.dataset.cmd!==who.dataset.cmd)user.replaceWith(who);
+     else syncAttrs(user,who);
+     const tools=head.querySelector('.screen-tools'),nextTools=header.querySelector('.screen-tools');
+     if(tools&&nextTools&&!tools.isEqualNode(nextTools))tools.replaceWith(nextTools);
+   }else head.replaceChildren(...header.childNodes);
+   syncAttrs(head,header);
+ }
+ // Only the selected, authenticated workspace can park a read-only view.
+ // Native controls and dialogs stay owned by their controller. The outer
+ // workspace, scroller and all five real buttons never leave the document.
+ function park(){
+   const inside=el('.inside'),tabs=el('.frame-nav'),head=inside?.firstElementChild;
+   if(!view?.zone||view.role!=='shop'||!head?.matches('.frame-head')||!tabs||drawer.open)return null;
+   clearTab();clearTimeout(toastTimer);serial++;
+   const saved={view,top:inside.scrollTop,body:document.createDocumentFragment(),
+     header:head.cloneNode(true),menu:tabs.cloneNode(true),footer:tabs.parentNode.querySelector(':scope > footer'),
+     slots:[...homes]};
+   homes.clear();
+   for(const [node] of saved.slots)node.remove();
+   while(head.nextSibling)saved.body.append(head.nextSibling);
+   saved.footer?.remove();
+   el('#notice').textContent='';view=null;
+   return saved;
+ }
+ function restore(saved){
+   const inside=el('.inside'),tabs=el('.frame-nav');
+   clearTab();serial++;view=saved.view;
+   const head=inside.firstElementChild;
+   syncHead(head,saved.header);
+   while(head.nextSibling)head.nextSibling.remove();
+   inside.append(saved.body);
+   revealReadyImages(inside);
+   if(saved.footer)tabs.before(saved.footer);
+   for(const [node,marker] of saved.slots){homes.set(node,marker);host.append(node)}
+   syncMenu(tabs,saved.menu);
+   content.removeAttribute('aria-busy');inside.scrollTop=saved.top;activate();
+ }
  function updateFrame(html,role){
    const workspace=content.firstElementChild;
    if(!workspace?.matches('.workspace.frame-sample.'+role))return false;
@@ -385,27 +442,14 @@
       !header?.matches('.frame-head')||!tabs?.matches('.frame-nav')||!menu?.matches('.frame-nav'))return false;
    const buttons=[...tabs.children],nextButtons=[...menu.children];
    if(buttons.length!==nextButtons.length||buttons.some((b,i)=>b.dataset.cmd!==nextButtons[i].dataset.cmd))return false;
-   const user=head.querySelector('.frame-user'),who=header.querySelector('.frame-user');
-   if(user&&who){
-     const a=user.querySelector('.logo img'),b=who.querySelector('.logo img');
-     const samePhoto=a?.getAttribute('src')===b?.getAttribute('src')&&a?.getAttribute('data-alt')===b?.getAttribute('data-alt');
-     if(!samePhoto||user.textContent!==who.textContent||user.dataset.cmd!==who.dataset.cmd)user.replaceWith(who);
-     else syncAttrs(user,who);
-     const tools=head.querySelector('.screen-tools'),nextTools=header.querySelector('.screen-tools');
-     if(tools&&nextTools&&!tools.isEqualNode(nextTools))tools.replaceWith(nextTools);
-   }else head.replaceChildren(...header.childNodes);
-   syncAttrs(head,header);syncAttrs(inside,fresh);
+   syncHead(head,header);syncAttrs(inside,fresh);
    while(inside.lastChild&&inside.lastChild!==head)inside.lastChild.remove();
    header.remove();inside.append(...fresh.childNodes);
    const bottom=pane.querySelector(':scope > footer'),nextBottom=incoming.querySelector(':scope > footer');
    if(!nextBottom)bottom?.remove();
    else if(!bottom)pane.insertBefore(nextBottom,tabs);
    else if(!bottom.isEqualNode(nextBottom))bottom.replaceWith(nextBottom);
-   syncAttrs(tabs,menu);
-   buttons.forEach((button,i)=>{
-     const next=nextButtons[i];syncAttrs(button,next);
-     if(!button.isEqualNode(next))button.replaceChildren(...next.childNodes);
-   });
+   syncMenu(tabs,menu);
    return true;
  }
  function render(next,html){
@@ -419,7 +463,12 @@
    view=next;serial++;
    el('#notice').textContent='';content.removeAttribute('aria-busy');
    if(!next.zone||!updateFrame(html,next.role))content.innerHTML=html;
-   el('.inside').scrollTop=top;
+   const inside=el('.inside');
+   if(next.retained){
+     inside.append(next.retained);
+     revealReadyImages(next.retained);
+   }
+   inside.scrollTop=top;
    activate();return true;
  }
  function gate(o){
@@ -538,7 +587,7 @@
      if(!dialog.open&&cmd!=='dock:list')await invoke(cmd);
    });
  }
- scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,clearTab,retire,active:()=>!!view&&!host.hidden,state:()=>view,
+ scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,clearTab,retire,park,restore,active:()=>!!view&&!host.hidden,state:()=>view,
   tabSuperseded:()=>!!routing?.next,canAutoGuide:()=>!retired&&!interacted&&!intent&&!drawer.open,
   base,scheduleLink,openSchedule,promoLink,openPromo,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,spot,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,kakao,local};
 })(window);

@@ -172,7 +172,18 @@
   catch{ /* The persistent banner remains usable when the one-time claim fails. */ }
   finally{seasonClaiming=false;}
  }
- const pendingTasks=new WeakMap();
+ const pendingTasks=new WeakMap(),recentTargets=new WeakMap();
+ // The currently visible profile already asks for the next settlement
+ // destination. Reuse just that routing hint; never retain counts or balances.
+ async function settlementRoute(company){
+  const nav=document.querySelector('.vendor-portal-nav');
+  const running=pendingTasks.get(nav);
+  if(running?.company===company)await running.promise;
+  const info=recentTargets.get(nav);
+  if(!nav?.isConnected||nav.dataset.company!==company||info?.company!==company||
+     pendingTasks.has(nav)||Date.now()>=info.until)return null;
+  return {settlementTarget:info.target};
+ }
  function refreshAttention(nav,{reuse=false}={}){
   const q=new URLSearchParams(location.search),company=q.get('company')||q.get('portal')||nav.dataset.company;
   if(!company)return;
@@ -180,14 +191,19 @@
   // visibilitychange. Explicit changes always supersede the in-flight read.
   const old=pendingTasks.get(nav);
   if(reuse&&old?.company===company)return old.promise;
-  const job={company};pendingTasks.set(nav,job);
+  const job={company};pendingTasks.set(nav,job);recentTargets.delete(nav);
   const current=()=>nav.isConnected&&pendingTasks.get(nav)===job;
   job.promise=(async()=>{
    try{
     const response=await fetch('/api/platform/vendor-access/tasks?company='+encodeURIComponent(company),{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw Error('unavailable');
     const data=await response.json();
-    if(current())applyAttention(nav,data);
+    if(current()){
+     const target=data.settlementTarget;
+     recentTargets.set(nav,{company,until:Date.now()+8000,
+      target:target?{channelId:target.channelId,round:target.round}:null});
+     applyAttention(nav,data);
+    }
    }catch{if(current())showTaskFailure(nav);}
    finally{if(pendingTasks.get(nav)===job)pendingTasks.delete(nav)}
   })();
@@ -199,7 +215,7 @@
   message.innerHTML='할 일을 불러오지 못했어요. <button type="button">다시 확인</button>';message.hidden=false;
   message.querySelector('button').onclick=()=>refreshAttention(nav);
  }
- function clear(nav){pendingTasks.delete(nav);clearSeason();nav?.classList.remove('vendor-portal-nav');document.documentElement.classList.remove('vendor-shell-pending');document.body.classList.remove('national-vendor-shell','has-vendor-header');document.getElementById('vendor-shared-header')?.remove();}
+ function clear(nav){pendingTasks.delete(nav);recentTargets.delete(nav);clearSeason();nav?.classList.remove('vendor-portal-nav');document.documentElement.classList.remove('vendor-shell-pending');document.body.classList.remove('national-vendor-shell','has-vendor-header');document.getElementById('vendor-shared-header')?.remove();}
  function refreshTasks(event){
   if(global.OngScreens?.openingFocus?.(event))return;
   const reuse=event?.type!=='vendor-tasks-changed';
@@ -216,7 +232,7 @@
  global.addEventListener('vendor-tasks-changed',refreshTasks);
  global.addEventListener('focus',refreshTasks);
  document.addEventListener('visibilitychange',refreshTasks);
- global.CreoVendorShell={mount,clear,header,applyAttention,refreshAttention,showSeason,openSeason};
+ global.CreoVendorShell={mount,clear,header,applyAttention,refreshAttention,settlementRoute,showSeason,openSeason};
  // Keep the same header and page width before and after the first API response.
  function boot(){if(document.documentElement.classList.contains('vendor-shell-pending')){document.body.classList.add('national-vendor-shell');header();}}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();

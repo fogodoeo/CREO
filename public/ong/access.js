@@ -142,6 +142,9 @@
    const waiting=list.filter(r=>!!r.settlementAttention),count=waiting.reduce((n,r)=>n+Number(r.settlementCount||1),0);
    const schedule=regular;
    const sales=list.filter(r=>r.hasSales||r.settlementAttention||r.settlementWaitingCount||r.workRounds?.length);
+   const modules=[];
+   if(regular.length===1)modules.push(regular[0].kind==='national'?'vendor-broadcast':'vendor-entries');
+   if(sales.length===1)modules.push('vendor-checkout');
    const route=(r,key)=>o.run(()=>o.openWorkRow(r.index,r.setupRequired||r.canClaim?'setup':key==='list'?(r.kind==='national'?'booking':'entries'):key==='sales'||key==='chat'?'settlement':'profile',key==='list'&&r.kind==='national'?{date:r.date}:null,key==='chat'));
    const pick=(r,key)=>{
      const date=u.roundDate(r),name=u.roundName(r.name,date)||'방송';
@@ -192,6 +195,7 @@
      const signature=JSON.stringify(pending);
      page({role:'shop',name:brand.vendorName,logo:brand.logoUrl,switchShop:true,zone,profile:!!(pending||auth),todo:count+Number(!!(pending||auth)),body,action:act,
        guideExpired:key=>{if(watched.some(r=>r.key===key)&&signature!==JSON.stringify(needPermit()))show()},
+       resumeHome:()=>{if(zone!=='jobs'){zone='jobs';show()}},
        dispose:()=>stops.forEach(stop=>stop()),tools:home?icon('reload','refresh','새로고침'):''});
      for(const permit of watched){
        const stop=transfer?.watch?.(permit.key,()=>{
@@ -201,6 +205,7 @@
      }
    }
    show();
+   window.OngScreens?.warm?.(modules);
  }
  window.OngAccess=forms;
 })();

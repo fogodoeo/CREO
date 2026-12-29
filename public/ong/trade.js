@@ -184,12 +184,24 @@
 
  function make(){
    let o,shop,zone,viewer,selectedId='',all=[],groups=[],current=[],pending=false,revision=0,focusKey='',failed=false;
-   const cache=new Map(),q={term:'',only:'all',limit:new Map(),pets:10};
+   // Search and scroll belong to a single authenticated round and a single
+   // list. The album should never inherit a filter from the payment history.
+   const cache=new Map(),lists=new Map(),positions=new Map();
+   const isFeed=tab=>shop?tab==='sales':tab==='pets'||tab==='list';
+   function query(tab){
+     if(!lists.has(tab))lists.set(tab,{term:'',only:'all',limit:new Map(),pets:10,node:null});
+     return lists.get(tab);
+   }
+   function discardLists(){
+     lists.clear();positions.clear();
+   }
+   let q;
    const options=()=>{
      const now=selected(o.data),allowed=(o.roundPicker.choices()||[]).map(v=>({...v,channelId:v.channelId||now.channelId}));
      return [now,...allowed.filter(v=>roundId(v)!==selectedId)];
    };
    function compose(){
+     for(const item of lists.values())item.node=null;
      const allow=new Set(options().map(roundId));
      for(const k of cache.keys())if(!allow.has(k))cache.delete(k);
      const rounds=[o.data,...cache.values()];
@@ -270,10 +282,10 @@
      const k=roundId(selected(o.data));
      if(!zone)zone=location.hash==='#chat'?'chat':shop?'sales':location.hash==='#items'||o.data.readOnly?'list':'jobs';
      if(k!==selectedId){
-       selectedId=k;revision++;pending=false;failed=false;cache.clear();q.limit.clear();q.term='';q.only='all';q.pets=10;focusKey='';
+       selectedId=k;revision++;pending=false;failed=false;cache.clear();discardLists();focusKey='';
        viewer?.clear();currentView().reset?.();scope.OngTalk?.reset?.();
      }
-     compose();draw();
+     q=query(zone);compose();draw();
    }
    function chatRounds(){
      return nextRounds().filter(r=>!date(r)||Date.parse(date(r)+'T00:00:00+09:00')>=Date.now()-30*86400000);
@@ -284,19 +296,31 @@
    function draw(){
      const d=o.data,v=d.vendor||d.buyer,model=ctx(),view=currentView(),count=current.filter(r=>r.stage===(shop?'action':'open')).length;
      const inbox=zone==='chat'&&scope.OngTalk;
-     const screen=inbox?scope.OngTalk.page(model):zone==='sales'||zone==='pets'||!shop&&zone==='list'?{body:feed()}:view.page(model);
+     const retained=isFeed(zone)&&q.node;
+     const screen=inbox?scope.OngTalk.page(model):isFeed(zone)?{body:retained?'':feed()}:view.page(model);
      const incomplete=!!view.incomplete?.(model);
      const name=v.name||v.manager||'내 정보';
      if(!page({role:shop?'shop':'buyer',zone,name,logo:v.logoUrl,todo:count+Number(!shop&&incomplete),profile:incomplete,
        messages:scope.OngTalk?.unread?.()||0,date:zone==='me'?'':day(model.date)||'방송 선택',body:screen.body,bottom:screen.bottom,
        guideExpired:()=>{if(incomplete&&!shop&&['jobs','me'].includes(zone))draw()},
-       action,input,persist:true,key:selectedId+':'+zone+':'+(screen.key||''),onDismiss:()=>view.dismiss?.()}))return;
+       action,input,persist:true,retained,key:selectedId+':'+zone+':'+(screen.key||''),onDismiss:()=>view.dismiss?.()}))return;
+     q.node=null;
      screen.ready?.();
      if(!inbox)scope.OngTalk?.background?.(model);
    }
    function go(next,id=''){
-     if(next!==zone){q.only='all';q.term='';q.pets=10}
+     const moving=next!==zone;
+     if(moving){
+       const inside=el('.inside');
+       if(inside&&(isFeed(zone)||zone==='chat'))positions.set(zone,inside.scrollTop);
+       if(isFeed(zone)&&!pending)q.node=el('.activity-list');
+       q=query(next);
+     }
      focusKey=id;zone=next;draw();
+     if(moving&&!id&&positions.has(next)){
+       const inside=el('.inside');
+       if(inside)inside.scrollTop=positions.get(next);
+     }
    }
    async function choose(r){
      if(roundId(r)===selectedId)return true;
@@ -381,7 +405,12 @@
      return currentView().action(cmd,b,ctx());
    }
    const busy=()=>!!(viewer?.isOpen()||el('#drawer')?.open||scope.OngTalk?.busy?.()||document.querySelector('dialog.transfer-register-dialog[open]'));
-   return {update,busy,refreshList,draw,filingUpdated(data){if(o?.data===data&&['jobs','me'].includes(zone)&&u.active())draw()},reset(){revision++;viewer?.clear();cache.clear();u.reset();scope.OngTalk?.reset?.()}};
+   function resume(next){
+     if(!shop||!o)return;
+     if(next!==zone||zone==='chat')go(next);
+     else scope.OngTalk?.background?.(ctx());
+   }
+   return {update,busy,refreshList,draw,resume,filingUpdated(data){if(o?.data===data&&['jobs','me'].includes(zone)&&u.active())draw()},reset(){revision++;viewer?.clear();cache.clear();discardLists();selectedId=zone='';u.reset();scope.OngTalk?.reset?.()}};
  }
  scope.OngTrades=make();
 })(window);

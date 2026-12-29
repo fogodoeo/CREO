@@ -82,10 +82,12 @@ test('HTTP server separates the public home and protected hub while preserving s
     const mobilePage=await fetch(mobileBase+'/vendor-checkout.html');
     assert.equal(mobilePage.status,200);
     const mobileHtml=await mobilePage.text();
-    const builtFiles=[...mobileHtml.matchAll(/(?:src|href)="(\/ong-vendor-checkout-\d+\.(css|js)\?rev=[0-9a-f]+)"/g)];
-    assert.ok(builtFiles.some(m=>m[2]==='css')&&builtFiles.some(m=>m[2]==='js'));
-    for(const extension of ['css','js']){
-        const resource=mobileBase+builtFiles.find(m=>m[2]===extension)[1];
+    const builtFiles=[...mobileHtml.matchAll(/(?:src|href)="(\/ong-(?:vendor-checkout(?:-[12])?|workspace)-tab\.(css|js)\?rev=[0-9a-f]+)"/g)];
+    assert.ok(builtFiles.some(m=>m[2]==='css'));
+    assert.ok(builtFiles.some(m=>m[1].startsWith('/ong-vendor-checkout-tab.js?')));
+    assert.ok(builtFiles.some(m=>m[1].startsWith('/ong-workspace-tab.js?')));
+    for(const [,file,extension] of builtFiles){
+        const resource=mobileBase+file;
         const response=await fetch(resource,{headers:{'accept-encoding':'identity'}});
         assert.equal(response.status,200);
         assert.match(response.headers.get('content-type'),extension==='js'?/javascript/:/css/);
