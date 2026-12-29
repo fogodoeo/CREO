@@ -291,15 +291,15 @@
 
 /* The first screen shows the actual three areas of work without retrieving a single trade. */
 .ong-root.soft-ui #journey .door-login{
- background:radial-gradient(122% 54% at 3% 4%,#ffe2e7,transparent 70%),radial-gradient(122% 60% at 97% 9%,#d1e6ff,transparent 74%),linear-gradient(165deg,#f3f1f8 13%,#f3f6fc 64%,#eaf1f9);
+ background:var(--od-entry-haze,var(--haze));
 }
 .ong-root.soft-ui #journey .door-login .guide-scroll{padding:0;overflow-x:hidden}
 .ong-root.soft-ui #journey .door-login .guide-content{padding:clamp(18px,4.7vh,46px) 0 15px}
-.ong-root.soft-ui #journey .door-login .guide-intro{gap:clamp(12px,3.1vh,28px)}
-.ong-root.soft-ui #journey .door-login h1{font-size:clamp(37px,10.8cqi,50px);line-height:1.23;letter-spacing:-.064em;font-weight:820}
+.ong-root.soft-ui #journey .door-login .guide-intro{gap:var(--od-entry-gap)}
+.ong-root.soft-ui #journey .door-login h1{font-size:var(--od-entry-title);line-height:1.23;letter-spacing:-.064em;font-weight:820}
 .ong-root.soft-ui #journey .door-login .guide-sub{font-size:1.15rem;letter-spacing:-.028em;color:#4d5c70;font-weight:580;margin:6px 0}
 .ong-root .guide-intro>.od-showcase{flex:none;order:-1;position:relative;isolation:isolate;display:flex;align-items:end;justify-content:center;height:clamp(223px,35vh,305px);width:100%}
-.ong-root.soft-ui #journey .door-login .guide-intro .guide-art{display:block;position:relative;width:clamp(154px,min(55cqi,26.7vh),242px);filter:drop-shadow(0 9px 13px #aa152829)}
+.ong-root.soft-ui #journey .door-login .guide-intro .guide-art{display:block;position:relative;width:var(--od-entry-art);filter:drop-shadow(0 9px 13px #aa152829)}
 .ong-root .od-ribbon{position:absolute;inset:0 0 auto;overflow:hidden;height:90%;mask-image:linear-gradient(#000 34%,transparent 93%);z-index:-1}
 @supports(mask-composite:intersect){
  .ong-root .od-ribbon{mask-image:linear-gradient(#000 34%,transparent 93%),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}

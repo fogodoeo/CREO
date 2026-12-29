@@ -18,6 +18,10 @@ html.ong-page{
   --primary:var(--od-key-ink);--surface:white;--ink:var(--od-ink);--text:var(--od-ink);
   --muted:var(--od-mute);--line:var(--od-rule);--soft:var(--od-fill);--pale:var(--od-fill);
   --gutter:16px;--focus:var(--od-focus);
+  --od-entry-haze:radial-gradient(122% 54% at 3% 4%,#ffe2e7,transparent 70%),radial-gradient(122% 60% at 97% 9%,#d1e6ff,transparent 74%),linear-gradient(165deg,#f3f1f8 13%,#f3f6fc 64%,#eaf1f9);
+  --od-entry-art:clamp(154px,min(55cqi,26.7vh),242px);
+  --od-entry-title:clamp(37px,10.8cqi,50px);
+  --od-entry-gap:clamp(12px,3.1vh,28px);
 }
 html.ong-page body{
   --blue:var(--od-key-ink);--accent:var(--od-key-ink);--action:var(--od-key-ink);
@@ -30,17 +34,60 @@ html.ong-page body{
    already mounted app, or a page that fell back to the original controls. */
 @media screen and (scripting:enabled){
   html[data-ong-boot]:not([data-ong-ui]) body:has(>ong-mobile:not([hidden])):not(:has([role=alert]:not([hidden]):not(:empty),#error:not([hidden]):not(:empty),#load-error:not(:empty),dialog[open])){overflow:hidden}
-  html[data-ong-boot]:not([data-ong-ui]) body:has(>ong-mobile:not([hidden]))::after{display:none!important}
   html[data-ong-boot]:not([data-ong-ui]):not(:has(#load-error:not(:empty),#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body>:not(ong-mobile,dialog,script,style,link,noscript,[data-ong-keep]){
     visibility:hidden;animation:od-native-ready 0s 12s both
   }
-  html[data-ong-boot]:not([data-ong-ui]):not(:has(#load-error:not(:empty),#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body::after{
-    content:"불러오는 중…";position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;
-    color:var(--od-mute);font-size:16px;animation:od-boot-hint 12s step-end both
+  html[data-ong-boot]:not([data-ong-ui],[data-ong-unavailable]):not(:has(#load-error:not(:empty),#error:not([hidden]):not(:empty),[role=alert]:not([hidden]):not(:empty),dialog[open])) body:not(:has(>ong-mobile:not([hidden])))>[data-ong-launch]{
+    position:fixed;inset:0;display:grid!important;place-content:center;justify-items:center;
+    pointer-events:none;text-align:center;color:var(--od-ink);font-family:var(--od-family);
+    grid-template-columns:100%;box-sizing:border-box;container-type:inline-size;
+    background:var(--od-entry-haze);
+    animation:od-boot-hint 0s 11.7s forwards,var(--od-launch-start,none)
   }
 }
 @keyframes od-native-ready{from{visibility:hidden}to{visibility:visible}}
-@keyframes od-boot-hint{0%{visibility:hidden}3%{visibility:visible}100%{visibility:hidden}}
+@keyframes od-boot-hint{to{visibility:hidden}}
+/* Match the opening view, reserving space below the mark for its sign-in controls. */
+[data-ong-launch]:has(img){padding-bottom:clamp(48px,200px - 18vh,84px)}
+[data-ong-launch] .od-launch-symbol{
+  position:relative;width:var(--od-entry-art);margin-bottom:var(--od-entry-gap);
+  filter:drop-shadow(0 9px 13px #aa152829)
+}
+[data-ong-launch] .od-launch-symbol img{display:block;width:100%;height:auto}
+[data-ong-launch] .od-launch-symbol::after{
+  content:"";position:absolute;inset:94% 13% -5%;
+  background:radial-gradient(ellipse,#27385133,transparent 68%)
+}
+[data-ong-launch] strong{font-size:var(--od-entry-title);letter-spacing:-.043em;line-height:1.32;font-weight:820}
+[data-ong-launch] .od-launch-by{margin-top:6px;color:var(--od-text);font-size:1rem;line-height:1.725;font-weight:650;letter-spacing:-.03em}
+[data-ong-launch] b{margin-right:2px;font-size:.8em;font-weight:800;letter-spacing:.035em;color:var(--od-key-ink)}
+[data-ong-launch] .od-launch-progress{
+  position:relative;width:76px;height:4px;margin-top:min(5vh,32px);border-radius:4px;
+  color:var(--od-mute);font-size:14px;white-space:nowrap
+}
+[data-ong-launch] .od-launch-progress::before,[data-ong-launch] .od-launch-progress::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;background:#2936531c
+}
+[data-ong-launch] .od-launch-progress::after{background:var(--od-key);width:32px;transform:translateX(22px)}
+[data-ong-launch] .od-launch-progress span{display:block;margin-top:13px}
+@media(min-width:521px){
+  [data-ong-launch]{max-width:414px;max-height:908px;border-radius:24px;margin:auto}
+}
+@media(max-height:630px){
+  [data-ong-launch] .od-launch-symbol{width:min(137px,28vh);margin-bottom:10px}
+  [data-ong-launch]:has(img){padding-bottom:min(69px,12vh)}
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-ong-launch]:not([data-static]){--od-launch-start:od-launch-appear .18s ease-in-out 60ms backwards}
+  [data-ong-launch]:not([data-static]) .od-launch-symbol img{animation:od-launch-lift 2.2s ease-in-out 2}
+  [data-ong-launch]:not([data-static]) .od-launch-symbol::after{animation:od-launch-shadow 2.2s ease-in-out 2}
+  [data-ong-launch]:not([data-static]) .od-launch-progress::after{animation:od-launch-travel 1.6s ease-in-out 3}
+  [data-ong-launch]:not([data-static]) .od-launch-progress span{animation:od-launch-appear .18s ease-out 4.6s backwards}
+}
+@keyframes od-launch-appear{from{opacity:0}}
+@keyframes od-launch-lift{50%{transform:translateY(-5px) rotate(-1deg)}}
+@keyframes od-launch-shadow{50%{transform:scaleX(.85);opacity:.7}}
+@keyframes od-launch-travel{25%{transform:translateX(44px)}75%{transform:translateX(0)}}
 .ong-page :where(a,button,input,select,textarea,summary){-webkit-tap-highlight-color:transparent;accent-color:var(--od-key-ink)}
 html.ong-page body :is(button,input,select,textarea,summary){font-family:var(--od-family);letter-spacing:-.025em}
 .ong-page :where(button,a,summary,label:has(input)){touch-action:manipulation;transition:background-color .16s var(--od-easing),scale .14s var(--od-easing)}

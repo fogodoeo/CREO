@@ -155,6 +155,48 @@ test('back honors edits, a successful back does not push another history entry',
   assert.equal(t.location.href,previous);assert.equal(w.meta.retired,1);
 });
 
+test('only a slow first visit shows the Ongdong2 lockup and it never blocks the first read',async()=>{
+  for(const state of ['fast','slow','opening','failed','embedded','dialog','saveData']){
+    const w=mobile('/vendor-access.html'),d=w.document,root=d.documentElement,queue=[],reads=[];
+    delete w.OngMobile;
+    root.dataset.ongRoute='vendor-access';
+    root.setAttribute('data-ong-boot','');
+    if(state==='embedded')w.top={};
+    if(state==='saveData')w.navigator={connection:{saveData:true}};
+    w.MutationObserver=d.defaultView.MutationObserver;
+    w.setTimeout=(fn,ms)=>queue.push({fn,ms});
+    vm.runInNewContext(read('first-read'),{window:w,document:d,location:w.location,URL,URLSearchParams,
+      AbortSignal,AbortController,setTimeout:()=>1,clearTimeout(){},sessionStorage:{getItem:()=>null},
+      fetch:url=>{reads.push(url);return Promise.resolve({ok:true})}});
+    assert.equal(reads.length,1);
+    assert.ok(!d.querySelector('[data-ong-launch]'));
+    if(state==='fast')root.removeAttribute('data-ong-boot');
+    if(state==='failed')root.setAttribute('data-ong-unavailable','');
+    if(state==='opening')d.body.append(d.createElement('ong-mobile'));
+    if(state==='dialog')d.body.insertAdjacentHTML('beforeend','<dialog open></dialog>');
+    for(const task of queue)if(task.ms<=300)task.fn();
+    const splash=d.querySelector('[data-ong-launch]');
+    if(state!=='slow'&&state!=='saveData'){assert.ok(!splash,state);continue}
+    assert.ok(splash);
+    assert.equal(splash.hasAttribute('data-static'),state==='saveData');
+    assert.equal(splash.getAttribute('role'),'status');
+    assert.match(splash.textContent,/옹동2/);
+    assert.match(splash.textContent,/IN 하이딩플레이스/);
+    assert.doesNotMatch(splash.innerHTML,/motion\.webp|<video|https?:/);
+    assert.equal(splash.querySelector('img').getAttribute('src'),'/ong/media/3d/ong.webp');
+    assert.equal(splash.querySelector('img').getAttribute('fetchpriority'),'low');
+    assert.equal(splash.querySelector('img').getAttribute('loading'),'lazy');
+    splash.querySelector('img').onerror();
+    assert.ok(!splash.querySelector('img'));
+    assert.match(splash.textContent,/불러오는 중/);
+    if(state==='slow')root.removeAttribute('data-ong-boot');
+    else root.setAttribute('data-ong-unavailable','');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(!d.querySelector('[data-ong-launch]'));
+    assert.equal(reads.length,1);
+  }
+});
+
 test('a missing startup bundle offers one explicit retry, never reloads by itself or on a late asset failure',()=>{
   for(const name of ['ong-workspace-tab','ong-vendor-broadcast-tab','ong-buyer-shipping-4','icon']){
     const w=mobile('/vendor-broadcast.html?preview=1'),d=w.document;

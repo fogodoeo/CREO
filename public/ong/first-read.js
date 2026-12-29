@@ -7,6 +7,33 @@
   // Later tab errors stay inside the working view. Never retry a transaction.
   const root=document.documentElement;
   if(scope===scope.top&&root.hasAttribute?.('data-ong-boot')){
+    // Never hold up the initial GET, a fast entry or an in-app tab switch.
+    const launch=()=>{
+      if(!root.hasAttribute('data-ong-boot')||root.hasAttribute('data-ong-unavailable'))return;
+      if(!document.body){document.addEventListener('DOMContentLoaded',launch,{once:true});return}
+      if(document.querySelector('ong-mobile:not([hidden]),[data-ong-launch],dialog[open]'))return;
+      const mark=document.createElement('div');
+      mark.hidden=true; // Only the startup stylesheet can show it.
+      mark.setAttribute('data-ong-launch','');
+      mark.setAttribute('data-ong-keep','');
+      mark.setAttribute('role','status');
+      if(scope.navigator?.connection?.saveData)mark.setAttribute('data-static','');
+      mark.innerHTML='<span class="od-launch-symbol" aria-hidden="true"><img alt="" width="326" height="273" decoding="async" loading="lazy" fetchpriority="low"></span>'+
+        '<strong>옹동2</strong><span class="od-launch-by"><b>IN</b> 하이딩플레이스</span>'+
+        '<span class="od-launch-progress"><span>불러오는 중</span></span>';
+      const image=mark.querySelector('img');
+      image.onerror=()=>image.parentElement?.remove();
+      image.src='/ong/media/3d/ong.webp';
+      document.body.append(mark);
+      if(scope.MutationObserver){
+        const done=new scope.MutationObserver(()=>{
+          if(root.hasAttribute('data-ong-boot')&&!root.hasAttribute('data-ong-unavailable'))return;
+          done.disconnect();mark.remove();
+        });
+        done.observe(root,{attributes:true,attributeFilter:['data-ong-boot','data-ong-unavailable']});
+      }
+    };
+    scope.setTimeout?.(launch,280);
     const failed=event=>{
       const node=event.target;
       if(node?.tagName!=='SCRIPT'||node.async||!node.src)return;
