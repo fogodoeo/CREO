@@ -83,7 +83,10 @@
    badge();
  }
  function input(node){
-   if(node.id==='reply-input')return updateSend();
+   if(node.id==='reply-input'){
+     requestAnimationFrame(()=>showDraftEnd(node));
+     return updateSend();
+   }
    if(node.dataset.search!=='talk')return;
    query.term=node.value;query.limit=12;refresh(context);
  }
@@ -178,6 +181,32 @@
    if(isCurrent(x.c))refresh(x.c);else badge();
  }
  const lastAtBottom=box=>box.scrollHeight-box.clientHeight-box.scrollTop<32;
+ function showDraftEnd(draft){
+   // Resizing a textarea can leave its caret below its own scroll window.
+   // Preserve selection, composition and edits made earlier in the message.
+   if(!draft?.matches(':focus')||!draft.value||draft.selectionStart!==draft.value.length)return;
+   if(draft.scrollTop+draft.clientHeight<draft.scrollHeight-1)draft.scrollTop=draft.scrollHeight;
+ }
+ function trackReadingPosition(x,timeline,draft){
+   let follow=lastAtBottom(timeline);
+   timeline.addEventListener('scroll',()=>{
+     if(!alive(x))return;
+     follow=lastAtBottom(timeline);
+     if(follow){if($('.jump-chat'))$('.jump-chat').hidden=true;scheduleSeen(x)}
+   },{passive:true});
+   // Follow the latest reply across keyboard and attachment changes only
+   // when the reader was already at the bottom.
+   if(typeof ResizeObserver!=='undefined'){
+     x.roomSize=new ResizeObserver(()=>{
+       if(!alive(x))return;
+       showDraftEnd(draft);
+       if(!follow)return;
+       timeline.scrollTop=timeline.scrollHeight;
+       scheduleSeen(x);
+     });
+     x.roomSize.observe(timeline);
+   }
+ }
  const obscured=()=>!!el('.od-room-receipt[open],.od-big-photo[open]')||!!document.querySelector('dialog[open]');
  function scheduleSeen(x){
    if(!alive(x)||x.marking||document.hidden||!x.room.unread||!dialog().open||obscured())return;
@@ -334,7 +363,7 @@
  }
  function stop(){
    clearTimeout(liveTimer);clearInterval(clockTimer);
-   if(active){active.receipt?.close();clearTimeout(active.timer);active.messages.clear();active.photo='';active.attempt=null}
+   if(active){active.roomSize?.disconnect();active.receipt?.close();clearTimeout(active.timer);active.messages.clear();active.photo='';active.attempt=null}
    serial++;active=null;
  }
  function restoreDrawer(){
@@ -378,9 +407,7 @@
      stop();restoreDrawer();
      if(isCurrent(c))list(c,false);
    },{once:true});
-   $('.body').addEventListener('scroll',()=>{
-     if(!alive(x))return;if(lastAtBottom($('.body'))){if($('.jump-chat'))$('.jump-chat').hidden=true;scheduleSeen(x)}
-   },{passive:true});
+   trackReadingPosition(x,$('.body'),$('#reply-input'));
    $('#attach-files')?.addEventListener('change',ev=>upload(ev.target.files[0],x));
    $('#title').focus({preventScroll:true});
    clockTimer=setInterval(updateSend,1000);

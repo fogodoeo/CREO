@@ -11,6 +11,72 @@
   const partyFields = fields.filter(c=>c.key!=='permitNumber');
   const reportKey = key => 'party'+key[0].toUpperCase()+key.slice(1);
   const reportLabel={name:'상호 또는 성명',phone:'신고용 연락처',address:'신고용 주소'};
+  // The guide stages a choice until confirmation. The profile editor saves
+  // the same controls directly. Keep the two forms and their revisions separate.
+  function inquiryPicker(host,rows,current,draft='',prefix='contact'){
+    const group=document.createElement('div');
+    group.className='od-inquiry-options';
+    group.setAttribute('role','radiogroup');
+    group.setAttribute('aria-label','낙찰자 문의 전화');
+    const entry=document.createElement('div');
+    entry.className='od-inquiry-entry';
+    const input=document.createElement('input');
+    input.type='tel';input.inputMode='tel';input.autocomplete='off';input.maxLength=24;
+    input.id=prefix==='contact'?'inquiry-phone':'setup-customInquiry';
+    input.setAttribute('aria-label','문의 전화번호');
+    input.placeholder='지역번호 포함';input.value=window.CreoContactNumber.format(draft);
+    const message=document.createElement('p');
+    message.id=prefix+'-inquiry-error';message.setAttribute('role','alert');
+    input.setAttribute('aria-describedby',message.id);
+    entry.id=prefix+'-inquiry-entry';entry.append(input,message);
+    const clear=()=>{input.removeAttribute('aria-invalid');message.textContent=''};
+    input.oninput=clear;
+    input.onblur=()=>{input.value=window.CreoContactNumber.format(input.value)};
+    function update(custom){
+      entry.hidden=input.disabled=!custom;
+      input.setAttribute('aria-required',String(custom));
+      clear();
+    }
+    for(const {value,label,phone} of rows){
+      const row=document.createElement('label');
+      row.className='od-inquiry-choice';
+      const radio=document.createElement('input');
+      radio.type='radio';radio.name='inquiryRoute';radio.value=value;
+      radio.id=prefix+'-'+(value==='custom'?'separate':value||'current');
+      radio.checked=value===current;
+      radio.autocomplete='off';
+      const copy=document.createElement('span');
+      const caption=document.createElement(phone?'small':'strong');
+      caption.textContent=label;copy.append(caption);
+      if(phone){
+        const number=document.createElement('strong');
+        number.textContent=phone;copy.append(number);
+      }
+      const mark=document.createElement('i');
+      mark.setAttribute('aria-hidden','true');
+      row.append(radio,copy,mark);
+      group.append(row);
+      if(value==='custom'){
+        radio.setAttribute('aria-controls',entry.id);
+        group.append(entry);
+        radio.addEventListener('click',event=>{
+          if(event.detail&&radio.checked){update(true);input.focus()}
+        });
+      }
+      radio.onchange=()=>update(value==='custom');
+    }
+    host.append(group);
+    update(current==='custom');
+    host.closest('form').addEventListener('submit',event=>{
+      if(input.disabled||window.CreoContactNumber.valid(input.value))return;
+      event.preventDefault();event.stopImmediatePropagation();
+      if(host instanceof HTMLDetailsElement)host.open=true;
+      message.textContent='지역번호를 포함한 전화번호를 입력해 주세요.';
+      input.setAttribute('aria-invalid','true');input.focus();
+      message.scrollIntoView?.({block:'nearest',behavior:'instant'});
+    },true);
+    return ()=>({route:group.querySelector('input[type=radio]:checked').value,phone:input.value.trim()});
+  }
   function fieldMarkup({key,label,type,max,auto}) {
     const id = 'vtp-' + key;
     const input = type === 'textarea' ? '<textarea rows="2"' : '<input type="'+type+'"';
@@ -119,16 +185,17 @@
       if(choiceKey===key)return;
       const selected=choiceKey?route.value:'';
       choiceKey=key;route.replaceChildren();
-      function add(value,label){
+      function add(value,label,phone=''){
         const option=document.createElement('option');
-        option.value=value;option.textContent=label;route.append(option);
+        option.value=value;option.dataset.label=label;option.dataset.phone=display('phone',phone);
+        option.textContent=[label,option.dataset.phone].filter(Boolean).join(' ');route.append(option);
       }
       const current=norm('phone',previous.inquiryPhone);
-      add('',current?(previous.inquiryPhoneMode==='shared'?'알림 번호 ':'기존 번호 ')+display('phone',current):'전화 비공개');
+      add('',current?(previous.inquiryPhoneMode==='shared'?'알림 번호':'기존 번호'):'전화 비공개',current);
       const used=new Set([current]);
-      for(const [key,label,number] of [['report','양도인 번호 ',filing],['permit','허가증 전화 ',permit],['shared','알림 번호 ',alert]]){
+      for(const [key,label,number] of [['report','양도인 번호',filing],['permit','허가증 전화',permit],['shared','알림 번호',alert]]){
         if(used.has(number)||!window.CreoContactNumber.valid(number))continue;
-        add(key,label+display('phone',number));used.add(number);
+        add(key,label,number);used.add(number);
       }
       add('custom','다른 번호 입력');
       if(current)add('private','전화 비공개');
@@ -536,5 +603,5 @@
   // A staff member can maintain a business profile without access to sale documents.
   const restricted = vendor => vendor?.transferProfileEditable===false ||
     (vendor?.transferRestricted===true && vendor.transferProfileEditable!==true);
-  window.CreoVendorTransferProfile = {open,contact,progress,watch,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
+  window.CreoVendorTransferProfile = {inquiryPicker,open,contact,progress,watch,mount,ensure,ensureFirst,restricted,channelRequest,priority:()=>pendingCheck};
 })();

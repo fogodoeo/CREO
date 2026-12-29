@@ -177,7 +177,8 @@ html[data-ong-ui] .entry-photo-thumb-add:has(>svg)::before{margin:auto}
 @media (max-width:364px){
  #sheet .od-compact .entry-note-counter{font-size:12px}
  #sheet .od-compact .od-measure{grid-template-columns:minmax(68px,1fr) minmax(58px,.9fr) minmax(117px,1.7fr);gap:6px}
- #sheet .od-compact .od-measure :is(select,input){font-size:15px}
+ #sheet .od-compact .od-measure :is(select,input){font-size:16px}
+ #sheet .od-compact .od-measure input[type=number]::-webkit-inner-spin-button{appearance:none}
 }
 #sheet.entry-sheet:has(.od-compact){padding-inline:0;padding-top:0}
 #sheet.entry-sheet:has(.od-compact) .entry-steps [aria-current="step"]{border-color:#cb2340;color:#bf1d37;background:#fff}
@@ -197,3 +198,23 @@ html[data-ong-ui] .entry-photo-thumb-add:has(>svg)::before{margin:auto}
 #assigned-edit .step-footer{background:none;border:0}
 #assigned-edit .step-footer button{height:52px;border:0;border-radius:16px;background:white}
 #assigned-edit .step-footer .primary{color:white;background:#ca213e}
+/* Keep a full parent suggestion in reach above a short keyboard viewport. */
+html[data-ong-ui][data-ong-keys] body dialog#sheet.entry-sheet:has(.od-compact)>header{
+ min-height:44px;margin-bottom:4px;padding:0 12px
+}
+html[data-ong-ui][data-ong-keys] body dialog#sheet:has(.od-compact) .step-footer{
+ padding-block:4px
+}
+html[data-ong-ui][data-ong-keys] body dialog#sheet:has(.od-compact) .step-footer button{
+ min-height:44px;height:46px
+}
+/* Landscape with the keyboard open has space for one compact suggestion. */
+html[data-ong-ui][data-ong-tight-keys] body dialog#sheet.entry-sheet:has(.od-compact)>header{margin-bottom:0}
+html[data-ong-ui][data-ong-tight-keys] body dialog#sheet:has(.od-compact) .step-footer{padding-block:0}
+html[data-ong-ui][data-ong-tight-keys] body dialog#sheet:has(.od-compact) .step-footer button{height:44px}
+html[data-ong-tight-keys] #sheet .od-family .entry-photo-slot{height:48px}
+html[data-ong-tight-keys] #sheet .od-family .entry-photo-trigger{gap:0}
+html[data-ong-tight-keys] .od-parent-matches .parent-picker-row{min-height:44px;padding:2px 8px}
+html[data-ong-tight-keys] .od-parent-matches .parent-picker-pics img{width:38px;height:38px}
+html[data-ong-tight-keys] .od-parent-matches .parent-picker-pics img+img{width:28px;height:28px;margin-top:9px}
+html[data-ong-tight-keys] .od-parent-matches .parent-picker-row small{line-height:1.2}

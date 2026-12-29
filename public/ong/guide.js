@@ -85,8 +85,10 @@
    if(!complete&&shop&&d.status)g.index=g.steps.indexOf('identity');
    if(g.quick){g.index=g.steps.length-1;g.quickReview=true}
    let active=true,syncing=false,manual=false;
+   let picker;
    const cleanup=()=>{
      if(!active)return;
+     if(picker){picker.close();picker.remove();picker=null}
      active=false;observer.disconnect();capture.abort();panel.remove();
      delete dialog.dataset.onboard;dialog.removeAttribute('data-fullscreen');
      openGuides.delete(dialog);
@@ -98,12 +100,6 @@
    app.className='ong-root soft-ui ong-body';app.lang='ko';app.innerHTML='<main id="journey"></main>';
    root.append(app);
    const ready=u.applyStyles(root,['/ong-signature.css?v='+u.version]);
-   function size(){
-     const v=scope.visualViewport;
-     panel.style.height=Math.round(v&&Math.abs(v.scale-1)<.02?v.height:innerHeight)+'px';
-     panel.toggleAttribute('data-keyboard',!!v&&Math.abs(v.scale-1)<.02&&v.height+115<innerHeight);
-     app.style.setProperty('--ong-height',panel.style.height);
-   }
    function warn(message,k){
      const error=$('#guide-error');if(!error)return;
      error.textContent=message||'';
@@ -225,8 +221,7 @@
      }
      if(review){
        if(shop&&value('inquiryChoice')==='custom'&&!scope.CreoContactNumber.valid(value('customInquiry'))){
-         warn('지역번호를 포함한 문의 전화번호를 입력해 주세요.','customInquiry');
-         $('#setup-customInquiry')?.scrollIntoView({block:'center'});return;
+         openInquiry();return;
        }
        if(shop&&saveButton.disabled){prior('[data-close]').click();return}
        if(!form.checkValidity()){warn('입력한 정보를 확인해 주세요.');return}
@@ -242,6 +237,45 @@
      const previous=prior('.vtp-change:not([hidden])');
      return '<details class="guide-terms"><summary>'+to+ic('down',18)+'</summary>'+terms+
        (previous?'<p>'+e(previous.textContent)+'</p>':'')+'</details>';
+   }
+   function inquirySummary(choice){
+     const current=choice.selectedOptions[0];
+     const number=choice.value==='custom'?phoneView(value('customInquiry')):current?.dataset.phone;
+     return u.spot('phone')+'<span><small>낙찰자 문의 전화</small><strong>'+
+       e(number||current?.dataset.label||'선택')+'</strong></span><span class="guide-change">변경'+chevron+'</span>';
+   }
+   function openInquiry(){
+     const choice=n('inquiryChoice'),button=$('[data-inquiry-choice]');
+     if(!shop||!model.inquirySettings||!choice||!button||isBusy()||picker)return;
+     const rows=Array.from(choice.options,o=>({value:o.value,label:o.dataset.label,phone:o.dataset.phone}));
+     const sheet=document.createElement('dialog');
+     sheet.className='od-inquiry-dialog';
+     sheet.setAttribute('aria-labelledby','od-inquiry-title');
+     sheet.innerHTML='<header><h2 id="od-inquiry-title">낙찰자 문의 전화</h2>'+
+       '<button type="button" aria-label="닫기">'+ic('x',21,2.3)+'</button></header>'+
+       '<form class="od-inquiry-form"><div data-routes></div><div class="actions"><button type="submit" class="primary">확인</button></div></form>';
+     const selection=scope.CreoVendorTransferProfile.inquiryPicker(sheet.querySelector('[data-routes]'),rows,choice.value,value('customInquiry'),'guide');
+     sheet.querySelector('header button').onclick=()=>sheet.close();
+     sheet.onclick=event=>{
+       if(event.target!==sheet)return;
+       const rect=sheet.getBoundingClientRect();
+       if(event.clientY<rect.top||event.clientX<rect.left||event.clientX>rect.right)sheet.close();
+     };
+     sheet.onclose=()=>{sheet.remove();if(picker===sheet)picker=null};
+     sheet.querySelector('form').onsubmit=event=>{
+       event.preventDefault();
+       if(!active||!dialog.open||isBusy()||!button.isConnected){sheet.close();return}
+       const {route,phone}=selection();
+       choice.value=route;
+       choice.dispatchEvent(new Event('change',{bubbles:true}));
+       if(route==='custom')write('customInquiry',phone);
+       button.innerHTML=inquirySummary(choice);
+       warn('');reflect();sheet.close();
+     };
+     document.body.append(sheet);
+     picker=sheet;
+     sheet.querySelector('input:checked')?.setAttribute('autofocus','');
+     sheet.showModal();
    }
  function setupSummary(s,g){
    const d=g.data,buyer=g.side==='buyer',held=d.status==='yes',collect=g.steps.includes('street');
@@ -261,21 +295,16 @@
        (changes.length?changes.map(v=>e(v)).join('<br>'):'허가 정보와 같음')+'</strong>'+chevron,'guide-value guide-report');
    }
    const choice=shop&&model.inquirySettings&&n('inquiryChoice');
-   const inquiry=choice?'<label class="guide-inquiry"><span>낙찰자 문의 전화</span><select aria-label="낙찰자 문의 전화" data-inquiry-choice>'+
-     map(Array.from(choice.options),o=>'<option value="'+e(o.value)+'"'+(choice.value===o.value?' selected':'')+'>'+e(o.textContent)+'</option>')+
-     '</select>'+ic('down',16)+'</label>':'';
-   const custom=choice?'<label class="guide-field" data-custom-phone '+(choice.value==='custom'?'':'hidden')+'>'+
-      '<span>문의 전화번호</span><input id="setup-customInquiry" type="tel" inputmode="tel" autocomplete="off" maxlength="24" '+
-      'data-onfield="customInquiry" placeholder="지역번호 포함" value="'+e(value('customInquiry'))+'"></label>':'';
+   const inquiry=choice?'<button type="button" class="guide-inquiry" aria-haspopup="dialog" data-inquiry-choice>'+
+     inquirySummary(choice)+'</button>':'';
    const remember=buyer?`<label class="guide-remember"><input data-onfield="remember" type="checkbox" ${d.remember?'checked':''}><span>다음 경매에도 자동 입력<small>마지막 사용 후 1년간</small></span></label>`:'';
    const all=n('all')?'<label class="guide-remember"><input data-onfield="all" type="checkbox" '+(d.all?'checked':'')+'><span>이미 등록한 건도 함께 수정</span></label>':'';
    const sign=collect&&scope.OngSign&&(buyer||model.canSign)?scope.OngSign.markup(buyer?'buyer':'vendor'):'';
    const manage=shop?prior('[data-manage]:not([hidden])'):prior('.tfr-manage');
    const forget=manage?'<details class="guide-terms guide-forget"><summary>자동 입력 관리'+ic('down',18)+'</summary><p>'+e(manage.querySelector('p')?.textContent)+'</p>'+
        btn('guide:forget','자동 입력 정보 삭제','guide-use',prior('[data-forget]')?.disabled?'disabled':'')+'</details>':'';
-   const phoneSettings=choice?'<div class="guide-phone-settings">'+inquiry+custom+'</div>':'';
    const agreement=shop?sign+disclosure():disclosure()+remember+sign;
-   return '<div class="guide-check">'+info+report+'</div>'+phoneSettings+all+agreement+forget;
+   return '<div class="guide-check">'+info+report+'</div>'+inquiry+all+agreement+forget;
  }
  function addressButton(kind,d,label='기본 주소'){
    const value=d.address?'<strong>'+e(d.address)+'</strong>':'<strong>주소 검색</strong>';
@@ -408,18 +437,10 @@
      draw();setTimeout(()=>$('#setup-detail')?.focus(),10);
    },options);
    root.addEventListener('click',ev=>{
+     if(ev.target.closest('[data-inquiry-choice]')){openInquiry();return}
      const target=ev.target.closest('[data-cmd]');
      if(!target||target.disabled)return;
      ev.preventDefault();act(target.dataset.cmd);
-   });
-   root.addEventListener('change',ev=>{
-     if(!ev.target.matches('[data-inquiry-choice]')||isBusy())return;
-     const input=n('inquiryChoice');
-     if(!input||!model.inquirySettings)return;
-     input.value=ev.target.value;input.dispatchEvent(new Event('change',{bubbles:true}));reflect();
-     const custom=$('[data-custom-phone]');
-     custom.hidden=input.value!=='custom';warn('');
-     if(!custom.hidden)$('#setup-customInquiry').focus();
    });
    root.addEventListener('input',ev=>{
      if(g.reportEdit&&ev.target.id==='report-target'){
@@ -428,9 +449,6 @@
      }
      const el=ev.target,k=el.dataset.onfield;
      if(!k||ev.isComposing)return;
-     if(k==='customInquiry'){
-       write(k,el.value);el.removeAttribute('aria-invalid');warn('');reflect();return;
-     }
      d[k]=el.type==='checkbox'?el.checked:el.value;
      el.removeAttribute('aria-invalid');warn('');sync();
      if(k==='phone')reflectReuse();
@@ -448,8 +466,6 @@
    });
    ready.then(()=>{
      if(!active||!dialog.open||!form.isConnected)return cleanup();
-     size();scope.addEventListener('resize',size,options);
-     scope.visualViewport?.addEventListener('resize',size,options);
      continueEditing();
      dialog.dataset.fullscreen='';dialog.dataset.onboard='';panel.hidden=false;
      observer.observe(problem,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});

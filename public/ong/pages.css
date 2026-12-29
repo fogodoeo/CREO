@@ -79,12 +79,15 @@ html.ong-page body :is(.shell,.entry-shell) #retry{min-height:50px;border:none;p
 }
 .ong-page[data-ong-route=vendor-status] :is(.metric small,.buyer .item,.buyer .body){color:var(--od-text)}
 .ong-page[data-ong-route=vendor-status] :is(.buyer .body,.buyer-head){padding-inline:0}
-.ong-page[data-ong-route=buyer-delivery] .choices{grid-template-columns:1fr;gap:6px}
+.ong-page[data-ong-route=buyer-delivery] #destinations.choices{grid-template-columns:1fr;gap:6px}
 .ong-page[data-ong-route=buyer-delivery] button.choice{display:flex;min-height:60px;border:2px solid transparent;border-radius:15px;background:var(--od-fill);gap:8px;font-size:16px;align-items:center;color:var(--od-ink)}
-.ong-page[data-ong-route=buyer-delivery] button.choice.selected{border-color:var(--od-key);background:#fff4f6;color:var(--od-key-ink)}
+.ong-page[data-ong-route=buyer-delivery] button.choice.selected{border-color:var(--od-key);background:#fff4f6;color:var(--od-key-ink);box-shadow:none}
 .ong-page[data-ong-route=buyer-delivery] button.choice.selected i{background:var(--od-key);border-color:var(--od-key)}
 .ong-page[data-ong-route=buyer-delivery] :is(.tab,.result,.search){min-height:46px;font-size:16px;border-radius:14px}
 .ong-page[data-ong-route=buyer-delivery] #parge-tabs .active{background:var(--od-ink);color:white}
+html.ong-page[data-ong-route=buyer-delivery][data-ong-keys] body:has(#parge-search:focus) .footer{display:none}
+html.ong-page[data-ong-route=buyer-delivery][data-ong-keys] #parge{padding:6px;gap:6px}
+html.ong-page[data-ong-route=buyer-delivery] #destinations .choice b{word-break:keep-all;overflow-wrap:anywhere}
 .ong-page[data-ong-route=buyer-delivery] .footer{width:min(100%,480px);border:0;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--od-air) 30%)}
 .ong-page[data-ong-route=buyer-delivery] #submit{height:54px;border-radius:16px;font-weight:700;box-shadow:none}
 .ong-page[data-ong-route=buyer-delivery] #submit:enabled{background:var(--od-key);color:#fff}
@@ -105,6 +108,10 @@ html.ong-page body :is(#connect-dialog,#review-dialog,.booking-dialog)[open]{
   border-radius:24px 24px 0 0;box-shadow:0 -4px 36px #10284019;color:var(--od-ink);overscroll-behavior:contain
 }
 .ong-page :is(#connect-dialog,#review-dialog,.booking-dialog)::backdrop{background:#17213255}
+html.ong-page[data-ong-keys]:not([data-ong-ui]) body :is(#connect-dialog,#review-dialog,.booking-dialog)[open]{
+ inset:var(--ong-top) 0 var(--ong-bottom);margin:auto auto 0;max-height:var(--ong-height);min-height:0;
+ padding-block:8px;overflow:auto;scroll-padding-block:10px
+}
 html.ong-page body :is(#connect-dialog,.document-shell,#review-dialog,.booking-dialog) :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea){
   min-width:0;min-height:var(--od-field);box-sizing:border-box;max-width:100%;background:#f6f8fb;color:var(--od-ink);
   border:1px solid #8997a9;border-radius:var(--od-control);padding:10px 12px;font-size:17px;outline-offset:2px
@@ -134,6 +141,7 @@ html.ong-page body :is(.document-shell,.booking-shell,.library-shell,.policy-she
 .ong-page .policy-shell h3{font-size:17px;margin:20px 0 4px}
 .ong-page .policy-shell li{margin-block:8px}
 .ong-page .policy-shell .back-link{display:inline-flex;min-height:44px;align-items:center}
+.ong-page .policy-shell main :is(p,dd,li) a[href]{padding-block:3px;text-underline-offset:3px}
 .ong-page .policy-shell .summary{line-height:1.6}
 .ong-page .library-shell #login{margin:0;min-height:68dvh;padding:0 8px;display:grid;align-content:center;text-align:center;background:transparent;border:none;box-shadow:none}
 .ong-page .library-shell #login h1{margin:0 0 8px}
@@ -193,6 +201,15 @@ html.ong-page .booking-dialog .calendar-day:has(input:checked),.ong-page .bookin
 .ong-page .booking-dialog .calendar-day:focus-within{outline:2px solid var(--od-focus);outline-offset:-2px}
 .ong-page .booking-dialog .booking-quantity button{background:var(--od-paper);color:var(--od-text);border:1px solid var(--od-rule);min-height:46px}
 .ong-page .booking-dialog .booking-quantity input{text-align:center}
+html.ong-page #quantity-area .booking-quantity{max-width:none;width:100%;box-sizing:border-box;gap:6px}
+html.ong-page #quantity-area .booking-quantity>div{min-width:0;justify-content:center}
+html.ong-page #quantity-area .booking-quantity span{white-space:nowrap}
+html.ong-page #quantity-area #booking-quantity{width:clamp(54px,20vw,80px);padding:4px;color:var(--od-ink)}
+html.ong-page #quantity-area #booking-quantity:focus{outline:2px solid var(--od-focus);box-shadow:none}
+html.ong-page[data-ong-keys] #booking-reserve #reserve-submit{margin-top:10px}
+html.ong-page[data-ong-keys] #connect-dialog #connect-form{padding-block:0}
+html.ong-page[data-ong-keys] #connect-dialog #link-help{margin-block:6px}
+html.ong-page[data-ong-keys] #connect-dialog #connect-submit{margin-top:6px}
 .ong-page .booking-dialog .booking-icon{width:44px;height:44px;color:var(--od-text);background:transparent;border:none}
 .ong-page .booking-dialog .calendar-blocked{background:var(--od-fill);color:#59667a}
 .ong-page .booking-dialog .booking-rules{background:white;border:0;border-radius:16px;font-size:15px;padding:14px}
@@ -232,3 +249,18 @@ html.ong-page body #upload-guide[open]{max-height:94dvh;margin:auto auto 0;width
 .ong-page #upload-guide .upload-guide-times{background:var(--od-fill);border-radius:14px}
 .ong-page #upload-guide .upload-guide-times time{color:var(--od-ink);font-size:23px}
 .ong-page #upload-guide [for=upload-guide-snooze]{min-height:44px}
+/* Direct entry from an old booking link, including an expired assignment. */
+html.ong-page:not([data-ong-ui]) :is(.booking-header #vendor-home,.topbar a.brand,.page-heading #refresh,#load-error a.text){
+ display:inline-flex;min-height:44px;align-items:center;justify-content:center;
+ font-size:16px;font-weight:700;color:var(--od-ink);text-decoration:none
+}
+html.ong-page:not([data-ong-ui]) .topbar a.brand{font-size:21px}
+html.ong-page:not([data-ong-ui]) .page-heading #refresh{color:var(--od-key-ink)}
+html.ong-page:not([data-ong-ui]) #load-error:has(a.text){
+ display:flex;flex-direction:column;align-items:flex-start;gap:12px;
+ color:var(--od-ink);font-size:16px;line-height:1.5
+}
+html.ong-page:not([data-ong-ui]) #load-error a.text{
+ background:var(--od-paper,#fff);padding-inline:18px;border-radius:14px;color:var(--od-key-ink)
+}
+html.ong-page:not([data-ong-ui]) #load-error a.text:active{background:var(--od-fill)}

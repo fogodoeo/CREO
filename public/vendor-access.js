@@ -222,7 +222,7 @@
    phone:()=>heading('전화번호로 로그인')+`<form id="phone-form">${field('휴대전화 번호','phone','type="tel" inputmode="tel" autocomplete="tel-national" placeholder="010-0000-0000" maxlength="13" required')}<div class="actions"><button class="primary">인증번호 받기</button></div></form>`,
    verify:()=>heading('인증번호를 입력해 주세요',esc(fmt(otp.phone))+'로 문자를 보냈어요')+`<form id="verify-form">${field('인증번호','otp-code','type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required')}<p class="field-note" id="otp-time"></p><div class="actions"><button class="primary">확인</button>${action('resend','인증번호 다시 받기','text-button')}</div></form>`,
    choice:()=>heading('어떻게 시작할까요?')+`<button id="new-company" class="choice"><span><strong>업체 등록하기</strong><small>처음 참여하는 업체예요</small></span><span class="chevron">›</span></button><button id="find-company" class="choice"><span><strong>직원으로 참여하기</strong><small>등록된 업체와 함께 관리해요</small></span><span class="chevron">›</span></button>`,
-   register:()=>heading('새 업체 등록')+`<form id="register-form">${field('업체명','company-name',`value="${esc(registration.name||'')}" maxlength="40" autocomplete="organization" required`)}<label class="field" for="region">지역<select id="region" required><option value="">지역 선택</option>${state.regions.map(r=>`<option ${registration.region===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>${field('업체 연락처','contact',`type="tel" inputmode="tel" value="${esc(registration.phone||state.phone||'')}" maxlength="13" autocomplete="tel-national" required`)}<p class="field-note">낙찰·예약 알림을 받아요. 양도 신고용 번호는 등록 후 업체 정보에서 따로 설정할 수 있어요.</p>${inquiryMarkup(registration)}<p id="register-error" class="error" role="alert" hidden></p><div id="register-recovery"></div><div class="actions"><button id="register-submit" class="primary">등록하기</button></div></form>`,
+   register:()=>heading('새 업체 등록')+`<form id="register-form">${field('업체명','company-name',`value="${esc(registration.name||'')}" maxlength="40" autocomplete="organization" required`)}<label class="field" for="region">지역<select id="region" required><option value="">지역 선택</option>${state.regions.map(r=>`<option ${registration.region===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>${field('업체 연락처','contact',`type="tel" inputmode="tel" value="${esc(registration.phone||state.phone||'')}" maxlength="13" autocomplete="tel-national" required`)}<p class="field-note">낙찰·예약 알림을 받아요. 양도 신고용 번호는 등록 후 업체 정보에서 따로 설정할 수 있어요.</p><details id="register-inquiry"><summary><span>낙찰자 문의 전화</span><strong></strong></summary></details><p id="register-error" class="error" role="alert" hidden></p><div id="register-recovery"></div><div class="actions"><button id="register-submit" class="primary">등록하기</button></div></form>`,
    search:()=>heading('함께할 업체를 찾아주세요')+`<form id="search-form">${field('업체명','search','type="search" placeholder="업체명 검색" maxlength="40" required')}<div class="actions"><button class="secondary">검색</button></div></form><div id="search-results" class="result-list" aria-live="polite"></div>`,
    join:()=>heading(esc(joinCompany.name)+'에<br>참여할까요?',esc(joinCompany.region))+`<form id="join-form">${field('이름','staff-name','autocomplete="name" placeholder="대표가 알아볼 수 있는 이름" maxlength="40" required')}<div class="actions"><button class="primary">참여 요청하기</button></div></form>`,
    pending:()=>`<div class="pending-mark" aria-hidden="true">✓</div>`+heading('대표의 승인을 기다려요',esc(state.requests[0]?.name||'업체')+'에 참여를 요청했어요')+`<p class="field-note">${({sent:'대표에게 알림을 보냈어요.',queued:'대표에게 알림을 보내는 중이에요.',sending:'대표에게 알림을 보내는 중이에요.'})[state.requests[0]?.notificationStatus]||'알림 발송을 확인 중이에요. 대표는 업체 정보에서 승인할 수 있어요.'}</p><div class="actions">${action('check-approval','승인 확인')}${action('cancel-join','요청 취소','text-button')}</div>`,
@@ -327,7 +327,7 @@
   form('verify-form',async()=>{const data=await request('verify',{challenge:otp.challenge,code:$('otp-code').value,remember:sessionStorage.getItem('vendor-remember')!=='false'});if(otp.purpose==='login'){await enter();}else{registration.proof=data.proof;registration.verifiedPhone=otp.phone;go('register');}});
   bind('resend',()=>sendOtp(otp.phone,otp.purpose));bind('new-company',()=>{registration={region:directoryRegion,requestId:crypto.randomUUID()};go('register');});bind('find-company',()=>go('search'));
   if($('contact')){$('contact').oninput=()=>{$('register-submit').textContent=needsContactVerification($('contact').value.replace(/[\s-]/g,''))?'연락처 인증':'등록하기';};$('contact').oninput();}
-  if($('register-form'))bindInquiry();
+  const readInquiry=$('register-form')&&inquiryEditor(registration,$('register-inquiry'),$('contact'));
   form('register-form',async()=>{
    const phone=$('contact').value.replace(/[\s-]/g,'');registration={...registration,name:$('company-name').value.trim(),region:$('region').value,phone,...readInquiry()};directoryRegion=registration.region;
    try{
@@ -406,25 +406,29 @@
  function tick(){if(screen!=='verify'||!$('otp-time'))return;const seconds=Math.max(0,180-Math.floor((Date.now()-otp.sentAt)/1000));$('otp-time').textContent=seconds?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} 안에 입력해 주세요`:'인증번호가 만료됐어요. 다시 받아 주세요.';$('resend').disabled=Date.now()-otp.sentAt<60000||busy;}
  setInterval(tick,1000);
  const dot=()=>'<i class="attention-dot" aria-hidden="true"></i>';
- function inquiryMarkup(source){
-  const separate=source.inquiryPhoneMode==='separate';
-  return '<div class="vtp-inquiry-settings"><label class="vtp-inquiry-choice"><input type="checkbox" id="contact-separate" aria-controls="inquiry-panel" '+(separate?'checked':'')+'>낙찰자 문의 번호 따로 설정</label>'+
-   '<div id="inquiry-panel" '+(separate?'':'hidden')+'>'+field('문의받을 전화번호','inquiry-phone','type="tel" inputmode="tel" autocomplete="off" maxlength="24" value="'+esc(separate?source.inquiryPhone||'':'')+'" aria-describedby="inquiry-note"')+'</div>'+
-   '<p class="field-note" id="inquiry-note"></p></div>';
- }
- function bindInquiry(){
-  const box=$('contact-separate');
-  const sync=()=>{
-   $('inquiry-panel').hidden=!box.checked;
-   $('inquiry-phone').disabled=!box.checked;
-   $('inquiry-note').textContent=box.checked?'비워 두면 낙찰자 화면에 문의 전화번호가 표시되지 않아요.':'낙찰자에게 업체 연락처가 문의 번호로 표시돼요.';
+ function inquiryEditor(source,host,contact){
+  const shared=source.inquiryPhoneMode!=='separate',phone=shared?'':source.inquiryPhone||'';
+  const options=[
+   {value:'shared',label:'업체 연락처',phone:contact?fmt(contact.value)||'업체 연락처 사용':fmt(source.phone)},
+   {value:'custom',label:'다른 번호 입력'},
+   {value:'private',label:'전화 비공개'}
+  ];
+  const chosen=window.CreoVendorTransferProfile.inquiryPicker(host,options,shared?'shared':phone?'custom':'private',phone);
+  if(contact){
+   const update=()=>{
+    const {route,phone}=chosen(),main=fmt(contact.value);
+    host.querySelector('#contact-shared+span strong').textContent=main||'업체 연락처 사용';
+    host.querySelector('summary strong').textContent=route==='private'?'전화 비공개':
+      route==='custom'?fmt(phone)||'다른 번호 입력':main||'업체 연락처 사용';
+   };
+   contact.addEventListener('input',update);
+   host.addEventListener('input',update);
+   update();
+  }
+  return ()=>{
+   const {route,phone}=chosen();
+   return {inquiryPhoneMode:route==='shared'?'shared':'separate',inquiryPhone:route==='custom'?phone:''};
   };
-  box.onchange=sync;
-  sync();
- }
- function readInquiry(){
-  const separate=$('contact-separate').checked;
-  return {inquiryPhoneMode:separate?'separate':'shared',inquiryPhone:separate?$('inquiry-phone').value.trim():''};
  }
  function transferButton(){
   return action('edit-transfer-profile','양도·양수 신고 정보 설정','text-button');
@@ -518,9 +522,9 @@
  }
  function openEditor(type){error('');$('editor-error').hidden=true;$('editor-title').textContent=type==='contact'?'업체 연락처 변경':'정산 계좌';
   if(type==='inquiry'){
-   $('editor-title').textContent='낙찰자 문의 번호';
-   $('editor-content').innerHTML='<form id="edit-form">'+inquiryMarkup(profile)+'<div class="actions"><button class="primary">저장</button></div></form>';
-   bindInquiry();
+   $('editor-title').textContent='낙찰자 문의 전화';
+   $('editor-content').innerHTML='<form id="edit-form" class="od-inquiry-form"><div id="inquiry-options"></div><div class="actions"><button class="primary">저장</button></div></form>';
+   const readInquiry=inquiryEditor(profile,$('inquiry-options'));
    $('editor').showModal();
    form('edit-form',async()=>{
     await request('profile',{companyId:company,action:'inquiry',revision:profile.revision,...readInquiry()});
@@ -538,7 +542,7 @@
    $('editor-title').textContent='사업장 주소';$('editor-content').innerHTML=`<form id="edit-form">${field('주소 (선택)','business-address',`value="${esc(profile.address)}" autocomplete="street-address" maxlength="240" placeholder="도로명 주소와 상세 주소"`)}<div class="actions"><button class="primary">저장</button></div></form>`;
    $('editor').showModal();form('edit-form',async()=>{await request('profile',{companyId:company,action:'address',revision:profile.revision,address:$('business-address').value});$('editor').close();await loadProfile();});return;
   }
-  $('editor-content').innerHTML=`<form id="edit-form">${type==='contact'?field('업체 연락처','edit-phone',`type="tel" inputmode="tel" value="${esc(profile.phone)}" maxlength="13" required`):field('은행','bank-name',`value="${esc(profile.bankName)}" maxlength="60" required`)+field('계좌번호','bank-account',`value="${esc(profile.bankAccount)}" inputmode="numeric" maxlength="40" required`)+field('예금주','bank-holder',`value="${esc(profile.bankHolder)}" maxlength="40" required`)}<div class="actions"><button class="primary">${type==='contact'?'인증번호 받기':'저장'}</button></div></form>`;
+  $('editor-content').innerHTML=`<form id="edit-form"><div class="od-editor-fields">${type==='contact'?field('업체 연락처','edit-phone',`type="tel" inputmode="tel" value="${esc(profile.phone)}" maxlength="13" required`):field('은행','bank-name',`value="${esc(profile.bankName)}" maxlength="60" required`)+field('계좌번호','bank-account',`value="${esc(profile.bankAccount)}" inputmode="numeric" maxlength="40" required`)+field('예금주','bank-holder',`value="${esc(profile.bankHolder)}" maxlength="40" required`)}</div><div class="actions"><button class="primary">${type==='contact'?'인증번호 받기':'저장'}</button></div></form>`;
   $('editor').showModal();form('edit-form',async()=>{if(type==='bank'){await request('profile',{companyId:company,action:'bank',revision:profile.revision,bankName:$('bank-name').value,bankAccount:$('bank-account').value,bankHolder:$('bank-holder').value});$('editor').close();await loadProfile();return;}
    const phone=$('edit-phone').value.replace(/[\s-]/g,''),sent=await request('otp',{phone,purpose:'contact'});$('editor-content').innerHTML=`<p class="muted">${esc(fmt(phone))}로 문자를 보냈어요</p><form id="contact-verify">${field('인증번호','contact-code','inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required')}<div class="actions"><button class="primary">확인하고 변경</button></div></form>`;$('contact-code').focus();form('contact-verify',async()=>{const proof=await request('verify',{challenge:sent.challenge,code:$('contact-code').value});await request('profile',{companyId:company,action:'contact',phone,proof:proof.proof,revision:profile.revision});$('editor').close();await loadProfile();});
   });

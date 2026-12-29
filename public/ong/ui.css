@@ -46,17 +46,18 @@
 .ong-root .guide-terms>a,.ong-root .guide-terms a{color:var(--signal-ink)}
 .ong-root .guide-fields .guide-forget{margin-bottom:10px}
 .ong-root .guide-fields .guide-remember input{width:22px;height:22px}
-.ong-root .guide-inquiry{display:grid;position:relative;gap:6px;color:var(--od-ink);font-size:15px;font-weight:650;min-width:0}
-.ong-root .guide-inquiry select{
- display:block;max-width:100%;width:100%;min-width:0;min-height:52px;border:1px solid var(--row-divider);
- border-radius:14px;padding:10px 34px 10px 13px;appearance:none;-webkit-appearance:none;
- font:inherit;font-size:16px;background:var(--surface,#fff);color:inherit;text-overflow:ellipsis
+.ong-root.soft-ui .guide-fields button.guide-inquiry{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+ width:100%;min-height:70px;padding:11px 14px 11px 12px;text-align:left;
+ border:0;border-radius:20px;background:#fff;box-shadow:var(--od-panel-shadow);color:var(--od-ink)
 }
-.ong-root .guide-inquiry>svg{position:absolute;bottom:18px;right:13px;pointer-events:none}
-.ong-root .guide-inquiry select:focus-visible{outline:2px solid var(--signal-ink);outline-offset:2px}
-.ong-root .guide-fields [data-custom-phone][hidden]{display:none}
-.ong-root .guide-fields [data-custom-phone]{margin-top:12px}
-.ong-root .guide-fields [data-custom-phone] input{scroll-margin-block:86px}
+.ong-root .guide-inquiry .od-spot{width:36px;height:34px;object-fit:contain}
+.ong-root .guide-inquiry small,.ong-root .guide-inquiry strong{display:block;line-height:1.35}
+.ong-root .guide-inquiry small{font-size:.9rem;font-weight:570;color:var(--od-mute)}
+.ong-root .guide-inquiry strong{font-size:1.125rem;font-weight:705;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ong-root .guide-inquiry .guide-change{display:flex;align-items:center;gap:2px;color:var(--od-text);font-size:.95rem;font-weight:610}
+.ong-root .guide-inquiry:focus-visible{outline:2px solid var(--od-ink);outline-offset:2px}
+.ong-root.soft-ui .guide-fields button.guide-inquiry:active{background:#f6f8fb}
 .ong-root .guide-value.guide-report strong{overflow-wrap:anywhere;line-height:1.4}
 .ong-root.soft-ui .guide-review footer:has(.guide-public){display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
 .ong-root.soft-ui .guide-review footer .guide-public{
@@ -64,7 +65,6 @@
 }
 .ong-root.soft-ui .shop .guide-review .guide-value{min-height:52px}
 .ong-root.soft-ui .shop .guide-review .guide-fields{gap:12px}
-.ong-root.soft-ui .shop .guide-review .guide-inquiry select{font-weight:620}
 @media(max-width:360px){
  .ong-root.soft-ui .guide-review footer .guide-public{font-size:.9rem}
  .ong-root.soft-ui .shop .guide-review .guide-check{padding-inline:10px}
@@ -546,3 +546,47 @@
 .od-send .send-direct svg{margin-left:auto;width:16px;flex:none;color:var(--od-mute)}
 @media(max-width:359px){.od-send .send-caption strong,.od-send .send-head strong,.ong-root .od-send .send-direct{font-size:15px}}
 @media(prefers-reduced-motion:no-preference){.od-send .send-direct:active{transform:scale(.985);transition:transform 100ms ease-out}}
+/* Fixed elements in the top layer use the layout viewport, even in a shadow root. */
+:host([data-keyboard]) .ong-root.soft-ui #journey :is(.deck-nav,.frame-nav),
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread>.deck-nav{display:none}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[open][data-page][data-app-page]{
+ inset:var(--ong-top,0px) 0 auto;height:var(--ong-height);max-height:var(--ong-height);margin:0 auto
+}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread>.drawer{min-height:0;flex:1;max-height:100%;height:100%}
+:host([data-keyboard]) .ong-root :is(#drawer,.od-room-receipt).od-sheet[open]{
+ display:flex;flex-direction:column;bottom:var(--ong-bottom,0px);max-height:var(--ong-height)
+}
+:host([data-keyboard]) .ong-root #drawer.od-sheet .sheet-rail{flex:none;min-height:44px;padding-block:2px}
+:host([data-keyboard]) .ong-root #drawer.od-sheet .sheet-main{min-height:0;max-height:none;overflow:auto;padding-bottom:10px}
+:host([data-keyboard]) .ong-root .inside{scroll-padding-block:10px}
+:host([data-keyboard]) .ong-root .guide-pane .guide-bar{min-height:44px;padding-block:2px}
+:host([data-keyboard]) .ong-root.soft-ui .pane:has(.od-stations) :is(.frame-head,.frame-lead,.app-title){display:none}
+:host([data-keyboard]) .ong-root.soft-ui .pane .od-stations{padding-block:3px 10px}
+:host([data-keyboard]) .ong-root.soft-ui .od-stations .od-carrier{padding:7px 10px;scroll-margin-top:6px;margin-top:0}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .sheet-top{min-height:44px;padding-block:0}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread]>.drawer footer:has(.composer){padding-block:4px}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread .room-start{margin-block:5px}
+:host([data-short-keys]) .ong-root.soft-ui #drawer.od-thread[data-page=thread]:has(#reply-input:not(:placeholder-shown),.picked:not([hidden])) .room-start{display:none}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread .room-start .guide-art{display:none}
+:host([data-keyboard]) .ong-root.soft-ui .pane:has(input[data-search]) :is(.frame-head,.frame-lead,.app-title){display:none}
+:host([data-keyboard]) .ong-root.soft-ui .pane .inside:has(input[data-search]){padding-top:7px}
+:host([data-keyboard]) .ong-root.soft-ui #journey .door-seats .guide-intro{display:none}
+:host([data-keyboard]) .ong-root.soft-ui #journey .door-seats:has(#door-options:not([hidden]) button) footer{display:none}
+:host([data-keyboard]) .ong-root.soft-ui #journey .door-seats .guide-fields{margin-top:0}
+:host([data-keyboard]) .ong-root.soft-ui #journey .door-step .guide-intro{min-height:0;padding-block:2px}
+:host([data-keyboard]) .ong-root.soft-ui #journey .door-step .guide-fields{margin-top:4px}
+:host([data-short-keys]) .ong-root.soft-ui #journey .door-step .guide-intro:has(.art-identity){
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0
+}
+:host([data-short-keys]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .fixed{display:none}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .composer .picked{margin:0 0 4px}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .composer .picked img{height:40px;width:40px}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .composer .picked button{left:29px}
+:host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .compose textarea{
+ line-height:1.375;padding-block:8px;max-height:calc(4.125em + 16px);overflow-y:auto
+}
+@supports not (field-sizing:content){
+ :host([data-keyboard]) .ong-root.soft-ui #drawer.od-thread[data-page=thread] .compose textarea:not(:placeholder-shown){
+  height:calc(2.75em + 16px)
+ }
+}

@@ -3,7 +3,7 @@
 (function(scope){
  if(!scope.OngSymbols||!Element.prototype.attachShadow)return;
  const {ic,spot,guideSymbol,paymentSymbol}=scope.OngSymbols;
- const base='/ong/',version='20261229.15';
+ const base='/ong/',version='20261229.16';
  const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
  const norm=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
  const daegu=value=>['크레용대구본점','대구크레용본점','크레용대구','대구크레용','크대본'].includes(norm(value).replace(/^(?:\[대구\]|대구\/)|직수령$/g,''));
@@ -205,11 +205,75 @@
    if(usable&&view&&!host.hidden)return fn();
    return styled.then(()=>{if(id===serial&&view&&!host.hidden)fn()});
  }
+ // The keyboard may shrink the layout, pan the visual viewport, or do both.
+ // Share one set of bounds between the app, its shadow roots and native dialogs.
+ const pageRoot=document.documentElement;
+ let viewportFrame=0,restHeight=innerHeight,restWidth=innerWidth;
+ function typingField(){
+   let field=document.activeElement;
+   while(field?.shadowRoot?.activeElement)field=field.shadowRoot.activeElement;
+   if(!field||field.disabled||field.readOnly)return null;
+   return field.isContentEditable||field.matches('textarea,input:is(:not([type]),[type=text],[type=search],[type=tel],[type=number],[type=email],[type=url],[type=password])')?field:null;
+ }
+ function inputBounds(height,width,viewport,rest,editing){
+   const zoom=!!viewport&&Math.abs(viewport.scale-1)>.02;
+   const visible=zoom||!viewport?.height?height:Math.min(height,Math.round(viewport.height));
+   const gap=Math.max(0,height-visible);
+   const top=Math.min(gap,Math.max(0,Math.round(viewport?.offsetTop||0)));
+   const keyboard=!zoom&&(gap>96||editing&&(rest-height>96||width<=800&&height<470));
+   return {visible,top,bottom:gap-top,keyboard,zoom};
+ }
+ // Scroll the smallest container that clips the field, without moving focus
+ // or disrupting a composition. Standalone forms scroll the document instead.
+ function fieldShift(rect,start,bottom,resultSpace=0){
+   if(bottom-start<rect.height)return 0;
+   const padding=Math.min(resultSpace&&bottom-start<120?4:10,(bottom-start-rect.height)/2);
+   const room=Math.min(resultSpace,bottom-start-rect.height-2*padding);
+   return rect.top<start+padding?rect.top-start-padding:Math.max(0,rect.bottom+padding+room-bottom);
+ }
+ function revealField(field,top,end){
+   for(let node=field;node;){
+     node=node.assignedSlot||node.parentElement||node.getRootNode().host;
+     if(!node||node===document.body)break;
+     if(node.scrollHeight<=node.clientHeight+1||!/(auto|scroll)/.test(getComputedStyle(node).overflowY))continue;
+     const box=node.getBoundingClientRect(),rect=field.getBoundingClientRect();
+     const start=Math.max(top,box.top+node.clientTop),bottom=Math.min(end,box.bottom);
+     const list=field.getAttribute('aria-controls');
+     const suggest=list&&field.getRootNode().getElementById(list)?.classList.contains('od-parent-matches');
+     const action=node.tagName==='DIALOG'&&field.form?.matches('#reserve-form,#connect-form')?
+       field.form.querySelector('button[type=submit]'):null;
+     const extra=action?Math.max(0,action.getBoundingClientRect().bottom-rect.bottom):0;
+     const shift=fieldShift(rect,start,bottom,suggest?68:extra);
+     if(Math.abs(shift)>1)node.scrollTop+=shift;
+   }
+   if(!pageRoot.hasAttribute('data-ong-ui')&&!field.closest('dialog')&&document.scrollingElement){
+     // The standalone delivery form has a region row between search and results.
+     const resultSpace=field.id==='parge-search'?146:0;
+     const shift=fieldShift(field.getBoundingClientRect(),top,end,resultSpace);
+     if(Math.abs(shift)>1)document.scrollingElement.scrollTop+=shift;
+   }
+ }
  function resize(){
-   if(host.hidden)return;
-   const viewport=scope.visualViewport;
-   const height=viewport&&Math.abs(viewport.scale-1)<.02?viewport.height:innerHeight;
-   el('.ong-root').style.setProperty('--ong-height',Math.round(height)+'px');
+   const field=typingField(),viewport=scope.visualViewport;
+   // A postcode search has focus inside its own frame. The parent still
+   // needs to size the dialog when the keyboard resizes the layout viewport.
+   const editing=!!field||!!document.activeElement?.matches('dialog.tf-address-dialog[open] iframe');
+   if(restWidth!==innerWidth||!editing){restWidth=innerWidth;restHeight=innerHeight}
+   const bounds=inputBounds(innerHeight,innerWidth,viewport,restHeight,editing);
+   const {visible,top,bottom,keyboard,zoom}=bounds;
+   for(const [key,size] of [['height',visible],['top',top],['bottom',bottom]]){
+     const name='--ong-'+key,value=size+'px';
+     if(pageRoot.style.getPropertyValue(name)!==value)pageRoot.style.setProperty(name,value);
+   }
+   pageRoot.toggleAttribute('data-ong-keys',keyboard);
+   pageRoot.toggleAttribute('data-ong-tight-keys',keyboard&&visible<245);
+   host.toggleAttribute('data-keyboard',keyboard);
+   host.toggleAttribute('data-short-keys',keyboard&&visible<405);
+   for(const area of document.querySelectorAll('[data-ong-guide]'))area.toggleAttribute('data-keyboard',keyboard);
+   if(field&&keyboard&&!zoom)revealField(field,top,top+visible);
+ }
+ function queueResize(){
+   if(!viewportFrame)viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;resize()});
  }
  function notify(message){
    if(!view)return;
@@ -282,8 +346,9 @@
    if(scope.OngSymbols.retryStill(img))return;
    if(img.dataset.alt){const next=img.dataset.alt;delete img.dataset.alt;img.src=next}else img.remove();
  },true);
- if(scope.visualViewport)scope.visualViewport.addEventListener('resize',resize);
- scope.addEventListener('resize',resize);
+ for(const type of ['resize','scroll'])scope.visualViewport?.addEventListener(type,queueResize,{passive:true});
+ for(const type of ['pageshow','resize','focusin','focusout'])scope.addEventListener(type,queueResize);
+ queueResize();
  const kakao='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.3 4.8 6.7l-1.1 4 4.6-2.8 1.7.1c5.5 0 10-3.6 10-8S17.5 3 12 3Z"/></svg>';
  // Reuse the actual tab bar and motion assets inside native dialogs and deep links.
  function island(host,html,onCommand){

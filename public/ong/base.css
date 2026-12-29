@@ -165,8 +165,8 @@ html[data-ong-ui] body #profile-form input:not([type=file],[type=checkbox],[type
 html[data-ong-ui] body #profile-form input[aria-invalid=true]{outline:2px solid var(--od-key-ink)}
 html[data-ong-ui] [data-ong-scope] #profile-form :is(.secondary,.profile-logo-upload){color:var(--od-key-ink);border:0;display:inline-flex;align-items:center;justify-content:center;min-height:46px;background:var(--od-fill);padding:10px 16px;border-radius:14px}
 html[data-ong-ui] #profile-form #profile-save{width:100%}
-html[data-ong-ui] body dialog:is(.transfer-register-dialog,#profile-dialog,#parent-dialog,#detail-dialog,#editor,#import-dialog,#entry-review-dialog,#sheet)[open]:not([data-fullscreen]){width:min(100%,460px);max-width:100%;max-height:94dvh;inset:auto 0 0;position:fixed;margin:0 auto;background:var(--od-haze);border-radius:24px 24px 0 0;border:0;overflow:auto;overscroll-behavior:contain;color:var(--od-ink);box-shadow:0 -6px 36px #2d375329}
-html[data-ong-ui] body dialog:is(.transfer-register-dialog,#editor,#profile-dialog)[open]:not([data-fullscreen]){padding:12px 12px max(18px,env(safe-area-inset-bottom))}
+html[data-ong-ui] body dialog:is(.od-inquiry-dialog,.transfer-register-dialog,#profile-dialog,#parent-dialog,#detail-dialog,#editor,#import-dialog,#entry-review-dialog,#sheet)[open]:not([data-fullscreen]){width:min(100%,460px);max-width:100%;max-height:94dvh;inset:auto 0 0;position:fixed;margin:0 auto;background:var(--od-haze);border-radius:24px 24px 0 0;border:0;overflow:auto;overscroll-behavior:contain;color:var(--od-ink);box-shadow:0 -6px 36px #2d375329}
+html[data-ong-ui] body dialog:is(.od-inquiry-dialog,.transfer-register-dialog,#editor,#profile-dialog)[open]:not([data-fullscreen]){padding:12px 12px max(18px,env(safe-area-inset-bottom))}
 html[data-ong-ui] body dialog[open] :is(.tfr-bar,.tfr-list-title,.tfr-head,.sheet-head,.sheet-actions){border:0;background:transparent;box-shadow:none;color:var(--od-ink)}
 html[data-ong-ui] body dialog[open] :is(.tfr-bar,.sheet-head)>h2{font-size:22px;font-weight:730;line-height:1.35;letter-spacing:-.04em}
 html[data-ong-ui] body dialog.transfer-register-dialog[open] :is(button,details>summary){min-height:44px;background:transparent;box-shadow:none;border:0;color:var(--od-text);font-size:16px;line-height:1.4;font-weight:620;border-radius:14px}
@@ -185,6 +185,57 @@ html[data-ong-ui] dialog#editor .actions{padding:0;margin:14px 0 0}
 html[data-ong-ui] dialog#editor #editor-content form{padding:16px;border-radius:20px;background:#fff;box-shadow:var(--od-panel-shadow)}
 html[data-ong-ui] dialog#editor input:not([type=checkbox],[type=radio]){font-size:17px;background:var(--od-fill);border:0;border-radius:14px;padding:11px 12px;min-height:50px}
 html[data-ong-ui] dialog#editor .field>label,html[data-ong-ui] dialog#editor .field>span{font-size:16px;font-weight:625}
+/* One phone choice list for registration, the profile editor and the filing review. */
+html[data-ong-ui] body dialog.od-inquiry-dialog[open]{box-sizing:border-box;letter-spacing:-.025em}
+.od-inquiry-dialog>header{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px 5px}
+.od-inquiry-dialog>header h2{font-size:22px;line-height:1.34;letter-spacing:-.04em;font-weight:730;margin:0}
+html[data-ong-ui] .od-inquiry-dialog>header button{width:44px;height:44px;min-height:44px;border:0;background:none;display:grid;place-items:center;color:var(--od-mute);padding:0}
+html[data-ong-ui] dialog#editor #editor-content form.od-inquiry-form,
+html[data-ong-ui] dialog.od-inquiry-dialog form.od-inquiry-form{padding:0;background:none;box-shadow:none;display:block;margin:0}
+.od-inquiry-dialog .actions,html[data-ong-ui] #editor .od-inquiry-form .actions{margin:14px 0 0;padding:0;display:block}
+.od-inquiry-form .actions button{display:block;width:100%}
+.od-inquiry-options{border-radius:var(--od-panel);background:white;box-shadow:var(--od-panel-shadow);padding:5px;min-width:0;color:var(--od-ink)}
+.od-inquiry-options .od-inquiry-choice{
+ position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;
+ box-sizing:border-box;min-height:58px;padding:12px 14px;margin:0;border:0;border-radius:16px;
+ cursor:pointer;letter-spacing:-.025em;text-align:left;line-height:1.35;-webkit-tap-highlight-color:transparent
+}
+.od-inquiry-choice>span{min-width:0;display:grid;gap:1px}
+.od-inquiry-choice small{color:var(--od-mute);font-size:15px;font-weight:550}
+.od-inquiry-choice strong{font-size:17px;color:var(--od-ink);font-weight:625;line-height:1.38;overflow-wrap:anywhere}
+.od-inquiry-choice small+strong{font-size:19px;font-variant-numeric:tabular-nums;font-weight:690;letter-spacing:-.015em}
+html body .od-inquiry-choice input[type=radio]{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;opacity:0;inset:50% 0 auto auto}
+.od-inquiry-choice i{display:grid;flex:none;place-items:center;width:23px;height:23px;box-sizing:border-box;border:1.6px solid #9ba9bc;background:white;border-radius:50%}
+.od-inquiry-choice i:before{content:"";box-sizing:border-box;width:7px;height:12px;border:solid white;border-width:0 2.3px 2.3px 0;transform:translateY(-1px) rotate(45deg) scale(.55)}
+.od-inquiry-choice:has(input:checked){background:#fff0f3}
+.od-inquiry-choice input:checked~i{background:var(--od-key);border-color:var(--od-key)}
+.od-inquiry-choice input:checked~i:before{transform:translateY(-1px) rotate(45deg)}
+.od-inquiry-choice:has(input:focus-visible){outline:2px solid var(--od-focus);outline-offset:-2px}
+.od-inquiry-choice:active{background:var(--od-fill)}
+.od-inquiry-entry[hidden]{display:none!important}
+.od-inquiry-entry{padding:7px 10px 8px;min-width:0}
+html[data-ong-ui] body .od-inquiry-entry input[type=tel],html[data-ong-ui] dialog#editor .od-inquiry-entry input[type=tel]{
+ display:block;width:100%;min-height:51px;box-sizing:border-box;padding:10px 13px;border-radius:13px;
+ font-size:18px;font-weight:620;border:1px solid #ccd5e2;background:#f6f8fc;color:var(--od-ink);font-variant-numeric:tabular-nums
+}
+html[data-ong-ui] body .od-inquiry-entry input[type=tel]:is(:focus,[aria-invalid=true]){
+ background:white;outline:2px solid var(--od-key);outline-offset:-2px
+}
+.od-inquiry-entry p:empty{display:none}
+.od-inquiry-entry p{font-size:15px;font-weight:575;color:var(--od-key-ink);margin:6px 0 0;line-height:1.4}
+#register-inquiry{border:0;padding:0;margin:0;min-width:0}
+#register-inquiry summary{list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:52px;cursor:pointer;font-size:16px;font-weight:570;letter-spacing:-.03em}
+#register-inquiry summary::-webkit-details-marker{display:none}
+#register-inquiry summary strong{font-size:16px;font-weight:680;overflow-wrap:anywhere;margin-left:auto}
+#register-inquiry summary:after{content:"";width:7px;height:7px;transform:rotate(45deg);border:solid var(--od-mute);border-width:0 2px 2px 0;margin:-3px 4px 0}
+#register-inquiry[open] summary:after{transform:rotate(225deg);margin-top:4px}
+#register-inquiry .od-inquiry-options{box-shadow:inset 0 0 0 1px var(--od-rule)}
+@media(prefers-reduced-motion:no-preference){
+ .od-inquiry-choice,.od-inquiry-choice i{transition:background-color .14s,border-color .14s}
+ .od-inquiry-choice i:before{transition:transform .18s var(--od-easing)}
+ html[data-ong-ui] .od-inquiry-dialog[open]{animation:od-inquiry-rise .2s var(--od-easing)}
+ @keyframes od-inquiry-rise{from{transform:translateY(16px);opacity:.45}}
+}
 html[data-ong-ui] body dialog#sheet[open]{padding-block:12px 0;overflow:hidden;max-height:100dvh;height:100dvh;border-radius:0}
 html[data-ong-ui] body dialog#sheet>header{padding:4px 16px 12px;background:transparent}
 html[data-ong-ui] body dialog#sheet :is(.bulk-actions,.step-actions,.sheet-actions){background:var(--od-air);box-shadow:none}
@@ -370,3 +421,78 @@ html[data-ong-ui] [data-pay-step] input:focus-visible{outline:2px solid var(--od
  html[data-ong-ui] body #profile-dialog[data-pay-step] #profile-form>.entry-section{padding:12px;gap:9px}
  html[data-ong-ui] #profile-dialog[data-pay-step] .sheet-actions{padding-block:6px max(8px,env(safe-area-inset-bottom))}
 }
+/* Keep the active surface within the same visual viewport as its field.
+   On WebKit the layout viewport behind the keyboard can remain full height. */
+html[data-ong-ui] body>ong-mobile{inset:var(--ong-top,0px) 0 var(--ong-bottom,0px)}
+html[data-ong-keys] body dialog[open]:not([data-fullscreen]){
+ max-height:var(--ong-height,100dvh);bottom:var(--ong-bottom,0px);box-sizing:border-box
+}
+html[data-ong-keys][data-ong-ui] body dialog:is(.od-inquiry-dialog,.transfer-register-dialog,#editor,#profile-dialog,#parent-dialog,#detail-dialog,#import-dialog,#sheet,.buyer-payment-report,.vendor-payment-work,.vendor-shipping-dialog)[open]:not([data-fullscreen]){
+ bottom:var(--ong-bottom,0px);max-height:var(--ong-height,100dvh);padding-block:4px 8px
+}
+html[data-ong-keys] body dialog:is(.tf-address-dialog,[data-onboard][data-fullscreen],#profile-dialog[data-pay-step],#sheet.entry-sheet)[open]{
+ top:var(--ong-top,0px);bottom:auto;height:var(--ong-height,100dvh);max-height:var(--ong-height,100dvh);
+ margin-block:0;box-sizing:border-box;border-radius:0
+}
+html[data-ong-keys] body dialog.tf-address-dialog[open]{padding-block:0}
+html[data-ong-keys] body dialog.tf-address-dialog[open]>div{padding-top:0}
+html[data-ong-keys] body dialog.tf-address-dialog[open]>p{margin-bottom:4px}
+html[data-ong-keys][data-ong-ui] body dialog#sheet.entry-sheet[open]:not([data-fullscreen]){
+ top:var(--ong-top,0px);bottom:auto;height:var(--ong-height);max-height:var(--ong-height);padding-block:0
+}
+html[data-ong-keys][data-ong-ui] body dialog#sheet.entry-sheet[open] [data-ong-dock]{display:none}
+html[data-ong-keys][data-ong-ui] body #profile-dialog[data-pay-step] :is(.sheet-head,.sheet-actions){padding-block:4px}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open]{
+ display:flex;flex-direction:column;overflow:hidden;gap:0
+}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open]>header{flex:none;min-height:44px;padding-block:0;margin-block:0}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open] :is(#editor-content,form){display:flex;flex-direction:column;min-height:0}
+.od-editor-fields{display:contents}
+html[data-ong-keys][data-ong-ui] body #editor[open] #editor-content form:not(.od-inquiry-form){display:flex;overflow:auto;overscroll-behavior:contain;padding-block:10px;gap:0}
+html[data-ong-keys] body #editor[open] #editor-content .od-editor-fields{display:grid;overflow:auto;min-height:0;gap:10px;padding:3px;overscroll-behavior:contain}
+html[data-ong-keys] body #editor[open] .od-editor-fields label.field{margin:0}
+html[data-ong-keys] body #editor[open] .od-editor-fields+.actions{flex-shrink:0;margin-top:8px}
+/* Reserve the reset row before the first keystroke. In short viewports the
+   first pickup point and extra delivery fee both fit above the keyboard. */
+html[data-ong-keys] body #parge.ong-native{gap:clamp(0px,calc((var(--ong-height) - 252px)/4),4px)}
+html[data-ong-keys] body #parge.ong-native .search-summary{min-height:44px}
+html[data-ong-keys] body #parge.ong-native #parge-more{order:1}
+html[data-ong-keys] body #parge.ong-native #parge-note{display:block;line-height:1.35}
+html[data-ong-keys] body #parge #parge-results{max-height:clamp(68px,calc(var(--ong-height) - 195px),380px);scroll-padding-block:6px}
+html[data-ong-keys] body #parge #parge-results .result{padding-block:8px}
+html[data-ong-keys] body #parge #parge-search{min-height:46px}
+html[data-ong-keys] body #parge #parge-tabs{gap:5px}
+html[data-ong-keys] body #parge #parge-tabs button{min-height:40px}
+/* While typing in landscape keep both the sideways region strip and reset
+   reachable in one row. Result counts remain available to screen readers. */
+html[data-ong-tight-keys] body #parge.ong-native:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center
+}
+html[data-ong-tight-keys] body #parge.ong-native>:is(#parge-search,#parge-results,#parge-more,#parge-note){grid-column:1/-1}
+html[data-ong-tight-keys] body #parge.ong-native #parge-tabs{min-width:0}
+html[data-ong-tight-keys] body #parge.ong-native #parge-count{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+html[data-ong-tight-keys] body #parge.ong-native #parge-results .result{min-height:64px;padding-block:6px}
+html[data-ong-keys][data-ong-ui] body dialog:is(#editor,.od-inquiry-dialog)[open] form.od-inquiry-form{display:flex;gap:0}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open] :is(#inquiry-options,[data-routes]){overflow:auto;overscroll-behavior:contain;border-radius:18px}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open] .actions{flex:none;margin-top:6px}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open] .od-inquiry-choice{min-height:48px;padding-block:7px}
+html[data-ong-keys] body dialog:is(#editor,.od-inquiry-dialog)[open] .od-inquiry-entry{padding-block:3px}
+html[data-ong-keys] body :is(input,textarea){scroll-margin-block:10px}
+html.ong-page[data-ong-keys]:not([data-ong-ui]) body:not(:has(dialog[open])){padding-bottom:calc(var(--ong-bottom) + var(--ong-top) + 14px)}
+html.ong-page[data-ong-keys]:not([data-ong-ui]) body dialog[open]{position:fixed;inset-block:var(--ong-top) var(--ong-bottom);max-height:var(--ong-height);overflow:auto}
+html[data-ong-ui][data-ong-keys] body .ong-native:is(#main,.ong-flow) :is(#phone-form,#verify-form){gap:8px;margin-top:0}
+html[data-ong-ui][data-ong-keys] body .ong-native #verify-form .actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:0;align-items:center}
+html[data-ong-ui][data-ong-keys] body .ong-native #verify-form .actions button{margin:0;padding-inline:10px;min-height:46px}
+html[data-ong-ui][data-ong-keys] body #main.ong-native #verify-form{
+ grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;align-items:center
+}
+html[data-ong-ui][data-ong-keys] body #main.ong-native #verify-form label.field{display:contents}
+html[data-ong-ui][data-ong-keys] body #main.ong-native #verify-form #otp-time{
+ grid-area:1/2/2/3;text-align:right;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums
+}
+html[data-ong-ui][data-ong-keys] body #main.ong-native #verify-form #otp-code{
+ grid-area:2/1/3/-1;min-height:48px;height:48px;margin:0
+}
+html[data-ong-ui][data-ong-keys] body #main.ong-native #verify-form .actions{grid-area:3/1/4/-1}
+html[data-ong-ui][data-ong-keys] body #main.ong-native:has(#verify-form) .intro{margin:0}
+html[data-ong-ui][data-ong-keys] body #main.ong-native:has(#verify-form) .intro p{margin-block:2px}
