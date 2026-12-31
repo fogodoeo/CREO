@@ -5,6 +5,7 @@ function fixture(){
  let provider;
  Object.defineProperty(window,'CreoBroadcastAtelierPreview',{configurable:true,get:()=>provider,set(api){provider={...api,data(theme,params){
   const d=api.data(theme,params),kind=params.get('qaCase')||'normal',long=['long','huge','narrow','logo'].includes(kind);
+  if(params.get('edition')==='clab-20270107')return d;
   d.channel={...d.channel,id:'clab-1210',name:'씨랩 · 12월 10일 열성모프 특집',shortName:'C-LAB · 열성의 왕좌',broadcastTheme:theme,broadcastProfile:'standard',shippingDefaults:{deliverySchedule:{auctionDate:'2026-12-10'}}};
   const s=d.state;s.themeLayoutPlacements={[theme]:{}};s.hostName1='김동욱';s.hostRole1='크레용 대구 본점 대표';s.hostName2='AMJI';s.hostRole2='크레용 대구 본점';s.hostName3='';s.hostRole3='';
   s.page1ProgressOn=true;s.page2ProgressOn=true;s.page1TickerOn=true;s.page2TickerOn=true;s.page1BannerOn=false;s.page2BannerOn=false;s.page3BannerOn=false;s.page1Ticker='12월 10일 목요일 밤 8시 · BAND에서 크레용 검색';s.page2Ticker='씨랩 열성모프 특집 · 검수용 가상 출품·입찰 데이터';
@@ -58,6 +59,27 @@ function fixture(){
   if(kind==='logo'){s.page2VendorLogoOn=true;item.vendorLogoUrl='/assets/clab-throne/seven-blade-crest.webp';}
   if(kind==='font'){s.page2ItemFontSize=36.3;s.page2BiddersFontSize=22;}
   if(params.get('backdrop')==='1'){addEventListener('DOMContentLoaded',()=>{document.body.style.background="linear-gradient(#09192580,#09192580),url('/assets/clab-throne/throne-studio.webp') center/cover";});}
+  if(params.get('qaEdition')==='moon'){
+   Object.assign(d.channel,{id:'clab-20270107',name:'씨랩 · 1월 7일',shortName:'씨랩 1월 7일',description:'',broadcastProfile:'creyon-metal',shippingDefaults:{deliverySchedule:{auctionDate:'2027-01-07'}}});
+   for(const i of d.items)i.channelId=d.channel.id;
+   Object.assign(s,{page1HostsOn:true,hostName1:'김별빛',hostName2:'한하늘',hostRole1:'씨랩 진행',hostRole2:'스페셜 게스트',
+    page1Ticker:'네이버 밴드에서 크레용을 검색하세요',page2Ticker:'새해 첫 입찰  ·  네이버 밴드에서 크레용 검색'});
+   if(!long&&kind==='normal'){item.vendorName='달빛게코';item.note='먹이 반응 양호';item.attributes.parents[0].name='겨울별';}
+   if(kind==='empty'){
+    d.itemProgress={current:0,completed:0,total:0};s.page1HostsOn=false;s.page1Ticker=s.page2Ticker='';
+   }
+   if(kind==='three'||kind==='trio-long'){s.hostName3='이겨울';s.hostRole3='브리더';}
+   if(kind==='trio-long'){s.hostName3='달빛 정원 스튜디오';s.hostRole3='달빛 정원 크레 브리더';}
+   if(['long','trio-long'].includes(kind)&&params.get('page')==='1'){
+    s.hostName1='홍길동 특별 초대 진행자';s.hostRole1='느티나무 크레스티드 브리딩 스튜디오 대표';
+    s.hostName2='김별빛 브리딩 스튜디오';s.hostRole2='게코 브리딩 연구소 스페셜 게스트';
+   }
+   if(kind==='two')item.bidLog.length=2;
+   if(kind==='waiting'){s.activeItemId='';s.mode='standby';}
+   if(kind==='noslots')Object.assign(s,{page2ParentsOn:false,page2BiddersOn:false,page2TickerOn:false,page2InfoOn:false,page2PriceOn:false,page2ProgressOn:false});
+   if(kind==='quiz'){s.quizQuestion='크레가 달에서 낚은 과일은?';s.quizAnswer='블루베리';}
+   if(params.get('sky')==='1')document.body.style.background="url('/assets/clab-moon/sky.webp') center/cover";
+  }
   window.__throneFixture=d;return d;
  }};}});
 }

@@ -45,6 +45,29 @@ function picker(){
  return {document,window,calls,messages,channel,select:id=>document.querySelector(`[data-style="${id}"]`),hold(value){hold=value},fail(error){failure=error}};
 }
 
+test('January channel and studio preview use the moon art and reset on channel switch without saving',()=>{
+ const f=picker(),theme='material-clab-throne';
+ const card=f.select(theme).closest('article'),header=f.document.getElementById('theme-name');
+ const initial=card.querySelector('strong').textContent;
+ f.window.CreoStudioTheme.setChannel({...f.channel,id:'clab-20270107',broadcastTheme:theme});
+ assert.match(header.textContent,/새해 첫 입찰/);
+ assert.match(card.querySelector('img').src,/clab-moon\/preview/);
+ const links=[...card.querySelectorAll('a[href^="/auction-live.html"]')];
+ assert.equal(links.length,3);
+ for(const link of links){
+  const params=new URL(link.href,'http://test.invalid').searchParams;
+  assert.equal(params.get('edition'),'clab-20270107');
+  assert.equal(params.has('channel'),false);
+  assert.equal(Preview.data(theme,params).channel.id,'atelier-preview');
+ }
+ f.window.CreoStudioTheme.setChannel({...f.channel,id:'clab-1210',broadcastTheme:theme});
+ assert.equal(card.querySelector('strong').textContent,initial);
+ assert.ok(header.textContent.startsWith(initial));
+ assert.match(card.querySelector('img').src,/clab-throne\/preview/);
+ assert.ok(links.every(a=>!a.href.includes('edition=')));
+ assert.deepEqual(f.calls,[]);
+});
+
 test('theme picker exposes only the selected seven choices and isolated scene previews with no save on preview',()=>{
  const f=picker();assert.equal(f.document.querySelectorAll('#theme-styles button').length,9);assert.deepEqual([...f.document.querySelectorAll('#theme-styles button')].map(button=>button.dataset.style),visibleIds);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/auction-live.html"]').length,(visibleIds.length-2)*3);assert.equal(f.document.querySelectorAll('#theme-styles .theme-preview-links a[href^="/broadcast-theme-gallery.html"]').length,visibleIds.length-2);assert.equal(f.document.querySelectorAll('#theme-styles img').length,visibleIds.length-2);assert.match(f.document.querySelector('.theme-gallery-link').textContent,/9개/);
  for(const link of f.document.querySelectorAll('.theme-preview-links a')){const url=new URL(link.href,'http://test.invalid');assert.equal(url.searchParams.has('channel'),false);if(url.pathname==='/auction-live.html'){assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('previewTheme')));assert.match(url.searchParams.get('page'),/^[123]$/);}else{assert.ok(['/broadcast-theme-gallery.html','/broadcast-background.html'].includes(url.pathname));assert.ok(Atelier.presets.some(p=>p.id===url.searchParams.get('theme')));}assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener');link.click();}

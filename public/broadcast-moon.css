@@ -1,0 +1,249 @@
+/* C-LAB • 첫 입찰   |   only the 2027-01-07 overlay. Keep the camera transparent. */
+.th-scene.clab-moon {
+  --th-text:#fff9ea;
+  --th-muted:#dce5ff;
+  --th-accent:#ffdc84;
+  --th-surface:#0c1a40;
+  --th-line:#8397cb80;
+  --u:var(--th-u);
+  --cm-r:calc(20 * var(--u));
+  --cm-edge:linear-gradient(155deg,#fff0bc,#db9242 24%,#99603c 48%,#f4c875 80%,#fff1c4);
+  --cm-night:
+    radial-gradient(ellipse at 5% -40%,#566cc66b,transparent 74%),
+    linear-gradient(156deg,#1b2e68,#0b1942 53%,#101a45 81%,#1f3778);
+  --cm-depth:0 calc(5 * var(--u)) calc(14 * var(--u)) #00071e66;
+  --cm-shadow:0 calc(2 * var(--u)) calc(4 * var(--u)) #040723a8;
+  text-shadow:var(--cm-shadow);
+}
+.clab-moon.cm-sample {background:url('/assets/clab-moon/sky.webp') center/cover}
+.clab-moon .th-plate {
+  border:solid transparent;
+  border-width:calc(36 * var(--u)) calc(52 * var(--u));
+  border-image:url('/assets/clab-moon/plate.webp') 86 111 fill / calc(36 * var(--u)) calc(52 * var(--u)) / 0 stretch;
+  filter:drop-shadow(0 calc(5 * var(--u)) calc(9 * var(--u)) #00072d70);
+}
+.clab-moon .th-surface,.clab-moon .th-bid-box>.th-surface {
+  border:max(1px,calc(1.6 * var(--u))) solid transparent;
+  border-radius:var(--cm-r);
+  background:linear-gradient(#ffffff0a,#19275500 12%) padding-box,
+    var(--cm-night) padding-box,var(--cm-edge) border-box;
+  box-shadow:inset 0 calc(2 * var(--u)) calc(5 * var(--u)) #dee8ff22,
+    inset 0 calc(-5 * var(--u)) calc(9 * var(--u)) #03092576,var(--cm-depth);
+}
+.clab-moon .th-surface::before {
+  content:""; position:absolute; inset:calc(4 * var(--u)); border-radius:calc(var(--cm-r) - 4 * var(--u));
+  border:1px dashed #e5c88046;
+}
+/* Squared viewports are independent of the size and measurements of the text. */
+.clab-moon .cm-turn,.clab-moon .cm-pin {
+  display:block; position:absolute; pointer-events:none; width:calc(42 * var(--u)); height:calc(42 * var(--u));
+}
+.clab-moon .cm-turn {overflow:hidden;filter:drop-shadow(0 calc(3 * var(--u)) calc(3 * var(--u)) #05092a55)}
+.clab-moon .cm-turn .cm-frames {
+  display:block;object-fit:fill!important;width:800%!important;height:500%!important;
+  min-width:0; min-height:0; max-width:none!important;max-height:none!important;
+}
+.clab-moon .cm-pin .cm-turn {inset:0;width:100%;height:100%}
+.clab-moon .cm-glint {
+  position:absolute;opacity:0;pointer-events:none;width:calc(24 * var(--u));height:calc(24 * var(--u));
+  background:radial-gradient(circle,#ffffec 10%,#ffcf6e 65%);
+  clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%);
+}
+.clab-moon .cm-west {left:1%;top:56%}
+.clab-moon .cm-east {right:2%;top:30%}
+.clab-moon .cm-north {top:2%;left:37%;width:calc(16 * var(--u));height:calc(16 * var(--u))}
+
+/* Host introduction. The moon in the lockup is the last frame of the story. */
+.clab-moon .th-program {
+  top:1.7%;width:calc(430 * var(--u));padding:0;display:flex;flex-direction:column;
+  gap:0;isolation:isolate;max-width:45%;
+}
+.clab-moon .cm-wordmark {
+  display:block;width:80%;height:auto;filter:drop-shadow(0 calc(4 * var(--u)) calc(5 * var(--u)) #01092396);
+}
+.clab-moon .th-program .cm-cloud {
+  position:absolute;width:109%;height:auto;top:20%;z-index:-1;
+  filter:drop-shadow(0 calc(4 * var(--u)) calc(10 * var(--u)) #020b3259);
+}
+.clab-moon .th-program>div {
+  display:flex;gap:calc(14 * var(--u));align-items:center;justify-content:center;
+  padding:calc(7 * var(--u)) calc(26 * var(--u));margin-top:calc(-2 * var(--u));
+  border-radius:calc(40 * var(--u));border:calc(1.5 * var(--u)) solid #efbc70;
+  background:#0b1843ee;box-shadow:var(--cm-depth);
+}
+.clab-moon .th-program strong {color:#ffdf98;font-size:calc(23 * var(--u));letter-spacing:-.035em}
+.clab-moon .th-program time {
+  font-size:calc(21 * var(--u));line-height:1.25;color:#fff8e9;margin:0;
+  padding-left:calc(14 * var(--u));border-left:1px solid #d0d6ff77;
+}
+.clab-moon .th-host {padding:calc(22 * var(--u)) calc(58 * var(--u));text-shadow:var(--cm-shadow)}
+.clab-moon .th-host-copy {gap:calc(4 * var(--u))}
+.clab-moon .th-host strong {color:#ffdf99;font-size:calc(42 * var(--u) * var(--th-scale))}
+.clab-moon .th-host span {color:#f9f4ff}
+.clab-moon .cm-host-pin {
+  width:calc(79 * var(--u));height:calc(79 * var(--u));top:calc(-22 * var(--u));left:calc(-26 * var(--u));
+}
+.clab-moon [data-layout-slot="p1-host-2"] .cm-host-pin {left:auto;right:calc(-26 * var(--u))}
+.clab-moon.cm-trio .th-host[data-layout-custom="1"] {max-width:var(--layout-width)!important}
+.clab-moon.cm-trio [data-layout-slot="p1-host-3"][data-layout-custom="1"] {
+  min-width:calc(var(--layout-width,22%) - 2%);
+  max-width:calc(var(--layout-width,22%) - 2%)!important;
+}
+.clab-moon.cm-trio .th-host.cm-multiline {padding-block:calc(15 * var(--u))}
+.clab-moon .cm-multiline .th-host-copy strong {font-size:calc(30 * var(--u) * var(--th-scale));line-height:1.12}
+.clab-moon .cm-multiline .th-host-copy span {font-size:calc(21 * var(--u) * var(--th-scale));line-height:1.2}
+.clab-moon .cm-multiline .th-host-copy>* {word-break:keep-all;overflow-wrap:anywhere;max-width:100%}
+.clab-moon .th-progress {padding:calc(9 * var(--u)) calc(20 * var(--u)) calc(21 * var(--u)) calc(86 * var(--u));height:auto!important}
+.clab-moon .th-progress>div {align-items:center;gap:calc(8 * var(--u))}
+.clab-moon .th-progress span {font-size:calc(23 * var(--u) * var(--th-scale));color:var(--th-text)}
+.clab-moon .th-progress strong {color:var(--th-accent);line-height:1.27}
+.clab-moon .th-progress small {color:var(--th-muted);font-size:.66em}
+.clab-moon .th-progress .cm-fisher {
+  position:absolute;width:calc(110 * var(--u));height:auto;left:calc(-23 * var(--u));bottom:calc(-6 * var(--u));
+  filter:drop-shadow(0 calc(4 * var(--u)) calc(5 * var(--u)) #070d3688);
+}
+.clab-moon .cm-track {display:block;position:relative}
+.clab-moon .cm-track .cm-progress-sign {
+  width:calc(32 * var(--u));height:calc(32 * var(--u));top:calc(-13 * var(--u));left:calc(var(--cm-caught) - 16 * var(--u));
+}
+.clab-moon .th-progress progress,.clab-moon .th-progress progress::-webkit-progress-bar {
+  border-radius:calc(5 * var(--u));background:#4d6396;height:calc(5 * var(--u));margin-top:calc(4 * var(--u));
+}
+.clab-moon .th-progress progress::-webkit-progress-bar {margin-top:0}
+.clab-moon .th-progress progress::-webkit-progress-value {
+  background:linear-gradient(90deg,#e48845,#ffe390);border-radius:inherit;
+}
+.clab-moon .th-ticker {padding-block:calc(10 * var(--u));line-height:1.29}
+.clab-moon .th-ticker .th-surface {--cm-r:calc(32 * var(--u))}
+.clab-moon .th-ticker .th-surface::before {
+  inset:0;border:0;
+  background:radial-gradient(ellipse at center,#ffd890 15%,#e8974999 30%,transparent 62%) left calc(16 * var(--u)) center / calc(20 * var(--u)) calc(20 * var(--u)) no-repeat,
+    radial-gradient(ellipse at center,#ffd890 15%,#e8974999 30%,transparent 62%) right calc(16 * var(--u)) center / calc(20 * var(--u)) calc(20 * var(--u)) no-repeat;
+}
+
+/* Four movable P2 rails. Figures and values retain their native column measurements. */
+.clab-moon .th-bid-box {--cm-r:calc(16 * var(--u))}
+.clab-moon .th-bid-box .th-surface::before {border-color:#ffe5a728}
+.clab-moon .th-terms>div+div::before {background:#c9a868a1}
+.clab-moon .th-terms span {color:var(--th-muted)}
+.clab-moon .th-terms strong {color:#ffe5ac;font-weight:500}
+.clab-moon .th-bid-group h2 {
+  color:#ffdf9c;letter-spacing:0;position:relative;
+}
+.clab-moon .th-bid-group h2::before,.clab-moon .th-bid-group h2::after {
+  background:linear-gradient(90deg,transparent,#e8c78988);
+}
+.clab-moon .th-bid-group h2::after {transform:scaleX(-1)}
+.clab-moon .th-bid-group .cm-medal {
+  top:calc(-8 * var(--u));right:calc(-12 * var(--u));width:calc(41 * var(--u));height:calc(41 * var(--u));
+}
+.clab-moon .cm-medal .cm-glint {width:calc(15 * var(--u));height:calc(15 * var(--u))}
+.clab-moon .cm-medal .cm-west {left:-22%}
+.clab-moon .cm-medal .cm-east {right:-26%}
+.clab-moon .cm-medal .cm-north {top:-34%}
+.clab-moon [data-layout-slot="p2-bidders"] {
+  --cm-night:radial-gradient(ellipse at 15% -24%,#fb73886b,transparent 80%),linear-gradient(128deg,#5a234d,#231e4d 63%,#181b44);
+}
+.clab-moon [data-layout-slot="p2-bidders"] h2 {color:#fff5e5}
+.clab-moon .th-bid-divider {color:#a2aed2}
+.clab-moon .th-bid-row small {color:inherit}
+.clab-moon .th-bids .th-empty {color:#e3e9ff}
+.clab-moon .th-identity {padding:calc(19 * var(--u)) calc(47 * var(--u)) calc(19 * var(--u)) calc(59 * var(--u))}
+.clab-moon .th-identity .th-plate {border-image-width:calc(33 * var(--u)) calc(43 * var(--u))}
+.clab-moon .th-identity .th-lot {flex:0 1 auto;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.clab-moon .th-identity .th-vendor {flex:0 1 auto}
+.clab-moon .cm-lot-pin {
+  width:calc(70 * var(--u));height:calc(70 * var(--u));left:calc(-20 * var(--u));top:calc(-9 * var(--u));
+}
+.clab-moon .th-lot {color:#ffdf93}
+.clab-moon .th-vendor {color:#fff9ed}
+.clab-moon .th-traits {border:0}
+.clab-moon .th-note {--cm-night:linear-gradient(152deg,#24376e,#0d1a43 78%);color:#fff}
+.clab-moon .th-note .th-surface::before,.clab-moon .th-parent .th-surface::before {content:none}
+.clab-moon .th-parent figcaption {--cm-r:calc(12 * var(--u))}
+.clab-moon .th-parent figcaption>span {color:var(--th-accent)}
+.clab-moon .th-parent figure>img {border-radius:calc(12 * var(--u))}
+.clab-moon .th-vendor-logo img {filter:drop-shadow(0 2px 4px #050c28a6)}
+
+/* The line hangs from the actual rod tip, swinging independently of the shot. */
+.clab-moon .th-waiting[data-layout-custom="1"] {
+  left:var(--layout-x,34%)!important;top:var(--layout-y,23%)!important;
+  width:var(--layout-width,32%)!important;transform:none;
+}
+.clab-moon .th-waiting {top:21%;width:36%;text-align:center}
+.clab-moon .th-waiting.cm-center[data-layout-custom="1"] {top:calc(var(--layout-y,35%) - 12%)!important}
+.clab-moon .cm-catch {
+  display:block;position:relative;isolation:isolate;width:calc(384 * var(--u));height:calc(384 * var(--u));
+  margin:0 auto;pointer-events:none;
+}
+.clab-moon .cm-fish,.clab-moon .cm-win {display:block;width:100%;height:100%;position:relative}
+.clab-moon .cm-catch .cm-cloud {
+  position:absolute;width:161%;height:auto;left:-30.5%;bottom:-14%;z-index:-1;
+}
+.clab-moon .cm-thread {
+  position:absolute;top:19.4%;left:92%;height:28%;width:calc(2 * var(--u));background:#ffe1a6;
+  transform-origin:top;box-shadow:0 0 calc(4 * var(--u)) #ffa340c9;
+}
+.clab-moon .cm-thread .cm-turn {
+  width:calc(56 * var(--u));height:calc(56 * var(--u));bottom:calc(-38 * var(--u));left:calc(-27 * var(--u));
+}
+.clab-moon .th-waiting h1,.clab-moon .th-waiting p {
+  margin:0 auto;position:relative;width:fit-content;max-width:100%;
+}
+.clab-moon .th-waiting h1 {
+  font-size:calc(40 * var(--u));color:#ffe5ae;
+  border-radius:calc(50 * var(--u));padding:calc(13 * var(--u)) calc(44 * var(--u));
+  background:#0a1945f5;box-shadow:var(--cm-depth);border:calc(2 * var(--u)) solid #f2c279;
+}
+.clab-moon .th-waiting p {
+  font-size:calc(24 * var(--u));padding:calc(8 * var(--u)) calc(24 * var(--u));color:#fff7e9;
+  background:#0c1746ed;border-radius:calc(28 * var(--u));margin-top:calc(10 * var(--u));
+}
+.clab-moon .cm-prize {width:calc(226 * var(--u));height:calc(226 * var(--u));margin-top:calc(-58 * var(--u))}
+.clab-moon .cm-prize .cm-turn {width:24%;height:24%;top:30%;left:-15%}
+.clab-moon .cm-prize .cm-berry {left:auto;right:-14%;top:56%}
+.clab-moon .cm-prize .cm-firework {width:14%;height:14%;top:36%;left:43%;opacity:0;z-index:-1}
+.clab-moon .th-sold>div {margin-top:calc(-8 * var(--u));padding:calc(32 * var(--u)) calc(66 * var(--u));min-width:calc(458 * var(--u))}
+.clab-moon .th-sold .th-plate {
+  border-image:none;
+  border:max(1px,calc(3 * var(--u))) solid transparent;
+  border-radius:calc(35 * var(--u));
+  background:var(--cm-night) padding-box,var(--cm-edge) border-box;
+  box-shadow:inset 0 0 calc(25 * var(--u)) #080547;
+}
+.clab-moon .th-sold .th-plate::after {
+  content:"";position:absolute;inset:calc(8 * var(--u));border-radius:calc(24 * var(--u));
+  border:calc(1.5 * var(--u)) dashed #edbd6dbb;
+}
+.clab-moon .th-sold>div>span {font-size:calc(28 * var(--u));color:var(--th-muted)}
+.clab-moon .th-sold h1 {line-height:1.2;margin:calc(10 * var(--u)) 0}
+.clab-moon .th-sold strong {line-height:1.16}
+.clab-moon .th-sold p {color:var(--th-muted)}
+
+/* The transparent P3 board moves as one prop. Its top lip is the gecko's perch. */
+.clab-moon .th-buyer-card {
+  border:0;--cm-r:calc(27 * var(--u));padding:calc(25 * var(--u));
+  min-width:min(calc(var(--th-buyer-value-width,148 * var(--u)) + 224 * var(--u)),calc(99% - var(--layout-x,2.5%)));
+}
+.clab-moon .th-buyer-card .cm-peek {
+  --cm-head:min(calc(124 * var(--u)),max(0px,calc(var(--text-anchor-y,15vh) * .86)));
+  height:var(--cm-head);width:auto;position:absolute;left:50%;bottom:calc(100% - var(--cm-head) * .105);
+  margin-left:calc(var(--cm-head) * -.75);filter:drop-shadow(0 calc(5 * var(--u)) calc(4 * var(--u)) #05092a55);
+}
+.clab-moon .th-buyer-section {position:relative}
+.clab-moon .cm-await .th-buyer-empty {display:none}
+.clab-moon .cm-await .th-buyer-section header {padding-bottom:0}
+.clab-moon .cm-board-wait {font-size:calc(24 * var(--u) * var(--th-scale));line-height:1.45;color:var(--th-muted);padding-top:calc(20 * var(--u))}
+.clab-moon .th-buyer-section+.th-buyer-section {border-color:#c4cef066}
+.clab-moon .th-buyer-section header {display:flex;align-items:center;gap:calc(14 * var(--u))}
+.clab-moon .th-buyer-section h2 {color:#ffdf9c;padding-left:calc(50 * var(--u))}
+.clab-moon .th-buyer-section .cm-medal {top:calc(-5 * var(--u));left:0;width:calc(44 * var(--u));height:calc(44 * var(--u))}
+.clab-moon .th-buyer-section+.th-buyer-section .cm-medal {top:calc(15 * var(--u))}
+.clab-moon .th-buyer-entry {border-bottom-color:#cad9ff24}
+.clab-moon .th-buyer-value {border-radius:calc(9 * var(--u));background:#4a68af2b;}
+.clab-moon .th-buyer-entry:first-child .th-buyer-value {background:#ffe79c18}
+.clab-moon .th-board-backdrop {background:linear-gradient(#05113475,#06112ec9),url('/assets/clab-moon/sky.webp') center/cover}
+.clab-moon .cm-board-host {width:calc(172 * var(--u));height:auto;align-self:flex-end;margin-bottom:calc(-29 * var(--u))}
+.clab-moon .th-board-head {border-color:#d2b074}
+.clab-moon .th-board-head h1 {color:#ffe1a2}
+.clab-moon .th-quiz strong {color:var(--th-accent)}

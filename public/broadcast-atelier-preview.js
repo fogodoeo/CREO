@@ -45,6 +45,25 @@ function data(id,params){
   state.themeLayoutPlacements={[id]:layout};state.layoutPlacements=JSON.parse(JSON.stringify(layout));
   assets.push({id:'sample-logo-0',kind:'vendor',vendorId:'sample-vendor-0',targetName:vendorNames[0],imageUrl:'/assets/jjunine/official-logo-alpha.png'},{id:'sample-logo-1',kind:'vendor',vendorId:'sample-vendor-1',targetName:vendorNames[1],imageUrl:'/assets/broadcast-materials/cremine-logo.webp'});
  }
+ if(concept.throne&&params.get('edition')==='clab-20270107'){
+  channel.moonPreview=true;
+  channel.name=channel.shortName='씨랩 · 새해 첫 입찰';
+  channel.shippingDefaults.deliverySchedule.auctionDate='2027-01-07';
+  state.page1ProgressOn=true;
+  state.page1Ticker=state.page2Ticker='새해 첫 입찰  ·  네이버 밴드에서 크레용 검색';
+  state.page2ItemFontSize=33;state.page2BiddersFontSize=20;
+  assets.length=0;
+  if(!empty&&!long){
+   Object.assign(state,{hostName1:'김별빛',hostRole1:'씨랩 진행',hostName2:'한하늘',hostRole2:'스페셜 게스트'});
+   Object.assign(items[0],{name:'A01',vendorName:'달빛게코',note:'먹이 반응 양호',startPrice:50000});
+   items[0].attributes.parents[0].name='겨울별';
+   items[0].bidLog=[{name:'김별빛',amount:35},{name:'은하수',amount:32},{name:'크레별',amount:30}];
+   const sample=items[1];
+   items.length=1;
+   items.push(...['크레별','크레별','은하수','은하수','은하수','김별빛'].map((winnerAlias,i)=>({...sample,id:'moon-'+i,winnerAlias,soldPrice:[180000,190000,110000,95000,70000,650000][i]})));
+   if(variant==='sold'){state.mode='sold';items[0].status='sold';items[0].soldPrice=350000;items[0].winnerAlias='김별빛';}
+  }
+ }
  const gala=id==='material-grand-palace';
  if(gala){
   channel.name=channel.shortName='전국 크레大자랑';

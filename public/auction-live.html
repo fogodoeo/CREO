@@ -14,7 +14,7 @@
     <script src="broadcast-atelier-presets.js?v=20261223-gala"></script>
     <script src="broadcast-themes.js?v=20261201-materials-v2"></script>
     <script src="broadcast-material-layout.js?v=20261223-gala-p2-r2"></script>
-    <script src="broadcast-atelier-preview.js?v=20261223-gala"></script>
+    <script src="broadcast-atelier-preview.js?v=20270107"></script>
     <script src="broadcast-standby.js?v=20260915-reveal-tv"></script>
     <script src="broadcast-parent-photos.js?v=20261220-sire-pair"></script>
     <script src="basic-dice-core.js?v=20260830-balance-v2"></script>
@@ -220,6 +220,8 @@
     <link rel="stylesheet" href="broadcast-grand-palace.css?v=20261223-gala-bid-size-r1">
     <link rel="stylesheet" href="broadcast-note-edge.css?v=20261228-note-edge">
     <script src="broadcast-throne.js?v=20261223-gala"></script>
+    <link rel="stylesheet" href="broadcast-moon.css?v=20270107">
+    <script src="broadcast-moon.js?v=20270107"></script>
     <script src="broadcast-material-content.js?v=20261223-gala-bid-size-r1"></script>
     <script src="broadcast-material-parents.js?v=20261223-gala-p2-r2"></script>
     <script src="broadcast-mobile-renderer.js?v=20261223-gala-completed-r2"></script>
@@ -475,11 +477,18 @@ function reconcileRenderChildren(parent,nextParent){
     [...nextParent.children].forEach((next,index)=>{const key=renderRegionKey(next,index);let current=currentByKey.get(key),source=next.outerHTML;if(current&&['layer','native-scene','sig-scene','mob-scene','th-scene'].includes(key)){syncElementAttributes(current,next);reconcileRenderChildren(current,next)}else if(current&&key==='live-bidders'&&window.CreoBroadcastBidders){if(renderSources.get(current)!==source){window.CreoBroadcastBidders.update(current,next);renderSources.set(current,source)}}else if(current&&key==='dice-overlay'&&current.dataset.diceEvent===next.dataset.diceEvent&&current.querySelector('.dice-result-strip')){renderSources.set(current,source)}else if(!current||renderSources.get(current)!==source){if(current){releaseRenderMedia(current);current.replaceWith(next)}else{parent.append(next)}current=next;rememberRenderSources(current);renderSources.set(current,source)}kept.add(current);const position=parent.children[index];if(position!==current)parent.insertBefore(current,position||null)});
     for(const child of[...parent.children])if(!kept.has(child)){releaseRenderMedia(child);child.remove()}
 }
-function reconcileStage(markup,permitSrc){
+function reconcileStage(markup,permitSrc,moonModel=null){
     const template=document.createElement('template');
     template.innerHTML=markup;
+    const moon=window.CreoBroadcastMoon;
+    if(moonModel&&moon){
+        try{moon.decorate(template.content,moonModel)}
+        catch(error){template.innerHTML=markup;console.warn('C-LAB artwork unavailable',error)}
+    }
     if(permitSrc)CreoBroadcastPermit.mount(template.content,permitSrc);
-    reconcileRenderChildren(stage,template.content)
+    reconcileRenderChildren(stage,template.content);
+    try{moon?.sync(stage,moonModel)}
+    catch(error){console.warn('C-LAB motion unavailable',error)}
 }
 const contributionCounters=new Map();
 function hydrateContributionCounters(){for(const el of stage.querySelectorAll('[data-contribution-key]')){const key=el.dataset.contributionKey,target=Number(el.dataset.contributionValue)||0,old=contributionCounters.get(key);if(old?.element===el&&old.target===target)continue;if(old?.frame)cancelAnimationFrame(old.frame);const from=old?.value??target,entry={element:el,target,value:from,frame:0},start=performance.now();contributionCounters.set(key,entry);const tick=now=>{if(!el.isConnected)return;const progress=Math.min(1,(now-start)/850);entry.value=Math.round((from+(target-from)*progress)*10000)/10000;el.textContent=entry.value.toLocaleString('ko-KR',{maximumFractionDigits:progress===1?4:1});if(progress<1)entry.frame=requestAnimationFrame(tick)};tick(start)}}
@@ -583,7 +592,7 @@ function render(data){
     const revealP2=nextP2View&&CreoBroadcastStandby.shouldReveal(lastP2View,nextP2View);
     if(nextP2View)lastP2View=nextP2View;
     const model=nativeScene?nativeBroadcastModel(data,state,items,assets,progress,profile,visualPreset.material,visualPreset.id):null;
-    const markup=nativeScene?(visualPreset.throne?CreoBroadcastThrone.render(model):visualPreset.mobile?CreoBroadcastMobile.render({...model,mobile:visualPreset.mobileStyle||'live',material:visualPreset.material,variant:visualPreset.id}):visualPreset.signature?CreoBroadcastSignature.render({...model,signature:visualPreset.signature}):CreoBroadcastNative.render(model)):page===1?pageOne(data.channel,state,assets,progress):page===2?pageTwo(data.channel,state,items,assets,progress,data.pricing):profilePageThree(data.channel,state,items,assets);reconcileStage(markup+CreoBroadcastThemes.frame(visualChannel),data.permitSrc);
+    const markup=nativeScene?(visualPreset.throne?CreoBroadcastThrone.render(model):visualPreset.mobile?CreoBroadcastMobile.render({...model,mobile:visualPreset.mobileStyle||'live',material:visualPreset.material,variant:visualPreset.id}):visualPreset.signature?CreoBroadcastSignature.render({...model,signature:visualPreset.signature}):CreoBroadcastNative.render(model)):page===1?pageOne(data.channel,state,assets,progress):page===2?pageTwo(data.channel,state,items,assets,progress,data.pricing):profilePageThree(data.channel,state,items,assets);reconcileStage(markup+CreoBroadcastThemes.frame(visualChannel),data.permitSrc,visualPreset.throne?model:null);
     window.CreoCountdownStartNotice?.sync(stage,page===2&&!editorMode?state:null,activeItem(state,items),channelId,{
         gala:page===2&&visualChannel.broadcastTheme==='material-grand-palace',
         enabled:state.page2ClosingOn!==false,
