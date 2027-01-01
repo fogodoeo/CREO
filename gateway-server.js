@@ -6,7 +6,7 @@ const https = require('node:https');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
-const {isProtectedEntry,entryPath}=require('./operator-entry');
+const {isProtectedEntry,entryPath,applySearchPrivacy}=require('./operator-entry');
 const { redirectVendorNotice } = require('./vendor-notice');
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -15,7 +15,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
     '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff',
     '.ttf': 'font/ttf', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg',
     '.wasm': 'application/wasm', '.gif': 'image/gif', '.avif': 'image/avif', '.pdf': 'application/pdf',
-    '.mov': 'video/quicktime', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8' };
+    '.mov': 'video/quicktime', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8' };
 
 function pageAlias(pathname) {
     if(entryPath(pathname)==='/')return '/welcome.html';
@@ -78,6 +79,7 @@ function createGateway(options = {}) {
                 res.writeHead(400); return res.end('Invalid request target');
             }
             const url = new URL(req.url, publicOrigin);
+            applySearchPrivacy(res,url);
             if (redirectVendorNotice(req.method, url, res)) return;
             if(isProtectedEntry(url.pathname))return proxy(req,res);
             if (!['GET', 'HEAD'].includes(req.method) || url.pathname.startsWith('/api/') || url.pathname === '/health') return proxy(req, res);

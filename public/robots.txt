@@ -1,0 +1,11 @@
+User-agent: *
+Disallow: /api/
+Disallow: /health
+Disallow: /s/
+Disallow: /d/
+Disallow: /v/
+Disallow: /w/
+Disallow: /r/
+Disallow: /o/
+
+Sitemap: https://creok.onrender.com/sitemap.xml

@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { redirectVendorNotice } = require('./vendor-notice');
+const { applySearchPrivacy } = require('./operator-entry');
 const { createBandOAuth } = require('./band-oauth');
 const { createBandMembership } = require('./band-membership');
 const { createBandMonitorStatusReader } = require('./band-monitor-status');
@@ -142,6 +143,7 @@ const CONTENT_TYPES = {
     '.png': 'image/png',
     '.svg': 'image/svg+xml; charset=utf-8',
     '.txt': 'text/plain; charset=utf-8',
+    '.xml': 'application/xml; charset=utf-8',
     '.wasm': 'application/wasm',
     '.webm': 'video/webm',
     '.webp': 'image/webp',
@@ -317,6 +319,7 @@ async function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
     try {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        applySearchPrivacy(res,url);
         if (redirectVendorNotice(req.method, url, res)) return;
         if (await bandDirectory.handle(req, res, url)) return;
 

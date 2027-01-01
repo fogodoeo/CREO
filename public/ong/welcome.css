@@ -1,0 +1,105 @@
+/* The public entrance works before sign-in and without the app runtime. */
+html.ong-page[data-ong-route=welcome] body {
+  background: #f1f4f8;
+}
+.welcome {
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: auto;
+  padding: max(12px, env(safe-area-inset-top)) clamp(20px, 6vw, 28px) max(36px, env(safe-area-inset-bottom));
+  background: var(--od-entry-haze);
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  gap: 28px;
+}
+.welcome .admin-link {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  margin-right: -8px;
+  min-height: var(--od-hit);
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.45;
+  text-decoration: none;
+  color: var(--od-text);
+  border-radius: 10px;
+  touch-action: manipulation;
+}
+.welcome .admin-link:hover, .welcome .admin-link:active { color: var(--od-ink); background: #ffffff9c; }
+.welcome .admin-link:focus-visible { outline: 3px solid var(--od-focus); outline-offset: 1px; }
+.welcome .identity { margin: auto 0; }
+.welcome .identity img {
+  display: block;
+  margin: 0 auto;
+  width: min(82%, clamp(148px, 27svh, 228px));
+  height: auto;
+}
+html.ong-page .welcome .identity h1 {
+  margin: 10px 0 0;
+  font-size: clamp(38px, 11.5vw, 50px);
+  font-weight: 840;
+  line-height: 1.2;
+  letter-spacing: -.055em;
+}
+.welcome .identity .shows {
+  margin: 14px 0 0;
+  color: var(--od-text);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+.welcome .login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--od-action);
+  padding: 14px;
+  color: var(--od-paper);
+  background: var(--od-key);
+  border-radius: var(--od-control);
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 720;
+  touch-action: manipulation;
+  transition: background-color 130ms, transform 130ms var(--od-easing);
+}
+.welcome .login:focus-visible { outline: 3px solid var(--od-focus); outline-offset: 4px; }
+@media (hover: hover) {
+  .welcome .login:hover { background: var(--od-key-ink); }
+}
+.welcome .login:active { background: var(--od-key-pressed); transform: scale(.985); }
+.welcome .access .buyer {
+  margin: 20px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--od-mute);
+}
+@media (min-width: 480px) {
+  .welcome { border-radius: 24px; }
+}
+@media (min-width: 480px) and (min-height: 710px) {
+  html.ong-page[data-ong-route=welcome] body { display: grid; place-items: center; }
+  .welcome { min-height: min(720px, 92svh); }
+}
+@media (max-height: 490px) {
+  .welcome { gap: 12px; padding-block: max(6px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom)); }
+  .welcome .identity img { width: 96px; }
+  html.ong-page .welcome .identity h1 { margin-top: 0; font-size: 32px; }
+  .welcome .identity .shows { margin-top: 6px; }
+  .welcome .access .buyer { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome .identity img { animation: welcome-in .55s var(--od-easing); }
+  @keyframes welcome-in { from { transform: translateY(9px) rotate(-4deg) scale(.95); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome .login:active { transform: none; }
+  .welcome .login { transition: none; }
+}

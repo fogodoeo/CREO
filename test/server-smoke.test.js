@@ -153,9 +153,28 @@ test('HTTP server separates the public home and protected hub while preserving s
     assert.equal(embeddedMonitor.headers.get('location'), '/band-members.html?embedded=1&adminShell=1');
 
     const homeResponse = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(homeResponse.headers.get('x-robots-tag'),null);
+    const entryOrigin = new URL(homeResponse.url).origin;
+    for (const route of ['/main','/welcome.html','/vendor-access.html?company=test',
+                         '/vendor-entries.html','/buyer-shipping.html','/w/abcdefghijk']) {
+        const page = await fetch(entryOrigin + route, { method: 'HEAD', redirect: 'manual' });
+        assert.match(page.headers.get('x-robots-tag') || '', /noindex/, route);
+    }
+    const sitemap = await fetch(entryOrigin + '/sitemap.xml');
+    assert.match(sitemap.headers.get('content-type'), /^application\/xml/);
+    assert.match(await sitemap.text(), /<loc>https:\/\/creok\.onrender\.com\/vendor-access\.html<\/loc>/);
+    const publicLogin = await fetch(entryOrigin + '/vendor-access.html');
+    assert.equal(publicLogin.headers.get('x-robots-tag'), null);
+    assert.match(await publicLogin.text(), /<title>옹동2 업체 로그인<\/title>/);
     assert.equal(homeResponse.status, 200);
     const homeHtml=await homeResponse.text();assert.match(homeHtml,/받으신 전용 링크/);assert.doesNotMatch(homeHtml,/quick-workspace/);
-    const mainResponse=await fetch(`http://127.0.0.1:${port}/main`);assert.equal(mainResponse.status,200);assert.match(await mainResponse.text(),/operator-login/);
+    const mainResponse = await fetch(entryOrigin + '/main');
+    assert.equal(mainResponse.status, 200);
+    const adminHtml = await mainResponse.text();
+    assert.match(adminHtml, /<h1>관리자 로그인<\/h1>/);
+    assert.match(adminHtml, /<form id="operator-login">/);
+    assert.match(adminHtml, /href="\/" aria-label="옹동2 첫 화면"/);
+    assert.doesNotMatch(adminHtml, /quick-workspace/);
 
     const cameraResponse = await fetch(`http://127.0.0.1:${port}/cam.html`);
     assert.equal(cameraResponse.status, 200);
