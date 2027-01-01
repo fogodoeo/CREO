@@ -298,14 +298,15 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         const events=await Promise.all(context.profile.members.map(async member=>{
             const channel=context.catalog.channels.find(channel=>channel.id===member.channelId);
             if(!channel)return null;
-            // The RTB date belongs to the current program, never to a vendor slot.
+            // Read each round's own schedule, including newly added series.
             const vendor=channel.id===context.channel.id?context.vendor:member;
             const settings=channel.id===context.channel.id?currentPolicy:await policy(channel);
             const opensOn=Intake.pending(settings.endsOn,now());
+            const date=channel.nationalRound?.date||settings.endsOn||channel.shippingDefaults?.deliverySchedule?.auctionDate||'';
             return {id:channel.id,name:channel.name,status:channel.status,...(opensOn?{opensOn}:{}),
                 ...(settings.ended?{ended:true}:{}),
                 ...(settings.endsOn&&!settings.closesAt?{endsOn:settings.endsOn}:{}),
-                ...(isRtb(channel)||settings.endsOn?{date:settings.endsOn||channel.shippingDefaults?.deliverySchedule?.auctionDate||''}:{}),
+                ...(date||isRtb(channel)?{date}:{}),
                 entriesOpen:entriesOpen({channel,vendor},settings)};
         }));
         const visible=view(state,context);
@@ -381,13 +382,16 @@ function createVendorEntries(repository, { resolveMediaUrl = async value => valu
         if(!allowed.includes(type))throw fail('이 작업을 실행할 수 없습니다.',403);
         const requestId=cleanText(input.requestId,80);
         if(requestId.length<8)throw fail('요청을 다시 확인해 주세요.',422);
-        const signature=hash({type,entry:input.entry,parent:input.parent,parents:input.parents,id:input.id,expectedVersion:input.expectedVersion,expectedUpdatedAt:input.expectedUpdatedAt,lot:input.lot,order:input.order,startPrice:input.startPrice,teamName:input.teamName,groupId:input.groupId,reason:input.reason,...(input.replaceSubmitted?{replaceSubmitted:true}:{}),...(input.reviewEdit?{reviewEdit:true}:{}),...(input.broadcastDate?{broadcastDate:input.broadcastDate}:{}),...(auctionChannel?{auctionChannelId:auctionChannel.id}:{})});
+        const signature=hash({type,entry:input.entry,parent:input.parent,parents:input.parents,id:input.id,expectedVersion:input.expectedVersion,expectedUpdatedAt:input.expectedUpdatedAt,lot:input.lot,order:input.order,startPrice:input.startPrice,teamName:input.teamName,groupId:input.groupId,reason:input.reason,...(input.replaceSubmitted?{replaceSubmitted:true}:{}),...(input.reviewEdit?{reviewEdit:true}:{}),...(input.expectedAuctionDate?{expectedAuctionDate:input.expectedAuctionDate}:{}),...(input.broadcastDate?{broadcastDate:input.broadcastDate}:{}),...(auctionChannel?{auctionChannelId:auctionChannel.id}:{})});
         const execute=()=>locked(ownerId,async()=>{
             const state=await readOwner(ownerId),key=context.channel.id+':'+type+':'+requestId;
             const previous=state.requests.find(request=>request.key===key);
             if(previous){if(previous.signature!==signature)throw fail('같은 요청으로 다른 내용을 저장할 수 없습니다. 다시 시도해 주세요.');return {state:await read(context),result:previous.result,duplicate:true}}
             // Check after replay so a retry of a committed submission still succeeds after midnight.
             const broadcastDate=context.nationalBroadcast?.date||Intake.scheduledDate(context.channel);
+            if(!operator&&type!=='parent'&&input.expectedAuctionDate&&
+              input.expectedAuctionDate!==(context.channel.nationalRound?.date||broadcastDate||context.channel.shippingDefaults?.deliverySchedule?.auctionDate))
+                throw fail('방송 일정이 변경됐어요. 출품할 방송을 다시 선택해 주세요.',409);
             if(!operator&&type!=='parent'&&broadcastDate&&broadcastDate<(context.nationalBroadcast?.today||intakeDay()))throw fail('방송이 종료되어 출품 내역만 확인할 수 있어요.');
             if(!operator&&context.nationalBroadcast&&['save','submit','withdraw','delete','revise'].includes(type)&&
                 await hasBroadcastLots(context,broadcastDate,context.nationalBroadcast.panel===true))

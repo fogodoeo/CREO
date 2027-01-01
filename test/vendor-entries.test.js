@@ -19,6 +19,19 @@ async function upload(f,label){
  return id;
 }
 
+test('a rescheduled event rejects stale drafts but still replays a committed request',async()=>{
+ const {repository,context}=fixture(),date='2027-01-05';
+ const service=createVendorEntries(repository,{now:()=>Date.parse('2027-01-02T10:00:00+09:00')});
+ Object.assign(context.channel,{dataAdapter:'platform',shippingDefaults:{deliverySchedule:{auctionDate:date}}});
+ const input=command('save',{entry:draft(),expectedAuctionDate:date});
+ await service.command(context,input);
+ const snapshot=JSON.stringify([...repository.rows]);
+ context.channel.shippingDefaults.deliverySchedule.auctionDate='2027-01-06';
+ assert.equal((await service.command(context,input)).duplicate,true);
+ await assert.rejects(service.command(context,{...input,requestId:randomUUID()}),e=>e.status===409&&/방송 일정/.test(e.message));
+ await assert.rejects(service.command(context,{...input,expectedAuctionDate:'2027-01-06'}),/같은 요청/);
+ assert.equal(JSON.stringify([...repository.rows]),snapshot);
+});
 test('only one new entry photo is allowed while legacy sets survive resubmission and can shrink',async()=>{
  const f=fixture(),{repository,context,service}=f;
  const one=await upload(f,'one'),two=await upload(f,'two'),three=await upload(f,'three'),four=await upload(f,'four');

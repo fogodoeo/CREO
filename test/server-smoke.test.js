@@ -79,6 +79,33 @@ test('HTTP server separates the public home and protected hub while preserving s
     assert.equal(health.publicSiteReady, true);
 
     const mobileBase='http://127.0.0.1:'+port;
+    const vendorLogin = mobileBase + '/vendor-access.html';
+    for (const suffix of ['%0A', '%0D%0A', '%20', '%C2%A0', '%E2%80%8B', '.', ')',
+        encodeURIComponent('\n업체페이지:'), encodeURIComponent('업체페이지:')]) {
+        const bad = await fetch(vendorLogin + suffix, { redirect: 'manual' });
+        assert.equal(bad.status, 302, suffix);
+        assert.equal(bad.headers.get('location'), '/vendor-access.html');
+        assert.equal(bad.headers.get('cache-control'), 'no-store');
+        assert.equal(await bad.text(), '');
+    }
+    const recovered = await fetch(vendorLogin + '%0D%0A');
+    assert.equal(recovered.url, vendorLogin);
+    assert.equal(recovered.status, 200);
+    assert.match(await recovered.text(), /data-ong-route="vendor-access"/);
+    for (const suffix of ['', '?notice=1', '?from=kakao', '?section=profile&company=abc']) {
+        const ok = await fetch(vendorLogin + suffix, { redirect: 'manual' });
+        assert.equal(ok.status, 200);
+        assert.equal(ok.headers.get('location'), null);
+        await ok.body.cancel();
+    }
+    for (const suffix of ['x', '%2Fother', '%00', '%ZZ', '.bak', '%0A?from=kakao']) {
+        const other = await fetch(vendorLogin + suffix, { redirect: 'manual' });
+        assert.equal(other.status, 404, suffix);
+        assert.equal(await other.text(), 'Not found');
+    }
+    const post = await fetch(vendorLogin + '%0A', { method: 'POST', redirect: 'manual' });
+    assert.equal(post.status, 404);
+    await post.body.cancel();
     const mobilePage=await fetch(mobileBase+'/vendor-checkout.html');
     assert.equal(mobilePage.status,200);
     const mobileHtml=await mobilePage.text();

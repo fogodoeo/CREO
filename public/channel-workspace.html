@@ -182,6 +182,19 @@ async function copyVendorPage(vendorId,button){
     catch(error){if(requestedChannelId===channelId)toast(error.message)}
     finally{if(button.isConnected)button.disabled=false}
 }
+function entryInviteUrl(channel,vendorId){
+    const url=new URL('/vendor-access.html',location.origin);
+    if(channel.id==='national-cre')url.searchParams.set('company',vendorId);
+    else{
+        url.searchParams.set('entryChannel',channel.id);
+        url.searchParams.set('entryVendor',vendorId);
+        const date=channel.nationalRound?.date||channel.shippingDefaults?.deliverySchedule?.auctionDate;
+        if(date)url.searchParams.set('entryDate',date);
+    }
+    // Leave a harmless last parameter for chat apps that include trailing whitespace.
+    url.searchParams.set('notice','1');
+    return url.href;
+}
 function bindTableActions(){
     CreoWorkspaceVendorAccess.sync({channelId,tab,vendors:data.vendors,onChanged:loadWorkspace});
     if(tab==='vendors'&&channelId==='national-cre'){
@@ -200,7 +213,25 @@ function bindTableActions(){
     }
     document.querySelectorAll('[data-edit]').forEach(button=>button.onclick=()=>{const[type,id]=button.dataset.edit.split(':');openModal(type,data[type].find(record=>record.id===id))});
     document.querySelectorAll('[data-delete]').forEach(button=>button.onclick=()=>{const[type,id]=button.dataset.delete.split(':');deleteRecord(type,id,button)});
-    document.querySelectorAll('[data-vendor-link]').forEach(button=>button.onclick=()=>copyVendorPage(button.dataset.vendorLink,button));
+    document.querySelectorAll('[data-vendor-link]').forEach(button=>{
+        const vendorId=button.dataset.vendorLink;
+        button.onclick=()=>copyVendorPage(vendorId,button);
+        const vendor=data.vendors.find(v=>v.id===vendorId),channel=data.channel;
+        if(!vendor||vendor.active===false||!channel||channel.id!==channelId||button.parentElement.querySelector('[data-entry-invite]'))return;
+        const invite=document.createElement('button');
+        invite.type='button';invite.className='btn';invite.dataset.entryInvite=vendorId;
+        invite.textContent='출품 초대 링크';invite.setAttribute('aria-label',vendor.name+' 출품 초대 링크 복사');
+        invite.onclick=async()=>{
+            if(channelId!==channel.id||invite.disabled)return;
+            invite.disabled=true;
+            try{
+                await navigator.clipboard.writeText(entryInviteUrl(channel,vendorId));
+                toast(vendor.name+' 출품 초대 링크를 복사했어요.');
+            }catch{toast('주소를 복사하지 못했어요. 클립보드 권한을 확인해 주세요.')}
+            finally{invite.disabled=false}
+        };
+        button.before(invite);
+    });
 }
 function field(name,label,value='',type='text',options=''){const id='record-'+name;if(type==='select')return`<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${name}">${options}</select></div>`;if(type==='textarea')return`<div class="field full"><label for="${id}">${label}</label><textarea id="${id}" name="${name}">${esc(value)}</textarea></div>`;return`<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="${type}" value="${esc(value)}"></div>`}
 function optionList(rows,current,label){return`<option value="">선택</option>`+rows.map(r=>`<option value="${esc(r.id)}" ${r.id===current?'selected':''}>${esc(label(r))}</option>`).join('')}

@@ -272,6 +272,12 @@ function createVendorAccess({repository,secret,origin='https://creok.onrender.co
     json(res,200,{...data,...(!data.authenticated?{csrfToken:digest('flow:'+flow)}:{})},{'Set-Cookie':[cookie(flowName,flow,86400)]});return true;
    }
    const s=await session(req);
+   if(route==='/entry-invitation'&&method==='GET'){
+    if(!s||!phone(s.verifiedPhone))throw fail('전화번호 인증 후 다시 로그인해 주세요.',401);
+    const channelId=url.searchParams.get('channel'),vendorId=url.searchParams.get('vendor');
+    const slot=await vendorOpenings?.invitation?.(phone(s.verifiedPhone),channelId,vendorId);
+    json(res,200,{slot:slot||null});return true;
+   }
    if(['/auctions','/auction-companies'].includes(route)&&method==='GET'){
     if(!s||!phone(s.verifiedPhone))throw fail('전화번호 인증 후 다시 로그인해 주세요.',401);
     if(!auctionOnboarding)throw fail('참가 접수를 준비 중이에요.',503);

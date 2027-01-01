@@ -145,10 +145,12 @@
    const modules=[];
    if(regular.length===1)modules.push(regular[0].kind==='national'?'vendor-broadcast':'vendor-entries');
    if(sales.length===1)modules.push('vendor-checkout');
-   const route=(r,key)=>o.run(()=>o.openWorkRow(r.index,r.setupRequired||r.canClaim?'setup':key==='list'?(r.kind==='national'?'booking':'entries'):key==='sales'||key==='chat'?'settlement':'profile',key==='list'&&r.kind==='national'?{date:r.date}:null,key==='chat'));
+   const route=(r,key)=>o.run(()=>o.openWorkRow(r.index,r.setupRequired||r.canClaim?'setup':key==='list'?(r.kind==='national'?'booking':'entries'):key==='sales'||key==='chat'?'settlement':'profile',key==='list'?{date:r.date}:null,key==='chat'));
    const pick=(r,key)=>{
      const date=u.roundDate(r),name=u.roundName(r.name,date)||'방송';
-     return row('pick:'+key+':'+(key==='list'?regular.indexOf(r):r.index),key==='me'?'store':key==='list'?'mic':key==='chat'?'':'wallet',
+     if(key==='list')return u.entryRow('pick:list:'+regular.indexOf(r),r,
+       [multiple?r.vendorName:'',r.panelOnly?'패널 출품':''].filter(Boolean).join('　'));
+     return row('pick:'+key+':'+r.index,key==='me'?'store':key==='chat'?'':'wallet',
        key==='me'?r.vendorName:name,[day(date),key==='me'?name:multiple?r.vendorName:'',r.setupRequired?'등록 필요':
        (r.region&&!u.norm(name).includes(u.norm(r.region))?r.region:'')].filter(Boolean).join('　'));
    };
@@ -187,7 +189,9 @@
        chat?'대화':entries?'출품할 방송':'판매내역';
      const art=home?(pending?window.OngGuide?.cue(pending.step||'permit')?.art:auth?'shop':count?'bank':schedule.length?'camera':intro?'announce':'review'):chat?'talk':entries?'camera':'bank';
      const actions=(focus?guideRow(pending):'')+(home?(!pending&&auth?lines([auth],'me'):'')+
-       lines(waiting.filter(r=>r!==auth),'sales')+lines(schedule.filter(r=>r!==auth),'list')+(pending?'':intro):
+       lines(waiting.filter(r=>r!==auth),'sales')+
+       (schedule.length&&title!=='출품할 방송'?'<h3 class="od-round-section">출품할 방송</h3>':'')+
+       lines(schedule.filter(r=>r!==auth),'list')+(pending?'':intro):
        lines(entries?regular:sales,zone));
      const fallback=entries?'출품할 방송이 없어요':chat?'아직 대화가 없어요':'아직 판매내역이 없어요';
      const body='<div class="wrap frame-work home-work">'+frameLead(title,art)+(actions||(home?'':u.empty(fallback)))+((home||entries)&&agenda.length?u.scheduleLink():'')+'</div>';

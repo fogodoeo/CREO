@@ -24,8 +24,19 @@
   if(national)params.set('portal',row.companyId);
   if(target?.round)params.set('round',target.round);
   if(national&&section==='booking'&&target?.date&&row.broadcasts?.some(d=>d.date===target.date&&!d.past&&d.listed!==false))params.set('date',target.date);
+  if(!national&&section==='entries'&&target?.date&&target.date===row.date)params.set('date',target.date);
   if(section==='profile'||section==='entries')params.set('section',section);
   return (section==='settlement'?'/vendor-checkout.html':national&&section==='booking'?'/vendor-broadcast.html':'/vendor-entries.html')+'?'+params;
+ }
+ function workRows(work){
+  const today=new Date(Date.parse(work.now)+9*3600000).toISOString().slice(0,10);
+  return work.rows.map(r=>({...r,today,finished:r.kind!=='national'&&(!!r.finished||!!r.date&&r.date<today)}));
+ }
+ function nationalTitle(d){
+  const region=String(d.regionName||d.region||'').trim();
+  if(/대\s*자랑/.test(region))return '전국크레대자랑';
+  return ['전국크레자랑',d.season?'시즌'+d.season:'',
+    region&&!d.allRegions&&!/편$/.test(region)?region+'편':region].filter(Boolean).join(' ');
  }
  // A regional account can cover more than one upcoming day. Keep its
  // original selection index: a visible date never grants another account.
@@ -37,15 +48,17 @@
      (row.entriesOpen||calendar&&row.opensOn)?[row]:[];
    for(const d of dates){
     if(!calendar&&(d.opensOn||d.waitForDate)||d.past||d.listed===false||d.paused||d.participationBlocked||!/^\d{4}-\d{2}-\d{2}$/.test(d.date||''))continue;
-    if(national&&!calendar&&Array.isArray(row.agenda)&&!row.agenda.some(a=>a.date===d.date&&!a.opensOn))continue;
+   if(row.today&&d.date<row.today)continue;
+   if(national&&!calendar&&Array.isArray(row.agenda)&&!row.agenda.some(a=>a.date===d.date&&!a.opensOn))continue;
     const key=JSON.stringify([national?'national-cre':row.channelId,row.companyId||row.vendorId,d.date]);
     if(seen.has(key))continue;
     seen.add(key);
-    const name=national?['전국크레자랑',d.season?'시즌'+d.season:'',d.region&&/대자랑/.test(d.region)?'':d.region?d.region+'편':''].filter(Boolean).join(' '):row.name;
-    out.push({...row,date:d.date,name,opensOn:d.opensOn,season:d.season,region:national?d.region:row.region,panelOnly:!!d.panelOnly,entryCount:national?d.count:row.entryCount});
+   const season=d.season||(national?row.agenda?.find(a=>a.date===d.date)?.season:undefined);
+   const name=national?nationalTitle({...d,season}):row.name;
+   out.push({...row,date:d.date,name,opensOn:d.opensOn,season,region:national?d.region:row.region,panelOnly:!!d.panelOnly,entryCount:national?d.count:row.entryCount});
    }
   }
   return out.sort((a,b)=>a.date.localeCompare(b.date)||String(a.name).localeCompare(String(b.name),'ko'));
  }
- return {state,ordered,destination,isHistory,primarySection,upcoming};
+ return {state,ordered,destination,isHistory,primarySection,upcoming,nationalTitle,workRows};
 });

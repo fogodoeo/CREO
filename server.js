@@ -7,6 +7,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const { redirectVendorNotice } = require('./vendor-notice');
 const { createBandOAuth } = require('./band-oauth');
 const { createBandMembership } = require('./band-membership');
 const { createBandMonitorStatusReader } = require('./band-monitor-status');
@@ -316,6 +317,7 @@ async function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
     try {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+        if (redirectVendorNotice(req.method, url, res)) return;
         if (await bandDirectory.handle(req, res, url)) return;
 
         if (url.pathname.startsWith('/api/band-oauth/')) {

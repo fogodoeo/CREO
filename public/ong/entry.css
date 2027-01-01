@@ -146,6 +146,8 @@ html[data-ong-ui] .entry-photo-thumb-add:has(>svg)::before{margin:auto}
  border-radius:0;background:var(--od-haze);color:var(--od-ink);
 }
 #sheet.entry-sheet:has(.od-compact)>header{padding:12px 16px 9px;background:transparent}
+#sheet.broadcast-sheet>header #sheet-title{min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;font-size:1.0625rem;line-height:1.38}
+#sheet.broadcast-sheet>header button{flex:none}
 #sheet:has(.od-compact) .entry-step-scroll{padding:0 12px 24px;scroll-padding:16px}
 #sheet:has(.od-compact) .bulk-columns,#sheet .od-compact [data-photo-kind="animal"] .entry-photo-fields:has(.entry-photo-add):not(:has(button)){display:none}
 #sheet:has(.od-compact) .bulk-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}

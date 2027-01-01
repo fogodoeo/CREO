@@ -88,7 +88,7 @@ test('Kakao returns to the intended profile once and keeps the account membershi
     const submit=source.slice(source.indexOf("  if($('kakao-form'))"),source.indexOf("  form('phone-form'"));
     const callback=source.slice(source.lastIndexOf("  run(async()=>{"),source.lastIndexOf('})();'));
     const storage=new Map(),form={},states=[];
-    const ctx={company:id,q:new URLSearchParams('section=profile&company='+id),$:()=>form,
+    const ctx={URLSearchParams,company:id,q:new URLSearchParams('section=profile&company='+id),$:()=>form,
         sessionStorage:{getItem:k=>storage.get(k),removeItem:k=>storage.delete(k),setItem:(k,v)=>storage.set(k,v)},
         run:fn=>fn(),refresh:async()=>{},request:async()=>{},enter:async()=>states.push(ctx.q.get('section')),history:{replaceState(){}}};
     vm.runInNewContext(submit,ctx);form.onsubmit();

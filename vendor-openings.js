@@ -34,9 +34,10 @@ function createOpenings({repository,directory,loadCatalog,lock,now=Date.now,touc
    if((await repository.getRowsByKeys(['vendor_entries_v1::'+profile.id])).length)return false;
    return true;
  }
- async function list(phone,operator=false,term){
+ async function list(phone,operator=false,term,target){
    if(!operator&&!validPhone(phone))return [];
-   const doc=await read(),slots=doc.slots.filter(x=>!x.closedAt&&(!term||clean(x.name).includes(term)));
+   const doc=await read(),slots=doc.slots.filter(x=>!x.closedAt&&(!term||clean(x.name).includes(term))&&
+     (!target||x.channelId===target.channelId&&x.vendorId===target.vendorId));
    if(!slots.length)return [];
    const {channels}=await loadCatalog(),rows=[];
    for(const slot of slots){
@@ -121,6 +122,10 @@ function createOpenings({repository,directory,loadCatalog,lock,now=Date.now,touc
    }
    return [...rows.values()];
  }
- return {names,offers:(phone,term)=>list(phone,false,term),request:(body,phone)=>update(body,phone||''),review:body=>update(body),queue:()=>list('',true)};
+ async function invitation(phone,channelId,vendorId){
+   if(!channelId||!vendorId)return null;
+   return (await list(phone,false,'',{channelId,vendorId}))[0]||null;
+ }
+ return {names,invitation,offers:(phone,term)=>list(phone,false,term),request:(body,phone)=>update(body,phone||''),review:body=>update(body),queue:()=>list('',true)};
 }
 module.exports={createOpenings};

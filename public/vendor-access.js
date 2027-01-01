@@ -98,7 +98,38 @@
    if(!linked){go('panel-account');return;}
    await chooseCompany(linked.id);return;
   }
-  if(await resumeFiling())return;if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork(initial);return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
+  if(!q.has('section')&&!q.has('company')&&(q.has('entryChannel')||q.has('entryVendor')))return enterInvitation(initial);
+  if(await resumeFiling())return;
+  if(state.requestResults?.length){go('request-result');return;}if(!q.get('section')&&!q.get('company')&&!company&&(state.companies.length||state.participations?.length)){await openWork(initial);return;}if(q.get('section')==='companies'&&state.companies.length){go('companies');return;}if(q.get('section')==='profile'&&state.companies.some(c=>c.id===company)){const c=state.companies.find(c=>c.id===company);if(c.canClaim)await request('claim',{id:company});await loadProfile();return;}if(state.companies.some(c=>c.id===company)){await chooseCompany(company);return;}if(state.ownerSetups?.length){go('owner-pending');return;}if(company){const selected=(await request('search?id='+encodeURIComponent(company))).companies[0];if(selected){await selectDirectoryCompany(selected);return;}company='';sessionStorage.removeItem('vendor-setup-company');}if(state.participations?.length){await openWork();return;}if(state.companies.length===1){await chooseCompany(state.companies[0].id);return;}if(state.companies.length){go('companies');return;}if(state.requests.length){go('pending');return;}await openAuctions();}
+ // A link is a pointer, never proof of membership. Work rows are rebuilt
+ // from the verified account on this visit and select rechecks the IDs.
+ async function enterInvitation(initial){
+  const channelId=q.get('entryChannel'),vendorId=q.get('entryVendor'),date=q.get('entryDate');
+  const closed=()=>go('entry-closed');
+  if(!channelId||!vendorId||channelId.length>128||vendorId.length>128||
+     q.getAll('entryChannel').length!==1||q.getAll('entryVendor').length!==1||q.getAll('entryDate').length>1||
+     date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return closed();
+  const member=state.participations?.find(p=>p.channelId===channelId&&p.vendorId===vendorId);
+  if(member){
+    const model=window.CreoVendorWork;
+    workRows=model.workRows(initial?.rows?initial:await request('work'));
+    const assigned=model.upcoming(model.ordered(workRows)).filter(r=>
+      (!date||date===r.date)&&(r.kind==='national'?
+      !!date&&r.companyId===member.nationalCompanyId:r.channelId===channelId&&r.vendorId===vendorId));
+    if(assigned.length!==1)return closed();
+    const r=assigned[0];
+    return openWorkRow(r.index,r.kind==='national'?'booking':'entries',{date:r.date});
+  }
+  const {slot}=await request('entry-invitation?'+new URLSearchParams({channel:channelId,vendor:vendorId}));
+  if(slot&&(!date||date===slot.date))return chooseResult({slot});
+  // Preserve self-registration only for channels which already offer it.
+  joinAuctions=(await request('auctions')).auctions;
+  joinAuction=joinAuctions.find(a=>a.kind==='channel'&&a.id===channelId&&(!date||a.date===date));
+  if(!joinAuction)return closed();
+  joinVendors=(await request('auction-companies?channel='+encodeURIComponent(channelId))).companies;
+  const candidate=joinVendors.find(v=>v.id===vendorId&&v.canConnect);
+  return candidate?chooseResult(candidate,true):closed();
+ }
  async function loadProfile(){return openProfileFor(company)}
  async function openProfileFor(id){
   if(globalThis.OngScreens?.profile&&globalThis.OngMobile?.state()?.zone&&
@@ -122,7 +153,7 @@
  function form(id,fn){if($(id))$(id).onsubmit=e=>{e.preventDefault();run(fn);};}
  async function openWork(initial){
   if(!initial?.rows&&!window.OngMobile?.state()?.zone)go('work-loading');
-  try{const data=initial?.rows?initial:await request('work'),today=new Date(Date.parse(data.now)+9*3600000).toISOString().slice(0,10);workRows=data.rows.map(r=>({...r,today,finished:!!r.date&&r.date<today}));go('work');}
+  try{const data=initial?.rows?initial:await request('work');workRows=window.CreoVendorWork.workRows(data);go('work');}
   catch(e){go('work-error');throw e;}
  }
  function workHtml(){
@@ -151,7 +182,7 @@
    await navigate(section,row.companyId,chat);return;
   }
   const data=await request('select',{channelId:row.channelId,vendorId:row.vendorId});
-  openVendorScreen(window.CreoVendorWork.destination(row,data.token,section,section==='settlement'?(target||row.settlementTarget):null)+(chat?'#chat':''));
+  openVendorScreen(window.CreoVendorWork.destination(row,data.token,section,section==='settlement'?(target||row.settlementTarget):target)+(chat?'#chat':''));
  }
  // Every result is an existing selection flow, never a grant by typed text.
  let opening=null,knownName='',searchTimer;
@@ -227,8 +258,11 @@
   try{joinVendors=(await request('auction-companies?channel='+encodeURIComponent(id))).companies;go('auction-vendors');}catch(e){go('auctions-error');throw e;}
  }
  async function finishAuctionJoin(vendorId){
-  const data=await request('select',{channelId:joinAuction.id,vendorId});
-  const href='/vendor-entries.html?'+new URLSearchParams({event:joinAuction.id,token:data.token,section:'entries'});
+  const {id:channelId,date}=joinAuction;
+  const data=await request('select',{channelId,vendorId});
+  const params=new URLSearchParams({event:channelId,token:data.token,section:'entries'});
+  if(date)params.set('date',date);
+  const href='/vendor-entries.html?'+params;
   if(!window.OngScreens?.embedded||!window.OngScreens.depart(href))location.href=href;
  }
  function render(){
@@ -247,6 +281,9 @@
    'auction-vendors':()=>heading('업체 선택',esc(joinAuction.name))+(joinVendors.length?joinVendors.map(v=>`<button type="button" class="result" data-join-vendor="${esc(v.id)}"><span><strong>${esc(v.name)}</strong><small>${v.connected?'내 업체 · 출품 등록':v.canConnect?'대표 번호 연결':'연결 확인 필요'}</small></span><span class="chevron" aria-hidden="true">›</span></button>`).join(''):'<p class="empty">첫 참가 업체를 등록해 주세요.</p>')+action('auction-new-vendor','새 업체 등록','secondary'),
    'auction-connect':()=>heading(joinVendor?'대표 번호 연결':'업체 등록',esc(joinAuction.name))+`<form id="auction-join-form">${joinVendor?'<p class="setup-company"><strong>'+esc(joinVendor.name)+'</strong></p>':field('업체명','auction-vendor-name','maxlength="40" autocomplete="organization" required')}<p class="muted">대표 번호 ${esc(fmt(state.phone))}</p><label class="check"><input id="auction-owner-consent" type="checkbox" required><span>이 업체의 대표이며, 이 번호로 연결해요.</span></label><div class="actions"><button class="primary">연결하고 출품 등록</button></div></form>`,
    'auction-protected':()=>heading('대표 번호를 확인해 주세요',esc(joinVendor.name))+'<p class="muted">등록된 대표 번호로 로그인하거나 운영자에게 연결을 요청해 주세요.</p><a class="help-link" href="tel:01049278600">운영자에게 문의</a>'+action('auction-back-vendors','업체 목록으로','secondary'),
+   'entry-closed':()=>heading('이 링크로는 출품할 수 없어요')+
+    (state.companies.length||state.participations?.length?action('reload-work','내 방송 보기'):'')+
+    action('work-auctions','내 업체 찾기','secondary'),
    'work-loading':()=>heading('내 경매')+'<p role="status">출품·낙찰·정산 상태를 확인하고 있어요…</p>',
    'filing-owner':()=>heading('대표 계정으로 로그인해 주세요','이 계정에서는 해당 업체의 신고 정보와 서명을 볼 수 없어요.')+action('filing-switch','다른 계정으로 로그인')+action('filing-exit','내 경매로 이동','text-button'),
    'filing-member':()=>heading('업체 계정으로 로그인해 주세요','해당 업체의 대표와 승인된 직원만 양도인 정보를 확인할 수 있어요.')+action('filing-switch','다른 계정으로 로그인')+action('filing-exit','내 경매로 이동','text-button'),
@@ -321,10 +358,10 @@
   bind('reload-work',openWork);bind('work-auctions',openAuctions);bind('reload-auctions',openAuctions);
   bind('opening-list',openAuctions);
   form('open-request',async()=>{
-    const id=opening?.id;if(!id)return;
+    const {id,date}=opening||{};if(!id)return;
     const data=await request('opening-request',{id,consent:true});
     if(!data.connected||!data.channelId||!data.vendorId)throw Error('연결 상태를 다시 확인해 주세요.');
-    await refresh();joinAuction={id:data.channelId};await finishAuctionJoin(data.vendorId);
+    await refresh();joinAuction={id:data.channelId,date};await finishAuctionJoin(data.vendorId);
   });
   for(const b of document.querySelectorAll('[data-join-auction]'))b.onclick=()=>run(()=>selectAuction(b.dataset.joinAuction));
   for(const b of document.querySelectorAll('[data-join-vendor]'))b.onclick=()=>run(async()=>{
@@ -355,6 +392,15 @@
    sessionStorage.setItem('vendor-remember',String($('remember').checked));
    sessionStorage.removeItem('vendor-pending-profile');
    sessionStorage.removeItem('vendor-pending-panel');
+   sessionStorage.removeItem('vendor-pending-entry');
+   if(!q.has('section')){
+     const target={};
+     for(const key of ['entryChannel','entryVendor','entryDate','company']){
+       if(q.getAll(key).length===1&&q.get(key)&&q.get(key).length<=128)target[key]=q.get(key);
+     }
+     if(target.company||target.entryChannel&&target.entryVendor)
+       sessionStorage.setItem('vendor-pending-entry',JSON.stringify({target,until:Date.now()+900000}));
+   }
    if(q.get('section')==='hatch-lab')sessionStorage.setItem('vendor-pending-panel','hatch-lab');
    if(q.get('section')==='profile'&&company&&company===q.get('company'))sessionStorage.setItem('vendor-pending-profile',company);
   };
@@ -613,7 +659,18 @@
     const resume=target&&target===company&&!q.has('company')&&!q.has('section')&&!q.has('error');
     if(resume){q.set('section','profile');q.set('company',company);}
     if(panel)q.set('section','hatch-lab');
-   history.replaceState(null,'',panel?'/hatch-lab':'/vendor-access.html'+(resume?'?section=profile&company='+encodeURIComponent(company):''));
+   let pending;
+   try{pending=JSON.parse(sessionStorage.getItem('vendor-pending-entry')||'null')}catch{}
+   sessionStorage.removeItem('vendor-pending-entry');
+   const restored=new URLSearchParams();
+   if(!resume&&!panel&&!q.has('company')&&!q.has('section')&&!q.has('error')&&pending?.until>Date.now()){
+     for(const key of ['company','entryChannel','entryVendor','entryDate']){
+       const val=pending.target?.[key];
+       if(typeof val==='string'&&val&&val.length<=128){q.set(key,val);restored.set(key,val)}
+     }
+     if(restored.size)company=restored.get('company')||'';
+   }
+   history.replaceState(null,'',panel?'/hatch-lab':'/vendor-access.html'+(resume?'?section=profile&company='+encodeURIComponent(company):restored.size?'?'+restored:''));
    }
    await enter();
    if(q.has('error'))error('카카오 로그인을 완료하지 못했어요. 다시 시도해 주세요.');

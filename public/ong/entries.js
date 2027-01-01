@@ -6,13 +6,76 @@
  const entryLimit=10;
  const numberTag=number=>'<span class="listing-ticket" aria-label="방송 번호 '+e(number)+'">'+e(number)+'</span>';
  function roundIntro(r,scene=''){
-   const label=u.roundName(r.name,u.roundDate(r))||'출품';
-   const national=/전국\s*크레\s*자랑/.test(label);
-   const subject=national?label.replace(/전국\s*크레\s*자랑/g,'').replace(/시즌\s*\d+/g,'').replace(/^[\s·:/-]+|[\s·:/-]+$/g,'').trim():'';
-   const season=national&&label.match(/시즌\s*\d+/)?.[0];
-   if(scene)return frameLead(e(subject||label),scene,subject?'전국크레자랑'+(season?' '+e(season):''):'','','round-intro');
-   return '<div class="round-intro"><h2>'+e(subject||label)+'</h2>'+
-     (subject?small('전국크레자랑'+(season?' '+e(season):'')):'')+'</div>';
+   const {when,name}=u.entryRound(r);
+   if(scene)return frameLead(e(name),scene,e(when),'','round-intro');
+   return '<div class="od-entry-destination"><span class="od-round-day">'+e(when)+'</span> <strong>'+e(name)+'</strong></div>';
+ }
+ // Only signed-in accounts can change between memberships. A shared entry
+ // link stays scoped to its original store, even in a signed-in webview.
+ function roundPicker({event,scope,action,hasHistory}){
+   const store=window.EntryPreviewStore,model=window.CreoVendorWork;
+   if(!store?.live||store.code||!store.token?.startsWith('va1.')||!model)return null;
+   const portal=new URLSearchParams(location.search).get('portal');
+   const matches=r=>r.kind==='national'?event.id==='national-cre'&&r.companyId===(portal||scope):
+     r.channelId===event.id&&r.vendorId===scope;
+   const current=r=>matches(r)&&r.date===event.date;
+   const base='/api/platform/vendor-access/';
+   const opts={cache:'no-store',credentials:'same-origin'};
+   let marker,choices=[],csrf='',pending=false;
+   function active(node){return node===marker&&node.isConnected&&el('#drawer')?.open}
+   function render(html){
+     u.sheet('출품할 방송','<div id="od-round-list">'+html+'</div>');
+     marker=el('#od-round-list');
+   }
+   const failed=()=>render('<p role="status">방송을 불러오지 못했어요.</p>'+row('dock:dates','refresh','다시 시도')+
+     row('local-dates','cal','현재 방송의 다른 날짜 보기'));
+   async function load(){
+     const node=marker;
+     try{
+       const response=await fetch(base+'session?home=1',{...opts,signal:AbortSignal.timeout(10000)});
+       if(!response.ok)throw Error();
+       const data=await response.json();
+       if(!active(node))return;
+       if(!data.authenticated||data.phoneVerificationRequired||!data.csrfToken||!data.work?.rows?.some(matches)){
+         render(u.empty('연결된 업체를 확인해 주세요.')+row('work','store','내 업체 보기'));return;
+       }
+       const rows=model.workRows(data.work);
+       const multiple=new Set(rows.map(r=>r.vendorName)).size>1;
+       csrf=data.csrfToken;
+       choices=model.upcoming(rows);
+       render((map(choices,(r,i)=>u.entryRow('choose-round:'+i,r,
+         [multiple?r.vendorName:'',r.panelOnly?'패널 출품':''].filter(Boolean).join('　'),current(r)))||
+         u.empty('지금 출품할 방송이 없어요.'))+
+         (hasHistory?row('past-dates','list','지난 출품 보기'):'')+
+         (rows.some(r=>r.unavailable)?row('dock:dates','refresh','누락된 방송 다시 불러오기'):''));
+     }catch{if(active(node))failed()}
+   }
+   return function choose(cmd,control){
+     if(cmd==='dock:dates'){
+       pending=false;csrf='';choices=[];
+       render('<p role="status">방송을 불러오고 있어요.</p>');
+       void load();return;
+     }
+     if(cmd==='local-dates')return action('dock:dates',control);
+     const node=marker,r=choices[Number(cmd.split(':')[1])];
+     if(!r||pending||!csrf||!node||!active(node)||!node.contains(control))return;
+     if(current(r))return u.closeSheet();
+     pending=true;node.setAttribute('aria-busy','true');
+     const national=r.kind==='national',body=national?{id:r.companyId}:{channelId:r.channelId,vendorId:r.vendorId};
+     void (async()=>{
+       try{
+         const response=await fetch(base+'select',{...opts,method:'POST',headers:{'Content-Type':'application/json','x-vendor-csrf':csrf},
+           body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+         const result=await response.json();
+         if(!active(node))return;
+         if(!response.ok||!result.token||(national?result.companyId!==r.companyId:
+            result.channelId!==r.channelId||result.vendorId!==r.vendorId))throw Error();
+         const url=model.destination(r,result.token,national?'booking':'entries',{date:r.date});
+         u.closeSheet();
+         if(!window.OngScreens?.visit(url))location.assign(url);
+       }catch{if(active(node))failed()}
+     })();
+   };
  }
  function formatWeight(x){return x==null||x===''?'':String(x).replace(/\s*g$/i,'')+'g'}
  function listing(item,index){
@@ -180,8 +243,10 @@
    const body=o.idle?'<div class="wrap listings">'+frameLead('출품할 방송','calendar')+info+o.idle+'</div>':viewing?'<div class="wrap listings '+(items.length>=8?'many':'few')+'">'+roundIntro(event,'camera')+
      (event.date&&window.EntryPreviewStore?.live?roundActions():'')+(o.agenda?u.scheduleLink():'')+info+
      (o.before||'')+surface+'<div id="promotion-hint"></div>'+controls+'</div>':
-     '<div class="wrap '+(edit?'edit-area':'personal-file')+'">'+(!edit?frameLead('업체정보','profile'):'')+'<slot name="native"></slot></div>';
+     '<div class="wrap '+(edit?'edit-area':'personal-file')+'">'+(edit?roundIntro(event):frameLead('업체정보','profile'))+'<slot name="native"></slot></div>';
+   const choose=viewing&&!o.idle&&roundPicker(o);
    const handle=async(cmd,control)=>{
+     if(choose&&(cmd==='dock:dates'||cmd==='local-dates'||cmd.startsWith('choose-round:')))return choose(cmd,control);
      if(cmd==='calendar'&&viewing)return u.openSchedule(o.agenda,event.date,o.today);
      if(cmd==='store-pickup'&&viewing)return control.togglePickup?.();
      if(cmd==='store-address'&&viewing)return el('[data-cmd="store-pickup"]')?.openPickup?.();
@@ -202,7 +267,7 @@
      return action(cmd,control);
    };
    const screenKey=key+':'+zone+':'+(edit?'edit':'read');
-   if(!u.page({role,zone,name,logo,messages:o.messages,todo:profileDue?1:0,profile:profileDue,date:viewing&&!o.idle?(day(event.date)||'방송'):'',
+   if(!u.page({role,zone,name,logo,messages:o.messages,todo:profileDue?1:0,profile:profileDue,date:viewing&&!o.idle?'방송 변경':'',
     body,action:handle,updateHint,hintFailure,guideExpired:()=>{if(!failed)updateHint()},dispose:()=>unwatch?.(),input,key:screenKey,persist:viewing}))return;
    if(viewing){updateHint();pickupSession(event);if(savedTop&&el('.inside').scrollTop===0)el('.inside').scrollTop=savedTop}
    else if(o.node)u.slot(o.node);
@@ -216,8 +281,7 @@
    const agenda=allEvents.filter(r=>!r.ended&&(r.entriesOpen||r.opensOn)&&['draft','active'].includes(r.status)&&
       /^\d{4}-\d\d-\d\d$/.test(r.date||r.endsOn)).map(r=>({...r,date:r.date||r.endsOn}));
    const name=profile?.name||state.vendor?.name,logo=profile?.logoUrl||state.vendor?.logoUrl;
-   const code=label=>label?.replace(/\s*\d{4}[.-]\d{2}[.-]\d{2}.*$/,'').trim();
-   const title=/^rtb(?:-|$)/i.test(event.id)?'RTB':code(event.name||event.title)||'출품';
+   const title=u.entryRound(event).name;
    const controls=[$('open-import')&&row('import','link','피들에서 가져오기'),$('manage-parents')&&row('parents','photo','부모·혈통 관리'),
      !panel&&state.entryRules?.panelAssigned===true&&$('add-panel-entry')&&row('panel','plus','패널 개체 등록')].filter(Boolean).join('');
    const jump=url=>leave(()=>{if(!window.OngScreens?.visit(url))location.assign(url)},zone==='me');
@@ -225,7 +289,7 @@
      const [type,k]=cmd.split(':');
      if(type==='dock'){
        if(k==='dates'){
-         const other=events.map((r,i)=>row('broadcast:'+i,'cal',u.roundName(r.name||r.title,r.date)||'방송',day(r.date),r.id===event.id?ic('tick',20):chevron)).join('');
+         const other=events.map((r,i)=>u.entryRow('broadcast:'+i,r,r.ended?'종료':'',r.id===event.id)).join('');
          return u.sheet('출품할 방송',other+row('work','store','내 방송 전체'));
        }
        if(k==='list'){if(edit)return $('entry-back')?.click();if(zone!=='list'&&!o.continueTab?.('entries'))jump(pageUrl('entries'));return}
@@ -233,6 +297,8 @@
        if(k==='me'){if(zone!=='me'&&!o.continueTab?.('profile'))jump(pageUrl('profile'));return}
        if(k==='sales'||k==='chat')return jump(pageUrl('settlement')+(k==='chat'?'#chat':''));
      }
+     if(type==='past-dates')return u.sheet('지난 출품',events.map((r,i)=>!r.entriesOpen?
+       u.entryRow('broadcast:'+i,r,'',r.id===event.id):'').join(''));
      if(type==='work')return jump('/vendor-access.html');
      if(type==='broadcast'){u.closeSheet();if(events[k]&&events[k].id!==event.id)jump(pageUrl('entries',events[k].id));return}
      if(type==='lot'){
@@ -250,8 +316,8 @@
        panel:entry.auctionKind==='event',status:entry.status,locked:!!entry.changeLocked,note:x.note,
        extra:[x.sireId,x.damId,x.siblingId,x.hatchlingId].map(id=>state.parents?.find(p=>p.id===id)?.name).filter(Boolean).join(' ')};
    });
-   show({agenda:agenda.length?agenda:null,event:{...event,name:title},items:list,panel,name,logo,zone,edit,profile,profileDue,ready,scope:name,setup:o.setup,
-     filingKey:o.filingKey,resumeFiling:o.resumeFiling,payKey:o.payKey,
+   show({agenda:agenda.length?agenda:null,event:{...event,name:title},items:list,panel,name,logo,zone,edit,profile,profileDue,ready,scope:state.vendor?.id||name,setup:o.setup,
+     filingKey:o.filingKey,resumeFiling:o.resumeFiling,payKey:o.payKey,hasHistory:events.some(r=>!r.entriesOpen),
      controls:controls?'<section class="surface">'+controls+'</section>':'',add:!!$('add-entry'),action,node:$('content')});
  }
  // Profile responses may arrive between pointerdown and click. Keep focus,

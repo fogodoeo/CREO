@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const {isProtectedEntry,entryPath}=require('./operator-entry');
+const { redirectVendorNotice } = require('./vendor-notice');
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -77,6 +78,7 @@ function createGateway(options = {}) {
                 res.writeHead(400); return res.end('Invalid request target');
             }
             const url = new URL(req.url, publicOrigin);
+            if (redirectVendorNotice(req.method, url, res)) return;
             if(isProtectedEntry(url.pathname))return proxy(req,res);
             if (!['GET', 'HEAD'].includes(req.method) || url.pathname.startsWith('/api/') || url.pathname === '/health') return proxy(req, res);
             let pathname;

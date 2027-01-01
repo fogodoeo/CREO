@@ -139,6 +139,18 @@
      (all,b,y,m,d)=>(!y||y===year)&&+m===+month&&+d===+day?b:all)
     .replace(/\(\s*\)/g,'').replace(/(?:\s+·\s+)+/g,' · ').replace(/·\s*·/g,'·').replace(/^[·\s|]+|[·\s|]+$/g,'').replace(/\s{2,}/g,' ');
  }
+ function entryRound(r){
+   const date=roundDate(r)||roundDate({date:r?.endsOn});
+   const when=day(date).replace(/^(\d+)\.(\d+) /,'$1월 $2일')||'날짜 미정';
+   const name=roundName(r?.name||r?.title,date)||'방송';
+   return {date,when,name,label:when+' '+name};
+ }
+ function entryRow(cmd,r,detail='',current=false){
+   const {when,name}=entryRound(r);
+   const title='<span class="od-round-day">'+e(when)+'</span> <span class="od-round-name">'+e(name)+'</span>';
+   return btn(cmd,cell(title,e(detail))+(current?ic('tick',20):chevron),'row od-row od-round-option',
+     current?'aria-current="true"':'');
+ }
  const tel=p=>String(p||'').replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3');
  const abbreviated=s=>String(s||'').trim().replace(/^\s*20\d\d[.\-/]\d{1,2}[.\-/]\d{1,2}\s*/,'');
  const host=document.createElement('ong-mobile');host.hidden=true;
@@ -487,7 +499,7 @@
    const profile=o.switchShop?
      btn('dock:shop',label+ic('down',15),'frame-user','aria-label="'+e(o.name||'업체')+' 업체 선택" aria-haspopup="dialog"'):
      btn('dock:me',label,'frame-user','aria-label="'+e(o.name)+' '+(shop?'업체정보':'내 정보')+'"');
-   const stamp=o.tools??(o.date?btn('dock:dates',ic('cal',18,1.9)+'<span>'+e(o.date)+'</span>'+ic('down',15),'date','aria-haspopup="dialog" aria-label="'+(shop?'방송 선택':'내 낙찰과 방송 일정')+'"'):'');
+   const stamp=o.tools??(o.date?btn('dock:dates',ic('cal',18,1.9)+'<span>'+e(o.date)+'</span>'+ic('down',15),'date','aria-haspopup="dialog" aria-label="'+(shop?(o.date==='방송 변경'?'방송 변경':'방송 선택'):'내 낙찰과 방송 일정')+'"'):'');
    const head='<div class="ptop merchant-head frame-head deck-head">'+profile+'<div class="screen-tools">'+stamp+'</div></div>';
    const tabs=frameNav({frame:'five',zone},{shop,profile:o.profile,messages:o.messages||0,todo:o.todo||0});
    return render({...o,key:o.key||o.role+':'+zone},'<div class="workspace '+o.role+' frame-sample">'+nav({},o.role,head+o.body,o.bottom||'',false,tabs)+'</div>');
@@ -589,5 +601,5 @@
  }
  scope.OngMobile={profileStatus,dock,island,onActive,slot,putBack,gate,page,reset,sheet,closeSheet,notify,el,invoke,clearTab,retire,park,restore,active:()=>!!view&&!host.hidden,state:()=>view,
   tabSuperseded:()=>!!routing?.next,canAutoGuide:()=>!retired&&!interacted&&!intent&&!drawer.open,
-  base,scheduleLink,openSchedule,promoLink,openPromo,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,spot,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,kakao,local};
+  base,scheduleLink,openSchedule,promoLink,openPromo,applyStyles,deliveryMark,version,frameNav,e,map,btn,cta,ic,spot,icon,cell,small,chip,pair,empty,won,price,logo,pic,photo,thumbWithNumber,compactSale,stageArt,frameLead,field,chevron,row,day,dot,norm,tel,tabs,toggler,paymentSymbol,abbreviated,roundDate,roundName,entryRound,entryRow,kakao,local};
 })(window);

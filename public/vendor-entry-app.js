@@ -542,7 +542,8 @@
     $('entry-form').addEventListener('input', () => { dirty = true; keepDraft(); renderEntryPreview(); });
     if(standard){
       const caption=$('content').querySelector('.entry-caption');
-      caption.textContent=entry.lot||entry.code||(rtbProgram(currentEvent())?rtbDay(currentEvent(),true):currentEvent()?.name)||'RTB';
+      caption.textContent=entry.lot||entry.code||(Store.live&&window.OngEntries?'':currentEvent()?.name||'');
+      caption.hidden=!caption.textContent;
       $('content').querySelector('h1').after(caption);
       $('entry-live-preview').hidden=true;
     }
@@ -621,7 +622,7 @@
         if (!profileReady(profile)) { busy = false; openProfilePopup(true); return false; }
         if (Store.live) {
           if(!window.CreoEntryReview){errorAt('entry-error','미리보기를 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.');return false;}
-          if (!await window.CreoEntryReview.confirmEntries({entry:structuredClone(draft),channelId:eventId,date:currentEvent()?.date,vendor:state.vendor,standard:state.entryRules?.morphStandard==='rtb-v1',
+          if (!await window.CreoEntryReview.confirmEntries({entry:structuredClone(draft),channelId:eventId,date:currentEvent()?.date,roundLabel:window.OngMobile?.entryRound?.(currentEvent())?.label,vendor:state.vendor,standard:state.entryRules?.morphStandard==='rtb-v1',
             parents:parents(),photoUrl,submitLabel:draft.approved?'변경안 보내기':draft.reviewEdit?'수정 저장':'출품하기'}))return false;
         }
       }
@@ -1450,7 +1451,9 @@
       if (role === 'vendor' && section === 'profile') await renderProfile();
       else if (role === 'vendor' && new URLSearchParams(location.search).get('edit') === 'example') editEntry(entries().find(e => e.id === 'entry-draft') || blankEntry());
       else renderList();
-    } catch (e) { $('content').innerHTML = `<div class="entry-title"><h1>화면을 열 수 없어요</h1><p class="inline-error" role="alert">${esc(e.message)}</p><button type="button" class="primary" id="retry-entry">다시 시도</button></div>`; $('retry-entry').onclick = start; }
+    } catch (e) { $('content').innerHTML = `<div class="entry-title"><h1>화면을 열 수 없어요</h1><p class="inline-error" role="alert">${esc(e.message)}</p><button type="button" class="primary" id="retry-entry">다시 시도</button></div>`; const retry=$('retry-entry');
+      if(e.roundChanged){retry.textContent='내 방송 보기';retry.onclick=()=>location.assign('/vendor-access.html')}
+      else retry.onclick = start; }
   }
   window.addEventListener('message', async event => {
     if (Store.live) return;

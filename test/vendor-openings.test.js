@@ -22,6 +22,22 @@ async function fixture(t){
  const publish=()=>service.review({channelId,name,vendorId,date,action:'publish'});
  return {...f,directory,first,second,publish,get,service,later:()=>{now+=6*86400000;f.advance(6*86400000)}};
 }
+test('entry links only look up a published, unclaimed slot and never transfer access',async t=>{
+ const f=await fixture(t),path='entry-invitation?channel='+channelId+'&vendor='+vendorId;
+ assert.equal((await f.get(f.client(),path)).status,401);
+ assert.deepEqual((await f.get(f.first,path)).json(),{slot:null});
+ const {id}=await f.publish();
+ assert.deepEqual((await f.get(f.first,path.replace(vendorId,'second'))).json(),{slot:null});
+ assert.deepEqual((await f.get(f.first,path.replace(channelId,'other'))).json(),{slot:null});
+ assert.deepEqual((await f.get(f.first,'entry-invitation')).json(),{slot:null});
+ const slot=(await f.get(f.first,path)).json().slot;
+ assert.equal(slot.id,id);assert.equal(slot.name,name);assert.equal(slot.date,date);
+ assert.deepEqual(Object.keys(slot).sort(),['auction','date','id','name','panel']);
+ assert.equal((await f.post(f.first,'select',{channelId,vendorId})).status,403);
+ assert.equal((await f.post(f.second,'opening-request',{id,consent:true})).status,200);
+ assert.equal((await f.get(f.first,path)).json().slot,null);
+ assert.equal((await f.post(f.first,'select',{channelId,vendorId})).status,403);
+});
 test('first verified phone connects directly to an offered seller and other users cannot take it',async t=>{
  const f=await fixture(t);
  const res=await f.call(f.first,'GET','/api/platform/operator-vendors/openings');assert.ok([401,403].includes(res.status));

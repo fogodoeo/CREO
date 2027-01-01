@@ -4,6 +4,8 @@
   const short = /^\/(?:w|v)\/([A-Za-z0-9_-]{8,24})$/.exec(location.pathname);
   const code = params.get('code') || short?.[1] || '';
   const token = params.get('token') || '';
+  const expectedDate=params.get('section')==='entries'&&params.get('event')&&params.get('date');
+  const eventDate=state=>state.events?.find(r=>r.id===state.channelId)?.date||'';
   let selected = params.get('event') || '', current = null, localMedia = [], recovery = null;
   let mutationEpoch = 0, readSequence = 0;
   const credential = () => code ? { code } : { token };
@@ -54,11 +56,16 @@
     const sequence = ++readSequence, epoch = mutationEpoch;
     const query = new URLSearchParams({ ...credential(), ...(selected ? { event: selected } : {}) });
     const result = prefetched || await request('vendor-entries?' + query);
+    if (selected && result.state.channelId !== selected) throw Error('경매가 일치하지 않아요. 업체 링크를 다시 열어 주세요.');
     if(!prefetched&&result.state.bookingSummary?.mode==='regional-cycle-v1'&&params.get('section')!=='profile'&&(/\/vendor-entries\.html$/.test(location.pathname)||/^\/w\//.test(location.pathname))){
       if(globalThis.OngScreens)globalThis.OngScreens.redirecting=true;
-      location.replace('/vendor-broadcast.html?'+new URLSearchParams({...credential(),event:result.state.bookingSummary.channelId||result.state.channelId,...(params.get('portal')?{portal:params.get('portal')}:{})}));
+      const next=new URLSearchParams({...credential(),event:result.state.bookingSummary.channelId||result.state.channelId});
+      if(params.get('portal'))next.set('portal',params.get('portal'));
+      if(expectedDate)next.set('date',expectedDate);
+      location.replace('/vendor-broadcast.html?'+next);
     }
-    if (selected && result.state.channelId !== selected) throw Error('경매가 일치하지 않아요. 업체 링크를 다시 열어 주세요.');
+    if(expectedDate&&result.state.bookingSummary?.mode!=='regional-cycle-v1'&&eventDate(result.state)!==expectedDate)
+      throw Object.assign(Error('방송 일정이 변경됐어요. 출품할 방송을 다시 선택해 주세요.'),{roundChanged:true});
     const scope = { ownerId: result.state.ownerId, eventId: result.state.channelId };
     const [storedMedia, storedDraft] = await Promise.all([record('media', undefined, false, scope), record('draft', undefined, false, scope)]);
     if (current && (epoch !== mutationEpoch || sequence !== readSequence || result.state.version < current.version)) return merged();
@@ -114,6 +121,7 @@
     }
     for (const id of referenced) await flushPhoto(id);
     const payload = { ...input }; delete payload.media; delete payload.channelId; delete payload.requestId;
+    if(input.type!=='parent'&&eventDate(current)&&selected!=='national-cre')payload.expectedAuctionDate=eventDate(current);
     const signature = JSON.stringify(payload);
     // Persist the request ID before sending so reload/network retries remain idempotent.
     let pending = await record('request');

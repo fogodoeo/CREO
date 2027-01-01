@@ -20,11 +20,11 @@
     lastOwner=owner.id;
   }
   const upcoming=rounds.find(x=>!x.past);
-  const r=rounds.find(x=>x.date===dateInView)||upcoming;
+  const r=dateInView?rounds.find(x=>x.date===dateInView):upcoming;
   window.OngScreens?.bookingDate?.(r?.date,!!r&&r===upcoming);
   if(!r){
-    const note=agenda.length?'방송 8일 전부터 출품할 수 있어요.':'아직 배정된 방송이 없어요.';
-    const old=rounds.length?'<section class="surface">'+row('dates','list','지난 출품 보기')+'</section>':'';
+    const note=dateInView?'선택한 방송에 출품할 수 없어요.':agenda.length?'방송 8일 전부터 출품할 수 있어요.':'아직 배정된 방송이 없어요.';
+    const old=rounds.length?'<section class="surface">'+row('dates','list',upcoming?'다른 방송 선택':'지난 출품 보기')+'</section>':'';
     entries.show({scope:owner.id,name:owner.name,logo:owner.logoUrl,items:[],event:{id:'national-cre',date:'',entriesOpen:false},
       filingKey:api.filingKey,resumeFiling:api.resumeFiling,agenda,today,
       idle:u.empty(note)+u.scheduleLink()+old+'<section class="surface">'+row('work','store','내 방송 전체')+'</section>',
@@ -36,9 +36,7 @@
    .sort((a,b)=>String(a.displayNumber).localeCompare(String(b.displayNumber),'en',{numeric:true}));
   const reservation=state.reservations.find(r=>r.date===date&&r.status==='confirmed');
   function nameOf(x){
-    if(/대\s*자랑/.test(x.region))return '전국크레대자랑';
-    const season=state.dates.find(d=>d.date===x.date)?.season;
-    return '전국크레자랑'+(season?' 시즌'+season:'')+' '+(x.region||'')+(x.allRegions||/편$/.test(x.region)?'':'편');
+   return window.CreoVendorWork.nationalTitle({...x,season:state.dates.find(d=>d.date===x.date)?.season});
   }
   const img=x=>x?.thumbnailUrl||x?.url||'';
   let free=-1;
@@ -66,7 +64,7 @@
   async function action(cmd){
    const [type,k]=cmd.split(':');
    if(type==='dock'){
-    if(k==='dates')return u.sheet('출품할 방송',rounds.map((x,i)=>row('date:'+i,'cal',nameOf(x),day(x.date),x===r?ic('tick',20):chevron)).join('')+row('work','store','내 방송 전체'));
+   if(k==='dates')return u.sheet('출품할 방송',rounds.map((x,i)=>u.entryRow('date:'+i,{date:x.date,name:nameOf(x)},x.past?'종료':x.panelOnly?'패널 출품':'',x===r)).join('')+row('work','store','내 방송 전체'));
     if(k==='list')return;
     if(k==='me')return $('nav-profile')?.click();
     if(k==='jobs'||k==='sales'||k==='chat'){
@@ -75,6 +73,8 @@
      return;
     }
    }
+   if(type==='past-dates')return u.sheet('지난 출품',rounds.map((x,i)=>x.past?
+     u.entryRow('date:'+i,{date:x.date,name:nameOf(x)},'',x===r):'').join(''));
    if(type==='work')return $('channel-picker')?.click();
    if(type==='date'){u.closeSheet();if(rounds[k]){dateInView=rounds[k].date;show(api)}return}
    if(cmd==='add'&&canAdd){
@@ -93,7 +93,7 @@
   }
   entries.show({scope:owner.id,name:owner.name,logo:owner.logoUrl,items,event:{name:nameOf(r),id:'national-cre',date,ended:r.past},
     filingKey:api.filingKey,resumeFiling:api.resumeFiling,
-    agenda,today,panel,booked:assigned.length>0,add:canAdd,action,controls:controls?'<section class="surface">'+controls+'</section>':''});
+   agenda,today,panel,hasHistory:rounds.some(x=>x.past),booked:assigned.length>0,add:canAdd,action,controls:controls?'<section class="surface">'+controls+'</section>':''});
  }
  function formatForm(sheet){
   for(const container of sheet.querySelectorAll('#entry-step-form .entry-step-scroll,[data-bulk-row]')){

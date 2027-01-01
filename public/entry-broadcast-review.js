@@ -83,7 +83,7 @@
  function init(){
   if(dialog)return;
   dialog=document.createElement('dialog');dialog.id='entry-review-dialog';dialog.className='entry-review-dialog';dialog.setAttribute('aria-labelledby','entry-review-title');
-  dialog.innerHTML=`<header class="entry-review-head"><h2 id="entry-review-title">방송 화면 미리보기</h2>
+  dialog.innerHTML=`<header class="entry-review-head"><div><h2 id="entry-review-title">방송 화면 미리보기</h2><p id="entry-review-round" hidden></p></div>
     <button type="button" id="entry-review-close" class="icon-button" aria-label="미리보기 닫기">×</button></header>
    <div class="entry-review-body">
     <label id="entry-review-select" hidden>확인할 개체 <select id="entry-review-row"></select></label>
@@ -141,6 +141,8 @@
   const token=++sequence;clearTimeout(loadTimer);abort?.abort();abort=new AbortController();payload=null;bounds=null;view='zoom';choice='';ready=false;confirm.disabled=true;
   frame.style.visibility='hidden';frame.src='about:blank';
   $('entry-review-title').textContent='방송 화면 미리보기';
+  $('entry-review-round').textContent=options.roundLabel||'';
+  $('entry-review-round').hidden=!options.roundLabel;
   $('entry-review-picks').hidden=$('entry-review-photos').hidden=true;
   $('entry-review-caption').textContent='';message.textContent='방송 화면 불러오는 중…';$('entry-review-retry').hidden=true;
   viewport.style.height='120px';dialog.querySelector('.entry-review-body').scrollTop=0;
@@ -155,7 +157,7 @@
    if(options.date&&date&&date!==options.date)throw Error('선택한 방송일과 일치하지 않아요. 회차를 다시 확인해 주세요.');
    const tag=/^national-cre(?:-|$)/.test(id)?'전크자':/^rtb(?:-|$)/.test(id)?'RTB':'';
    const day=String(options.date||date).match(/^\d{4}-(\d\d)-(\d\d)$/);
-   if(tag&&day)$('entry-review-title').textContent=Number(day[1])+'.'+Number(day[2])+' '+tag+' 미리보기';
+   if(!options.roundLabel&&tag&&day)$('entry-review-title').textContent=Number(day[1])+'.'+Number(day[2])+' '+tag+' 미리보기';
    options.channelData=data;
    const e=options.entry,copy=options.standard?root.CreoMorphTemplate.broadcastCopy(e):{morph:e.morph||''},safe=v=>String(v||'').replace(/[|:]/g,' ');
    const hidden=e.winnerOnlyPhotos||[],privacy=$('entry-review-private');

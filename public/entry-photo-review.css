@@ -3,6 +3,9 @@
 .entry-review-dialog::backdrop{background:rgb(12 20 30 / .5)}
 .entry-review-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line)}
 .entry-review-head h2{margin:0;font-size:20px;font-weight:650}
+.entry-review-head>div{min-width:0}
+.entry-review-head #entry-review-round{font-size:16px;line-height:1.4;color:var(--ink);font-weight:650;word-break:keep-all;overflow-wrap:anywhere}
+.entry-review-head .icon-button{flex:none}
 .entry-review-head p,.entry-review-caption{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
 .entry-review-body{max-height:calc(92dvh - 172px);overflow:auto;padding:20px 24px}
 .entry-review-switch{display:flex;gap:8px;margin-bottom:12px}

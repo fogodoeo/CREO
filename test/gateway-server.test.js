@@ -33,6 +33,25 @@ async function fixture(t) {
     return { root, core, gateway, url, options, received };
 }
 
+test('a broken public notice link recovers before proxying or loading a workspace', async t => {
+    const { url, root, received } = await fixture(t);
+    await fs.writeFile(path.join(root, 'vendor-access.html'), 'login page');
+    for (const method of ['GET', 'HEAD']) {
+        const res = await fetch(url + '/vendor-access.html%E2%80%8B', { method, redirect: 'manual' });
+        assert.equal(res.status, 302);
+        assert.equal(res.headers.get('location'), '/vendor-access.html');
+        assert.equal(res.headers.get('cache-control'), 'no-store');
+        assert.equal(await res.text(), '');
+    }
+    const page = await fetch(url + '/vendor-access.html%0A');
+    assert.equal(page.url, url + '/vendor-access.html');
+    assert.equal(await page.text(), 'login page');
+    assert.equal(received.length, 0);
+    const untouched = ['/vendor-access.html.bak', '/vendor-access.html%0A?from=kakao', '/v/abcdefghij%0A'];
+    for (const suffix of untouched) await (await fetch(url + suffix, { redirect: 'manual' })).text();
+    assert.deepEqual(received.map(item => item.url), untouched);
+});
+
 test('gateway preserves existing shortlinks and does not expose backend credentials', async t => {
     const { url, received } = await fixture(t);
     for (const [route, file] of [['/', 'welcome.html'], ['/d/abcdefghijk', 'buyer-shipping.html'],

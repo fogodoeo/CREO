@@ -60,11 +60,15 @@
    <div>${['sire','dam'].map((role,i)=>`<label><input type="checkbox" role="switch" aria-label="${i?'모':'부'}개체 사진 송출" data-photo-access="${role}" ${attrs} ${roles.includes(role)?'':'checked'}><span><span class="photo-role">${i?'모':'부'}개체 </span>송출</span></label>`).join('')}</div></fieldset>`;
  }
  const privacySelection=el=>Array.from(el.querySelectorAll('[data-photo-access]:not(:checked)'),input=>input.dataset.photoAccess);
+ function entryDestination(date){
+  const d=state.dates.find(v=>v.date===date);
+  return d&&window.CreoVendorWork&&window.OngMobile?.entryRound?.({date,name:window.CreoVendorWork.nationalTitle(d)})?.label||'';
+ }
  async function reviewRows(rows){
   if(!window.CreoEntryReview)throw Error('미리보기를 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.');
   return window.CreoEntryReview.confirmEntries({
    entries:rows.map(({row,i})=>({...structuredClone(row),position:i+1,referenceDetails:structuredClone(row.parents)})),
-   vendor:state.vendor,date:selected,channelId:state.dates.find(d=>d.date===selected)?.previewChannelId||'national-cre',
+   vendor:state.vendor,date:selected,roundLabel:entryDestination(selected),channelId:state.dates.find(d=>d.date===selected)?.previewChannelId||'national-cre',
    photoUrl:id=>{const m=photo(id);return m?.thumbnailUrl||m?.url||photoUrls.get(id);},
    submitLabel:rows.length>1?rows.length+'마리 저장':editingSubmitted.has(rows[0].row.id)?'수정 저장':'출품 등록'
   });
@@ -332,7 +336,8 @@
   if(error.status===409)$('#step-error').insertAdjacentHTML('beforeend',' <button type="button" class="text" data-action="auction-photo-refresh">최신 자료 불러오기</button>');
  }
  function modal(title,body,editing=false){
-  $('#sheet-title').textContent=title;$('#sheet-body').innerHTML=body;sheet.className='broadcast-sheet'+(editing?' entry-sheet':'');
+  const label=selected&&title===dateLabel(selected)?entryDestination(selected):'';
+  $('#sheet-title').textContent=label||title;$('#sheet-body').innerHTML=body;sheet.className='broadcast-sheet'+(editing?' entry-sheet':'');
   sheet.querySelectorAll('textarea[data-entry-note]').forEach(input=>{
    const index=Number(input.dataset.entryNote),previous=reservation()?.entries[index];
    input.entryNoteField=window.EntryNotePolicy.bind(input,{previous:previous?previous.note??'':undefined,counter:$('#note-count-'+index),error:$('#note-hint-'+index),onChange:result=>{const error=$('#step-error');if(result.valid&&error&&[window.EntryNotePolicy.MESSAGE,`개체 ${index+1}: ${window.EntryNotePolicy.MESSAGE}`].includes(error.textContent))error.textContent='';}});

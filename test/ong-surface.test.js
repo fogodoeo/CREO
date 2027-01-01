@@ -401,6 +401,7 @@ test('shop information goes straight to the named business while switching and l
  const window={CreoVendorWork:{ordered:rows=>rows,upcoming:rows=>rows},OngMobile:{
   page:settings=>{screen=settings},sheet:(title,html)=>sheets.push([title,html]),closeSheet(){},
   icon:()=>'',frameLead:name=>name,map:(arr,fn)=>arr.map(fn).join(''),row:(...args)=>args.join(' '),
+  entryRow:(cmd,r,detail)=>[cmd,r.date,r.name,detail].join(' '),
   roundDate:r=>r.date,roundName:s=>s,day:v=>v,norm:v=>v,scheduleLink:()=>'방송 일정과 발송 안내'
  }};
  vm.runInNewContext(read('ong/access.js'),{window,document:{getElementById:()=>({hidden:true})}});
