@@ -155,6 +155,10 @@ test('HTTP server separates the public home and protected hub while preserving s
     const homeResponse = await fetch(`http://127.0.0.1:${port}/`);
     assert.equal(homeResponse.headers.get('x-robots-tag'),null);
     const entryOrigin = new URL(homeResponse.url).origin;
+    const pasted = await fetch(entryOrigin + '/%E2%80%8B', { redirect: 'manual' });
+    assert.equal(pasted.status, 302);
+    assert.equal(pasted.headers.get('location'), '/');
+    assert.equal(await pasted.text(), '');
     for (const route of ['/main','/welcome.html','/vendor-access.html?company=test',
                          '/vendor-entries.html','/buyer-shipping.html','/w/abcdefghijk']) {
         const page = await fetch(entryOrigin + route, { method: 'HEAD', redirect: 'manual' });

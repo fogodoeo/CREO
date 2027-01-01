@@ -6,6 +6,7 @@ const path = require('node:path');
 const { once } = require('node:events');
 const { createGateway } = require('../gateway-server');
 const { applySearchPrivacy } = require('../operator-entry');
+const { redirectVendorNotice } = require('../vendor-notice');
 const origin = 'https://creok.onrender.com';
 const dir = path.join(__dirname, '..', 'public');
 
@@ -43,6 +44,28 @@ test('the brand and vendor links are available in the initial HTML, without JS o
         assert.match(body, /받으신 전용 링크/);
         assert.doesNotMatch(body, /quick-workspace|operator-login|data-token|\/api\/|[?&]code=/);
     }
+});
+
+test('messenger whitespace on the short public home link recovers without modifying private paths', async t => {
+    const open = await site(t);
+    for (const method of ['GET', 'HEAD']) {
+        for (const suffix of ['%E2%80%8B', '%20', '%C2%A0', '%0A', '%E2%80%8C', '%EF%BB%BF',
+            encodeURIComponent('업체페이지:'), encodeURIComponent(')\u2060')]) {
+            const response = await open('/' + suffix, method);
+            assert.equal(response.status, 302, suffix);
+            assert.equal(response.headers.get('location'), '/');
+            assert.equal(response.headers.get('cache-control'), 'no-store');
+            assert.equal(await response.text(), '');
+        }
+    }
+    const response = await open('/');
+    assert.equal(response.status, 200);
+    await response.text();
+    for (const route of ['/', '/%20?code=abcd', '/%2F%20', '/%2Finvite', '/hey', '/abc%20',
+        '/%E0', '/%2520', '/v/abcdefghijk%20', '/main%20', '/%20'.padEnd(60, 'a'), '/vendor-access.html?from=app']) {
+        assert.equal(redirectVendorNotice('GET', new URL(route, origin), {}), false, route);
+    }
+    assert.equal(redirectVendorNotice('POST', new URL('/%20', origin), {}), false);
 });
 
 test('the discoverable site map contains exactly the two public addresses and a working IndexNow proof', async t => {
