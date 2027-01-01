@@ -472,7 +472,7 @@
 .kit-page.ong-root{margin:0;min-height:100dvh;background:var(--od-desktop);color:var(--od-ink)}
 .kit-page main{width:min(100%,720px);margin:auto;min-height:100dvh;padding:clamp(16px,4vw,32px);background:var(--od-paper)}
 .kit-page h1{font-size:var(--od-title);line-height:1.35;letter-spacing:-.04em;margin:0 0 18px}
-.kit-page #rtb-material>a>img{display:block;width:100%;height:auto}
+.kit-page .od-promo>a>img{display:block;width:100%;height:auto}
 .kit-page .kit-archive{border-top:1px solid var(--od-rule);min-height:52px;display:flex;align-items:center;color:var(--od-mute);font-size:var(--od-note);text-decoration:underline;text-underline-offset:4px}
 .od-promo .kit-campaign{word-break:keep-all;overflow-wrap:anywhere}
 .od-promo .kit-cover.kit-wide,.od-promo .kit-cover.kit-wide button,
@@ -504,18 +504,21 @@
 .kit-campaign .kit-line strong{font-size:var(--od-body);letter-spacing:-.035em}
 .kit-campaign .kit-save{flex:none}
 .kit-campaign .kit-choices{display:grid;grid-template-columns:1fr 1.18fr 1fr;background:var(--od-fill);border-radius:var(--od-control);padding:4px}
+.kit-campaign .kit-posters{grid-template-columns:repeat(2,minmax(0,1fr));margin-block-end:12px}
 .kit-campaign .kit-choices button{min-height:44px;font-size:var(--od-note);font-weight:610;color:var(--od-text);border-radius:10px;line-height:1.35;padding:5px 1px}
 .kit-campaign .kit-choices [aria-pressed=true]{background:var(--od-paper);font-weight:750;color:var(--od-ink);box-shadow:var(--od-panel-shadow)}
 .kit-campaign .kit-subject{margin:16px 0 14px}
-.kit-campaign .kit-subject h3{margin:0;font-size:var(--od-heading);letter-spacing:-.035em;font-weight:740;line-height:1.45;text-wrap:pretty}
+.kit-campaign .kit-subject h3{margin:0;font-size:var(--od-heading);letter-spacing:-.035em;font-weight:740;line-height:1.45;text-wrap:balance}
 .kit-campaign .kit-subject button{flex:none;min-height:44px;gap:4px;font-size:var(--od-note);font-weight:650;color:var(--od-text);text-decoration:underline;text-underline-offset:4px}
 .kit-campaign .kit-actions{display:grid;grid-template-columns:1.9fr 1fr;gap:8px}
 .ong-root .kit-campaign .kit-actions button{margin:0;border-radius:var(--od-control);min-height:52px;font-weight:670;line-height:1.4;font-size:var(--od-label);padding:10px 5px;gap:6px}
 .kit-campaign .kit-actions .kit-all{background:var(--od-ink);color:var(--od-paper)}
 .kit-campaign [data-copy=text]{background:var(--od-fill);color:var(--od-ink)}
+.kit-campaign .kit-share{display:flex;flex-wrap:wrap;gap:8px}
+.kit-campaign .kit-share :is(a,button){flex:1 1 132px;display:flex;align-items:center;justify-content:center;gap:5px;min-height:48px;padding:8px 5px;border-radius:var(--od-control);font-size:var(--od-note);font-weight:650;line-height:1.4;background:var(--od-fill);color:var(--od-text);text-decoration:none}
 .kit-campaign article{user-select:text;color:var(--od-text);line-height:1.66;margin:18px 0;font-size:var(--od-label)}
 .kit-campaign article p{margin:0 0 .9em}
-.kit-campaign article a,.kit-page #rtb-material>a{color:var(--od-focus);text-decoration:underline;text-underline-offset:4px}
+.kit-campaign article a,.kit-page .od-promo>a{color:var(--od-focus);text-decoration:underline;text-underline-offset:4px}
 .kit-campaign article a{display:inline-flex;min-height:44px;align-items:center;max-width:100%}
 .kit-campaign :is(a,button):focus-visible,.kit-page .kit-archive:focus-visible,.ong-root .kit-full button:focus-visible{outline:3px solid var(--od-focus);outline-offset:2px}
 .ong-root .kit-full button:focus-visible{outline-color:var(--od-paper)}

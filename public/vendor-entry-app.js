@@ -211,6 +211,10 @@
         else count.textContent='등록 개체 '+list.length;
       }
     }
+    if (role==='vendor' && currentEvent()?.id==='clab-20270107' && currentEvent().date==='2027-01-07') {
+      $('content').querySelector('.entry-title').insertAdjacentHTML('beforeend',
+        '<div class="rtb-list-tools"><a href="/clab-promo-20270107.html" target="_blank" rel="noopener noreferrer" aria-label="씨랩 홍보 자료 새 창에서 열기">홍보 자료 <span aria-hidden="true">↗</span></a></div>');
+    }
     if ($('add-entry') && panelOnly()) {
       $('add-entry').textContent='＋ 패널개체 등록';
       $('open-import').textContent='패널개체 가져오기';

@@ -5,6 +5,7 @@ const Instagram=require('./public/ong/instagram');
 const {isRtb}=require('./rtb-broadcast-date');
 const januaryRtb=require('./public/ong/rtb-20270105');
 const seoulOpener=require('./public/ong/jeoncre-20270104');
+const januaryClab=require('./public/ong/clab-20270107');
 const {format,valid}=require('./public/contact-number');
 const {start}=require('./broadcast-booking');
 
@@ -30,14 +31,17 @@ function publicTitle(channel,date,national){
  const label=plain(channel.name).replace(/(?:\s*[·-]?\s*)(?:20\d\d[./-])?\d{1,2}(?:[./-]|월\s*)\d{1,2}일?(?:\s*\([월화수목금토일]\))?$/,'').trim();
  return {brand:'live',name:label||'옹동2',edition:''};
 }
-function programInfo(channel,date,national){
-   if(national&&date===seoulOpener.broadcast.date)return {...seoulOpener.broadcast};
+function materialsFor(channel,date,national){
+   if(national&&date===seoulOpener.broadcast.date)return seoulOpener;
+   if(!national&&channel.id==='clab-20270107'&&date===januaryClab.broadcast.date)return januaryClab;
    // RTB keeps its original channel ID when the scheduled broadcast changes.
-   if(!national&&date===januaryRtb.broadcast.date&&isRtb(channel)&&channel.id!=='rtb-preview')
-     return {...januaryRtb.broadcast};
+   if(!national&&date===januaryRtb.broadcast.date&&isRtb(channel)&&channel.id!=='rtb-preview')return januaryRtb;
    const hour=national?new Date(start(date)+9*3600000).getUTCHours():null;
    const time=hour==null?'':(hour>=18?'밤 ':hour>=12?'오후 ':'오전 ')+(hour%12||12)+'시';
-   return {date,time,day:dayLabel(date),...publicTitle(channel,date,national)};
+   return {broadcast:{date,time,day:dayLabel(date),...publicTitle(channel,date,national)}};
+}
+function programInfo(channel,date,national){
+   return {...materialsFor(channel,date,national).broadcast};
 }
 function usableHandle(value){
  try{return Instagram.normalize(value||'')}catch{return ''}
@@ -82,10 +86,9 @@ function createVendorPromoKit({directory,booking,entries,access,documents,subjec
    // The same explicit publication grant as the broadcast and promo library.
    // Missing or revoked grants never fall back to shipping or filing addresses.
    const records=contexts.length?await documents.promotionalPermits(contexts,{national}):[];
-   const info=programInfo(channel,date,national);
+   const {broadcast:info,campaign}=materialsFor(channel,date,national);
    return {...info,poster:info.poster||artwork.get(scope+'/'+date)||'',
-     ...(info.poster===januaryRtb.broadcast.poster?{campaign:januaryRtb.campaign}:{}),
-     ...(info.poster===seoulOpener.broadcast.poster?{campaign:seoulOpener.campaign}:{}),...publish(rows,records)};
+     ...(campaign?{campaign}:{}),...publish(rows,records)};
  };
 }
 module.exports={createVendorPromoKit,programInfo};

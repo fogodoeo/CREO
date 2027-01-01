@@ -3,7 +3,7 @@
 (function(scope){
  if(!scope.OngSymbols||!Element.prototype.attachShadow)return;
  const {ic,spot,guideSymbol,paymentSymbol}=scope.OngSymbols;
- const base='/ong/',version='20261229.20';
+ const base='/ong/',version='20270102.1';
  const won=n=>Number(n||0).toLocaleString('ko-KR')+'원';
  const norm=value=>String(value||'').normalize('NFKC').replace(/[\s\p{Cf}]/gu,'').toLowerCase();
  const daegu=value=>['크레용대구본점','대구크레용본점','크레용대구','대구크레용','크대본'].includes(norm(value).replace(/^(?:\[대구\]|대구\/)|직수령$/g,''));

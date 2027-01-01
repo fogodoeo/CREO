@@ -8,7 +8,7 @@ const {createHash} = require('node:crypto');
 const routes = [
     'vendor-access', 'vendor-broadcast', 'vendor-entries', 'vendor-checkout',
     'buyer-shipping', 'buyer-delivery', 'buyer-library', 'transfer-document',
-    'vendor-bookings', 'vendor-status', 'vendor-privacy', 'promo-center', 'rtb-promo', 'welcome'
+    'vendor-bookings', 'vendor-status', 'vendor-privacy', 'promo-center', 'rtb-promo', 'clab-promo-20270107', 'welcome'
 ];
 const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 24);
 const asset = /(<(?:script|link)\b[^>]*?\s(?:src|href)=["'])(\/(?:ong\/)?[\w.-]+\.(?:js|css))(\?v=[\w.-]+)?(?=["'])/gi;

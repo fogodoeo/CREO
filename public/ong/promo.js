@@ -154,11 +154,21 @@
  // Only the selected public draft and approved artwork may enter rich text.
  // The vendor's optional tag and permit blocks have their own copy actions.
  function renderCampaign(panel,data,valid){
-   const {invite,drafts}=data.campaign,extra=copyFor(data);
-   if(!posterPath.test(data.poster)||!/^https:\/\/band\.us\/n\/[a-zA-Z0-9]+$/.test(invite))throw Error('자료를 다시 불러와 주세요.');
-   const pages=posterPages(data),paired=pages.length===2;
-   const poster=pages.map(({src,alt})=>'<img src="'+e(new URL(src,location.origin).href)+'" alt="'+e(alt)+'" width="'+(paired?450:900)+'" style="max-width:'+(paired?'50':'100')+'%;height:auto;vertical-align:top">').join('');
+   const {invite,inviteLabel,drafts,posters=[data]}=data.campaign,extra=copyFor(data);
+   if(!posterPath.test(data.poster)||!posters.length||posters.some(p=>!posterPath.test(p.poster))||
+     !/^https:\/\/band\.us\/n\/[a-zA-Z0-9]+$/.test(invite))throw Error('자료를 다시 불러와 주세요.');
+   const paired=posterPages(data).length===2;
+   const picker=posters.length>1?'<div class="kit-choices kit-posters" role="group" aria-label="포스터 선택">'+
+     map(posters,(p,i)=>'<button type="button" data-poster="'+i+'" aria-pressed="'+(i===0)+'">'+e(p.label)+'</button>')+'</div>':'';
+   // A dedicated public page is safe to share. Never copy the signed vendor URL.
+   const link=/^\/[a-z0-9-]+-promo-\d{8}\.html$/.test(data.campaign.page)?new URL(data.campaign.page,location.origin).href:'';
+   const bundle=/^\/promo-assets\/[a-z0-9_/-]+\.zip$/.test(data.campaign.bundle)?data.campaign.bundle:'';
+   const share=link||bundle?'<div class="kit-share">'+
+     (bundle?'<a href="'+e(bundle)+'" download="'+e(data.date+' '+extra.name+' 홍보 자료.zip')+'">'+ic('download',18)+'전체 받기 (ZIP)</a>':'')+
+     (link?'<button type="button" data-copy="link">'+ic('link',18)+'자료 링크 복사</button>':'')+
+     '</div><div class="kit-note kit-link-note" role="status"></div>':'';
    panel.innerHTML='<div class="kit-campaign'+(paired?' kit-two':'')+'">'+
+     picker+
      '<div class="kit-cover" aria-busy="true"><span role="status">포스터 준비 중</span></div>'+
      '<div class="kit-line"><strong>'+e(data.day+' '+data.time)+'</strong><div class="kit-save"></div></div>'+
      '<div class="kit-choices" role="group" aria-label="원고 선택">'+
@@ -167,12 +177,28 @@
      '<div class="kit-actions"><button type="button" class="cta kit-all" data-copy="post">'+ic('copy',18)+'본문과 포스터 복사</button>'+
        '<button type="button" data-copy="text">글만 복사</button></div>'+
      '<div class="kit-note" role="status"></div><div class="kit-fallback"></div>'+
-     '<article aria-label="홍보 본문"></article></div>'+publicationBlocks(data,extra);
-   const $=s=>panel.querySelector(s),note=$('.kit-note'),fallback=$('.kit-fallback');
-   let index=0,revision=0,text,html;
+     '<article aria-label="홍보 본문"></article>'+share+'</div>'+publicationBlocks(data,extra);
+   const $=s=>panel.querySelector(s),fallback=$('.kit-fallback');
+   function clearNotes(){
+     for(const note of panel.querySelectorAll('.kit-note'))note.textContent='';
+     fallback.replaceChildren();
+   }
+   let index=0,revision=0,artRevision=0,pages,text,body;
+   function changePoster(i){
+     const key=++artRevision;
+     const art={...data,...posters[i]};
+     ++revision;pages=posterPages(art);
+     for(const b of panel.querySelectorAll('[data-poster]'))b.setAttribute('aria-pressed',String(Number(b.dataset.poster)===i));
+     // Invalidate both the previous image and its download while the new choice decodes.
+     $('.kit-cover').innerHTML='<span role="status">포스터 준비 중</span>';
+     $('.kit-save').replaceChildren();
+     clearNotes();
+     const name=art.label?extra.name+' '+art.label:extra.name;
+     mountPoster(panel,art,{name},()=>valid()&&key===artRevision);
+   }
    function choose(i){
      ++revision;index=i;
-     const draft=drafts[i],tail=data.brand==='national'?'전국크레자랑 밴드 바로가기':'RTB 열성형질 방송 바로가기';
+     const draft=drafts[i],tail=inviteLabel||(data.brand==='national'?'전국크레자랑 밴드 바로가기':extra.name+' 바로가기');
      for(const b of panel.querySelectorAll('[data-draft]'))b.setAttribute('aria-pressed',String(Number(b.dataset.draft)===i));
      const subject=$('.kit-subject h3');
      subject.textContent=draft.title;
@@ -187,23 +213,29 @@
      }
      text=[...draft.body,tail+'\n'+invite].join('\n\n');
      const paragraphs=draft.body.map(p=>e(p).replaceAll('\n','<br>'));
-     paragraphs.push(tail+'<br><a href="'+e(invite)+'" target="_blank" rel="noopener noreferrer">'+e(invite)+'</a>');
+     paragraphs.push(e(tail).replaceAll('\n','<br>')+'<br><a href="'+e(invite)+'" target="_blank" rel="noopener noreferrer">'+e(invite)+'</a>');
      $('article').innerHTML=paragraphs.map(p=>'<p>'+p+'</p>').join('');
-     html='<p align="center">'+poster+'</p>'+
-       paragraphs.map(p=>'<p align="center" style="font-family:sans-serif;font-size:17px;line-height:1.65;word-break:keep-all">'+p+'</p>').join('');
-     note.textContent='';fallback.replaceChildren();
+     body=paragraphs.map(p=>'<p align="center" style="font-family:sans-serif;font-size:17px;line-height:1.65;word-break:keep-all">'+p+'</p>').join('');
+     clearNotes();
    }
    choose(0);
-   mountPoster(panel,data,extra,valid);
+   changePoster(0);
    panel.onclick=async ev=>{
-     const b=ev.target.closest('button[data-draft],button[data-copy]');if(!b||!valid())return;
+     const b=ev.target.closest('button[data-draft],button[data-poster],button[data-copy]');if(!b||!valid())return;
+     if(b.hasAttribute('data-poster')){
+       if(b.getAttribute('aria-pressed')!=='true')changePoster(Number(b.dataset.poster));
+       return;
+     }
      if(b.hasAttribute('data-draft')){choose(Number(b.dataset.draft));return}
-     const type=b.dataset.copy,parts={post:text,text,title:drafts[index].title,tags:extra.tags,permits:extra.permits};
+     const type=b.dataset.copy,parts={post:text,text,title:drafts[index].title,link,tags:extra.tags,permits:extra.permits};
      const value=parts[type];if(!value)return;
      const key=++revision,current=()=>key===revision&&valid();
-     fallback.replaceChildren();note.textContent='';
+     const note=$(type==='link'?'.kit-link-note':'.kit-note');
+     clearNotes();
      if(type==='post'&&navigator.clipboard?.write&&scope.ClipboardItem&&panel.querySelectorAll('.kit-cover img').length===pages.length){
        try{
+         const poster=pages.map(({src,alt})=>'<img src="'+e(new URL(src,location.origin).href)+'" alt="'+e(alt)+'" width="'+(paired?450:900)+'" style="max-width:'+(paired?'50':'100')+'%;height:auto;vertical-align:top">').join('');
+         const html='<p align="center">'+poster+'</p>'+body;
          await navigator.clipboard.write([new scope.ClipboardItem({
            'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([value],{type:'text/plain'})
          })]);
@@ -215,7 +247,7 @@
      try{await navigator.clipboard.writeText(value)}
      catch{if(!current())return;copied=manualCopy(panel,value)}
      if(!current())return;
-     const labels={title:'제목을',text:'본문을',tags:'인스타 아이디를',permits:'영업허가 정보를'};
+     const labels={title:'제목을',text:'본문을',link:'홍보 자료 링크를',tags:'인스타 아이디를',permits:'영업허가 정보를'};
      note.textContent=copied?(type==='post'?'글만 복사했어요. 포스터를 저장해 따로 첨부해 주세요.':labels[type]+' 복사했어요.'):
        '선택된 글을 직접 복사해 주세요.'+(type==='post'?' 포스터는 따로 첨부해 주세요.':'');
    };

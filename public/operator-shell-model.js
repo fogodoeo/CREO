@@ -14,6 +14,7 @@
  const usesRtbPromo=state=>Home.family(state.channel)==='rtb'||state.channel.id==='rtb-preview';
  function promoHref(state){
    const date=state.round?.date||state.channel.nationalRound?.date,id=state.channel.id;
+   if(id==='clab-20270107'&&!state.archiveId&&(date||state.channel.shippingDefaults?.deliverySchedule?.auctionDate)==='2027-01-07')return '/clab-promo-20270107.html';
    if(Home.national(state.channel)&&date==='2027-01-04'&&
       (id==='national-cre'||id==='national-cre-20270104'))return '/jeoncre-promo-20270104.html';
    if(!usesRtbPromo(state))return '';
@@ -30,7 +31,7 @@
   changes:links.shipping?'/checkout-changes.html?'+q:''};}
  function menu(state){const links=routes(state);return groups.map(([id,label,entries])=>({id,label,entries:entries.map(([key,label,scope='round'])=>{
    if(key==='promo'&&usesRtbPromo(state))return {key,group:id,...rtbPromo,href:links.promo};
-   if(key==='promo'&&links.promo)return {key,group:id,label:'전국크레자랑 홍보 원고',scope:'round',href:links.promo};
+   if(key==='promo'&&links.promo)return {key,group:id,label:Home.family(state.channel)==='clab'?'씨랩 홍보 원고':'전국크레자랑 홍보 원고',scope:'round',href:links.promo};
    if(state.finished&&key==='items')label='출품 내역 확인';
    if(state.finished&&key==='parge')label='기존 파르게 접수 내역';
    return {key,label,scope,href:links[key]||'',group:id};
