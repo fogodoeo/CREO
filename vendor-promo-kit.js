@@ -4,6 +4,7 @@ const {createRoundRoster,plain,ROOT}=require('./vendor-round-roster');
 const Instagram=require('./public/ong/instagram');
 const {isRtb}=require('./rtb-broadcast-date');
 const januaryRtb=require('./public/ong/rtb-20270105');
+const seoulOpener=require('./public/ong/jeoncre-20270104');
 const {format,valid}=require('./public/contact-number');
 const {start}=require('./broadcast-booking');
 
@@ -30,6 +31,7 @@ function publicTitle(channel,date,national){
  return {brand:'live',name:label||'옹동2',edition:''};
 }
 function programInfo(channel,date,national){
+   if(national&&date===seoulOpener.broadcast.date)return {...seoulOpener.broadcast};
    // RTB keeps its original channel ID when the scheduled broadcast changes.
    if(!national&&date===januaryRtb.broadcast.date&&isRtb(channel)&&channel.id!=='rtb-preview')
      return {...januaryRtb.broadcast};
@@ -82,7 +84,8 @@ function createVendorPromoKit({directory,booking,entries,access,documents,subjec
    const records=contexts.length?await documents.promotionalPermits(contexts,{national}):[];
    const info=programInfo(channel,date,national);
    return {...info,poster:info.poster||artwork.get(scope+'/'+date)||'',
-     ...(info.poster===januaryRtb.broadcast.poster?{campaign:januaryRtb.campaign}:{}),...publish(rows,records)};
+     ...(info.poster===januaryRtb.broadcast.poster?{campaign:januaryRtb.campaign}:{}),
+     ...(info.poster===seoulOpener.broadcast.poster?{campaign:seoulOpener.campaign}:{}),...publish(rows,records)};
  };
 }
 module.exports={createVendorPromoKit,programInfo};

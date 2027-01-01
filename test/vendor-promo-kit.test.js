@@ -45,7 +45,12 @@ test('national date kit uses the current roster and publishable fields only, no 
  const {kit,context}=fake({rows,state,grants,epochs});
  const result=await kit(context,DATE);
  assert.equal(result.day,'1월 4일 월요일');assert.equal(result.time,'밤 8시');assert.equal(result.edition,'시즌4 서울·인천편');
- assert.equal(result.poster,'');assert.equal(result.band,'전국크레자랑');
+ const opener=require('../public/ong/jeoncre-20270104');
+ assert.equal(result.poster,opener.broadcast.poster);assert.equal(result.band,'전국크레자랑');
+ assert.deepEqual(result.posterPages,opener.broadcast.posterPages);
+ assert.deepEqual(result.campaign,opener.campaign);
+ assert.equal(result.campaign.drafts.length,2);
+ assert.doesNotMatch(JSON.stringify([result.campaign,result.posterPages]),/김동욱|패널|크레용 대구본점/);
  assert.deepEqual(result.instagram.map(t=>t.username).sort(),['guest','other','seoul.cre']);
  assert.deepEqual(result.permits,[{...allowed,phone:'02-1234-0000'}]);
  assert.doesNotMatch(JSON.stringify(result),/PRIVATE|01000000000|directoryId|vendorId|utm=/);

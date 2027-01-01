@@ -66,8 +66,57 @@
    overlay.onclose=()=>overlay.remove();
    host.append(overlay);overlay.showModal();
  }
+ function showPair(host,pages,selected){
+   if(!host.isConnected)return;
+   const overlay=document.createElement('dialog');
+   overlay.className='od-big-photo kit-full kit-reader';
+   overlay.setAttribute('aria-label','홍보 포스터 크게 보기');
+   overlay.innerHTML='<div class="kit-strip">'+pages.map(p=>'<img src="'+e(p.src)+'" alt="'+e(p.alt)+'" draggable="false">').join('')+'</div>'+
+     '<div class="kit-switch" role="group" aria-label="포스터 선택">'+pages.map(p=>'<button type="button">'+e(p.label)+'</button>').join('')+'</div>'+
+     '<button type="button" autofocus aria-label="포스터 닫기">'+ic('x',24)+'</button>';
+   const strip=overlay.querySelector('.kit-strip'),buttons=[...overlay.querySelectorAll('.kit-switch button')];
+   function indicate(next){
+     selected=next;
+     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+   }
+   function seek(next,smooth){
+     indicate(Math.max(0,Math.min(pages.length-1,next)));
+     strip.scrollTo({left:strip.clientWidth*selected,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
+   }
+   buttons.forEach((b,i)=>b.onclick=()=>seek(i,true));
+   strip.onscroll=()=>{if(strip.clientWidth)indicate(Math.round(strip.scrollLeft/strip.clientWidth))};
+   overlay.onkeydown=ev=>{
+     if(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRight')return;
+     ev.preventDefault();seek(selected+(ev.key==='ArrowLeft'?-1:1),false);
+   };
+   overlay.onclick=ev=>{if(ev.target===overlay||ev.target.closest('button[autofocus]'))overlay.close()};
+   overlay.onclose=()=>overlay.remove();
+   host.append(overlay);overlay.showModal();seek(selected,false);
+ }
+ function posterPages(data){
+   if(data.posterLayout!=='pair')return [{src:data.poster,alt:data.posterAlt}];
+   const pages=data.posterPages;
+   if(!Array.isArray(pages)||pages.length!==2||pages[0]?.src!==data.poster||
+      pages[0]?.src===pages[1]?.src||pages.some(p=>!posterPath.test(p?.src)||!p.label||!p.alt))
+     throw Error('포스터 두 장을 다시 불러와 주세요.');
+   return pages;
+ }
  async function mountPoster(host,data,copy,valid){
    const holder=host.querySelector('.kit-cover'),actions=host.querySelector('.kit-save');
+   if(data.posterLayout!=='pair')return mountPage(host,data,copy,valid,holder,actions);
+   const pages=posterPages(data);
+   holder.classList.add('kit-pair');holder.replaceChildren();actions.replaceChildren();
+   holder.setAttribute('aria-busy','true');
+   await Promise.all(pages.map(({src,alt,label},i)=>{
+     const slot=document.createElement('div'),save=document.createElement('div');
+     const tag=String(i+1).padStart(2,'0')+' '+label;
+     slot.className='kit-page-slot';slot.setAttribute('aria-label',tag);slot.setAttribute('role','group');
+     holder.append(slot);actions.append(save);
+     return mountPage(host,{...data,poster:src,posterAlt:alt},{name:copy.name+' '+tag},valid,slot,save,tag);
+   }));
+   if(valid())holder.setAttribute('aria-busy','false');
+ }
+ async function mountPage(host,data,copy,valid,holder,actions,tag=''){
    holder.setAttribute('aria-busy','true');
    if(data.posterLayout==='wide')holder.classList.add('kit-wide');
    try{
@@ -82,15 +131,24 @@
      await image.decode();
      if(!valid())return;
      const zoom=document.createElement('button');zoom.type='button';zoom.setAttribute('aria-haspopup','dialog');zoom.append(image);
-     zoom.onclick=()=>showImage(host,url,copy.name);
+     zoom.onclick=()=>{
+       if(tag&&host.querySelectorAll('.kit-page-slot img').length===2)
+         return showPair(host,data.posterPages,data.posterPages.findIndex(page=>page.src===url));
+       showImage(host,url,copy.name);
+     };
      holder.replaceChildren(zoom);
      const link=document.createElement('a');link.href=url;
      link.download=data.date+' '+copy.name.replace(/[\\/:*?"<>|]/g,'')+'.'+(data.poster?data.poster.split('.').pop():'png');
-     link.innerHTML=ic('download',18)+'포스터 저장';actions.replaceChildren(link);
+     link.innerHTML=ic('download',18)+e(tag?tag+' 저장':'포스터 저장');actions.replaceChildren(link);
    }catch{
      if(!valid())return;
      holder.innerHTML='<button type="button" data-art-retry>'+ic('refresh',21)+'다시 불러오기</button>';
-     holder.firstChild.onclick=()=>{holder.firstChild.disabled=true;mountPoster(host,data.posterLayout==='wide'?data:{...data,poster:''},copy,valid)};
+     if(tag)holder.firstChild.setAttribute('aria-label',tag+' 다시 불러오기');
+     holder.firstChild.onclick=()=>{
+       holder.firstChild.disabled=true;
+       const retry=data.posterLayout==='wide'||tag?data:{...data,poster:''};
+       mountPage(host,retry,copy,valid,holder,actions,tag);
+     };
    }finally{if(valid())holder.setAttribute('aria-busy','false')}
  }
  // Only the selected public draft and approved artwork may enter rich text.
@@ -98,8 +156,9 @@
  function renderCampaign(panel,data,valid){
    const {invite,drafts}=data.campaign,extra=copyFor(data);
    if(!posterPath.test(data.poster)||!/^https:\/\/band\.us\/n\/[a-zA-Z0-9]+$/.test(invite))throw Error('자료를 다시 불러와 주세요.');
-   const poster=new URL(data.poster,location.origin).href;
-   panel.innerHTML='<div class="kit-campaign">'+
+   const pages=posterPages(data),paired=pages.length===2;
+   const poster=pages.map(({src,alt})=>'<img src="'+e(new URL(src,location.origin).href)+'" alt="'+e(alt)+'" width="'+(paired?450:900)+'" style="max-width:'+(paired?'50':'100')+'%;height:auto;vertical-align:top">').join('');
+   panel.innerHTML='<div class="kit-campaign'+(paired?' kit-two':'')+'">'+
      '<div class="kit-cover" aria-busy="true"><span role="status">포스터 준비 중</span></div>'+
      '<div class="kit-line"><strong>'+e(data.day+' '+data.time)+'</strong><div class="kit-save"></div></div>'+
      '<div class="kit-choices" role="group" aria-label="원고 선택">'+
@@ -113,14 +172,24 @@
    let index=0,revision=0,text,html;
    function choose(i){
      ++revision;index=i;
-     const draft=drafts[i],tail='RTB 열성형질 방송 바로가기';
+     const draft=drafts[i],tail=data.brand==='national'?'전국크레자랑 밴드 바로가기':'RTB 열성형질 방송 바로가기';
      for(const b of panel.querySelectorAll('[data-draft]'))b.setAttribute('aria-pressed',String(Number(b.dataset.draft)===i));
-     $('.kit-subject h3').textContent=draft.title;
+     const subject=$('.kit-subject h3');
+     subject.textContent=draft.title;
+     if(paired&&draft.title.includes('·')){
+       // Keep a compound region together without adding invisible characters to copied titles.
+       const words=draft.title.split(/(\S+·\S+)/u);
+       subject.replaceChildren(...words.map((word,i)=>{
+         if(i%2===0)return word;
+         const region=document.createElement('span');region.className='kit-region';region.textContent=word;
+         return region;
+       }));
+     }
      text=[...draft.body,tail+'\n'+invite].join('\n\n');
      const paragraphs=draft.body.map(p=>e(p).replaceAll('\n','<br>'));
      paragraphs.push(tail+'<br><a href="'+e(invite)+'" target="_blank" rel="noopener noreferrer">'+e(invite)+'</a>');
      $('article').innerHTML=paragraphs.map(p=>'<p>'+p+'</p>').join('');
-     html='<p align="center"><img src="'+e(poster)+'" alt="'+e(data.posterAlt)+'" width="900" style="max-width:100%;height:auto"></p>'+
+     html='<p align="center">'+poster+'</p>'+
        paragraphs.map(p=>'<p align="center" style="font-family:sans-serif;font-size:17px;line-height:1.65;word-break:keep-all">'+p+'</p>').join('');
      note.textContent='';fallback.replaceChildren();
    }
@@ -133,12 +202,12 @@
      const value=parts[type];if(!value)return;
      const key=++revision,current=()=>key===revision&&valid();
      fallback.replaceChildren();note.textContent='';
-     if(type==='post'&&navigator.clipboard?.write&&scope.ClipboardItem&&$('.kit-cover img')){
+     if(type==='post'&&navigator.clipboard?.write&&scope.ClipboardItem&&panel.querySelectorAll('.kit-cover img').length===pages.length){
        try{
          await navigator.clipboard.write([new scope.ClipboardItem({
            'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([value],{type:'text/plain'})
          })]);
-         if(current())note.textContent='본문과 포스터를 복사했어요. 사진이 빠지면 포스터를 따로 첨부해 주세요.';
+         if(current())note.textContent=paired?'본문과 포스터 두 장을 복사했어요. 사진이 빠지면 표지부터 첨부해 주세요.':'본문과 포스터를 복사했어요. 사진이 빠지면 포스터를 따로 첨부해 주세요.';
          return;
        }catch{if(!current())return}
      }
