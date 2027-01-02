@@ -1473,8 +1473,65 @@ function createPlatformApi({
             return displayed.map((item,index)=>({...item,...(inquiries[index]?{inquiry:inquiries[index]}:{})}));
         }});
     const transferDocuments=require('./transfer-documents').createTransferDocuments({repository,secret:sessionSecret});
+    async function talkNoticeContext(channelId, ref, ids) {
+        // Check the same seller identity and sold items that granted the room.
+        // A later sale in the same room is not part of the original notice.
+        const keys = [require('./platform-repository').CATALOG_KEY, require('./vendor-directory').DIRECTORY_KEY,
+            channelKey(channelId, 'vendor', ref.vendorId), ...ids.map(id => channelKey(channelId, 'item', id))];
+        const snapshot = new Map();
+        for (let i = 0; i < keys.length; i += 50) {
+            for (const row of await repository.getRowsByKeys(keys.slice(i, i+50))) snapshot.set(row.key, row.value);
+        }
+        const guards = keys.map(key => ({key, value:snapshot.get(key) ?? null}));
+        const channel = (await loadCatalog()).channels.find(c => c.id === channelId);
+        if (!CheckoutRounds.open(channel) || channel.features?.shipping === false || channel.dataAdapter !== 'platform') return null;
+        const vendor = await vendorDirectory.find(channelId, ref.vendorId);
+        if (!vendor || vendor.deletedAt || vendor.active === false) return null;
+        const items = keys.slice(3).map(key => JSON.parse(snapshot.get(key) || 'null'));
+        if (items.some((item, i) => !item || item.id !== ids[i] || item.vendorId !== vendor.id
+            || item.attributes?.roundTargetChannelId || item.status !== 'sold')) return null;
+        const round = CheckoutRounds.groups(channel, items, [], []).find(r => r.key === ref.round);
+        if (!round || round.items.length !== items.length) return null;
+        return {channel, round, items, vendors:[vendor], vendorKey:vendor.id, guards};
+    }
+
+    async function talkNoticeCredential(room, role, issueMissing, guards) {
+        async function watch(key) {
+            if (guards) guards.push({ key, value: (await repository.getRow(key))?.value ?? null });
+        }
+        if (role === 'buyer') {
+            const subject = await buyerLinkSubject(room.channelId, room.phone, room.items[0]);
+            await watch(buyerLinkAccess.stateKey(subject));
+            const link = await buyerLinkAccess.describe(subject);
+            // Never rotate, revive, or extend a revoked/expired buyer grant.
+            if (link.status !== 'active' && (link.status !== 'not_issued' || !issueMissing || link.revision)) return '';
+            const code = link.code || (await buyerLinkAccess.issue(subject)).code;
+            await watch(BUYER_SHIPPING_SHORT_KEY_PREFIX + code);
+            return code;
+        }
+        const profile = await vendorDirectory.profileFor(room.channelId, room.vendor.id);
+        if (profile?.deletedAt || (profile?.id || '') !== (room.vendor.directoryId || '')) return '';
+        const home = profile?.home;
+        const target = home ? {channelId:home.channelId, vendorKey:home.vendorId} :
+            {channelId:room.channelId, vendorKey:room.vendor.id};
+        const code = vendorCheckoutShortCode(target);
+        const token = await resolveVendorCheckoutCredential({code});
+        const grant = token && verifyVendorCheckoutToken(token);
+        if (grant) {
+            if (grant.channelId !== target.channelId || grant.vendorKey !== target.vendorKey) return '';
+        } else {
+            if (!issueMissing) return '';
+            const issued = signVendorCheckoutToken(target);
+            await saveVendorCheckoutShortLink(issued, verifyVendorCheckoutToken(issued));
+        }
+        await watch(VENDOR_CHECKOUT_SHORT_KEY_PREFIX + code);
+        return code;
+    }
+
     const checkoutTalk=require('./checkout-talk').createTalk({repository,secret:sessionSecret,now:talkNow,lock:withMutationLock,
-        phoneOf:storedWinnerPhone,phoneHash:sessionKey,dateOf:Checkout.broadcastDate});
+        phoneOf:storedWinnerPhone,phoneHash:sessionKey,dateOf:Checkout.broadcastDate,
+        delivery:notificationService ? {context:talkNoticeContext,credential:talkNoticeCredential,
+            onFirst:(channel,id)=>notificationService.wakeFirstInquiry?.(channel,id)} : null});
 
     function canEditTransferProfile(context){
         return !!context && context.vendor?.active!==false &&
@@ -5800,6 +5857,7 @@ function createPlatformApi({
                 }
                 const counts = {
                     total: records.length,
+                    skipped: 0,
                     queued: 0,
                     configuration_pending: 0,
                     sending: 0,
@@ -5817,7 +5875,7 @@ function createPlatformApi({
                         templateKey: cleanText(record.templateKey, 80),
                         transport: record.transport === 'alimtalk' ? 'alimtalk' : 'sms',
                         recipientRole: ['vendor','operator'].includes(record.recipientRole) ? record.recipientRole : 'buyer',
-                        recipientPhoneLast4: digits.slice(-4),
+                        recipientPhoneLast4: digits.slice(-4) || (/^\d{4}$/.test(record.recipientPhoneLast4) ? record.recipientPhoneLast4 : ''),
                         status,
                         attempts: Math.max(0, Number(record.attempts) || 0),
                         lastError: record.status==='sent' ? '' : cleanText(record.lastError, 300),
@@ -7823,7 +7881,8 @@ function createPlatformApi({
         return '/vendor-entries.html';
     }
     return { handle, isAdmin, hasAdminSession, workspace, vendorEntryPage, assertBuyerNotificationLink, cleanupBuyerAuth:buyerAccount.cleanupExpired,
-        cleanupTalk:checkoutTalk.cleanup,cleanupVendorAuth:vendorAccess.cleanupExpired, cleanupTransferDrafts:transferDocuments.cleanupExpired, itemSheetSync };
+        cleanupTalk:checkoutTalk.cleanup,resolveTalkNotice:checkoutTalk.resolveNotice,talkNoticeDestination:checkoutTalk.noticeDestination,
+        cleanupVendorAuth:vendorAccess.cleanupExpired, cleanupTransferDrafts:transferDocuments.cleanupExpired, itemSheetSync };
 }
 
 module.exports = {

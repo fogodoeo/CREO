@@ -7,11 +7,16 @@ test('approved bodies and buttons substitute all variables and retain approved r
     const provider = new AligoNotificationProvider({ apiKey: 'key', userId: 'user', senderKey: 'profile', from: '01049278600',
         fetchImpl: async (_, options) => { requests.push(new URLSearchParams(options.body)); return { ok: true, json: async () => ({ code: 0, info: { mid: 1, scnt: 1 } }) }; } });
     for (const templateKey of Object.keys(require('../approved-alimtalk').codes)) {
-        await provider.send({ templateKey, recipientPhone: '01012345678', variables: { 구매자명: '테스트 "구매자"', 업체명: '테스트업체', 개체명: 'A01', 낙찰금액: '30,000원', 결제방식: '카드결제', 결제금액: '30,000원', 접속코드: 'buyer123456', 업체접속코드: 'vendor123456', 입금금액: '19,000', 주관사접속코드: 'organizer123456' } });
+        await provider.send({ templateKey, recipientPhone: '01012345678', variables: { 방송일:'1월 4일', 개체번호:'A01', 구매자명: '테스트 "구매자"', 업체명: '테스트업체', 개체명: 'A01', 낙찰금액: '30,000원', 결제방식: '카드결제', 결제금액: '30,000원', 접속코드: 'buyer123456', 업체접속코드: 'vendor123456', 입금금액: '19,000', 주관사접속코드: 'organizer123456' } });
     }
     for (const request of requests) {
         assert.doesNotMatch(request.get('message_1') + request.get('button_1'), /#\{/);
-        assert.equal(JSON.parse(request.get('button_1')).button[0].linkType, 'AC');
+        const buttons=JSON.parse(request.get('button_1')).button;
+        if (['UQ_0839','UQ_0841','UQ_0842'].includes(request.get('tpl_code'))) {
+            assert.equal(buttons.length,1);
+            assert.equal(buttons[0].linkType,'WL');
+            assert.equal(buttons[0].linkMo,buttons[0].linkPc);
+        } else assert.equal(buttons[0].linkType, 'AC');
         assert.equal(request.get('failover'), 'N');
     }
     assert.match(JSON.parse(requests[0].get('button_1')).button[1].linkMo, /\/d\/buyer123456$/);
@@ -20,7 +25,7 @@ test('approved bodies and buttons substitute all variables and retain approved r
     assert.match(organizer.get('message_1'), /배송비 19,000원에 대한 입금 확인/);
     assert.match(JSON.parse(organizer.get('button_1')).button[1].linkMo, /\/o\/organizer123456$/);
     await assert.rejects(provider.send({ templateKey: 'vendor_win', variables: {} }), /변수 누락/);
-    assert.equal(requests.length, 12);
+    assert.equal(requests.length, 15);
     const card = requests.find(request => request.get('tpl_code') === 'UL_2139');
     assert.match(JSON.parse(card.get('button_1')).button[1].linkMo, /\/d\/buyer123456$/);
     // Assert the event-to-approval pairing, not merely that any approved body renders.

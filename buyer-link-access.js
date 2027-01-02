@@ -75,6 +75,6 @@ function createBuyerLinkAccess({repository,secret,signToken,verifyToken,shortPre
             return {...await describe(subject,next),duplicate:false};
         });
     }
-    return {issue,accepts,describe,change};
+    return {issue,accepts,describe,change,stateKey};
 }
 module.exports={createBuyerLinkAccess};

@@ -29,7 +29,7 @@ async function compress(value){
  }catch{}
  throw message('사진을 읽을 수 없어요. 다른 사진을 골라 주세요.');
 }
-function createTalk({repository,secret,now=Date.now,lock,phoneOf,phoneHash,dateOf}){
+function createTalk({repository,secret,now=Date.now,lock,phoneOf,phoneHash,dateOf,delivery}){
  const key=crypto.createHash('sha256').update('creo-checkout-talk-v1:'+secret).digest();
  const digest=input=>crypto.createHmac('sha256',key).update(JSON.stringify(input)).digest('hex');
  function seal(name,data){
@@ -64,14 +64,19 @@ function createTalk({repository,secret,now=Date.now,lock,phoneOf,phoneHash,dateO
    const id=digest([source.channel.id,it.vendorId,vendor.directoryId||'',subject,start,it.auctionArchiveId||'']);
    let room=rooms.get(id);
    if(!room){
-    room={id,start,ids:[],key:ROOT+(start+KEEP)+':'+id,readOnly:!['active','archived'].includes(source.channel.status)};
+    room={id,start,ids:[],key:ROOT+(start+KEEP)+':'+id,readOnly:!['active','archived'].includes(source.channel.status),
+     channelId:source.channel.id,round:source.round.key,vendor,phone:contact,items:[]};
     rooms.set(id,room);
    }
    room.ids.push(it.id);
+   room.items.push(it);
   }
   return [...rooms.values()];
  }
  function active(room){return !room.readOnly&&now()>=room.start&&now()<room.start+OPEN}
+ const notices=require('./checkout-talk-notices').createTalkNotices({
+  repository,now,seal,unpack,digest,active,eligible,delivery,openMs:OPEN
+ });
  const file=(room,no)=>MEDIA+room.id+':'+no;
  function info(room,data,role){
   const list=data?.messages||[],last=list.at(-1),own=data?.last?.[role]||0;
@@ -140,10 +145,17 @@ function createTalk({repository,secret,now=Date.now,lock,phoneOf,phoneHash,dateO
    }
    const still=(await related()).find(x=>x.id===id);
    if(!still||writing&&!active(still))throw stale();
+   const immediate=writing&&notices.plan(still,data,rows);
    rows.push(seal(room.key,data));
    if(repository.compareAndSwapRows){
-    if(!await repository.compareAndSwapRows(room.key,raw?.value??null,rows))throw stale();
+    const changes=writing?[]:await notices.readReceipt(still,data,role);
+    // A concurrent provider claim can win the queue row. In that case the
+    // receipt still commits against the unchanged encrypted conversation.
+    const saved=changes.length&&await repository.compareAndSwapRows(room.key,raw?.value??null,
+     rows.concat(changes.map(c=>c.row)),changes.map(c=>c.guard));
+    if(!saved&&!await repository.compareAndSwapRows(room.key,raw?.value??null,rows))throw stale();
    }else await repository.upsertRows(rows);
+   if(immediate)delivery.onFirst?.(still.channelId,immediate);
    return history(still,data,role);
   });
  }
@@ -155,11 +167,12 @@ function createTalk({repository,secret,now=Date.now,lock,phoneOf,phoneHash,dateO
    const m=row.key.slice(ROOT.length).match(/^(\d{13}):([a-f0-9]{64})$/);
    if(!m||Number(m[1])>now())continue;
    const data=unpack(row);
+   await notices.purge(data);
    for(const entry of data.messages)if(entry.photo)await repository.deleteRow(file({id:m[2]},entry.no));
    await repository.deleteRow(row.key);
   }
   cursor=page.nextCursor||'';
  }
- return {handle,cleanup};
+ return {handle,cleanup,resolveNotice:notices.resolve,noticeDestination:notices.destination};
 }
 module.exports={createTalk,compactText};

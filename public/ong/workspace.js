@@ -22,6 +22,7 @@
    if(!route||!routes[route])return;
    const q=url.searchParams,access=route==='vendor-access';
    const keys=access?['company','section']:['event','round','code','token','portal','section','date'];
+   if(route==='vendor-checkout'&&url.hash==='#chat'&&/^[a-f0-9]{64}$/.test(q.get('thread')||''))keys.push('thread');
    for(const key of q.keys())if(!keys.includes(key)||q.getAll(key).length!==1)return;
    const section=q.get('section')||'';
    if(access){

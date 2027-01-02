@@ -183,4 +183,4 @@ function createVendorDirectory(repository) {
     }
     return {read,list,find,profileFor,enroll,enrollInDocument,attach,attachExisting,update,lifecycle};
 }
-module.exports={createVendorDirectory};
+module.exports={createVendorDirectory, DIRECTORY_KEY:KEY};

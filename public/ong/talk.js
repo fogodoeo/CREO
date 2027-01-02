@@ -1,6 +1,6 @@
 'use strict';
 // The checkout is the authority for both participants and accessible broadcasts.
-// No contact data is persisted in browser storage or sent to a notification provider.
+// The browser never selects an alert recipient or sends chat text to Aligo.
 (function(scope){
  const u=scope.OngMobile;if(!u)return;
  const {e,btn,icon,ic,cta,map,cell,small,chevron,field,logo,photo,frameLead,stageArt,won,tel,day,empty,el,norm}=u;
@@ -24,6 +24,17 @@
  function roomOf(r){
    return allRooms.get(key(r.d))?.find(room=>r.lines.some(l=>room.items.includes(l.item.id)));
  }
+ // The notification only hints at a room already granted by the current checkout.
+ // Consume once so that closing the conversation or refreshing the list stays put.
+ function notificationTarget(address){
+   const ids=address?.hash==='#chat'?new URLSearchParams(address.search).getAll('thread'):[];
+   let requested=ids.length===1&&/^[a-f0-9]{64}$/.test(ids[0])?ids[0]:'';
+   return rows=>{
+     const id=requested;requested='';
+     return id?rows.find(row=>roomOf(row)?.id===id):undefined;
+   };
+ }
+ const takeNotification=notificationTarget(scope.location);
  function badge(){
    const n=unread(),text=n>99?'99+':String(n);
    for(const selector of ['#journey','#drawer']){
@@ -107,7 +118,9 @@
    finally{
      if(generation===token&&isCurrent(c)){
        busy=false;refresh(c);
-       if(open&&c.focusKey&&c.focusKey!==lastFocus){
+       const linked=open&&!failed&&takeNotification(c.current);
+       if(linked&&!c.focusKey)await enter(c,linked);
+       else if(open&&c.focusKey&&c.focusKey!==lastFocus){
          lastFocus=c.focusKey;
          const r=c.current.find(x=>x.id===c.focusKey);
          if(r&&roomOf(r))await enter(c,r);

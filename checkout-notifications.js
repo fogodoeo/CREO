@@ -2,18 +2,21 @@
 
 const crypto = require('node:crypto');
 const approvedAlimtalk = require('./approved-alimtalk');
+const { channelKey } = require('./platform-core');
 
 const NOTIFICATION_STATUSES = new Set([
     'queued',
     'configuration_pending',
     'sending',
     'delivery_unknown',
+    'skipped',
     'sent',
     'failed',
     'expired'
 ]);
 
 const TEMPLATE_KEYS = Object.freeze([
+    ...approvedAlimtalk.talkKeys,
     'buyer_parge_schedule_changed',
     'buyer_parge_booking_confirmed',
     'broadcast_booking_updated',
@@ -164,7 +167,8 @@ class AligoNotificationProvider {
         const codes = parseTemplateIds(options.templateCodes || process.env.ALIGO_KAKAO_TEMPLATE_CODES_JSON || '');
         const contents = parseTemplateIds(options.templateContents || process.env.ALIGO_KAKAO_TEMPLATE_CONTENTS_JSON || '');
         this.templates = Object.fromEntries(TEMPLATE_KEYS.map((key) => {
-            const definition = definitions[key] || approvedAlimtalk.templates[key];
+            const definition = approvedAlimtalk.talkKeys.includes(key)
+                ? approvedAlimtalk.templates[key] : definitions[key] || approvedAlimtalk.templates[key];
             const normalized = definition && typeof definition === 'object' && !Array.isArray(definition) ? definition : {};
             return [key, {
                 code: text(normalized.code || normalized.tplCode || codes[key], 120),
@@ -277,8 +281,18 @@ class AligoNotificationProvider {
         const variables = templateVariables(notification.variables);
         const failureFallback = notification.failureSmsFallback === true;
         const fallbackText = messageText(notification.fallbackText, 2000);
-        if (failureFallback && (!fallbackText || Buffer.byteLength(fallbackText, 'utf8') > 90)) {
-            throw new Error('대체문자 본문 누락 또는 90바이트 초과');
+        if (failureFallback) {
+            // Only the three reviewed talk messages may use their exact LMS fallback.
+            // The 90-byte cap still applies to every existing short failover.
+            const approved = approvedAlimtalk.templates[notification.templateKey]?.failureText;
+            if (approved) {
+                if (fallbackText !== renderTemplate(approved, notification.variables)
+                    || /#\{[^}]+\}/.test(fallbackText) || Buffer.byteLength(fallbackText, 'utf8') > 2000) {
+                    throw new Error('대화 알림 대체문자 내용을 확인해 주세요.');
+                }
+            } else if (!fallbackText || Buffer.byteLength(fallbackText, 'utf8') > 90) {
+                throw new Error('대체문자 본문 누락 또는 90바이트 초과');
+            }
         }
         const params = new URLSearchParams({
             apikey: this.apiKey,
@@ -287,7 +301,7 @@ class AligoNotificationProvider {
             tpl_code: template.code,
             sender: this.from,
             receiver_1: notification.recipientPhone,
-            recvname_1: text(variables.구매자명 || variables.업체명, 100),
+            recvname_1: text(notification.templateKey === 'buyer_inquiry_unread' ? '낙찰자' : variables.구매자명 || variables.업체명, 100),
             subject_1: template.subject,
             message_1: renderTemplate(template.content, notification.variables),
             failover: failureFallback ? 'Y' : 'N',
@@ -307,6 +321,11 @@ class AligoNotificationProvider {
         }
         const { response, payload } = await this.postForm(this.alimtalkEndpoint, params);
         if (payload.code === undefined) throw Object.assign(new Error('알리고 알림톡 접수 결과 누락'), { code: 'DELIVERY_UNCERTAIN' });
+        if (approvedAlimtalk.talkKeys.includes(notification.templateKey) && !Number(payload.info?.fcnt)
+            && (!Number.isFinite(Number(payload.code)) || Number(payload.code) === 0 &&
+                (!['0', 0].includes(payload.code) || !payload.info?.mid || Number(payload.info.scnt ?? 1) !== 1))) {
+            throw Object.assign(new Error('대화 알림 접수 결과 확인 필요'), { code: 'DELIVERY_UNCERTAIN' });
+        }
         if (!response.ok || Number(payload.code) !== 0 || Number(payload.info?.fcnt || 0) > 0) {
             throw new Error(text(payload.message || `ALIGO 알림톡 ${response.status}`, 500));
         }
@@ -330,6 +349,7 @@ class CheckoutNotificationService {
         this.logger = options.logger || console;
         this.now = options.now || (() => Date.now());
         this.beforeSend = options.beforeSend || (async () => {});
+        this.resolveTalk = options.resolveTalk;
         this.running = false;
         this.stopping = false;
         this.idleWaiters = [];
@@ -410,6 +430,7 @@ class CheckoutNotificationService {
         this.running = true;
         try {
             const current = await this.repository.getRecord(channelId, 'notification', id);
+            if (approvedAlimtalk.talkKeys.includes(current?.templateKey)) throw new Error('대화 알림은 테스트 발송할 수 없어요.');
             if (!current || phone(confirmedPhone) !== current.recipientPhone) throw new Error('수신번호 확인 실패');
             if (current.status === 'sent') return { duplicate: true };
             if (current.attempts || !['queued', 'configuration_pending'].includes(current.status)) throw new Error('이미 시도한 알림은 재발송하지 않습니다.');
@@ -428,6 +449,24 @@ class CheckoutNotificationService {
         }
     }
 
+    // A read receipt may arrive while the worker resolves a checkout. Claim the
+    // queue row AND check that the encrypted room has not changed, in one commit.
+    async claimTalk(channelId, previous, next, plan = {}) {
+        const key = channelKey(channelId, 'notification', previous.id);
+        const row = { key, value: JSON.stringify(next) };
+        if (!this.repository.compareAndSwapRows) return false;
+        return this.repository.compareAndSwapRows(key, JSON.stringify(previous),
+            plan.button ? [row, plan.button] : [row], plan.guards || []);
+    }
+
+    // Start a single, already committed inquiry outside the HTTP transaction.
+    // If busy or restarting, the normal worker will pick up the same durable row.
+    wakeFirstInquiry(channelId, id) {
+        if (!this.resolveTalk || this.stopping || this.provider.testMode) return;
+        setImmediate(() => this.flushChannel(channelId, 1, { firstInquiryId: id })
+            .catch(() => this.logger.warn?.('[checkout-notification] first inquiry deferred', channelId)));
+    }
+
     async flushChannel(channelId, limit = 20, options = {}) {
         // Dry runs must never consume real auction events or mark them delivered.
         if (this.provider.testMode) return { skipped: true, processed: 0 };
@@ -436,8 +475,13 @@ class CheckoutNotificationService {
         let processed = 0;
         try {
             const now = this.now();
-            const candidates = (await this.repository.listRecords(channelId, 'notification'))
+            const records = options.firstInquiryId
+                ? [await this.repository.getRecord(channelId, 'notification', options.firstInquiryId)]
+                    .filter(r => r?.templateKey === 'vendor_inquiry_created')
+                : await this.repository.listRecords(channelId, 'notification');
+            const candidates = records
                 .filter(record=>!options.allowedTemplates||options.allowedTemplates.includes(record.templateKey))
+                .filter(r => r.status !== 'failed' || !approvedAlimtalk.talkKeys.includes(r.templateKey) || r.attempts < 3)
                 .filter((record) => ['queued', 'configuration_pending', 'failed'].includes(record.status)
                     || (record.status === 'sending' && (!record.nextAttemptAt || Date.parse(record.nextAttemptAt) <= now)))
                 .filter((record) => !record.nextAttemptAt || Date.parse(record.nextAttemptAt) <= now)
@@ -446,19 +490,24 @@ class CheckoutNotificationService {
             for (const storedCurrent of candidates) {
                 if (this.stopping) break;
                 let current = normalizeNotification(storedCurrent, storedCurrent);
+                const talk = approvedAlimtalk.talkKeys.includes(current.templateKey);
                 if (current.status === 'sending') {
-                    await this.repository.upsertRecord(channelId, 'notification', normalizeNotification({
+                    const abandoned = normalizeNotification({
                         ...current, status: 'delivery_unknown', nextAttemptAt: '',
                         lastError: '이전 발송이 중단되었습니다. 알리고 발송내역 확인이 필요합니다.'
-                    }, current));
+                    }, current);
+                    if (talk) await this.claimTalk(channelId, storedCurrent, abandoned);
+                    else await this.repository.upsertRecord(channelId, 'notification', abandoned);
                     processed += 1;
                     continue;
                 }
-                if (current.expiresAt && Date.parse(current.expiresAt) <= now) {
-                    await this.repository.upsertRecord(channelId, 'notification', normalizeNotification({ ...current, status: 'expired' }, current));
+                if (current.expiresAt && Date.parse(current.expiresAt) <= this.now()) {
+                    if (talk) await this.claimTalk(channelId, storedCurrent, { ...current, status: 'skipped', nextAttemptAt: '', lastError: '' });
+                    else await this.repository.upsertRecord(channelId, 'notification', normalizeNotification({ ...current, status: 'expired' }, current));
                     processed += 1;
                     continue;
                 }
+                if (talk) current = { ...current, transport: 'alimtalk', allowSmsFallback: false, failureSmsFallback: true };
                 let readiness = this.provider.readiness(current.templateKey, current.transport);
                 if (!readiness.ready && current.transport === 'alimtalk' && current.allowSmsFallback !== false) {
                     const smsReadiness = this.provider.readiness(current.templateKey, 'sms');
@@ -468,26 +517,49 @@ class CheckoutNotificationService {
                     }
                 }
                 if (!readiness.ready) {
-                    await this.repository.upsertRecord(channelId, 'notification', normalizeNotification({
+                    const pending = normalizeNotification({
                         ...current,
                         status: 'configuration_pending',
                         lastError: `설정 대기: ${readiness.missing.join(', ')}`,
                         nextAttemptAt: new Date(now + 60_000).toISOString()
-                    }, current));
+                    }, current);
+                    if (talk) await this.claimTalk(channelId, storedCurrent, pending);
+                    else await this.repository.upsertRecord(channelId, 'notification', pending);
                     processed += 1;
                     continue;
                 }
-                const sending = await this.repository.upsertRecord(channelId, 'notification', normalizeNotification({
+                let plan;
+                if (talk) {
+                    try {
+                        if (!this.resolveTalk) throw new Error('Missing conversation resolver');
+                        plan = await this.resolveTalk(channelId, current);
+                    } catch {
+                        await this.claimTalk(channelId, storedCurrent, { ...current, status: 'failed',
+                            nextAttemptAt: new Date(this.now() + 60_000).toISOString(), lastError: '대화 상태를 다시 확인합니다.' });
+                        processed += 1;
+                        continue;
+                    }
+                    if (!plan?.delivery || this.now() >= Date.parse(current.expiresAt)) {
+                        const retry = plan?.dueAt && plan.dueAt < Date.parse(current.expiresAt);
+                        await this.claimTalk(channelId, storedCurrent, { ...current, status: retry ? 'queued' : 'skipped',
+                            nextAttemptAt: retry ? new Date(plan.dueAt).toISOString() : '', lastError: '' }, { guards: plan?.guards });
+                        processed += 1;
+                        continue;
+                    }
+                }
+                const attempt = normalizeNotification({
                     ...current,
                     status: 'sending',
                     attempts: (Number(current.attempts) || 0) + 1,
                     lastError: '',
-                    nextAttemptAt: new Date(now + 2 * 60_000).toISOString()
-                }, current));
+                    nextAttemptAt: new Date(this.now() + 2 * 60_000).toISOString()
+                }, current);
+                if (talk && (this.stopping || !await this.claimTalk(channelId, storedCurrent, attempt, plan))) continue;
+                const sending = talk ? attempt : await this.repository.upsertRecord(channelId, 'notification', attempt);
                 let acceptedResult;
                 try {
-                    await this.beforeSend(channelId,sending);
-                    acceptedResult = await this.provider.send(sending);
+                    if (!talk) await this.beforeSend(channelId,sending);
+                    acceptedResult = await this.provider.send(talk ? { ...sending, ...plan.delivery } : sending);
                     await this.repository.upsertRecord(channelId, 'notification', normalizeNotification({
                         ...sending,
                         status: 'sent',
@@ -506,10 +578,11 @@ class CheckoutNotificationService {
                         ...sending,
                         status: uncertain ? 'delivery_unknown' : inactiveLink ? 'expired' : (configurationPending ? 'configuration_pending' : 'failed'),
                         ...(acceptedResult ? { providerMessageId: acceptedResult.messageId, providerGroupId: acceptedResult.groupId } : {}),
-                        lastError: error.message,
-                        nextAttemptAt: uncertain || inactiveLink ? '' : new Date(this.now() + (configurationPending ? 60_000 : backoffMs)).toISOString()
+                        lastError: talk ? (uncertain ? '알리고 발송 내역을 확인해 주세요.' : '대화 알림 접수 실패') : error.message,
+                        nextAttemptAt: uncertain || inactiveLink || (talk && attempts >= 3 && !configurationPending)
+                            ? '' : new Date(this.now() + (configurationPending ? 60_000 : backoffMs)).toISOString()
                     }, sending));
-                    this.logger.warn?.('[checkout-notification] delivery failed', channelId, current.id, error.message);
+                    this.logger.warn?.('[checkout-notification] delivery failed', channelId, current.id, talk ? 'talk' : error.message);
                 }
                 processed += 1;
             }
@@ -530,6 +603,7 @@ module.exports = {
     notificationTransport,
     normalizeNotification,
     notificationId,
+    renderTemplate,
     messageText,
     parseTemplateIds,
     safeVariables,

@@ -64,7 +64,12 @@ const crewartHouseService = createCrewartHouseService({
     repository: supabasePlatformRepository,
     secret: bandMembership.config.sessionSecret
 });
-const checkoutNotificationService = new CheckoutNotificationService({ repository: platformRepository, beforeSend:(channelId,notification)=>notification.templateKey==='shipping_data_refresh_failed'?deliverySchedules.assertAlertCurrent(notification):platformApi.assertBuyerNotificationLink(channelId,notification) });
+const checkoutNotificationService = new CheckoutNotificationService({
+    repository: platformRepository,
+    beforeSend:(channelId, notification)=>notification.templateKey==='shipping_data_refresh_failed'
+        ? deliverySchedules.assertAlertCurrent(notification) : platformApi.assertBuyerNotificationLink(channelId, notification),
+    resolveTalk:(channelId, notification)=>platformApi.resolveTalkNotice(channelId, notification)
+});
 const deliverySchedules = require('./delivery-schedule-service').createDeliveryScheduleService({ repository: platformRepository, notificationService: checkoutNotificationService });
 const entryPhotoStorage = new EntryPhotoStorage({
     supabaseUrl: process.env.SUPABASE_URL,
@@ -435,6 +440,19 @@ const server = http.createServer(async (req, res) => {
         if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/hatch-lab') {
             if (await serveStatic(req, res, new URL('/vendor-access.html', url))) return;
         }
+        const talkButton = /^\/([wd])\/(tc_[a-zA-Z0-9_-]{20})$/.exec(url.pathname);
+        if ((req.method === 'GET' || req.method === 'HEAD') && talkButton) {
+            const buyer = talkButton[1] === 'd';
+            const target = await platformApi.talkNoticeDestination(buyer ? 'buyer' : 'vendor', talkButton[2]);
+            if (!target) {
+                send(res, 410, buyer ? '처음 받으신 낙찰 안내 링크에서 대화를 확인해 주세요.' :
+                    '업체 페이지에 로그인해 대화를 확인해 주세요.', 'text/plain; charset=utf-8');
+                return;
+            }
+            writeHeaders(res, 302, { Location: target, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' });
+            res.end();
+            return;
+        }
         const buyerShippingShortMatch = /^\/s\/([A-Za-z0-9_-]{8,24})$/.exec(url.pathname);
         if ((req.method === 'GET' || req.method === 'HEAD') && /^\/o\/[A-Za-z0-9_-]{24}$/.test(url.pathname)) {
             if (await serveStatic(req,res,new URL('/organizer-shipping.html',url))) return;
@@ -529,7 +547,9 @@ async function flushCheckoutNotifications() {
         const catalog = await platformRepository.getCatalog();
         for (const channel of catalog.channels.filter((entry) => ['active','archived'].includes(entry.status) && entry.dataAdapter === 'platform')) {
             if (shuttingDown) break;
-            await checkoutNotificationService.flushChannel(channel.id, 20, channel.status==='archived'?{allowedTemplates:[...require('./closing-operations').MANUAL_TEMPLATES,'buyer_parge_schedule_changed']}:{});
+            await checkoutNotificationService.flushChannel(channel.id, 20, channel.status==='archived'?{allowedTemplates:[
+                ...require('./closing-operations').MANUAL_TEMPLATES,'buyer_parge_schedule_changed',...require('./approved-alimtalk').talkKeys
+            ]}:{});
         }
         if (!shuttingDown) await checkoutNotificationService.flushChannel(require('./delivery-schedule-service').SYSTEM_CHANNEL, 2);
     } catch (error) {

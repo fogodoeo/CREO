@@ -318,6 +318,20 @@ test('a chat list counts unread messages without repeating a speech icon for eve
  assert.deepEqual([cmd,body],['contact:2','<logo>업체']);assert.match(attrs,/업체 연락하기/);
 });
 
+test('a chat deep link opens only the matching authorized room once and ignores foreign or malformed targets',()=>{
+ const parse=snippet(read('ong/talk.js'),'function notificationTarget(','const takeNotification=', 'notificationTarget',{
+   URLSearchParams,roomOf:r=>r.room
+ });
+ const id='ab'.repeat(32),rows=[{room:{id:'1'.repeat(64)}},{},{room:{id}}];
+ const linked=parse({hash:'#chat',search:'?thread='+id+'&code=test'});
+ assert.equal(linked(rows),rows[2]);
+ assert.equal(linked(rows),undefined);
+ for(const search of ['?thread=short','?thread='+id+'&thread='+id,'?thread='+'c'.repeat(64),'?code=test']){
+   assert.equal(parse({hash:'#chat',search})(rows),undefined);
+ }
+ assert.equal(parse({hash:'#items',search:'?thread='+id})(rows),undefined);
+});
+
 test('chat counters stay in sync across the page and the open conversation, including after an acknowledgement',()=>{
  function nav(){
    return {counter:null,label:'',

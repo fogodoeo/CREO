@@ -1,0 +1,19 @@
+{
+  "code": "UQ_0839",
+  "title": "판매업체 낙찰 건 문의 접수 안내",
+  "content": "#{업체명} 담당자님, 낙찰자가 거래에 관한 문의를 남겼습니다.\n\n#{방송일} 낙찰 건 (#{개체번호})\n\n해당 거래의 대화에서 문의 내용을 확인해 주세요.",
+  "buttons": [
+    {
+      "type": "WL",
+      "name": "업체 판매 현황",
+      "mobileUrl": "https://creok.onrender.com/w/#{업체접속코드}",
+      "pcUrl": "https://creok.onrender.com/w/#{업체접속코드}"
+    }
+  ],
+  "webFallback": {
+    "enabled": true,
+    "type": "LMS",
+    "text": "[옹동2] 거래 문의\n#{업체명} 담당자님, #{방송일} 낙찰 건(#{개체번호})에 새 문의가 있습니다.\n업체 판매 현황에서 대화를 확인해 주세요.\nhttps://creok.onrender.com/vendor-access.html"
+  },
+  "approvalSource": "2027-01-02 알리고 @옹동 승인완료. 본문, 웹링크, 대체 발송 문자 대조."
+}
